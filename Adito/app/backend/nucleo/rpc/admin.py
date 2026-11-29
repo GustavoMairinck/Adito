@@ -5,6 +5,7 @@ import os
 import threading
 import time
 
+from analytics_index.modelo_local import estado as estado_modelo
 from analytics_index.valores import indice_valores
 from core import db
 from core.contexts import (
@@ -96,12 +97,26 @@ def _app_version() -> str:
             return version
     except Exception:
         pass
-    return "0.1.1"
+    return "desconhecida"
+
+
+def busca_semantica() -> dict:
+    """Modelo local e vetores do dados.db, exibidos na aba Sistema de Configurações."""
+    indice = indice_valores()
+    modelo = estado_modelo()
+    return {
+        "modelo": modelo["modelo"],
+        "modelo_pronto": modelo["pronto"],
+        "modelo_erro": modelo["erro"],
+        "valores_disponiveis": indice.disponivel,
+        "valores": len(indice),
+        "motivo": indice.motivo,
+    }
 
 
 @rpc("admin.system_status")
 def system_status(params):
-    """Estado dos bancos locais e versão do sistema."""
+    """Estado dos bancos locais, versão do sistema e busca semântica local."""
     services = [
         _service("app.db", str(app_db_path()), lambda: db.execute("SELECT 1")),
         _service("dados.db", str(dados_db_path()), _check_dados),
@@ -111,6 +126,7 @@ def system_status(params):
         "systemStats": {
             "version": _app_version(),
         },
+        "embeddings": busca_semantica(),
     }
 
 

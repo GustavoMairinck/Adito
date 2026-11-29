@@ -24,8 +24,8 @@ test.describe('Configurações unificadas', () => {
     await expect(page.getByText(/provedor local/i)).toBeVisible()
   })
 
-  test('redireciona /admin para /configuracoes e exibe as 4 abas sem Base de conhecimento nem SQLite Vec', async ({ page }) => {
-    await installTauriMock(page, { llmProvider: 'openai' })
+  test('redireciona /admin para /configuracoes e exibe as 4 abas, aviso de busca semântica e sem Base de conhecimento nem SQLite Vec', async ({ page }) => {
+    await installTauriMock(page, { llmProvider: 'openai', semVetores: true })
     await page.goto('/#/admin')
 
     await expect(page).toHaveURL(/#\/configuracoes/)
@@ -43,6 +43,7 @@ test.describe('Configurações unificadas', () => {
     await expect(page.getByText('Status do Ecossistema')).toBeVisible()
     await expect(page.getByText('Versão do Sistema')).toBeVisible()
     await expect(page.getByText('IA em Operação')).toBeVisible()
+    await expect(page.getByText('Busca semântica de valores desligada')).toBeVisible()
     await expect(page.getByText('SQLite Vec')).toHaveCount(0)
   })
 })

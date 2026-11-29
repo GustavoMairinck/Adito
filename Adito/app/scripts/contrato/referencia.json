@@ -2955,6 +2955,14 @@
    ],
    "systemStats": {
     "version": "0.1.1"
+   },
+   "embeddings": {
+    "modelo": "e5-small-int8",
+    "modelo_pronto": false,
+    "modelo_erro": null,
+    "valores_disponiveis": false,
+    "valores": 0,
+    "motivo": "O dados.db não traz os vetores de busca (publicado sem embeddings)."
    }
   }
  },

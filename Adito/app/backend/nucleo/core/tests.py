@@ -360,10 +360,12 @@ class AdminContextosESistemaTests(AppDbTestCase):
                 status, _ = call(metodo, params)
                 self.assertEqual(status, 404)
 
-    def test_system_status_retorna_apenas_bancos_e_versao_sem_metricas_rag(self):
+    def test_system_status_retorna_bancos_versao_e_busca_semantica_sem_metricas_rag(self):
+        from rpc import admin as admin_rpc
+
         status, sistema = call("admin.system_status")
         self.assertEqual(status, 200, sistema)
-        self.assertEqual(set(sistema.keys()), {"services", "systemStats"})
+        self.assertEqual(set(sistema.keys()), {"services", "systemStats", "embeddings"})
         nomes = [s["name"] for s in sistema["services"]]
         self.assertEqual(nomes, ["app.db", "dados.db"])
         for svc in sistema["services"]:
@@ -371,12 +373,20 @@ class AdminContextosESistemaTests(AppDbTestCase):
             self.assertIsNotNone(svc["latency_ms"])
             self.assertTrue(svc["url"])
         self.assertEqual(set(sistema["systemStats"].keys()), {"version"})
+        self.assertEqual(
+            set(sistema["embeddings"].keys()),
+            {"modelo", "modelo_pronto", "modelo_erro", "valores_disponiveis", "valores", "motivo"},
+        )
         tauri_conf = json.loads((Path(__file__).resolve().parents[3] / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))
         self.assertEqual(sistema["systemStats"]["version"], os.environ.get("APP_VERSION") or tauri_conf["version"])
 
         with patch.dict(os.environ, {"APP_VERSION": "0.2.5"}):
             _, sistema_env = call("admin.system_status")
         self.assertEqual(sistema_env["systemStats"]["version"], "0.2.5")
+
+        with patch.dict(os.environ, {"APP_VERSION": ""}), \
+                patch.object(admin_rpc, "REPO_APP_DIR", Path("/caminho/inexistente")):
+            self.assertEqual(admin_rpc._app_version(), "desconhecida")
 
     def test_index_contexto_cancelado_antes_da_transacao_preserva_rag(self):
         from core.contexts import ORIGEM_MANUAL, IndexacaoCancelada, index_contexto

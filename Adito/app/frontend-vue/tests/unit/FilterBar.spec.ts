@@ -5,7 +5,7 @@ import type { Filters } from '@/modules/dashboard/composables/useDashboardData'
 
 const baseProps = {
   filtros: { ano: '', area: '', modalidade: '', status: '', projeto: '' } as Filters,
-  anosDisponiveis: ['2024', '2023'],
+  anosDisponiveis: [2024, 2023],
   areasDisponiveis: ['Engenharias', 'Ciências Exatas'],
   modalidadesDisponiveis: ['PIBIC', 'PIBITI'],
   statusDisponiveis: ['BOLSISTA', 'VOLUNTARIO'],
@@ -42,6 +42,13 @@ describe('modules/dashboard/components/FilterBar.vue', () => {
     const emitted = wrapper.emitted('update:filtros')
     expect(emitted).toBeTruthy()
     expect(emitted![0][0]).toMatchObject({ ano: '2024' })
+
+    // Simula o pai aplicando o filtro emitido ('2024') sobre anosDisponiveis numéricos ([2024, 2023])
+    await wrapper.setProps({
+      filtros: emitted![0][0] as Filters,
+    })
+    expect(anoSelect.text()).toContain('2024')
+    expect(anoSelect.text()).not.toContain('Selecione')
     wrapper.unmount()
   })
 

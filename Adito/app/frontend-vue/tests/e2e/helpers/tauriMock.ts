@@ -458,6 +458,14 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
             systemStats: {
               version: '0.1.1',
             },
+            embeddings: {
+              modelo: 'e5-small-int8',
+              modelo_pronto: true,
+              modelo_erro: null,
+              valores_disponiveis: !cfg.semVetores,
+              valores: cfg.semVetores ? 0 : 1200,
+              motivo: cfg.semVetores ? 'O dados.db não tem vetores de busca.' : null,
+            },
           }
         }
         case 'admin.contextos':

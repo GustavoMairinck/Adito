@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getVersion } from '@tauri-apps/api/app'
-import { Activity, Brain, Server } from 'lucide-vue-next'
+import { Activity, AlertTriangle, Brain, Server } from 'lucide-vue-next'
 import { call } from '@/common/api/core'
 import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
 import { formatBaseVersion } from '@/modules/chat/utils/historyGroups'
@@ -33,14 +33,35 @@ interface SystemServiceItem {
   latency: string
 }
 
+/** Busca semântica local: modelo de embedding na máquina e vetores que vêm no dados.db. */
+interface BuscaSemantica {
+  modelo: string
+  modelo_pronto: boolean
+  modelo_erro: string | null
+  valores_disponiveis: boolean
+  valores: number
+  motivo: string | null
+}
+
 const services = ref<SystemServiceItem[]>([])
 const backendVersion = ref<string>('...')
 const tauriAppVersion = ref<string | null>(null)
+const buscaSemantica = ref<BuscaSemantica | null>(null)
 const loadingSystem = ref(true)
 let sysPolling: number | null = null
 let pollingInFlight = false
 
-const displayAppVersion = computed(() => tauriAppVersion.value || backendVersion.value)
+const displayAppVersion = computed(() => {
+  const version = tauriAppVersion.value || backendVersion.value
+  return /^\d/.test(version) ? `v${version}` : version
+})
+const semanticSearchLabel = computed(() => {
+  const emb = buscaSemantica.value
+  if (!emb) return '—'
+  if (emb.modelo_erro) return 'Indisponível'
+  if (!emb.valores_disponiveis) return 'Desligada (sem vetores no dados.db)'
+  return `${emb.modelo} (${emb.valores.toLocaleString('pt-BR')} valores)`
+})
 const formattedBaseSync = computed(() => formatBaseVersion(baseStatus.value?.versao))
 
 const baseVersionLabel = computed(() => {
@@ -74,6 +95,7 @@ async function fetchSystemStatus() {
     const res = await call<{
       services?: Array<{ name: string; status: 'online' | 'offline'; url: string; latency_ms?: number | null }>
       systemStats?: { version?: string }
+      embeddings?: BuscaSemantica
     }>('admin.system_status')
     if (res) {
       services.value = (res.services || []).map((s) => ({
@@ -84,6 +106,9 @@ async function fetchSystemStatus() {
       }))
       if (res.systemStats?.version) {
         backendVersion.value = res.systemStats.version
+      }
+      if (res.embeddings && typeof res.embeddings.valores_disponiveis === 'boolean') {
+        buscaSemantica.value = res.embeddings
       }
     }
   } catch (error) {
@@ -198,7 +223,7 @@ defineExpose({
           </div>
 
           <p class="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-text-muted">Versão do Sistema</p>
-          <p class="mb-5 text-2xl font-semibold text-text-primary">v{{ displayAppVersion }}</p>
+          <p class="mb-5 text-2xl font-semibold text-text-primary">{{ displayAppVersion }}</p>
 
           <div class="space-y-2.5 border-t border-border-subtle pt-4">
             <div class="flex items-center justify-between gap-2 text-xs">
@@ -289,6 +314,33 @@ defineExpose({
               {{ props.configured ? (props.activeIsLocal ? 'Local' : 'Nuvem (BYOK)') : '—' }}
             </span>
           </div>
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-text-secondary">Busca semântica local</span>
+            <span class="text-right font-mono text-text-primary">{{ semanticSearchLabel }}</span>
+          </div>
+        </div>
+
+        <div
+          v-if="buscaSemantica && !buscaSemantica.valores_disponiveis"
+          role="status"
+          class="mt-4 flex items-start gap-2.5 rounded-lg border border-amber-300/70 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/35 dark:text-amber-200"
+        >
+          <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <p class="font-semibold">Busca semântica de valores desligada</p>
+            <p class="mt-0.5 opacity-90">
+              {{ buscaSemantica.motivo }} O chat segue funcionando com sinônimos e valores idênticos do banco.
+              Atualize o dados.db para receber os vetores do modelo {{ buscaSemantica.modelo }}.
+            </p>
+          </div>
+        </div>
+        <div
+          v-if="buscaSemantica && buscaSemantica.modelo_erro"
+          role="status"
+          class="mt-3 flex items-start gap-2.5 rounded-lg border border-amber-300/70 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/35 dark:text-amber-200"
+        >
+          <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />
+          <p>Modelo de embedding local indisponível: {{ buscaSemantica.modelo_erro }}</p>
         </div>
       </div>
     </div>

@@ -6,7 +6,7 @@ import type { Filters } from '../composables/useDashboardData'
 
 interface Props {
   filtros: Filters
-  anosDisponiveis: string[]
+  anosDisponiveis: Array<string | number>
   areasDisponiveis: string[]
   modalidadesDisponiveis: string[]
   statusDisponiveis: string[]
@@ -25,17 +25,17 @@ const temFiltroAtivo = computed(() => Object.values(props.filtros).some(v => v !
 
 const anoOptions = computed(() => [
   { value: '', label: 'Todos' },
-  ...props.anosDisponiveis.map((a) => ({ value: a, label: a })),
+  ...props.anosDisponiveis.map((a) => ({ value: String(a), label: String(a) })),
 ])
 
 const statusOptions = computed(() => [
   { value: '', label: 'Todos' },
-  ...props.statusDisponiveis.map((s) => ({ value: s, label: s })),
+  ...props.statusDisponiveis.map((s) => ({ value: String(s), label: String(s) })),
 ])
 
 const areaOptions = computed(() => [
   { value: '', label: 'Todas' },
-  ...props.areasDisponiveis.map((a) => ({ value: a, label: a })),
+  ...props.areasDisponiveis.map((a) => ({ value: String(a), label: String(a) })),
 ])
 
 function handleSelectValue(key: keyof Filters, value: AppSelectValue) {

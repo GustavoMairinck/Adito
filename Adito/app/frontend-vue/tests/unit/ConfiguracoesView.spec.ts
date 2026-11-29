@@ -192,6 +192,14 @@ describe('ConfiguracoesView.vue', () => {
             { name: 'dados.db', status: 'online', latency_ms: 2, url: '/local/dados.db' },
           ],
           systemStats: { version: '0.1.1' },
+          embeddings: {
+            modelo: 'e5-small-int8',
+            modelo_pronto: true,
+            modelo_erro: null,
+            valores_disponiveis: true,
+            valores: 1200,
+            motivo: null,
+          },
         })
       }
       return Promise.resolve({})
@@ -614,6 +622,40 @@ describe('ConfiguracoesView.vue', () => {
     expect(wrapper.text()).toContain('v0.1.1')
     expect(wrapper.text()).toContain('IA em Operação')
     expect(wrapper.text()).toContain('Não configurada')
+  })
+
+  it('exibe avisos de busca semântica desligada e modelo local indisponível no card IA em Operação', async () => {
+    getVersionMock.mockRejectedValueOnce(new Error('fora do Tauri'))
+    callMock.mockImplementation((method: string) => {
+      if (method === 'admin.system_status') {
+        return Promise.resolve({
+          services: [
+            { name: 'app.db', status: 'online', latency_ms: 1, url: '/local/app.db' },
+            { name: 'dados.db', status: 'online', latency_ms: 2, url: '/local/dados.db' },
+          ],
+          systemStats: { version: 'desconhecida' },
+          embeddings: {
+            modelo: 'e5-small-int8',
+            modelo_pronto: false,
+            modelo_erro: 'ONNX runtime ausente',
+            valores_disponiveis: false,
+            valores: 0,
+            motivo: 'O dados.db não tem vetores de busca.',
+          },
+        })
+      }
+      return Promise.resolve([])
+    })
+
+    const wrapper = trackMount(mount(ConfiguracoesView))
+    await flushPromises()
+    await clickTab(wrapper, 'Sistema')
+
+    expect(wrapper.text()).toContain('desconhecida')
+    expect(wrapper.text()).not.toContain('vdesconhecida')
+    expect(wrapper.text()).toContain('Busca semântica de valores desligada')
+    expect(wrapper.text()).toContain('O dados.db não tem vetores de busca.')
+    expect(wrapper.text()).toContain('Modelo de embedding local indisponível: ONNX runtime ausente')
   })
 
   it('normaliza log legado "running" em localStorage sem travar o botão Carregar e indexar contextos', async () => {
