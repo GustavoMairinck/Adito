@@ -31,6 +31,7 @@ REFERENCIA = Path(__file__).resolve().parent / "contrato" / "referencia.json"
 DATA_DIR = Path(tempfile.mkdtemp(prefix="adito-contrato-"))
 os.environ["ADITO_DATA_DIR"] = str(DATA_DIR)
 os.environ["ADITO_LOCAL_TOKEN"] = "token-contrato"
+os.environ["ADITO_MODELO_SEM_DOWNLOAD"] = "1"  # sem rede: não baixa o modelo de embedding
 os.environ["GEMINI_API_KEY"] = "chave-falsa"
 os.environ.pop("GOOGLE_API_KEY", None)
 for _var in ("ADITO_LLM_PROVIDER", "ADITO_LLM_MODEL", "ADITO_LLM_BASE_URL", "ADITO_LLM_API_KEY", "ADITO_LLM_EMBEDDING_MODEL"):
