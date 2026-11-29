@@ -1139,11 +1139,11 @@ const getChartPixelHeight = (item: any): number => {
         </div>
       </div>
 
-      <div class="flex w-full flex-col gap-4 sm:w-auto sm:flex-row">
+      <div class="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
         <button
           v-if="isEditingLayout"
           @click="cancelEdit"
-          class="btn-secondary flex items-center gap-2 border-[#C50707]/30 px-5 py-3.5 text-sm text-[#C50707] hover:border-[#C50707]/60 hover:bg-[#C50707]/8 dark:border-red-400/40 dark:text-red-300 dark:hover:bg-red-500/15"
+          class="btn-secondary flex h-10 items-center justify-center gap-2 whitespace-nowrap border-[#C50707]/30 px-4 text-sm text-[#C50707] hover:border-[#C50707]/60 hover:bg-[#C50707]/8 dark:border-red-400/40 dark:text-red-300 dark:hover:bg-red-500/15"
         >
           <X class="w-4 h-4" />
           <span class="hidden sm:inline">Cancelar</span>
@@ -1152,7 +1152,7 @@ const getChartPixelHeight = (item: any): number => {
         <button
           @click="toggleEditMode"
           :class="[
-            'flex w-full items-center justify-center gap-2.5 rounded-md px-7 py-3.5 text-sm font-medium transition-colors sm:w-auto cursor-pointer',
+            'flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-medium transition-colors sm:w-auto cursor-pointer',
             isEditingLayout
               ? 'border border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-dark)]'
               : 'btn-secondary bg-surface'
@@ -1166,7 +1166,7 @@ const getChartPixelHeight = (item: any): number => {
         <button
           :disabled="isSyncingAll"
           @click="handleSyncAll"
-          class="btn-primary flex w-full items-center justify-center gap-2.5 overflow-hidden px-6 py-3.5 text-sm sm:w-auto sm:justify-start cursor-pointer"
+          class="btn-primary flex h-10 w-full items-center justify-center gap-2 overflow-hidden whitespace-nowrap px-4 text-sm sm:w-auto cursor-pointer"
         >
           <RefreshCw
             class="w-4 h-4"
