@@ -217,10 +217,20 @@ def completar_no_app_db(banco: Path, contextos: list, embedder, lote: int = LOTE
     from core import db
 
     modelo = embedder.modelo.chave
+    # Antes de tudo, mesmo que o dados.db ainda não traga vetores: as linhas da API (versão antiga)
+    # e as de outro modelo não servem para o modelo local.
+    novos = removidos = 0
+    removidos += db.execute(
+        f"DELETE FROM {TABELA_LOCAL} WHERE embedding_provider IS NULL OR embedding_provider <> ?", [PROVEDOR_LOCAL]
+    ).rowcount
+    removidos += db.execute(
+        f"DELETE FROM {TABELA_LOCAL} WHERE embedding_model <> ?", [modelo]
+    ).rowcount
     with closing(_abrir_leitura(banco)) as conn:
         gravados = _vetores_do_dados(conn, modelo)
         if gravados is None:
-            return {"feito": False, "motivo": "o dados.db não traz vetores deste modelo", "novos": 0, "removidos": 0}
+            return {"feito": False, "motivo": "o dados.db não traz vetores deste modelo", "novos": 0,
+                    "removidos": removidos}
         faltam_por_ctx: dict[str, tuple[object, list[tuple[str, str, str]]]] = {}
         for ctx in contextos:
             faltam: list[tuple[str, str, str]] = []
@@ -229,13 +239,6 @@ def completar_no_app_db(banco: Path, contextos: list, embedder, lote: int = LOTE
                 faltam += [(view, coluna, v) for v in valores_distintos(conn, view, coluna, multi) if v not in ja]
             faltam_por_ctx[db.to_db_id(ctx.id)] = (ctx, faltam)
 
-    novos = removidos = 0
-    removidos += db.execute(
-        f"DELETE FROM {TABELA_LOCAL} WHERE embedding_provider IS NULL OR embedding_provider <> ?", [PROVEDOR_LOCAL]
-    ).rowcount  # vetores da API, da versão antiga: não servem para o modelo local
-    removidos += db.execute(
-        f"DELETE FROM {TABELA_LOCAL} WHERE embedding_model <> ?", [modelo]
-    ).rowcount
     for ctx_id, (ctx, faltam) in faltam_por_ctx.items():
         querem = {(view, hash_valor(coluna, valor)): (view, coluna, valor) for view, coluna, valor in faltam}
         tem = {
@@ -300,11 +303,18 @@ def atualizar_dados_locais(embedder, banco: Path | None = None) -> dict | None:
         return None
     with _lock:
         st = banco.stat()
-        versao = f"{st.st_size}-{st.st_mtime_ns}:{embedder.modelo.chave}"
+        contextos = Contexto.select("is_active = 1")
+        # A chave leva os contextos ativos e as views deles: ativar um contexto depois da abertura
+        # (admin.bootstrap) ou mudar as embed_columns faz o incremental rodar de novo.
+        assinatura = hashlib.sha256(json.dumps(
+            sorted((str(c.id), json.dumps(c.views, sort_keys=True, default=str)) for c in contextos)
+        ).encode()).hexdigest()[:16]
+        versao = f"{st.st_size}-{st.st_mtime_ns}:{embedder.modelo.chave}:{assinatura}"
         if versao in _feitas:
             return None
-        resumo = completar_no_app_db(banco, Contexto.select("is_active = 1"), embedder)
-        _feitas.add(versao)
+        resumo = completar_no_app_db(banco, contextos, embedder)
+        if contextos and resumo["feito"]:  # sem contexto ativo (ou sem vetores no dados.db), tenta de novo depois
+            _feitas.add(versao)
     if resumo["novos"] or resumo["removidos"]:
         from .valores import invalidar_indice
 

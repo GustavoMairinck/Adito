@@ -182,7 +182,17 @@ def bootstrap(params):
         loaded.append(item)
 
     log_success("data_bootstrap", f"{sum(c['ativo'] for c in loaded)}/{len(loaded)} contexto(s) válidos")
+    if any(c["ativo"] for c in loaded):
+        _completar_vetores_locais()
     return {"status": "success", "chave_configurada": llm_configured(), "contextos": loaded}
+
+
+def _completar_vetores_locais() -> None:
+    """Contexto ativado agora: embeda em segundo plano os valores dele que o dados.db não trouxe."""
+    from analytics_index.modelo_local import get_embedder_local
+    from analytics_index.vetores import atualizar_em_segundo_plano
+
+    atualizar_em_segundo_plano(get_embedder_local())
 
 
 def _valores_do_contexto(ctx: Contexto) -> int:

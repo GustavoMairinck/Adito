@@ -387,6 +387,43 @@ class VetoresLocaisNoAppDbTests(unittest.TestCase):
         self.assertIsNone(segundo)
         self.assertEqual(self.embedados, ["Linhares"])
 
+    def test_vetores_da_api_saem_mesmo_sem_vetores_no_dados_db(self):
+        from analytics_index import vetores
+
+        self.db.execute(
+            "INSERT INTO analytics_text_embedding (id, tenant_id, contexto_id, source_table, embedding_text, payload_json, "
+            "value_hash, embedding_provider, embedding_model, created_at, updated_at) "
+            "VALUES ('x', ?, ?, 'vfact_teste', 'Serra', '{}', 'h', 'gemini', 'text-embedding-004', '2026-01-01', '2026-01-01')",
+            [self.db.to_db_id(self.contexto.tenant_id), self.db.to_db_id(self.contexto.id)],
+        )
+        sem_vetores = Path(self.tmp.name) / "sem.db"
+        criar_banco(sem_vetores)
+        resumo = vetores.completar_no_app_db(sem_vetores, [self.contexto], self.embedder)
+        self.assertEqual((resumo["feito"], resumo["removidos"]), (False, 1))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM analytics_text_embedding").fetchone()[0], 0)
+
+    def test_contexto_ativado_depois_da_abertura_roda_de_novo(self):
+        from analytics_index import vetores
+
+        self._novo_valor("Linhares")
+        self.db.execute("UPDATE core_contexto SET is_active = 0 WHERE id = ?", [self.db.to_db_id(self.contexto.id)])
+        with patch.object(vetores, "_feitas", set()), patch.dict(os.environ, {"ADITO_DADOS_DB": str(self.banco)}):
+            sem_contexto = vetores.atualizar_dados_locais(self.embedder)
+            self.db.execute("UPDATE core_contexto SET is_active = 1 WHERE id = ?", [self.db.to_db_id(self.contexto.id)])
+            depois = vetores.atualizar_dados_locais(self.embedder)
+        self.assertEqual(sem_contexto["novos"], 0)
+        self.assertEqual(depois["novos"], 1)
+        self.assertEqual(self.embedados, ["Linhares"])
+
+    def test_vetor_local_com_outra_dimensao_nao_derruba_o_indice(self):
+        self._novo_valor("Linhares")
+        self._completar()
+        self.db.execute("UPDATE analytics_text_embedding SET embedding = ?",
+                        [np.zeros(DIM + 3, dtype=np.float32).tobytes()])
+        indice = valores.carregar_indice(self.banco)
+        self.assertTrue(indice.disponivel)
+        self.assertEqual(len(indice), 8)
+
 
 class ExemplosLocaisTests(unittest.TestCase):
     EXEMPLOS = [

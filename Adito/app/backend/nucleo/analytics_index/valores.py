@@ -146,7 +146,8 @@ def carregar_indice(caminho: Path | None = None) -> IndiceValores:
     from .vetores import vetores_locais
 
     ja = {(r[0], r[1], r[2]) for r in linhas}
-    linhas += [r for r in vetores_locais(modelo.chave) if (r[0], r[1], r[2]) not in ja]
+    # Um vetor local com outra dimensão (linha corrompida no app.db) fica de fora em vez de derrubar o índice.
+    linhas += [r for r in vetores_locais(modelo.chave) if (r[0], r[1], r[2]) not in ja and len(r[3]) == modelo.dim]
     if not linhas:
         return IndiceValores(True, "", modelo.chave, versao)
     matriz = np.vstack([r[3] for r in linhas])
