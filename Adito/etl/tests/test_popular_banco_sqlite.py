@@ -109,20 +109,20 @@ def test_deduplicacao_orientacao_por_id_origem_preserva_estado_mais_recente(tmp_
 
     pessoas = [
         {
-            "nome": "Thiago Meireles Paixão",
-            "nome_normalizado": "thiago meireles paixao",
+            "nome": "Orientador Exemplo Um",
+            "nome_normalizado": "orientador exemplo um",
             "variantes": [],
             "fontes": {"sigpesq": [{"id_fonte": None}]},
         },
         {
-            "nome": "Gabriela Prajo Beretta",
-            "nome_normalizado": "gabriela prajo beretta",
+            "nome": "Estudante Exemplo Um",
+            "nome_normalizado": "estudante exemplo um",
             "variantes": [],
             "fontes": {"sigpesq": [{"id_fonte": None}]},
         },
         {
-            "nome": "Aluno Exemplo Segundo",
-            "nome_normalizado": "aluno exemplo segundo",
+            "nome": "Estudante Exemplo Dois",
+            "nome_normalizado": "estudante exemplo dois",
             "variantes": [],
             "fontes": {"sigpesq": [{"id_fonte": None}]},
         },
@@ -143,9 +143,9 @@ def test_deduplicacao_orientacao_por_id_origem_preserva_estado_mais_recente(tmp_
         "CanceladoPor": None,
         "AvaliacaoRelatorio": "Não enviado",
         "CampusExecucao": "Serra",
-        "Orientador": "Thiago Meireles Paixão",
+        "Orientador": "Orientador Exemplo Um",
         "CampusOrientador": "Serra",
-        "Orientado": "Gabriela Prajo Beretta",
+        "Orientado": "Estudante Exemplo Um",
         "Curso": "Sistemas de Informação",
         "Campus": "Serra",
         "Edital": "04/2025 - Picti",
@@ -159,19 +159,38 @@ def test_deduplicacao_orientacao_por_id_origem_preserva_estado_mais_recente(tmp_
     linha_atualizada = dict(
         linha_base,
         Cancelado=True,
-        CanceladoPor="Por Fulano em 15/03/2026",
+        CanceladoPor="Por Gestor Exemplo em 15/03/2026",
         AvaliacaoRelatorio="Enviado",
     )
     linha_distinta = dict(
         linha_base,
         Id=9637,
-        Orientado="Aluno Exemplo Segundo",
+        Orientado="Estudante Exemplo Dois",
+    )
+    linha_reativada_2025 = dict(
+        linha_base,
+        Id=9638,
+        Orientado="Estudante Exemplo Dois",
+        Cancelado=True,
+        CanceladoPor="Por Gestor Exemplo em 10/11/2025",
+        Modalidade="Bolsista",
+        AgFinanciadora="Fapes",
+        Valor="900,00",
+    )
+    linha_reativada_2026 = dict(
+        linha_reativada_2025,
+        Cancelado=False,
+        CanceladoPor=None,
+        Modalidade="Voluntario",
+        AgFinanciadora="Voluntario",
+        Valor=None,
     )
     (etl_dir / "brutos" / "sigpesq" / "orientacoes" / "2025.json").write_text(
-        json.dumps({"linhas": [linha_base]}, ensure_ascii=False), encoding="utf-8"
+        json.dumps({"linhas": [linha_base, linha_reativada_2025]}, ensure_ascii=False), encoding="utf-8"
     )
     (etl_dir / "brutos" / "sigpesq" / "orientacoes" / "2026.json").write_text(
-        json.dumps({"linhas": [linha_atualizada, linha_distinta]}, ensure_ascii=False), encoding="utf-8"
+        json.dumps({"linhas": [linha_atualizada, linha_distinta, linha_reativada_2026]}, ensure_ascii=False),
+        encoding="utf-8",
     )
 
     carga = mod.Carga(etl_dir)
@@ -184,13 +203,114 @@ def test_deduplicacao_orientacao_por_id_origem_preserva_estado_mais_recente(tmp_
     try:
         conn.executescript(carga.sql())
         rows = conn.execute(
-            "SELECT id_origem, cancelado, relatorio_enviado, nome_cancelador, data_cancelado "
+            "SELECT id_origem, cancelado, relatorio_enviado, nome_cancelador, data_cancelado, "
+            "modalidade, id_financiador, valor_bolsa "
             "FROM orientacao ORDER BY id_origem"
         ).fetchall()
-        assert len(rows) == 2
-        assert rows[0] == (9636, 1, 1, "Fulano", "2026-03-15")
+        assert len(rows) == 3
+        assert rows[0][:5] == (9636, 1, 1, "Gestor Exemplo", "2026-03-15")
         assert rows[1][0] == 9637
         assert rows[1][1] == 0
+        # Registro 9638: descancelado e alterado de bolsista (Fapes) para voluntário no arquivo mais recente
+        assert rows[2] == (9638, 0, 0, None, None, "VOLUNTARIO", None, None)
+
+        # Valida também guarda na view: data_cancelado e nome_cancelador ficam NULL quando flag_cancelado = 0
+        conn.execute("UPDATE orientacao SET data_cancelado = '2025-12-01', nome_cancelador = 'Residuo' WHERE id_origem = 9637")
+        vrow = conn.execute(
+            "SELECT flag_cancelado, nome_cancelador, data_cancelado "
+            "FROM vfact_orientacao_bolsa_resolved WHERE id_origem_sigpesq = 9637"
+        ).fetchone()
+        assert vrow == (0, None, None)
+    finally:
+        conn.close()
+
+
+def test_projeto_com_multiplos_grupos_preserva_grao_e_sigla_palavra_inteira(tmp_path):
+    """Projeto ligado a 2 grupos mantém 1 linha em vfact_projeto_pesquisa_resolved e formata siglas por palavra inteira."""
+    import importlib.util
+    import json
+
+    repo_root = Path(__file__).resolve().parents[2]
+    script_path = repo_root / "scripts" / "popular_banco.py"
+    spec = importlib.util.spec_from_file_location("popular_banco_mod_grp", script_path)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+
+    etl_dir = tmp_path / "etl"
+    (etl_dir / "brutos" / "sigpesq" / "grupos").mkdir(parents=True)
+    (etl_dir / "brutos" / "sigpesq" / "projetos").mkdir(parents=True)
+    (etl_dir / "brutos" / "sigpesq" / "orientacoes").mkdir(parents=True)
+    (etl_dir / "trabalho").mkdir(parents=True)
+
+    pessoas = [
+        {
+            "nome": "Coordenador Exemplo Um",
+            "nome_normalizado": "coordenador exemplo um",
+            "variantes": [],
+            "fontes": {"sigpesq": [{"id_fonte": None}]},
+        }
+    ]
+    (etl_dir / "trabalho" / "pessoas.json").write_text(json.dumps(pessoas, ensure_ascii=False), encoding="utf-8")
+
+    grupos = [
+        {
+            "Nome": "Grupo de Estudo em Formação Colaborativa",
+            "Sigla": "COLABORA",
+            "AreaConhecimento": "Ciência da Computação",
+            "Unidade": "Serra",
+            "Lideres": "Coordenador Exemplo Um",
+        },
+        {
+            "Nome": "Grupo de Automação Industrial - GAIn",
+            "Sigla": "GAIn",
+            "AreaConhecimento": "Engenharia Elétrica",
+            "Unidade": "Serra",
+            "Lideres": "Coordenador Exemplo Um",
+        },
+    ]
+    projetos = [
+        {
+            "Id": 501,
+            "Titulo": "Projeto Multigrupo Exemplo",
+            "Natureza": "Pesquisa Aplicada",
+            "ParecerDiretoria": "Aprovado",
+            "Sigilo": False,
+            "Inicio": "01-03-25",
+            "Fim": "28-02-26",
+            "CampusExecucao": "Serra",
+            "AreaConhecimento": "Ciência da Computação",
+            "Coordenador": "Coordenador Exemplo Um",
+            "GrupoPesquisa": "Grupo de Estudo em Formação Colaborativa; Grupo de Automação Industrial - GAIn",
+        }
+    ]
+    (etl_dir / "brutos" / "sigpesq" / "grupos" / "relatorio.json").write_text(
+        json.dumps({"linhas": grupos}, ensure_ascii=False), encoding="utf-8"
+    )
+    (etl_dir / "brutos" / "sigpesq" / "projetos" / "relatorio.json").write_text(
+        json.dumps({"linhas": projetos}, ensure_ascii=False), encoding="utf-8"
+    )
+
+    carga = mod.Carga(etl_dir)
+    carga.carregar_pessoas()
+    carga.sigpesq()
+    carga.completar_areas()
+
+    db_path = tmp_path / "proj_multigrupo.db"
+    conn = mod.inicializar_banco_sqlite(db_path)
+    try:
+        conn.executescript(carga.sql())
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(vfact_projeto_pesquisa_resolved)").fetchall()}
+        assert "id_grupo_pesquisa" not in cols
+        rows = conn.execute(
+            "SELECT id_origem_sigpesq, grupos_pesquisa FROM vfact_projeto_pesquisa_resolved"
+        ).fetchall()
+        assert len(rows) == 1
+        rotulos = {p.strip() for p in rows[0][1].split(";")}
+        assert rotulos == {
+            "Grupo de Estudo em Formação Colaborativa (COLABORA)",
+            "Grupo de Automação Industrial - GAIn",
+        }
     finally:
         conn.close()
 

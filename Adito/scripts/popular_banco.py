@@ -641,10 +641,21 @@ class Carga:
                     self.cache[k_orient] = self.novo("orientacao", **dados_orient)
                 else:
                     # Mesma orientação presente em dois arquivos anuais (ex.: 2025.json e 2026.json):
-                    # consolida em 1 linha preservando o estado mais recente sem sobrescrever valores com None.
+                    # consolida em 1 linha preservando o estado mais recente. Campos de situação
+                    # mutável sobrescrevem mesmo quando None (ex.: descancelamento ou mudança de
+                    # bolsista para voluntário); campos estruturais mantêm o valor já preenchido.
+                    campos_estado_mutavel = {
+                        "cancelado",
+                        "nome_cancelador",
+                        "data_cancelado",
+                        "modalidade",
+                        "id_financiador",
+                        "valor_bolsa",
+                        "relatorio_enviado",
+                    }
                     atual = self.linhas["orientacao"][self.cache[k_orient]]
                     for campo, valor in dados_orient.items():
-                        if valor is not None:
+                        if campo in campos_estado_mutavel or valor is not None:
                             atual[campo] = valor
                     self.avisos["orientações duplicadas entre arquivos anuais consolidadas por id_origem"] += 1
             else:

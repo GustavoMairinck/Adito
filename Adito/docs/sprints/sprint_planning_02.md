@@ -21,13 +21,13 @@
 
 ## Sprint Goal
 
-> Entregar uma base `dados.db` íntegra (sem orientações duplicadas nem descarte silencioso por `pessoas.json` defasado) e 6 views analíticas limpas, padronizadas e enriquecidas com chaves exatas (`id_pessoa_<papel>`, `id_projeto`, `id_plano_trabalho`, `id_acao_pai`, `id_grupo_pesquisa`), com 100% dos artefatos dependentes e testes passando.
+> Entregar uma base `dados.db` íntegra (sem orientações duplicadas nem descarte silencioso por `pessoas.json` defasado) e 6 views analíticas limpas, padronizadas e enriquecidas com chaves exatas (`id_pessoa_<papel>`, `id_projeto`, `id_plano_trabalho`, `id_acao_pai`), proteção de formato (`FORMATO = 2`) e 100% dos artefatos dependentes e testes passando.
 
 ---
 
 ## User Stories Selecionadas
 
-### [US-ETL-08] Deduplicação de orientações na carga e `etl-cruzar` automático no `make db`
+### [US-ETL-09] Deduplicação de orientações na carga e `etl-cruzar` automático no `make db`
 
 - **Prioridade:** Alta (Vertical Slice 1)
 - **GitHub Epic Issue:** -
@@ -62,11 +62,11 @@
 - **BDD:** -
 - **Behavior change esperado:** YES
 - **Criterios de Aceitacao:**
-  - [x] Limpeza aplicada em `04_fatos_views.sql`: removidas `relatorio_aprovado`, `certificado_emitido`, `cancelado`, `relatorio_enviado` e todas as 6 `qtd_* = 1`; `sigilo` → `flag_sigilo`; mantidos `flag_aprovado`, `status_participacao` + `flag_ativo` e `qtd_atividades_vinculadas` (`FR03`).
-  - [x] IDs expostos ao lado dos nomes: `id_pessoa_coordenador`, `id_pessoa_participante`, `id_pessoa_orientador`, `id_pessoa_orientado`, `id_pessoa_autor`, `id_pessoa_membro`, `id_projeto`, `id_plano_trabalho`, `id_acao_pai`, `id_grupo_pesquisa` (`FR04`, `BR02`).
-  - [x] Novos atributos adicionados sem *fan-out*: `titulo_acao_pai` e `qtd_equipe_execucao` (Extensão Ação); `grupos_pesquisa` (`"Nome Completo (SIGLA)"` sem repetir sigla), `grupos_externos`, `qtd_pesquisadores_equipe`, `qtd_estudantes_equipe` (Projetos); `linhas_pesquisa`, `instituicoes_parceiras`, `data_situacao`, `data_ultimo_envio` (Grupos CNPq) (`FR05`, `BR01`, `KD02`).
-  - [x] Política de nulos padronizada: `'Não Informado'` para textos categóricos ausentes sem rótulo próprio; rótulos semânticos próprios mantidos/adicionados; `NULL` real preservado em datas, anos/meses, números/durações, IDs e `nome_cancelador` quando `flag_cancelado = 0` (`FR06`, `BR03`).
-  - [x] `views.json`, `rules.md`, `examples.json`, `eval_dataset.json`, `sql_validator.py` (NULL guard) e `core/tests.py` atualizados e consistentes, com `make test-core` 100% verde sobre cópia de `~/Downloads/dados.db` em `Adito/app/data/dados.db` (`FR07`, `FR08`, `BR05`, `NFR01`, `KD03`).
+  - [x] Limpeza aplicada em `04_fatos_views.sql`: removidas `relatorio_aprovado`, `certificado_emitido`, `cancelado`, `relatorio_enviado`, `id_pessoa_lattes` (duplicada de `id_pessoa_autor`) e todas as 6 `qtd_* = 1`; `sigilo` → `flag_sigilo`; mantidos `flag_aprovado`, `status_participacao` + `flag_ativo` e `qtd_atividades_vinculadas` (`FR03`).
+  - [x] IDs expostos ao lado dos nomes: `id_pessoa_coordenador`, `id_pessoa_participante`, `id_pessoa_orientador`, `id_pessoa_orientado`, `id_pessoa_autor`, `id_pessoa_membro`, `id_projeto`, `id_plano_trabalho` e `id_acao_pai` (`id_grupo_pesquisa` omitido em Projetos para não ocultar grupos em projetos multigrupo; vínculo mantido via `grupos_pesquisa`) (`FR04`, `BR02`).
+  - [x] Novos atributos adicionados sem *fan-out*: `titulo_acao_pai` e `qtd_equipe_execucao` (Extensão Ação); `grupos_pesquisa` (`"Nome Completo (SIGLA)"` com checagem por palavra inteira), `grupos_externos`, `qtd_pesquisadores_equipe`, `qtd_estudantes_equipe` (Projetos); `linhas_pesquisa`, `instituicoes_parceiras`, `data_situacao`, `data_ultimo_envio` (Grupos CNPq) (`FR05`, `BR01`, `KD02`).
+  - [x] Política de nulos padronizada: `'Não Informado'` para textos categóricos ausentes sem rótulo próprio; rótulos semânticos próprios mantidos/adicionados; `NULL` real preservado em datas, anos/meses, números/durações (incluindo guarda de data invertida em `duracao_meses`), IDs e `nome_cancelador`/`data_cancelado` quando `flag_cancelado = 0` (`FR06`, `BR03`).
+  - [x] `FORMATO = 2` no Tauri (`dados.rs` e `lib.rs`) com versionamento em `dados.json`, `dashboard.py` excluindo `'Não Informado'` dos dropdowns, `especificacao_resolucoes_fatos_v2.md` atualizada com revisão v2.1, e `views.json`, `rules.md`, `examples.json`, `eval_dataset.json`, `sql_validator.py`, `core/tests.py` e `test_datastore_sqlite.py` consistentes com 100% das suítes passando (`FR07`, `FR08`, `BR05`, `NFR01`, `KD03`).
 
 ---
 

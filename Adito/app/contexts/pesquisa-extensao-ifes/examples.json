@@ -21,11 +21,11 @@
   },
   {
     "question": "Quais campi do Ifes possuem grupos de pesquisa ativos e quantos grupos existem em cada campus?",
-    "sql": "SELECT campus, COUNT(DISTINCT id_grupo_pesquisa) AS total_grupos_ativos, COUNT(DISTINCT nome_membro) AS integrantes_distintos FROM vfact_grupo_pesquisa_membro_resolved WHERE situacao_grupo <> 'EXCLUIDO' GROUP BY campus ORDER BY total_grupos_ativos DESC, campus ASC"
+    "sql": "SELECT campus, COUNT(DISTINCT id_grupo_pesquisa) AS total_grupos_ativos, COUNT(DISTINCT id_pessoa_membro) AS integrantes_distintos FROM vfact_grupo_pesquisa_membro_resolved WHERE situacao_grupo <> 'EXCLUIDO' GROUP BY campus ORDER BY total_grupos_ativos DESC, campus ASC"
   },
   {
     "question": "Quantos integrantes distintos fazem parte dos grupos de pesquisa registrados no CNPq, separando ativos e egressos?",
-    "sql": "SELECT status_participacao, COUNT(DISTINCT nome_membro) AS integrantes_distintos, COUNT(DISTINCT id_membro_grupo) AS total_vinculos FROM vfact_grupo_pesquisa_membro_resolved GROUP BY status_participacao ORDER BY integrantes_distintos DESC, status_participacao ASC"
+    "sql": "SELECT status_participacao, COUNT(DISTINCT id_pessoa_membro) AS integrantes_distintos, COUNT(DISTINCT id_membro_grupo) AS total_vinculos FROM vfact_grupo_pesquisa_membro_resolved GROUP BY status_participacao ORDER BY integrantes_distintos DESC, status_participacao ASC"
   },
   {
     "question": "Quantas obras distintas e quantas autorias existem no Lattes por campus de lotação, separando autores do Ifes e vínculos externos?",
@@ -53,7 +53,7 @@
   },
   {
     "question": "Quantas orientações foram canceladas antes do prazo final previsto e quantos orientandos distintos tiveram cancelamento antecipado?",
-    "sql": "SELECT COUNT(DISTINCT id_orientacao) AS orientacoes_canceladas_antecipadamente, COUNT(DISTINCT nome_orientado) AS orientandos_distintos FROM vfact_orientacao_bolsa_resolved WHERE flag_cancelado = 1 AND data_cancelado IS NOT NULL AND data_fim IS NOT NULL AND julianday(data_cancelado) < julianday(data_fim)"
+    "sql": "SELECT COUNT(DISTINCT id_orientacao) AS orientacoes_canceladas_antecipadamente, COUNT(DISTINCT id_pessoa_orientado) AS orientandos_distintos FROM vfact_orientacao_bolsa_resolved WHERE flag_cancelado = 1 AND data_cancelado IS NOT NULL AND data_fim IS NOT NULL AND julianday(data_cancelado) < julianday(data_fim)"
   },
   {
     "question": "Quantas orientações existem no programa PIBIC-EM e qual o investimento total estimado por modalidade?",
@@ -81,7 +81,7 @@
   },
   {
     "question": "Quais grupos de pesquisa estão alocados no campus Serra e qual área de conhecimento está vinculada a cada grupo?",
-    "sql": "SELECT nome_grupo, situacao_grupo, area_conhecimento, grande_area, COUNT(DISTINCT nome_membro) AS integrantes_distintos FROM vfact_grupo_pesquisa_membro_resolved WHERE campus LIKE 'Serra' GROUP BY id_grupo_pesquisa, nome_grupo, situacao_grupo, area_conhecimento, grande_area ORDER BY integrantes_distintos DESC, nome_grupo ASC"
+    "sql": "SELECT nome_grupo, situacao_grupo, area_conhecimento, grande_area, COUNT(DISTINCT id_pessoa_membro) AS integrantes_distintos FROM vfact_grupo_pesquisa_membro_resolved WHERE campus LIKE 'Serra' GROUP BY id_grupo_pesquisa, nome_grupo, situacao_grupo, area_conhecimento, grande_area ORDER BY integrantes_distintos DESC, nome_grupo ASC"
   },
   {
     "question": "Qual a proporção entre projetos de pesquisa aplicada e pesquisa básica entre os projetos com natureza informada?",
@@ -93,11 +93,11 @@
   },
   {
     "question": "Qual a distribuição de orientações, orientadores e orientandos entre bolsistas e voluntários por programa de fomento?",
-    "sql": "SELECT programa_fomento, modalidade, COUNT(DISTINCT id_orientacao) AS total_orientacoes, COUNT(DISTINCT nome_orientador) AS orientadores_distintos, COUNT(DISTINCT nome_orientado) AS orientandos_distintos FROM vfact_orientacao_bolsa_resolved GROUP BY programa_fomento, modalidade ORDER BY total_orientacoes DESC, programa_fomento ASC, modalidade ASC LIMIT 10"
+    "sql": "SELECT programa_fomento, modalidade, COUNT(DISTINCT id_orientacao) AS total_orientacoes, COUNT(DISTINCT id_pessoa_orientador) AS orientadores_distintos, COUNT(DISTINCT id_pessoa_orientado) AS orientandos_distintos FROM vfact_orientacao_bolsa_resolved GROUP BY programa_fomento, modalidade ORDER BY total_orientacoes DESC, programa_fomento ASC, modalidade ASC LIMIT 10"
   },
   {
     "question": "Quais pesquisadores lideram mais grupos de pesquisa no CNPq e quantos grupos cada líder comanda?",
-    "sql": "SELECT nome_membro AS lider, COUNT(DISTINCT id_grupo_pesquisa) AS grupos_liderados FROM vfact_grupo_pesquisa_membro_resolved WHERE flag_lider = 1 GROUP BY nome_membro ORDER BY grupos_liderados DESC, nome_membro ASC LIMIT 10"
+    "sql": "SELECT nome_membro AS lider, COUNT(DISTINCT id_grupo_pesquisa) AS grupos_liderados FROM vfact_grupo_pesquisa_membro_resolved WHERE flag_lider = 1 GROUP BY id_pessoa_membro, nome_membro ORDER BY grupos_liderados DESC, nome_membro ASC LIMIT 10"
   },
   {
     "question": "Quantos softwares sem registro de patente distintos foram produzidos no Lattes por ano, incluindo os registros sem ano informado?",
@@ -109,6 +109,6 @@
   },
   {
     "question": "Quais os 5 grupos de pesquisa certificados com mais membros ativos e qual o tempo médio de atuação dos membros em dias? Desempate pelo nome do grupo.",
-    "sql": "SELECT nome_grupo, SUM(flag_ativo) AS membros_ativos, COUNT(DISTINCT nome_membro) AS integrantes_distintos, ROUND(AVG(tempo_participacao_dias), 1) AS media_dias_atuacao FROM vfact_grupo_pesquisa_membro_resolved WHERE situacao_grupo LIKE 'CERTIFICADO%' GROUP BY nome_grupo ORDER BY membros_ativos DESC, nome_grupo ASC LIMIT 5"
+    "sql": "SELECT nome_grupo, SUM(flag_ativo) AS membros_ativos, COUNT(DISTINCT id_pessoa_membro) AS integrantes_distintos, ROUND(AVG(tempo_participacao_dias), 1) AS media_dias_atuacao FROM vfact_grupo_pesquisa_membro_resolved WHERE situacao_grupo LIKE 'CERTIFICADO%' GROUP BY id_grupo_pesquisa, nome_grupo ORDER BY membros_ativos DESC, nome_grupo ASC LIMIT 5"
   }
 ]

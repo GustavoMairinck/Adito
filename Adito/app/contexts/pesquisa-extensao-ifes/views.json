@@ -38,7 +38,7 @@
     },
     {
       "name": "vfact_projeto_pesquisa_resolved",
-      "description": "Uma linha por Projeto de Pesquisa no SigPesq (id_projeto), com parecer_diretoria, flag_aprovado, flag_sigilo, natureza_projeto (PESQUISA_APLICADA/PESQUISA_BASICA), origem_registro (CADASTRO_COMPLETO_SIGPESQ/INFERIDO_DE_ORIENTACAO), flag_projeto_completo, campus, id_pessoa_coordenador, coordenador_nome, titulacao_coordenador, parceiros_demandantes, id_grupo_pesquisa, grupos_pesquisa, grupos_externos, duracao_meses_prevista, qtd_planos_trabalho, qtd_pesquisadores_equipe e qtd_estudantes_equipe.",
+      "description": "Uma linha por Projeto de Pesquisa no SigPesq (id_projeto), com parecer_diretoria, flag_aprovado, flag_sigilo, natureza_projeto (PESQUISA_APLICADA/PESQUISA_BASICA), origem_registro (CADASTRO_COMPLETO_SIGPESQ/INFERIDO_DE_ORIENTACAO), flag_projeto_completo, campus, id_pessoa_coordenador, coordenador_nome, titulacao_coordenador, parceiros_demandantes, grupos_pesquisa (concatenados com '; '), grupos_externos, duracao_meses_prevista, qtd_planos_trabalho, qtd_pesquisadores_equipe e qtd_estudantes_equipe.",
       "sensitive_columns": [],
       "embed_columns": [
         "titulo_projeto",
@@ -74,7 +74,7 @@
     },
     {
       "name": "vfact_producao_cientifica_resolved",
-      "description": "Uma linha por autoria de produção científica/intelectual no Lattes (id_producao + id_pessoa_lattes), com id_pessoa_autor, titulo_producao, ano, tipo_macro_producao, subtipo_producao, veiculo_publicacao, doi, issn_isbn, natureza_artigo, nome_autor, id_lattes_autor, campus (Ifes ou Externo / Não Vinculado), instituicao_vinculo, flag_artigo_periodico, flag_patente_software, flag_software_sem_patente e flag_obra_unica.",
+      "description": "Uma linha por autoria de produção científica/intelectual no Lattes (id_producao + id_pessoa_autor), com titulo_producao, ano, tipo_macro_producao, subtipo_producao, veiculo_publicacao, doi, issn_isbn, natureza_artigo, nome_autor, id_lattes_autor, campus (Ifes ou Externo / Não Vinculado), instituicao_vinculo, flag_artigo_periodico, flag_patente_software, flag_software_sem_patente e flag_obra_unica.",
       "sensitive_columns": [],
       "embed_columns": [
         "titulo_producao",

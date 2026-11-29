@@ -1,4 +1,4 @@
-# User Story: [US-ETL-08] Deduplicação de orientações na carga e `etl-cruzar` automático no `make db`
+# User Story: [US-ETL-09] Deduplicação de orientações na carga e `etl-cruzar` automático no `make db`
 
 **Epic:** Refatoração de Carga ETL e das 6 Views Analíticas
 **GitHub Epic Issue:** -
@@ -32,7 +32,7 @@ Nenhum ponto pendente.
 
 ## Criterios de Aceitacao
 
-- [x] **Criterio 1:** Ao carregar múltiplos arquivos anuais de `brutos/sigpesq/orientacoes/` contendo o mesmo `Id`, a tabela `orientacao` no SQLite contém no máximo **1 linha por `id_origem`**, mantendo os campos atualizados (`cancelado`, `nome_cancelador`, `data_cancelado`, `relatorio_enviado`, etc.) da ocorrência mais recente (`FR01`, `KD01`).
+- [x] **Criterio 1:** Ao carregar múltiplos arquivos anuais de `brutos/sigpesq/orientacoes/` contendo o mesmo `Id`, a tabela `orientacao` no SQLite contém no máximo **1 linha por `id_origem`**, sobrescrevendo integralmente os campos de estado mutável (`cancelado`, `nome_cancelador`, `data_cancelado`, `modalidade`, `id_financiador`, `valor_bolsa`, `relatorio_enviado`) com a ocorrência mais recente (mesmo quando `None`) (`FR01`, `KD01`).
 - [x] **Criterio 2:** A validação pós-carga em `popular_banco.py` (`validar_sanidade_banco`) garante que não há `id_origem` duplicado em `orientacao` quando `id_origem IS NOT NULL`.
 - [x] **Criterio 3:** No `Makefile`, `make db` executa `adito-etl cruzar` automaticamente quando `Adito/etl/trabalho/pessoas.json` não existe **ou** quando qualquer arquivo regular em `Adito/etl/brutos/` tem data de modificação mais recente que `pessoas.json`; caso contrário, reutiliza `pessoas.json` para carga rápida (`FR02`).
 - [x] **Criterio 4:** Existe teste automatizado cobrindo deduplicação de `orientacao` por `id_origem` (incluindo atualização de estado entre anos), e a validação com `brutos/` locais roda em banco temporário sem alterar `~/Downloads/dados.db` nem sobrescrever a cópia completa com Lattes em `Adito/app/data/dados.db` (`NFR01`, `NFR02`).
@@ -97,9 +97,9 @@ Nenhum ponto pendente.
 
 ## Tasks (Breakdown)
 
-- [x] **[TASK-ETL-08.1]** Implementar deduplicação de `orientacao` por `id_origem` (preservando estado mais recente) e guarda em `validar_sanidade_banco` em `Adito/scripts/popular_banco.py`.
-- [x] **[TASK-ETL-08.2]** Atualizar alvo `db` no `Makefile` para rodar `adito-etl cruzar` automaticamente quando `brutos/` tiver arquivos mais novos que `pessoas.json`.
-- [x] **[TASK-ETL-08.3]** Adicionar testes automatizados e validar em banco temporário.
+- [x] **[TASK-ETL-09.1]** Implementar deduplicação de `orientacao` por `id_origem` (preservando estado mais recente, sobrescrevendo campos mutáveis mesmo quando `None`) e guarda em `validar_sanidade_banco` em `Adito/scripts/popular_banco.py`.
+- [x] **[TASK-ETL-09.2]** Atualizar alvo `db` no `Makefile` para rodar `adito-etl cruzar` automaticamente quando `brutos/` tiver arquivos mais novos que `pessoas.json`.
+- [x] **[TASK-ETL-09.3]** Adicionar testes automatizados (incluindo descancelamento e mudança bolsista → voluntário com nomes fictícios) e validar em banco temporário.
 
 ---
 

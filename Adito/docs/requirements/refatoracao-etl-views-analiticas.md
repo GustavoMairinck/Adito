@@ -103,7 +103,12 @@ O usuario pode **aprovar, editar, adicionar, remover ou reclassificar** qualquer
 - [x] Nenhuma pergunta bloqueante aberta
 
 ### User adjustments
-- Aprovado integralmente sem alterações.
+- Aprovado integralmente sem alterações iniciais.
+- **Ajustes da revisão PR #140 (29/11/2026):**
+  - `FR03`/`FR04`/`BR01`: `id_grupo_pesquisa` removido de `vfact_projeto_pesquisa_resolved` (mantendo apenas `grupos_pesquisa` concatenado com `; ` e checagem de sigla por palavra inteira) para evitar omissão silenciosa em projetos com múltiplos grupos; `id_pessoa_lattes` removida de `vfact_producao_cientifica_resolved` por ser idêntica a `id_pessoa_autor`.
+  - `FR06`/`BR03`: `data_cancelado` também forçada a `NULL` quando `flag_cancelado = 0`, e `duracao_meses` protegida contra datas invertidas (`data_fim < data_inicio` → `NULL`).
+  - `KD01`: no merge anual de `orientacao`, campos de estado mutável (`cancelado`, `nome_cancelador`, `data_cancelado`, `modalidade`, `id_financiador`, `valor_bolsa`, `relatorio_enviado`) são sempre sobrescritos pelo arquivo mais recente (mesmo quando `None`).
+  - `FR07`/`FR08`: `FORMATO` incrementado para `2` em `Adito/app/src-tauri/src/dados.rs` (com `formato` salvo em `dados.json` e checagens em `lib.rs`) para impedir quebra entre `v0.1.1` e o novo `dados.db`; `dashboard.py` exclui `'Não Informado'` dos dropdowns do painel.
 
 ## Gate G1 — REQUIREMENTS READY
 

@@ -240,10 +240,10 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
             for col in ("id_pessoa_participante", "flag_certificado", "flag_aprovado"):
                 self.assertIn(col, row.keys())
 
-            # 5. Projeto pesquisa: flag_sigilo, id_pessoa_coordenador, id_grupo_pesquisa, grupos_pesquisa, grupos_externos, equipes
+            # 5. Projeto pesquisa: flag_sigilo, id_pessoa_coordenador, grupos_pesquisa, grupos_externos, equipes
             cur = conn.execute(
                 "SELECT duracao_meses_prevista, flag_projeto_completo, flag_sigilo, id_pessoa_coordenador, "
-                "parceiros_demandantes, id_grupo_pesquisa, grupos_pesquisa, grupos_externos, "
+                "parceiros_demandantes, grupos_pesquisa, grupos_externos, "
                 "qtd_pesquisadores_equipe, qtd_estudantes_equipe "
                 "FROM vfact_projeto_pesquisa_resolved LIMIT 1"
             )
@@ -251,7 +251,7 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
             self.assertIsNotNone(row)
             for col in (
                 "duracao_meses_prevista", "flag_projeto_completo", "flag_sigilo", "id_pessoa_coordenador",
-                "parceiros_demandantes", "id_grupo_pesquisa", "grupos_pesquisa", "grupos_externos",
+                "parceiros_demandantes", "grupos_pesquisa", "grupos_externos",
                 "qtd_pesquisadores_equipe", "qtd_estudantes_equipe",
             ):
                 self.assertIn(col, row.keys())
@@ -274,15 +274,22 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
             removidas = {
                 "vfact_extensao_acao_resolved": ("relatorio_aprovado", "qtd_acoes"),
                 "vfact_extensao_participacao_resolved": ("certificado_emitido", "qtd_participacoes"),
-                "vfact_projeto_pesquisa_resolved": ("sigilo", "qtd_projetos"),
+                "vfact_projeto_pesquisa_resolved": ("sigilo", "qtd_projetos", "id_grupo_pesquisa"),
                 "vfact_orientacao_bolsa_resolved": ("cancelado", "relatorio_enviado", "qtd_orientacoes"),
-                "vfact_producao_cientifica_resolved": ("qtd_autorias",),
+                "vfact_producao_cientifica_resolved": ("qtd_autorias", "id_pessoa_lattes"),
                 "vfact_grupo_pesquisa_membro_resolved": ("qtd_membros",),
             }
             for view, cols in removidas.items():
                 presentes = {r["name"] for r in conn.execute(f'PRAGMA table_info("{view}")').fetchall()}
                 for col in cols:
                     self.assertNotIn(col, presentes, f"{view}.{col} deveria ter sido removida")
+
+            # 8. Coerencia de cancelamento: flag_cancelado = 0 deve zerar nome_cancelador e data_cancelado
+            incoerentes = conn.execute(
+                "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved "
+                "WHERE flag_cancelado = 0 AND (nome_cancelador IS NOT NULL OR data_cancelado IS NOT NULL)"
+            ).fetchone()[0]
+            self.assertEqual(incoerentes, 0)
         finally:
             conn.close()
 
@@ -330,6 +337,8 @@ class DashboardRpcSQLiteTests(unittest.TestCase):
         self.assertIn("ano_vigente", res)
         self.assertGreater(len(res["por_ano"]), 0)
         self.assertGreater(len(res["areas_disponiveis"]), 0)
+        for campo in ("areas_disponiveis", "modalidades_disponiveis", "statuses_disponiveis"):
+            self.assertNotIn("Não Informado", res[campo])
 
 
 if __name__ == "__main__":

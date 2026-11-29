@@ -152,7 +152,6 @@ SELECT
     COALESCE(tit.nome, 'Não Informado') AS titulacao_coordenador,
     COALESCE(NULLIF(TRIM(pp.palavras_chave), ''), 'Não Informado') AS palavras_chave,
     COALESCE(parc_stat.parceiros, 'Sem Parceiro Demandante') AS parceiros_demandantes,
-    grp_stat.id_grupo_pesquisa,
     COALESCE(grp_stat.grupos, 'Sem Grupo de Pesquisa Vinculado') AS grupos_pesquisa,
     COALESCE(grp_ext_stat.grupos_externos, 'Sem Grupo Externo Vinculado') AS grupos_externos,
     COALESCE(plano_stat.total_planos, 0) AS qtd_planos_trabalho,
@@ -183,15 +182,16 @@ LEFT JOIN (
 LEFT JOIN (
     SELECT
         id_projeto_pesquisa,
-        MIN(id_grupo_pesquisa) AS id_grupo_pesquisa,
         GROUP_CONCAT(rotulo_grupo, '; ') AS grupos
     FROM (
         SELECT DISTINCT
             gpp.id_projeto_pesquisa,
-            g.id AS id_grupo_pesquisa,
             CASE
                 WHEN g.sigla IS NOT NULL AND TRIM(g.sigla) <> ''
-                     AND INSTR(LOWER(g.nome), LOWER(TRIM(g.sigla))) = 0
+                     AND INSTR(
+                         ' ' || LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(g.nome, '(', ' '), ')', ' '), '-', ' '), ',', ' '), '/', ' '), '.', ' ')) || ' ',
+                         ' ' || LOWER(TRIM(g.sigla)) || ' '
+                     ) = 0
                     THEN g.nome || ' (' || TRIM(g.sigla) || ')'
                 ELSE g.nome
             END AS rotulo_grupo
@@ -251,7 +251,12 @@ SELECT
     COALESCE(c_aluno.nome, 'Não Informado') AS curso_orientado,
     o.data_inicio,
     o.data_fim,
-    CAST(ROUND((julianday(o.data_fim) - julianday(o.data_inicio)) / 30.4375) AS INTEGER) AS duracao_meses,
+    CASE
+        WHEN o.data_inicio IS NOT NULL AND o.data_fim IS NOT NULL
+             AND julianday(o.data_fim) >= julianday(o.data_inicio)
+            THEN CAST(ROUND((julianday(o.data_fim) - julianday(o.data_inicio)) / 30.4375) AS INTEGER)
+        ELSE NULL
+    END AS duracao_meses,
     CASE
         WHEN o.cancelado = 1 AND o.data_cancelado IS NOT NULL AND o.data_inicio IS NOT NULL
              AND julianday(o.data_cancelado) <= julianday(o.data_inicio)
@@ -298,7 +303,10 @@ SELECT
         WHEN o.cancelado = 1 THEN COALESCE(NULLIF(TRIM(o.nome_cancelador), ''), 'Não Informado')
         ELSE NULL
     END AS nome_cancelador,
-    o.data_cancelado,
+    CASE
+        WHEN o.cancelado = 1 THEN o.data_cancelado
+        ELSE NULL
+    END AS data_cancelado,
     CASE WHEN o.relatorio_enviado = 1 THEN 1 ELSE 0 END AS flag_relatorio_enviado
 FROM orientacao o
 INNER JOIN plano_trabalho pt ON o.id_plano_trabalho = pt.id
@@ -325,7 +333,6 @@ DROP VIEW IF EXISTS vfact_producao_cientifica_resolved;
 CREATE VIEW vfact_producao_cientifica_resolved AS
 SELECT
     ap.id_producao,
-    ap.id_pessoa_lattes,
     p.id AS id_pessoa_autor,
     COALESCE(NULLIF(TRIM(prod.titulo), ''), 'Não Informado') AS titulo_producao,
     prod.ano,

@@ -82,6 +82,7 @@ Banco `dados.db` carregado sem orientações duplicadas e com `pessoas.json` sem
 
 ### User adjustments
 - Branch definida como `refactor/138-etl-views-analiticas` vinculada à Issue `#138`.
+- Revisão PR #140 (29/11/2026): omitir `id_grupo_pesquisa` em `vfact_projeto_pesquisa_resolved` (evita perda silenciosa em projetos multigrupo; vínculo permanece em `grupos_pesquisa`), remover `id_pessoa_lattes` redundante em favor de `id_pessoa_autor`, elevar `FORMATO = 2` no Tauri (`dados.rs`/`lib.rs`), guardar `data_cancelado` e `duracao_meses`, e excluir `'Não Informado'` dos dropdowns do painel (`dashboard.py`).
 
 ## Gate G0 — PROBLEM READY
 
