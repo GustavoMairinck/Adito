@@ -1,6 +1,6 @@
 # User Story: [US-ADM-01] Componente `AppSelect` no Padrão Visual do Adito e Substituição dos 13 `<select>` Nativos
 
-**Epic:** EPIC-16 — Padronização de Dropdowns e Cancelamento Seguro na Administração
+**Epic:** EPIC-18 — Padronização de Dropdowns e Cancelamento Seguro na Administração
 **GitHub Epic Issue:** -
 **GitHub US Issue:** -
 **Prioridade:** Alta (Vertical Slice 1)

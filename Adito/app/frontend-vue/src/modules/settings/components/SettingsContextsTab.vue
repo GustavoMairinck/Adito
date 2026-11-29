@@ -21,11 +21,6 @@ import ConfirmModal from '@/common/components/feedback/ConfirmModal.vue'
 import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
 import { formatBaseVersion } from '@/modules/chat/utils/historyGroups'
 
-const props = defineProps<{
-  activeLlmLabel: string
-  supportsEmbeddings: boolean
-}>()
-
 const emit = defineEmits<{
   'sync-state-change': [running: boolean]
   'sync-finished': []
@@ -185,16 +180,8 @@ watch(hasRunningEtl, (running) => {
   emit('sync-state-change', running)
 })
 
-const syncConfirmMessage = computed(() => {
-  const embInfo = props.supportsEmbeddings
-    ? `Com o provedor ativo (${props.activeLlmLabel}), o RAG e o índice de valores de cada contexto válido serão reindexados. `
-    : `O provedor ativo (${props.activeLlmLabel}) não gera embeddings: os contextos serão recarregados e validados sem indexação vetorial. `
-  return (
-    'Os contextos do aplicativo e da sua pasta de dados serão recarregados e validados contra o dados.db. ' +
-    embInfo +
-    'Deseja continuar?'
-  )
-})
+const syncConfirmMessage =
+  'Os contextos do aplicativo e da sua pasta de dados serão recarregados, validados contra o dados.db e reindexados localmente (sem chamadas à API de IA). Deseja continuar?'
 
 const totalEtlPages = computed(() => Math.ceil(filteredEtlLogs.value.length / etlItemsPerPage.value))
 
@@ -290,9 +277,7 @@ async function handleSync() {
           ? (ctx.erros || []).join(' ')
           : ctx.indexado
             ? `${ctx.rag_itens ?? 0} itens de RAG, ${ctx.valores ?? 0} valores`
-            : props.supportsEmbeddings
-              ? `válido; sem indexação (configure ${props.activeLlmLabel} na aba Provedor de IA)`
-              : `válido; modo fallback textual (${props.activeLlmLabel} não gera embeddings)`,
+            : 'válido; sem indexação',
       state: ctx.erros?.length || !ctx.ativo ? 'failed' : ctx.indexado ? 'success' : 'pending',
       triggeredAt,
     }))
@@ -303,11 +288,7 @@ async function handleSync() {
     etlLogs.value.unshift({
       id: Date.now(),
       timestamp: triggeredAt,
-      message: data.chave_configurada
-        ? props.supportsEmbeddings
-          ? `${validos} de ${contextos.length} contexto(s) válidos; ${indexados} indexado(s).`
-          : `${validos} de ${contextos.length} contexto(s) válidos. ${props.activeLlmLabel} opera em modo fallback textual (sem embeddings).`
-        : `${validos} de ${contextos.length} contexto(s) válidos. Configure um provedor de IA na aba Provedor de IA para indexar o RAG.`,
+      message: `${validos} de ${contextos.length} contexto(s) válidos; ${indexados} indexado(s).`,
       status: falhou ? 'error' : 'success',
       totalRecords: contextos.length,
       changedRecords: validos,
@@ -426,8 +407,8 @@ defineExpose({
           <div class="space-y-1">
             <h2 class="text-lg font-semibold text-text-primary">Carregar e indexar contextos</h2>
             <p class="max-w-xl text-sm leading-relaxed text-text-secondary">
-              Lê os contextos do app e da sua pasta de dados, confere se as tabelas existem no dados.db e,
-              com um provedor com suporte a embeddings configurado, gera o RAG (esquema, regras e exemplos) e o índice de valores de cada um.
+              Lê os contextos do app e da sua pasta de dados, confere se as tabelas existem no dados.db e
+              atualiza localmente a base de conhecimento (esquema, regras e exemplos) e o índice de valores de cada um.
             </p>
           </div>
         </div>
@@ -458,8 +439,8 @@ defineExpose({
         </div>
       </div>
       <p v-if="hasRunningEtl" class="px-6 pb-6 text-sm text-text-muted md:px-8">
-        Pode levar alguns minutos: alguns provedores limitam os pedidos por minuto e o Adito espera quando precisa.
-        Se parar no meio, o que já foi indexado fica salvo e a próxima carga continua de onde parou.
+        Recarregando e validando os contextos contra o dados.db.
+        Se cancelar no meio, os dados já salvos no app.db permanecem íntegros.
       </p>
       <p
         v-else-if="syncCancelledNotice"
@@ -532,7 +513,7 @@ defineExpose({
             </span>
           </div>
           <p v-if="ctx.ativo && ctx.erros.length === 0 && ctx.rag_itens === 0" class="text-xs text-amber-700 dark:text-amber-400">
-            Ainda sem RAG vetorial: o chat funciona em modo fallback textual. Para indexação vetorial, configure um provedor com embeddings na aba Provedor de IA e use "Carregar e indexar contextos".
+            Contexto ainda sem itens de RAG carregados. Use "Carregar e indexar contextos" para atualizar.
           </p>
           <ul
             v-if="ctx.erros.length"
@@ -726,7 +707,7 @@ defineExpose({
     <ConfirmModal
       :is-open="confirmCancelOpen"
       title="Cancelar carregamento de contextos"
-      message="Tem certeza que deseja interromper o carregamento e a indexação de contextos em andamento? Nenhuma nova chamada de embeddings será iniciada e o app.db permanecerá íntegro."
+      message="Tem certeza que deseja interromper o carregamento e a indexação de contextos em andamento? Os dados já salvos no app.db permanecerão íntegros."
       confirm-text="Sim, cancelar"
       cancel-text="Continuar executando"
       @confirm="abortSync"

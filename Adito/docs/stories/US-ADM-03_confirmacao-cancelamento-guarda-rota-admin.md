@@ -1,6 +1,6 @@
 # User Story: [US-ADM-03] Confirmação Prévia, Botão Cancelar com Confirmação e Guarda de Rota em `AdminView.vue`
 
-**Epic:** EPIC-16 — Padronização de Dropdowns e Cancelamento Seguro na Administração
+**Epic:** EPIC-18 — Padronização de Dropdowns e Cancelamento Seguro na Administração
 **GitHub Epic Issue:** -
 **GitHub US Issue:** -
 **Prioridade:** Alta (Vertical Slice 2)
@@ -156,7 +156,7 @@ Reaproveitamento direto de `ConfirmModal.vue` existente em `Adito/app/frontend-v
 
 ## Notas e Comentarios
 
-- Conclui o Vertical Slice 2 e o `EPIC-16`.
+- Conclui o Vertical Slice 2 do `EPIC-18`.
 
 ---
 

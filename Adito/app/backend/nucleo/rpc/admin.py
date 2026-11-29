@@ -5,8 +5,7 @@ import os
 import threading
 import time
 
-from agents.providers import resolve_active_llm_config
-from analytics_index.embedder import get_embedder
+from analytics_index.valores import indice_valores
 from core import db
 from core.contexts import (
     IndexacaoCancelada,
@@ -148,12 +147,11 @@ def _bootstrap_sync(params, cancel_event: threading.Event):
                 loaded.append({"pasta": folder.name, "ativo": False, "erros": [str(exc)]})
                 continue
             item = {"pasta": folder.name, "slug": contexto.slug, "nome": contexto.name, "ativo": contexto.is_active, "erros": errors}
-            cfg = resolve_active_llm_config()
-            if contexto.is_active and not errors and llm_configured() and cfg.supports_embeddings:
+            if contexto.is_active and not errors:
                 checar_cancelamento(cancel_event)
                 try:
-                    summary = index_contexto(contexto, get_embedder(), examples, cancel_event=cancel_event)
-                    item.update(indexado=True, rag_itens=summary["knowledge_items"], valores=summary["values"]["created"] + summary["values"]["skipped"])
+                    summary = index_contexto(contexto, examples, cancel_event=cancel_event)
+                    item.update(indexado=True, rag_itens=summary["knowledge_items"], valores=_valores_do_contexto(contexto))
                 except IndexacaoCancelada:
                     raise
                 except Exception as exc:
@@ -165,6 +163,8 @@ def _bootstrap_sync(params, cancel_event: threading.Event):
 
         checar_cancelamento(cancel_event)
         log_success("data_bootstrap", f"{sum(c['ativo'] for c in loaded)}/{len(loaded)} contexto(s) válidos")
+        if any(c["ativo"] for c in loaded):
+            _completar_vetores_locais()
         return {"status": "success", "chave_configurada": llm_configured(), "contextos": loaded}
     finally:
         _bootstrap_lock.release()
@@ -172,7 +172,7 @@ def _bootstrap_sync(params, cancel_event: threading.Event):
 
 @rpc("admin.bootstrap")
 async def bootstrap(params):
-    """Recarrega e valida os contextos e, com a chave configurada, gera o RAG e o índice de valores (cancelável via $cancel)."""
+    """Recarrega e valida os contextos e refaz a Base de conhecimento local (cancelável via $cancel)."""
     cancel_event = threading.Event()
     try:
         return await asyncio.to_thread(_bootstrap_sync, params, cancel_event)
@@ -184,6 +184,22 @@ async def bootstrap(params):
         cancel_event.set()
         log_info("data_bootstrap", "Carga e indexação de contextos cancelada pelo usuário.")
         raise asyncio.CancelledError()
+
+
+def _completar_vetores_locais() -> None:
+    """Contexto ativado agora: embeda em segundo plano os valores dele que o dados.db não trouxe."""
+    from analytics_index.modelo_local import get_embedder_local
+    from analytics_index.vetores import atualizar_em_segundo_plano
+
+    atualizar_em_segundo_plano(get_embedder_local())
+
+
+def _valores_do_contexto(ctx: Contexto) -> int:
+    """Valores com vetor pronto (vindos no dados.db) nas views do contexto."""
+    indice = indice_valores()
+    if not indice.disponivel or not len(indice):
+        return 0
+    return int(sum(1 for view in indice.views if view in set(ctx.view_names())))
 
 
 @rpc("admin.contextos")
@@ -210,7 +226,7 @@ def contextos(params):
             "ativo": ctx.is_active,
             "tabelas": [view["name"] for view in ctx.views],
             "rag_itens": db.execute("SELECT COUNT(*) FROM knowledge_knowledgeitem WHERE contexto_id = ?", [cid]).fetchone()[0],
-            "valores": db.execute("SELECT COUNT(*) FROM analytics_text_embedding WHERE contexto_id = ?", [cid]).fetchone()[0],
+            "valores": _valores_do_contexto(ctx),
             "atualizado_em": api_dt(ctx.updated_at),
             "erros": erros,
         })

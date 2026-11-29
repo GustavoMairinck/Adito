@@ -18,7 +18,6 @@ const userRef = ref<Record<string, unknown> | null>({
   llm_provider: 'gemini',
   llm_provider_label: 'Gemini',
   llm_model: 'gemini-3.5-flash-lite',
-  llm_supports_embeddings: true,
   llm_is_local: false,
 })
 
@@ -203,7 +202,6 @@ describe('ConfiguracoesView.vue', () => {
       llm_provider: 'gemini',
       llm_provider_label: 'Gemini',
       llm_model: 'gemini-3.5-flash-lite',
-      llm_supports_embeddings: true,
       llm_is_local: false,
     }
     baseStatusRef.value = {
@@ -378,7 +376,6 @@ describe('ConfiguracoesView.vue', () => {
       llm_provider: 'mistral',
       llm_provider_label: 'Mistral AI',
       llm_model: 'ministral-8b-latest',
-      llm_supports_embeddings: true,
       llm_is_local: false,
     }
     llmConfigStatusMock.mockResolvedValue(
@@ -573,7 +570,6 @@ describe('ConfiguracoesView.vue', () => {
       llm_provider: 'ollama',
       llm_provider_label: 'Ollama (Local)',
       llm_model: 'qwen2.5:7b',
-      llm_supports_embeddings: true,
       llm_is_local: true,
     }
 

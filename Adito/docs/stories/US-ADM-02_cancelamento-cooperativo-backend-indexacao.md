@@ -1,6 +1,6 @@
 # User Story: [US-ADM-02] Cancelamento Cooperativo Real no Núcleo Python (`$cancel`) para `Wipe & Retrain` e `Carregar e indexar contextos`
 
-**Epic:** EPIC-16 — Padronização de Dropdowns e Cancelamento Seguro na Administração
+**Epic:** EPIC-18 — Padronização de Dropdowns e Cancelamento Seguro na Administração
 **GitHub Epic Issue:** -
 **GitHub US Issue:** -
 **Prioridade:** Alta (Vertical Slice 2)

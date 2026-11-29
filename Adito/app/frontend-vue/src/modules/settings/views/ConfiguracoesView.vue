@@ -8,7 +8,6 @@ import {
   Code2,
   Eye,
   EyeOff,
-  Info,
   KeyRound,
   RefreshCw,
   Server,
@@ -191,10 +190,6 @@ const activeIsLocal = computed(() => {
   if (activeProviderId.value === 'ollama') return true
   const activeUrl = status.value?.base_url || activeProviderSpec.value?.base_url || ''
   return activeProviderSpec.value?.protocol === 'openai_compatible' && isLoopbackUrl(activeUrl)
-})
-const activeSupportsEmbeddings = computed(() => {
-  if (typeof user.value?.llm_supports_embeddings === 'boolean') return user.value.llm_supports_embeddings
-  return activeProviderSpec.value?.supports_embeddings ?? true
 })
 const inUseProviderId = computed(() => (configured.value ? activeProviderId.value : undefined))
 
@@ -504,17 +499,6 @@ onBeforeUnmount(() => {
               </p>
             </div>
 
-            <p
-              v-if="!selectedProvider.supports_embeddings"
-              class="flex items-start gap-2 rounded-lg border border-amber-300/60 bg-amber-50/70 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200"
-            >
-              <Info class="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                {{ selectedProvider.label }} funciona em modo só-chat: o Adito usa fallback textual automático (regras, views,
-                exemplos e busca local) sem precisar gerar embeddings.
-              </span>
-            </p>
-
             <div class="flex flex-wrap items-center gap-3">
               <button type="submit" :disabled="!canSubmit" class="btn-primary disabled:opacity-50">
                 {{ busy ? 'Testando…' : 'Testar e salvar' }}
@@ -576,9 +560,6 @@ onBeforeUnmount(() => {
             <ul class="mb-3 list-disc space-y-1 pl-5 text-text-secondary">
               <li>a pergunta que você digita (nomes escritos na pergunta também vão);</li>
               <li>o esquema das views do contexto, as regras e os exemplos, sem as colunas sensíveis;</li>
-              <li v-if="selectedProvider.supports_embeddings">
-                os valores únicos das colunas marcadas para busca semântica, ao carregar ou reindexar os dados;
-              </li>
               <li>uma prévia de até 5 linhas do resultado de cada consulta, que entra no histórico da conversa.</li>
             </ul>
           </template>
@@ -595,8 +576,6 @@ onBeforeUnmount(() => {
         v-if="contextsMounted"
         v-show="activeTab === 'contextos'"
         ref="contextsTabRef"
-        :active-llm-label="activeProviderLabel"
-        :supports-embeddings="activeSupportsEmbeddings"
         @sync-state-change="handleSyncStateChange"
         @sync-finished="handleSyncFinished"
       />
@@ -621,7 +600,7 @@ onBeforeUnmount(() => {
       <ConfirmModal
         :is-open="confirmLeaveOpen"
         title="Indexação em andamento"
-        message="Há uma operação de indexação rodando agora. Se você sair de Configurações, a operação será cancelada para não continuar consumindo cota da API em segundo plano."
+        message="Há uma operação de carregamento de contextos rodando agora. Se você sair de Configurações, a operação será cancelada."
         confirm-text="Sair e cancelar"
         cancel-text="Permanecer aqui"
         @confirm="confirmRouteLeaveAndAbort"

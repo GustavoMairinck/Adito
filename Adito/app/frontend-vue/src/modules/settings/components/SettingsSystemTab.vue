@@ -222,8 +222,8 @@ defineExpose({
               <p id="auto-update-desc" class="text-xs text-text-secondary">
                 Quando ativada, o Adito verifica novas versões em segundo plano, baixa o executável sem interromper
                 perguntas ativas no chat (exibindo contagem de 10 segundos com opção de adiar) e atualiza o banco
-                <code class="font-mono">dados.db</code> recarregando as telas abertas automaticamente — sem reindexar
-                embeddings. Desligada por padrão (modo assistido na barra lateral).
+                <code class="font-mono">dados.db</code> recarregando as telas abertas automaticamente, já com os vetores de busca
+                gerados na publicação. Desligada por padrão (modo assistido na barra lateral).
               </p>
             </div>
 

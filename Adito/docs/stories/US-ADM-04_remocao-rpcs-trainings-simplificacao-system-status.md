@@ -1,6 +1,6 @@
 # User Story: [US-ADM-04] Remoção dos RPCs `admin.trainings.*` e Simplificação de `admin.system_status` no Núcleo Python
 
-**Epic:** EPIC-16 — Padronização de Dropdowns, Cancelamento Seguro e Unificação de Configurações
+**Epic:** EPIC-18 — Padronização de Dropdowns, Cancelamento Seguro e Unificação de Configurações
 **GitHub Epic Issue:** -
 **GitHub US Issue:** -
 **Prioridade:** Alta (Vertical Slice 3 — Backend)

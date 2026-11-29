@@ -71,7 +71,7 @@ Unificar **Configurações** (`/configuracoes`) e **Administração** (`/admin`)
 ## Assumptions
 - **A01** — Os nomes dos RPCs mantidos (`admin.bootstrap`, `admin.contextos`, `admin.query_executions`, `admin.system_status`) não mudam para manter compatibilidade com mocks e scripts existentes.
 - **A02** — Todas as 4 abas ficam visíveis em `/configuracoes` para o usuário local desktop, mantendo a guarda `_staff()` no backend.
-- **A03** — Os artefatos do `EPIC-16` na branch `feat/administracao-adito` podem ser evoluídos para incluir estas novas stories (ajustando a `US-ADM-03` / adicionando `US-ADM-04` e `US-ADM-05` para rastreabilidade completa do PR único).
+- **A03** — Os artefatos do `EPIC-18` na branch `feat/administracao-adito` podem ser evoluídos para incluir estas novas stories (ajustando a `US-ADM-03` / adicionando `US-ADM-04` e `US-ADM-05` para rastreabilidade completa do PR único).
 
 ## Out of Scope
 - Remoção da tabela `knowledge_knowledgeitem`, `index_contexto()` ou alterações em `query_extractor.py`.

@@ -1,6 +1,6 @@
 # User Story: [US-ADM-05] Unificação de Configurações e Administração em `/configuracoes` (4 Abas), Remoção da UI de Base de Conhecimento e Nova Aba Sistema
 
-**Epic:** EPIC-16 — Padronização de Dropdowns, Cancelamento Seguro e Unificação de Configurações
+**Epic:** EPIC-18 — Padronização de Dropdowns, Cancelamento Seguro e Unificação de Configurações
 **GitHub Epic Issue:** -
 **GitHub US Issue:** -
 **Prioridade:** Alta (Vertical Slice 3 — Frontend & E2E)

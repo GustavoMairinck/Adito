@@ -37,6 +37,7 @@ def check(nome, cond, detalhe=""):
 class Nucleo:
     def __init__(self, data_dir: Path):
         env = {**os.environ, "ADITO_DATA_DIR": str(data_dir), "PYTHONUNBUFFERED": "1"}
+        env["ADITO_MODELO_SEM_DOWNLOAD"] = "1"  # sem rede: o núcleo não baixa o modelo de embedding
         env["GEMINI_API_KEY"] = ""
         env["GOOGLE_API_KEY"] = ""
         self.t0 = time.monotonic()

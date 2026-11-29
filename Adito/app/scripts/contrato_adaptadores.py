@@ -4,17 +4,32 @@ from __future__ import annotations
 import json
 
 
+class _MotorFalso:
+    """Faz o papel do fastembed: o mesmo texto sempre dá o mesmo vetor."""
+
+    def __init__(self, dim: int):
+        self.dim = dim
+
+    def embed(self, textos):
+        import hashlib
+
+        import numpy as np
+
+        for texto in textos:
+            semente = int.from_bytes(hashlib.sha256(texto.encode()).digest()[:8], "little")
+            yield np.random.default_rng(semente).standard_normal(self.dim).astype(np.float32)
+
+
 class Rpc:
     """Núcleo local (rpc/), chamado direto pelo despacho, sem o processo e o stdin/stdout."""
 
     def __init__(self):
-        from langchain_core.embeddings.fake import DeterministicFakeEmbedding
-
-        import rpc.admin
+        from analytics_index import modelo_local
         from rpc.server import startup
 
         startup()
-        rpc.admin.get_embedder = lambda: DeterministicFakeEmbedding(size=1024)
+        # Embedder local falso (determinístico, 384 dimensões): o teste não baixa nem carrega o modelo.
+        modelo_local._embedder = modelo_local.EmbedderLocal(criar=lambda modelo: _MotorFalso(modelo.dim))
 
     async def call(self, method, params):
         from rpc.errors import ApiError
