@@ -563,6 +563,22 @@ class ValoresInexistentesTests(unittest.TestCase):
         sv = importlib.import_module("agents.bi_agent.nodes.sql_validator")
         self.assertIsNone(sv.check_valores_inexistentes("SELECT 1 FROM v WHERE campus = 'X'", self.CATALOGO, {"outra"}))
 
+    def test_ignora_not_in_e_not_like(self):
+        self.assertIsNone(self.checar("SELECT 1 FROM v WHERE campus NOT IN ('Não Informado')"))
+        self.assertIsNone(self.checar("SELECT 1 FROM v WHERE titulo NOT LIKE '%teste%'"))
+        self.assertIn("'Cariacca'", self.checar("SELECT 1 FROM v WHERE campus = 'Cariacca' AND campus NOT IN ('X')"))
+
+    def test_confere_so_as_views_da_consulta(self):
+        sv = importlib.import_module("agents.bi_agent.nodes.sql_validator")
+        catalogo = {("ext", "campus"): {"serra": "Serra"}, ("proj", "campus"): {"campus serra": "Campus Serra"}}
+        views = {"ext", "proj"}
+        self.assertIn("'Serra' não existe em campus",
+                      sv.check_valores_inexistentes("SELECT 1 FROM proj WHERE campus = 'Serra'", catalogo, views))
+        self.assertIsNone(sv.check_valores_inexistentes("SELECT 1 FROM ext WHERE campus = 'Serra'", catalogo, views))
+        # Sem view conhecida na consulta (ex.: só CTE), vale o contexto inteiro.
+        self.assertIsNone(sv.check_valores_inexistentes(
+            "WITH x AS (SELECT 'a' AS campus) SELECT 1 FROM x WHERE campus = 'Serra'", catalogo, views))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -147,6 +147,10 @@ def _literais_de_texto(tree: exp.Expression):
     """(coluna, literal, é_like) de cada filtro de texto em WHERE/HAVING."""
     for clause in _filter_clauses(tree):
         for node in clause.find_all(exp.EQ, exp.Like, exp.ILike, exp.In):
+            # NOT IN / NOT LIKE excluem: valor inexistente ali não muda a resposta. Conforme a versão,
+            # o sqlglot representa a negação como exp.Not em volta do nó ou como negate=True nele.
+            if isinstance(node.parent, exp.Not) or node.args.get("negate"):
+                continue
             if isinstance(node, exp.In):
                 coluna = _coluna_comparada(node.this)
                 literais = [a for a in node.expressions or [] if isinstance(a, exp.Literal) and a.is_string]
@@ -173,11 +177,15 @@ def check_valores_inexistentes(sql: str, catalogo: dict, views: set[str], dialec
         tree = sqlglot.parse_one(sql, read=dialect)
     except Exception:
         return None
+    # Só as views que a consulta lê: a mesma coluna tem valores diferentes em cada view
+    # (campus 'Serra' na extensão, 'Campus Serra' nos projetos).
+    lidas = {t.name.lower() for t in tree.find_all(exp.Table)}
+    usadas = {v for v in views if v.lower() in lidas} or views
     problemas = []
     for coluna, literal, e_like in _literais_de_texto(tree):
         conhecidos: dict[str, str] = {}
         for (view, col), valores in catalogo.items():
-            if col.lower() == coluna and view in views:
+            if col.lower() == coluna and view in usadas:
                 conhecidos.update(valores)
         if not conhecidos or not literal.strip("% "):
             continue
