@@ -20,17 +20,17 @@ O teste de 27 e 28/11/2026 no `dados.db` real, com três perguntas na mesma conv
    - se a pergunta se refere ao resultado anterior, reaproveite esse SQL como CTE e parta do mesmo conjunto, sem inverter o ponto de partida;
    - se a pergunta for de outro assunto, ignore-o.
    - O corretor usa a mesma função e recebe o mesmo bloco. Depois de uma resposta conversacional ou bloqueada, o `sql_used` volta a `None` e nada é anexado (commit `22f515c`).
-3. **Cruzar pessoas entre views compara o nome exato normalizado.** Uma regra no `rules.md` do contexto `pesquisa-extensao-ifes` manda montar CTEs com `DISTINCT LOWER(TRIM(nome))` e comparar com `IN`, nunca com `LIKE '%' || coluna || '%'`. A regra de busca por nome com `LIKE` vale só para o nome digitado na pergunta (commit `629fe1c`).
+3. **Cruzar pessoas entre views compara as chaves `id_pessoa_*`.** Uma regra no `rules.md` do contexto `pesquisa-extensao-ifes` manda montar CTEs com `DISTINCT id_pessoa_<papel>` e comparar com `IN`, nunca nomes com `LIKE '%' || coluna || '%'`. A regra de busca por nome com `LIKE` vale só para o nome digitado na pergunta. A primeira versão (commit `629fe1c`) comparava o nome exato normalizado (`LOWER(TRIM(nome))`); com as chaves universais de pessoa trazidas pelo PR #140 nas 6 views, a regra passou a usar as chaves, para não ficar em conflito com a regra de cruzamentos do mesmo arquivo.
 
 ## Justificativa
 1. **O problema era falta de contexto, não de regra.** Sem o SQL anterior, o gerador não tem como saber quais filtros definiram "os 69". Uma regra a mais no `rules.md` não entrega essa informação.
 2. **O `rules.md` já está grande.** São cerca de 1.650 palavras (uns 4 mil tokens), que vão inteiras em toda chamada ao gerador. O texto mais que dobrou desde 13/11/2026, quase sempre com remendos. Passar o SQL anterior não acrescenta nenhuma palavra ao `rules.md`.
 3. **Mudança pequena e no padrão existente:** o `sql_anterior` segue o mesmo caminho do `pergunta_original` (orquestrador → ferramenta → estado do BI Agent → pedido ao modelo).
-4. **Nome exato é rápido e correto:** a versão com `IN` sobre nomes normalizados volta em segundos. Ela deu 109 onde o `LIKE` com coluna dava 110, com um nome parcial casado por engano.
+4. **Comparar com `IN` é rápido e correto:** a versão com `IN` sobre nomes normalizados voltou em segundos e deu 109 onde o `LIKE` com coluna dava 110, com um nome parcial casado por engano. A chave `id_pessoa_*` mantém o `IN` e ainda evita homônimos e grafias diferentes do mesmo nome.
 
 ## Alternativas Consideradas
 * **Só uma regra no `rules.md` para "esses/desses" (cerca de 40 a 70 palavras):** descartada a pedido do Gustavo. Depende de o orquestrador descrever bem o grupo e aumenta um arquivo que já está grande.
-* **Validador recusar `LIKE` com coluna e limite de tempo de 30 s no SQL:** descartada pelo Gustavo. A regra de nome exato resolveu a demora sem bloquear consultas.
+* **Validador recusar `LIKE` com coluna e limite de tempo de 30 s no SQL:** descartada pelo Gustavo. A regra de comparar com `IN` resolveu a demora sem bloquear consultas.
 * **Reexecutar o SQL anterior e passar o resultado (linhas) ao gerador:** descartada. Custa uma consulta a mais por pergunta e aumenta muito o prompt quando o resultado é grande. O SQL já descreve o grupo.
 * **Guardar o histórico de todos os SQLs da conversa:** descartada por ora. O caso que falhou só precisa do turno anterior.
 
