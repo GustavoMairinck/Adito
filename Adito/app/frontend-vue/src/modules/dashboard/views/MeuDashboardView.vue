@@ -1271,7 +1271,7 @@ const getChartPixelHeight = (item: any): number => {
         </div>
 
         <!-- Widget Content -->
-        <div class="relative flex min-h-0 flex-1 flex-col justify-center overflow-hidden bg-surface px-2 py-4 dark:bg-slate-950/20">
+        <div class="relative flex min-h-0 flex-1 flex-col justify-center overflow-hidden bg-surface px-2 py-4">
           <div v-if="!widgetData[item.widget.id]" class="flex items-center justify-center h-full w-full min-h-[150px]">
             <Loader2 class="w-5 h-5 animate-spin text-gray-400" />
           </div>
@@ -1361,35 +1361,32 @@ const getChartPixelHeight = (item: any): number => {
         </div>
 
         <!-- Footer Controls -->
-        <div class="flex shrink-0 flex-col gap-3 border-t border-border-subtle bg-surface/70 p-3 text-xs text-text-secondary dark:border-white/5 dark:bg-slate-900/40">
-          <div class="flex justify-between items-center w-full">
-            <span class="font-medium opacity-60" title="Ultima Execucao">
-              Visto: {{ new Date(item.widget.last_executed_at).toLocaleTimeString('pt-BR') }}
-            </span>
+        <div class="flex shrink-0 flex-col gap-3 border-t border-border-subtle p-3 text-xs text-text-secondary dark:border-white/5">
+          <div class="flex w-full items-center justify-end">
             <div v-if="canSwitchVisualization(item.widget)" class="flex items-center gap-1 rounded-lg bg-surface-elevated/45 p-1 dark:bg-white/5">
               <button
-                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'bar' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:bg-slate-700 dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
+                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'bar' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
                 title="Barras Verticais"
                 @click="handleUpdateType(item.widget.id, 'bar')"
               >
                 <BarChart2 class="w-3.5 h-3.5" />
               </button>
               <button
-                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'horizontal_bar' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:bg-slate-700 dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
+                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'horizontal_bar' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
                 title="Barras Horizontais"
                 @click="handleUpdateType(item.widget.id, 'horizontal_bar')"
               >
                 <BarChartHorizontal class="w-3.5 h-3.5" />
               </button>
               <button
-                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'line' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:bg-slate-700 dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
+                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'line' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
                 title="Linhas"
                 @click="handleUpdateType(item.widget.id, 'line')"
               >
                 <TrendingUp class="w-3.5 h-3.5" />
               </button>
               <button
-                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'area' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:bg-slate-700 dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
+                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'area' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
                 title="Área"
                 @click="handleUpdateType(item.widget.id, 'area')"
               >
@@ -1397,14 +1394,14 @@ const getChartPixelHeight = (item: any): number => {
               </button>
               <button
                 v-if="canUsePieChart(item.widget)"
-                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'pie' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:bg-slate-700 dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
+                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'pie' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
                 title="Pizza"
                 @click="handleUpdateType(item.widget.id, 'pie')"
               >
                 <PieChart class="w-3.5 h-3.5" />
               </button>
               <button
-                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'table' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:bg-slate-700 dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
+                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'table' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
                 title="Tabela"
                 @click="handleUpdateType(item.widget.id, 'table')"
               >
@@ -1417,7 +1414,7 @@ const getChartPixelHeight = (item: any): number => {
             <div class="flex w-full flex-wrap gap-2">
               <select
                 :value="item.widget.size || 'medium'"
-                class="rounded-md border border-border-subtle bg-surface px-1.5 py-1 text-gray-600 outline-none transition-colors hover:border-accent/40 dark:border-gray-700 dark:bg-[#1a1a1a] dark:text-gray-300"
+                class="rounded-md border border-border-subtle bg-surface px-1.5 py-1 text-gray-600 outline-none transition-colors hover:border-accent/40 dark:border-gray-700 dark:text-gray-300"
                 title="Tamanho do Card"
                 @change="handleUpdateWidget(item.widget.id, { size: ($event.target as HTMLSelectElement).value as Widget['size'] })"
               >
@@ -1431,7 +1428,7 @@ const getChartPixelHeight = (item: any): number => {
               <template v-if="item.widget.chart_type !== 'metric_card' && (item.widget.chart_type === 'table' || isChartable(item.widget.id))">
                 <select
                   :value="item.widget.sort_order || 'none'"
-                  class="rounded-md border border-border-subtle bg-surface px-1.5 py-1 text-gray-600 outline-none transition-colors hover:border-accent/40 dark:border-gray-700 dark:bg-[#1a1a1a] dark:text-gray-300"
+                  class="rounded-md border border-border-subtle bg-surface px-1.5 py-1 text-gray-600 outline-none transition-colors hover:border-accent/40 dark:border-gray-700 dark:text-gray-300"
                   title="Ordenacao dos Dados"
                   @change="handleUpdateWidget(item.widget.id, { sort_order: ($event.target as HTMLSelectElement).value as Widget['sort_order'] })"
                 >
@@ -1441,7 +1438,7 @@ const getChartPixelHeight = (item: any): number => {
                 </select>
                 <select
                   :value="item.widget.limit_rows || 0"
-                  class="rounded-md border border-border-subtle bg-surface px-1.5 py-1 text-gray-600 outline-none transition-colors hover:border-accent/40 dark:border-gray-700 dark:bg-[#1a1a1a] dark:text-gray-300"
+                  class="rounded-md border border-border-subtle bg-surface px-1.5 py-1 text-gray-600 outline-none transition-colors hover:border-accent/40 dark:border-gray-700 dark:text-gray-300"
                   title="Recorte (Top N)"
                   @change="handleUpdateWidget(item.widget.id, { limit_rows: parseInt(($event.target as HTMLSelectElement).value) })"
                 >
