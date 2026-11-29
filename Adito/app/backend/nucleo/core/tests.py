@@ -414,8 +414,8 @@ class IndexacaoIncrementalTests(AppDbTestCase):
         self.assertEqual(self._indexados(), 2)
 
 
-class BaseConhecimentoTests(AppDbTestCase):
-    """Aba Base de conhecimento: lista do app.db, item manual, remoção e reindex que mantém os manuais."""
+class AdminContextosESistemaTests(AppDbTestCase):
+    """Testes de US-ADM-04 e cancelamento cooperativo em admin.bootstrap / index_contexto / update_text_embeddings."""
 
     def setUp(self):
         super().setUp()
@@ -448,84 +448,152 @@ class BaseConhecimentoTests(AppDbTestCase):
         self.addCleanup(p.stop)
         load_handlers()
         _, tenant = session.current()
+        self.tenant = tenant
         self.ctx, _, erros = load_context_dir(self.folder, tenant)
         self.assertEqual(erros, [])
 
-    def _lista(self):
-        status, itens = call("admin.trainings.list")
-        self.assertEqual(status, 200, itens)
-        return itens
+    def test_rpcs_trainings_removidos_retornam_404(self):
+        for metodo, params in (
+            ("admin.trainings.list", {}),
+            ("admin.trainings.create", {"type": "documentation", "content": "Regra"}),
+            ("admin.trainings.delete", {"id": "00000000-0000-0000-0000-000000000000"}),
+            ("admin.trainings.retrain", {"contexto": self.ctx.id}),
+        ):
+            with self.subTest(metodo=metodo):
+                status, _ = call(metodo, params)
+                self.assertEqual(status, 404)
 
-    def test_reindex_gera_itens_do_contexto_e_bate_com_o_status(self):
-        status, body = call("admin.trainings.retrain", {"contexto": self.ctx.id})
-        self.assertEqual(status, 200, body)
-        self.assertTrue(body["contextos"][0]["indexado"], body)
-        itens = self._lista()
-        self.assertEqual(sorted(i["type"] for i in itens), ["ddl", "documentation", "sql", "sql"])
-        self.assertTrue(all(i["contexto_slug"] == "ctx-teste" and i["origem"] == "contexto" for i in itens))
-        self.assertIn("Esquema das views — Contexto teste", {i["name"] for i in itens})
-        _, sistema = call("admin.system_status")
-        stats = sistema["systemStats"]
-        self.assertEqual((stats["trainedDdl"], stats["trainedDoc"], stats["trainedExamples"]), (1, 1, 2))
+    def test_system_status_retorna_apenas_bancos_e_versao_sem_metricas_rag(self):
+        status, sistema = call("admin.system_status")
+        self.assertEqual(status, 200, sistema)
+        self.assertEqual(set(sistema.keys()), {"services", "systemStats"})
+        nomes = [s["name"] for s in sistema["services"]]
+        self.assertEqual(nomes, ["app.db", "dados.db"])
+        for svc in sistema["services"]:
+            self.assertEqual(svc["status"], "online")
+            self.assertIsNotNone(svc["latency_ms"])
+            self.assertTrue(svc["url"])
+        self.assertEqual(set(sistema["systemStats"].keys()), {"version"})
+        tauri_conf = json.loads((Path(__file__).resolve().parents[3] / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))
+        self.assertEqual(sistema["systemStats"]["version"], os.environ.get("APP_VERSION") or tauri_conf["version"])
 
-    def test_item_manual_persiste_sobrevive_ao_reindex_e_pode_ser_removido(self):
-        call("admin.trainings.retrain", {"contexto": self.ctx.id})
-        status, novo = call("admin.trainings.create", {
-            "type": "sql", "question": "Quantas linhas?", "content": "SELECT COUNT(*) FROM t", "contexto": self.ctx.id,
-        })
-        self.assertEqual(status, 200, novo)
-        self.assertEqual((novo["origem"], novo["contexto_nome"]), ("manual", "Contexto teste"))
+        with patch.dict(os.environ, {"APP_VERSION": "0.2.5"}):
+            _, sistema_env = call("admin.system_status")
+        self.assertEqual(sistema_env["systemStats"]["version"], "0.2.5")
 
-        # Reindex: os gerados são refeitos, o manual fica.
-        gerados_antes = {i["id"] for i in self._lista() if i["origem"] == "contexto"}
-        status, body = call("admin.trainings.retrain", {"contexto": self.ctx.id})
-        self.assertEqual(body["contextos"][0]["manuais_mantidos"], 1)
-        itens = self._lista()
-        self.assertIn(novo["id"], {i["id"] for i in itens})
-        self.assertFalse(gerados_antes & {i["id"] for i in itens if i["origem"] == "contexto"})
-        self.assertEqual(len(itens), 5)
+    def test_index_contexto_cancelado_antes_da_transacao_preserva_rag_e_para_api(self):
+        from core.contexts import ORIGEM_MANUAL, IndexacaoCancelada, index_contexto
+        from core.records import KnowledgeItem
 
-        status, body = call("admin.trainings.delete", {"id": novo["id"]})
-        self.assertEqual(status, 200, body)
-        self.assertNotIn(novo["id"], {i["id"] for i in self._lista()})
-        self.assertEqual(call("admin.trainings.delete", {"id": novo["id"]})[0], 404)
+        exemplos = json.loads((self.folder / "examples.json").read_text(encoding="utf-8"))
+        # Primeiro cria um estado inicial consistente (4 itens dos arquivos + 1 manual).
+        index_contexto(self.ctx, EmbedderFalso(), exemplos)
+        KnowledgeItem(
+            tenant_id=self.tenant.id,
+            contexto_id=self.ctx.id,
+            item_type="doc",
+            content="Regra manual preservada.",
+            metadata={"source": ORIGEM_MANUAL, "name": "Regra manual preservada."},
+            embedding=[0.1] * 8,
+        ).insert()
+        ids_antes = {i.id for i in KnowledgeItem.select("tenant_id = ?", [db.to_db_id(self.tenant.id)])}
+        self.assertEqual(len(ids_antes), 5)
 
-    def test_create_sem_chave_do_gemini_devolve_aviso_claro(self):
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "", "GOOGLE_API_KEY": ""}):
-            status, body = call("admin.trainings.create", {"type": "documentation", "content": "Regra qualquer."})
-        self.assertEqual(status, 400, body)
-        self.assertIn("chave do Gemini", body["detail"])
+        cancel_event = threading.Event()
+        chamadas = []
 
-    def test_item_sem_contexto_vale_para_todos_e_contexto_invalido_recusa(self):
-        status, novo = call("admin.trainings.create", {"type": "documentation", "content": "Bolsista é aluno com bolsa."})
-        self.assertEqual(status, 200, novo)
-        self.assertIsNone(novo["contexto"])
-        self.assertEqual(novo["origem"], "manual")
-        status, _ = call("admin.trainings.create", {
-            "type": "documentation", "content": "x", "contexto": "00000000-0000-0000-0000-000000000000",
-        })
-        self.assertEqual(status, 400)
+        class EmbedderCancelaNoSegundo:
+            def embed_query(self, text):
+                chamadas.append(text)
+                if len(chamadas) == 2:
+                    cancel_event.set()
+                return [0.1] * 8
 
-    def test_reindex_sem_chave_recusa(self):
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "", "GOOGLE_API_KEY": ""}):
-            status, _ = call("admin.trainings.retrain", {"contexto": self.ctx.id})
-        self.assertEqual(status, 400)
-
-    def test_reindex_com_cota_esgotada_devolve_mensagem_clara(self):
-        from analytics_index.embedder import CotaEsgotada
-
-        class SemCota:
             def embed_documents(self, texts):
-                raise CotaEsgotada("A cota diária da chave do Gemini acabou.")
+                chamadas.extend(texts)
+                return [[0.1] * 8 for _ in texts]
 
-            embed_query = embed_documents
+        with self.assertRaises(IndexacaoCancelada):
+            index_contexto(self.ctx, EmbedderCancelaNoSegundo(), exemplos, cancel_event=cancel_event)
 
-        with patch("rpc.admin.get_embedder", return_value=SemCota()):
-            status, body = call("admin.trainings.retrain", {"contexto": self.ctx.id})
-        self.assertEqual(status, 200, body)
-        erro = body["contextos"][0]["erros"][0]
-        self.assertFalse(body["contextos"][0]["indexado"])
-        self.assertIn("cota diária", erro)
+        # Parou imediatamente no 2º item (não chamou o 3º nem o 4º) e preservou intacto o app.db.
+        self.assertEqual(len(chamadas), 2)
+        ids_depois = {i.id for i in KnowledgeItem.select("tenant_id = ?", [db.to_db_id(self.tenant.id)])}
+        self.assertEqual(ids_depois, ids_antes)
+
+    def test_update_text_embeddings_cancelado_entre_lotes_para_api_e_nao_grava_lote_cancelado(self):
+        from analytics_index.services import update_text_embeddings
+        from core.contexts import IndexacaoCancelada
+        from core.records import AnalyticsTextEmbedding
+
+        # Cria uma tabela dedicada com 3 valores distintos no dados.db de teste (para 3 lotes de tamanho 1).
+        dados_path = Path(os.environ["ADITO_DADOS_DB"])
+        conn = sqlite3.connect(str(dados_path))
+        try:
+            conn.execute("CREATE TABLE valores_cancel (nome TEXT)")
+            conn.executemany("INSERT INTO valores_cancel (nome) VALUES (?)", [("Alfa",), ("Beta",), ("Gama",)])
+            conn.commit()
+        finally:
+            conn.close()
+
+        self.ctx.views = [{"name": "valores_cancel", "embed_columns": ["nome"]}]
+        self.ctx.update("views")
+
+        cancel_event = threading.Event()
+        lotes_chamados = []
+
+        class EmbedderCancelaNoSegundoLote:
+            def embed_documents(self, texts):
+                lotes_chamados.append(list(texts))
+                if len(lotes_chamados) == 2:
+                    cancel_event.set()
+                return [[0.2] * 8 for _ in texts]
+
+            def embed_query(self, text):
+                return [0.2] * 8
+
+        with self.assertRaises(IndexacaoCancelada):
+            update_text_embeddings(self.ctx, EmbedderCancelaNoSegundoLote(), batch_size=1, cancel_event=cancel_event)
+
+        # Só 2 lotes chamados (o 3º nunca foi chamado) e apenas o 1º lote gravado antes do cancelamento.
+        self.assertEqual(len(lotes_chamados), 2)
+        self.assertEqual(AnalyticsTextEmbedding.count("contexto_id = ?", [db.to_db_id(self.ctx.id)]), 1)
+
+    def test_bootstrap_cancelado_via_task_cancel_propaga_cancelled(self):
+        iniciou = threading.Event()
+        liberar = threading.Event()
+        chamadas = []
+
+        class EmbedderLento:
+            def embed_query(self, text):
+                chamadas.append(text)
+                iniciou.set()
+                liberar.wait(timeout=2.0)
+                return [0.1] * 8
+
+            def embed_documents(self, texts):
+                chamadas.extend(texts)
+                return [[0.1] * 8 for _ in texts]
+
+        async def rodar_e_cancelar():
+            task = asyncio.create_task(dispatch("admin.bootstrap", {}))
+            await asyncio.to_thread(iniciou.wait, 2.0)
+            self.assertTrue(iniciou.is_set(), "admin.bootstrap não iniciou embedding")
+            task.cancel()
+            try:
+                await task
+                self.fail("admin.bootstrap deveria ter propagado CancelledError")
+            except asyncio.CancelledError:
+                pass
+            finally:
+                liberar.set()
+                await asyncio.sleep(0.05)
+
+        with patch("rpc.admin.get_embedder", return_value=EmbedderLento()):
+            asyncio.run(rodar_e_cancelar())
+
+        # Apenas a 1ª chamada em voo ocorreu; após $cancel o loop parou sem disparar novas chamadas.
+        self.assertEqual(len(chamadas), 1)
 
 
 class ExplorerTests(AppDbTestCase):
@@ -1985,7 +2053,7 @@ class MultiProvedorLLMTests(AppDbTestCase):
             emb_or = get_embeddings()
         self.assertEqual(emb_or.model, "openai/text-embedding-3-small")
 
-    def test_guarda_defensiva_quando_provedor_sem_embeddings_bloqueia_retrain(self) -> None:
+    def test_guarda_defensiva_quando_provedor_sem_embeddings_pula_indexacao_no_bootstrap(self) -> None:
         from agents.config import get_embeddings
         from agents.providers import ActiveLLMConfig
 
@@ -2002,16 +2070,32 @@ class MultiProvedorLLMTests(AppDbTestCase):
             is_local=False,
             configured=True,
         )
-        with patch("agents.config.resolve_active_llm_config", return_value=sem_emb), \
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        base = Path(pasta.name)
+        dados_db = base / "dados.db"
+        conn = sqlite3.connect(dados_db)
+        conn.execute("CREATE TABLE t (id INTEGER)")
+        conn.commit()
+        conn.close()
+        ctx_dir = base / "contexts" / "ctx-sem-emb"
+        ctx_dir.mkdir(parents=True)
+        (ctx_dir / "views.json").write_text(json.dumps({
+            "contexto": "ctx-sem-emb", "nome": "Sem Emb", "views": [{"name": "t"}],
+        }), encoding="utf-8")
+
+        with patch.dict(os.environ, {"ADITO_DATA_DIR": str(base), "ADITO_DADOS_DB": str(dados_db)}), \
+                patch("agents.config.resolve_active_llm_config", return_value=sem_emb), \
                 patch("rpc.admin.resolve_active_llm_config", return_value=sem_emb), \
-                patch("rpc.core_methods.resolve_active_llm_config", return_value=sem_emb):
+                patch("rpc.core_methods.resolve_active_llm_config", return_value=sem_emb), \
+                patch("rpc.admin.context_folders", return_value=[ctx_dir]), \
+                patch("rpc.admin.get_embedder", side_effect=AssertionError("não deve chamar embedder")):
             self.assertIsNone(get_embeddings())
-            retrain_status, retrain_body = call("admin.trainings.retrain", {})
-            create_status, create_body = call("admin.trainings.create", {"type": "documentation", "content": "Regra"})
-        self.assertEqual(retrain_status, 400)
-        self.assertIn("não gera embeddings", retrain_body["detail"])
-        self.assertEqual(create_status, 400)
-        self.assertIn("não gera embeddings", create_body["detail"])
+            status, body = call("admin.bootstrap", {})
+        self.assertEqual(status, 200, body)
+        self.assertEqual(len(body["contextos"]), 1)
+        self.assertTrue(body["contextos"][0]["ativo"])
+        self.assertFalse(body["contextos"][0]["indexado"])
 
     def test_validacao_test_llm_key_openai_compativel_e_loopback(self) -> None:
         import httpx

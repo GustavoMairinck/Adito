@@ -1,10 +1,12 @@
 import hashlib
 import re
+import threading
 from dataclasses import dataclass
 from typing import Iterable
 
 from agents.providers import resolve_active_llm_config
 from core import db
+from core.contexts import checar_cancelamento
 from core.datastore import connect_dados
 from core.db import to_db_id
 from core.records import AnalyticsTextEmbedding
@@ -120,11 +122,17 @@ def iter_batches(items: list, batch_size: int) -> Iterable[list]:
         yield items[start:start + batch_size]
 
 
-def embed_texts(embedder, texts: list[str]) -> list:
+def embed_texts(embedder, texts: list[str], cancel_event: threading.Event | None = None) -> list:
+    checar_cancelamento(cancel_event)
     embeddings = embedder.embed_documents(texts)
+    checar_cancelamento(cancel_event)
     if len(embeddings) == len(texts):
         return embeddings
-    return [embedder.embed_query(text) for text in texts]
+    out = []
+    for text in texts:
+        checar_cancelamento(cancel_event)
+        out.append(embedder.embed_query(text))
+    return out
 
 
 def _existing_hashes(contexto, source_table: str, hashes: list[str]) -> set[str]:
@@ -181,15 +189,18 @@ def sync_text_embeddings(
     dry_run: bool = False,
     limit: int | None = None,
     prune: bool = False,
+    cancel_event: threading.Event | None = None,
 ) -> dict:
     summary = {"tables": {}, "created": 0, "skipped": 0, "removed": 0, "dry_run": dry_run}
 
     for source_table in configured_tables(contexto, table):
+        checar_cancelamento(cancel_event)
         candidates = fetch_distinct_candidates(contexto, source_table)
         if limit is not None:
             candidates = candidates[:limit]
         hashes = [candidate.value_hash for candidate in candidates]
         if prune and not dry_run:
+            checar_cancelamento(cancel_event)
             summary["removed"] += _remove_stale(contexto, source_table, set(hashes))
         existing_hashes = _existing_hashes(contexto, source_table, hashes)
         missing = [candidate for candidate in candidates if candidate.value_hash not in existing_hashes]
@@ -207,8 +218,10 @@ def sync_text_embeddings(
 
         cfg = resolve_active_llm_config()
         for batch in iter_batches(missing, batch_size):
+            checar_cancelamento(cancel_event)
             texts = [candidate.embedding_text for candidate in batch]
-            embeddings = embed_texts(embedder, texts)
+            embeddings = embed_texts(embedder, texts, cancel_event=cancel_event)
+            checar_cancelamento(cancel_event)
             rows = [
                 AnalyticsTextEmbedding(
                     id=db.new_id(),
@@ -231,14 +244,21 @@ def sync_text_embeddings(
     return summary
 
 
-def update_text_embeddings(contexto, embedder, batch_size: int = TEXT_EMBEDDING_BATCH_SIZE) -> dict:
+def update_text_embeddings(
+    contexto,
+    embedder,
+    batch_size: int = TEXT_EMBEDDING_BATCH_SIZE,
+    cancel_event: threading.Event | None = None,
+) -> dict:
     """Atualiza o índice sem recomeçar do zero: envia só os valores que faltam e apaga os que sumiram.
 
-    Cada lote é gravado assim que volta do Gemini, então uma carga interrompida (cota, rede)
+    Cada lote é gravado assim que volta do provedor, então uma carga interrompida (cota, rede, cancelamento)
     continua de onde parou na próxima vez.
     """
+    checar_cancelamento(cancel_event)
     tables = configured_tables(contexto)
     cid = to_db_id(contexto.id)
+    checar_cancelamento(cancel_event)
     with db.transaction():
         if tables:
             db.execute(
@@ -247,7 +267,7 @@ def update_text_embeddings(contexto, embedder, batch_size: int = TEXT_EMBEDDING_
             )
         else:
             db.execute("DELETE FROM analytics_text_embedding WHERE contexto_id = ?", [cid])
-    return sync_text_embeddings(contexto, embedder, batch_size=batch_size, prune=True)
+    return sync_text_embeddings(contexto, embedder, batch_size=batch_size, prune=True, cancel_event=cancel_event)
 
 
 def rebuild_text_embeddings(
@@ -257,11 +277,16 @@ def rebuild_text_embeddings(
     batch_size: int = TEXT_EMBEDDING_BATCH_SIZE,
     dry_run: bool = False,
     limit: int | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> dict:
+    checar_cancelamento(cancel_event)
     tables = configured_tables(contexto, table)
     if dry_run:
-        return sync_text_embeddings(contexto, embedder, table=table, batch_size=batch_size, dry_run=True, limit=limit)
+        return sync_text_embeddings(
+            contexto, embedder, table=table, batch_size=batch_size, dry_run=True, limit=limit, cancel_event=cancel_event
+        )
 
+    checar_cancelamento(cancel_event)
     with db.transaction():
         if table:
             db.execute(
@@ -271,7 +296,9 @@ def rebuild_text_embeddings(
         else:
             db.execute("DELETE FROM analytics_text_embedding WHERE contexto_id = ?", [to_db_id(contexto.id)])
 
-    return sync_text_embeddings(contexto, embedder, table=table, batch_size=batch_size, dry_run=False, limit=limit)
+    return sync_text_embeddings(
+        contexto, embedder, table=table, batch_size=batch_size, dry_run=False, limit=limit, cancel_event=cancel_event
+    )
 
 
 def search_text_embeddings(contexto, query_embedding, table: str | None = None, top_k: int = TEXT_EMBEDDING_TOP_K) -> list[dict]:

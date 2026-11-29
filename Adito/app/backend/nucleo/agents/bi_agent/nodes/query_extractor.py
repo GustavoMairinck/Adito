@@ -168,7 +168,7 @@ def query_extractor(state: BiAgentState, embedder: Embeddings | None) -> dict[st
     if incompatible_total > 0:
         log_warning(
             "extractor",
-            f"{incompatible_total} vetor(es) com dimensão incompatível ignorado(s); execute 'Wipe & Retrain' na Base de conhecimento.",
+            f"{incompatible_total} vetor(es) com dimensão incompatível ignorado(s); execute 'Carregar e indexar contextos' em Configurações → Contextos de dados.",
         )
 
     if not any(items_by_type.values()) and incompatible_total > 0:

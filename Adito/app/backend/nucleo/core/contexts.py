@@ -10,6 +10,7 @@ Pasta de um contexto:
 import json
 import shutil
 import sqlite3
+import threading
 from pathlib import Path
 
 from . import db
@@ -273,12 +274,28 @@ def sync_default_contexts(tenant: Tenant, dados_path=None) -> list[Contexto]:
 ORIGEM_MANUAL = "admin_panel"
 
 
-def index_contexto(contexto: Contexto, embedder, examples: list[dict], dados_path=None) -> dict:
+class IndexacaoCancelada(Exception):
+    """Interrupção cooperativa da carga ou reindexação de contextos solicitada via `$cancel`."""
+
+
+def checar_cancelamento(cancel_event: threading.Event | None) -> None:
+    if cancel_event is not None and cancel_event.is_set():
+        raise IndexacaoCancelada("Operação cancelada pelo usuário.")
+
+
+def index_contexto(
+    contexto: Contexto,
+    embedder,
+    examples: list[dict],
+    dados_path=None,
+    cancel_event: threading.Event | None = None,
+) -> dict:
     """Refaz o RAG do contexto (esquema, regras, exemplos) e o índice de valores. Usa o provedor ativo."""
     from agents.providers import resolve_active_llm_config
     from analytics_index.services import embed_texts, update_text_embeddings
     from .vectors import vector_matches_provider
 
+    checar_cancelamento(cancel_event)
     cfg = resolve_active_llm_config()
     emb_meta = {"embedding_provider": cfg.provider, "embedding_model": cfg.embedding_model}
 
@@ -292,15 +309,21 @@ def index_contexto(contexto: Contexto, embedder, examples: list[dict], dados_pat
             {"question": example["question"], **emb_meta},
         ))
 
-    # Todos os embeddings (rede) saem ANTES da transação: se houver erro de cota/rede no meio,
+    # Todos os embeddings (rede) saem ANTES da transação: se houver erro de cota/rede ou cancelamento no meio,
     # o banco atual permanece intacto sem mistura parcial.
-    rows = [(item_type, content, metadata, embedder.embed_query(content)) for item_type, content, metadata in items]
+    rows = []
+    for item_type, content, metadata in items:
+        checar_cancelamento(cancel_event)
+        vec = embedder.embed_query(content)
+        checar_cancelamento(cancel_event)
+        rows.append((item_type, content, metadata, vec))
     new_dim_bytes = len(rows[0][3]) * 4 if rows and rows[0][3] is not None else None
 
     # Re-embedar em lote os itens manuais cuja dimensão ou provedor/modelo divergir do ativo.
     cid = to_db_id(contexto.id)
     manual_updates: list[tuple[KnowledgeItem, object]] = []
     if new_dim_bytes:
+        checar_cancelamento(cancel_event)
         manuais = KnowledgeItem.select(
             "contexto_id = ? AND COALESCE(json_extract(metadata, '$.source'), '') = ?",
             [cid, ORIGEM_MANUAL],
@@ -318,11 +341,17 @@ def index_contexto(contexto: Contexto, embedder, examples: list[dict], dados_pat
                 text_to_embed = meta.get("question") if manual.item_type == "query_example" else manual.content
                 manuais_para_reembedar.append((manual, text_to_embed or manual.content))
         if manuais_para_reembedar:
-            novos_vetores = embed_texts(embedder, [text for _, text in manuais_para_reembedar])
+            checar_cancelamento(cancel_event)
+            novos_vetores = embed_texts(
+                embedder,
+                [text for _, text in manuais_para_reembedar],
+                cancel_event=cancel_event,
+            )
             manual_updates = [
                 (manual, vec) for (manual, _), vec in zip(manuais_para_reembedar, novos_vetores)
             ]
 
+    checar_cancelamento(cancel_event)
     with db.transaction():
         # Os itens que o admin pôs à mão (Novo treinamento, promover consulta) não vêm dos arquivos e ficam.
         db.execute(
@@ -357,5 +386,6 @@ def index_contexto(contexto: Contexto, embedder, examples: list[dict], dados_pat
                 [cid, new_dim_bytes, cfg.provider, cfg.embedding_model or "", cfg.embedding_model or ""],
             )
 
-    values = update_text_embeddings(contexto, embedder)
+    checar_cancelamento(cancel_event)
+    values = update_text_embeddings(contexto, embedder, cancel_event=cancel_event)
     return {"knowledge_items": len(items), "values": values}
