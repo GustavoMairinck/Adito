@@ -216,7 +216,7 @@ const wipeMessage = computed(() => {
   const gerados = itens.filter(i => i.origem === 'contexto').length
   const manuais = itens.filter(i => i.origem === 'manual').length
   const onde = alvo ? `do contexto "${alvo.nome}"` : 'de todos os contextos ativos'
-  return `Os ${gerados} itens gerados dos arquivos ${onde} serão apagados e refeitos a partir do esquema das views, do rules.md e do examples.json (usa o provedor ativo: ${activeLlmLabel.value}). `
+  return `Os ${gerados} itens gerados dos arquivos ${onde} serão apagados e refeitos a partir do esquema das views, do rules.md e do examples.json, neste computador e sem chamar nenhuma API. `
     + (manuais
       ? `Os ${manuais} itens adicionados à mão (Novo Treinamento ou Auditoria SQL) serão mantidos. `
       : '')
@@ -1105,7 +1105,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <p v-if="hasRunningEtl" class="mt-4 text-sm text-text-muted">
-            Pode levar alguns minutos: alguns provedores limitam os pedidos por minuto e o Adito espera quando precisa.
+            Roda neste computador, sem chamar nenhuma API.
             Se parar no meio, o que já foi indexado fica salvo e a próxima carga continua de onde parou.
           </p>
         </div>

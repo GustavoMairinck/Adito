@@ -176,14 +176,14 @@ Exportação direta dos dados completos retornados em tabelas e gráficos das re
 
 ---
 
-### 🗂️ EPIC-16 — Embeddings locais no `dados.db` e respostas mais estáveis (Em teste no fork desde 27/11/2026)
+### 🗂️ EPIC-16 — Embeddings locais no `dados.db` e respostas mais estáveis (Em revisão no PR #141 desde 29/11/2026)
 
 | ID | Título | Epic | Estimativa (pts) | Prioridade | Depende de | Requisitos | Status |
 |----|--------|------|------------------|------------|------------|------------|--------|
-| [US-EMB-01](stories/US-EMB-01_modelo-local-e-vetores-no-dados-db.md) | Modelo de embedding local e vetores dos valores dentro do dados.db | EPIC-16 | 5 | 🔴 Alta (slice 1) | — | ADR-0009 (decisões 1 a 4) | 🧪 Em teste no fork |
-| [US-EMB-02](stories/US-EMB-02_exemplos-e-base-de-conhecimento-sem-api.md) | Exemplos e Base de conhecimento sem embeddings por API | EPIC-16 | 3 | 🔴 Alta (slice 1) | US-EMB-01 | ADR-0009 (decisão 5) | 🧪 Em teste no fork |
-| [US-EMB-03](stories/US-EMB-03_valores-da-pergunta-sem-llm-e-pergunta-original.md) | Valores da pergunta achados sem LLM, sinônimos do contexto e pergunta original até o SQL | EPIC-16 | 5 | 🔴 Alta (slice 2) | US-EMB-01 | ADR-0009 (decisão 6) | 🧪 Em teste no fork |
-| [US-EMB-04](stories/US-EMB-04_validador-recusa-valor-inexistente.md) | Validador recusa filtro com valor que não existe no dados.db | EPIC-16 | 2 | 🟠 Alta (slice 2) | US-EMB-01 | ADR-0009 (decisão 7) | 🧪 Em teste no fork |
+| [US-EMB-01](stories/US-EMB-01_modelo-local-e-vetores-no-dados-db.md) | Modelo de embedding local e vetores dos valores dentro do dados.db | EPIC-16 | 5 | 🔴 Alta (slice 1) | — | ADR-0009 (decisões 1 a 4) | 👀 Em revisão (PR #141) |
+| [US-EMB-02](stories/US-EMB-02_exemplos-e-base-de-conhecimento-sem-api.md) | Exemplos e Base de conhecimento sem embeddings por API | EPIC-16 | 3 | 🔴 Alta (slice 1) | US-EMB-01 | ADR-0009 (decisão 5) | 👀 Em revisão (PR #141) |
+| [US-EMB-03](stories/US-EMB-03_valores-da-pergunta-sem-llm-e-pergunta-original.md) | Valores da pergunta achados sem LLM, sinônimos do contexto e pergunta original até o SQL | EPIC-16 | 5 | 🔴 Alta (slice 2) | US-EMB-01 | ADR-0009 (decisão 6) | 👀 Em revisão (PR #141) |
+| [US-EMB-04](stories/US-EMB-04_validador-recusa-valor-inexistente.md) | Validador recusa filtro com valor que não existe no dados.db | EPIC-16 | 2 | 🟠 Alta (slice 2) | US-EMB-01 | ADR-0009 (decisão 7) | 👀 Em revisão (PR #141) |
 | [US-EMB-05](stories/US-EMB-05_comparar-modelos-e-calibrar-limites.md) | Comparar modelos de embedding e calibrar os limites de similaridade sem LLM | EPIC-16 | 2 | 🟠 Alta (slice 3) | US-EMB-01, US-EMB-03 | ADR-0009 (riscos) | 🚧 Em andamento |
 
 > Total EPIC-16: 17 pts (Nível ScrumAIDev 1, branch `feat/embeddings-locais` no fork, uma branch com um commit por tarefa).  
