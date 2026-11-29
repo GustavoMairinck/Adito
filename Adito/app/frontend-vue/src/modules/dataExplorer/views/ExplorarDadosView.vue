@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { AlertCircle, BarChart2, ChevronLeft, ChevronRight, Database, Layers, Loader2, RefreshCw, Table2 } from 'lucide-vue-next'
 import { CoreError, call } from '@/common/api/core'
+import AppSelect, { type AppSelectOption } from '@/common/components/AppSelect.vue'
 import { useContextos } from '@/common/composables/useContextos'
 import FilterPanel from '../components/FilterPanel.vue'
 import DataTable from '../components/DataTable.vue'
@@ -48,7 +49,18 @@ const visibleColumns = computed(() => currentTable.value?.columns.filter(column 
 const pages = computed(() => Math.max(1, Math.ceil((result.value?.total ?? 0) / pageSize.value)))
 const firstRecord = computed(() => result.value?.total ? (result.value.page - 1) * result.value.page_size + 1 : 0)
 const lastRecord = computed(() => firstRecord.value + (result.value?.rows.length ?? 0) - (firstRecord.value ? 1 : 0))
-const controlClass = 'rounded-lg border border-border-standard bg-surface px-3 py-2 text-sm text-primary outline-none focus:border-accent focus:ring-1 focus:ring-accent'
+const contextSelectOptions = computed<AppSelectOption[]>(() => [
+  { value: '', label: 'Selecione um contexto' },
+  ...contextos.value.map((context) => ({ value: context.id, label: context.name })),
+])
+const groupByOptions = computed<AppSelectOption[]>(() =>
+  (currentTable.value?.columns ?? []).map((column) => ({ value: column.name, label: column.name }))
+)
+const pageSizeOptions: AppSelectOption[] = [
+  { value: 25, label: '25' },
+  { value: 50, label: '50' },
+  { value: 100, label: '100' },
+]
 
 function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof CoreError && typeof error.data?.detail === 'string') return error.data.detail
@@ -198,22 +210,16 @@ onBeforeUnmount(() => {
         </div>
         <div class="flex w-full items-end gap-2 sm:w-auto">
           <div class="min-w-0 flex-1 sm:w-64">
-            <label for="explorer-context" class="mb-1.5 block text-xs font-medium text-text-secondary">
+            <label id="explorer-context-label" for="explorer-context" class="mb-1.5 block text-xs font-medium text-text-secondary">
               Contexto de dados
             </label>
-            <select
+            <AppSelect
               id="explorer-context"
-              :value="selectedId ?? ''"
-              :class="[controlClass, 'w-full']"
-              @change="select(($event.target as HTMLSelectElement).value || null)"
-            >
-              <option value="">
-                Selecione um contexto
-              </option>
-              <option v-for="context in contextos" :key="context.id" :value="context.id">
-                {{ context.name }}
-              </option>
-            </select>
+              labelled-by="explorer-context-label"
+              :model-value="selectedId ?? ''"
+              :options="contextSelectOptions"
+              @update:model-value="select($event ? String($event) : null)"
+            />
           </div>
           <button
             class="btn-secondary p-2.5 disabled:opacity-50"
@@ -253,10 +259,10 @@ onBeforeUnmount(() => {
           {{ contextos.length ? 'Selecione um contexto para consultar os dados' : 'Nenhum contexto carregado' }}
         </h2>
         <p class="mt-2 text-sm text-text-secondary">
-          {{ contextos.length ? 'Escolha o conjunto de dados no seletor acima.' : 'Carregue os contextos do modelo unificado em Administração para disponibilizar as tabelas.' }}
+          {{ contextos.length ? 'Escolha o conjunto de dados no seletor acima.' : 'Carregue os contextos do modelo unificado em Configurações para disponibilizar as tabelas.' }}
         </p>
-        <RouterLink v-if="!contextos.length" to="/admin" class="btn-primary mt-5 inline-block">
-          Abrir Administração
+        <RouterLink v-if="!contextos.length" to="/configuracoes?aba=contextos" class="btn-primary mt-5 inline-block">
+          Abrir Configurações
         </RouterLink>
       </div>
       <template v-else>
@@ -393,15 +399,19 @@ onBeforeUnmount(() => {
                 :columns="currentTable.columns"
                 @clear="clearFilters"
               />
-              <div v-if="mode === 'chart'" class="border-b border-border-subtle p-4">
-                <label for="explorer-group" class="mr-3 text-sm text-text-secondary">
+              <div v-if="mode === 'chart'" class="flex flex-wrap items-center gap-3 border-b border-border-subtle p-4">
+                <label id="explorer-group-label" for="explorer-group" class="text-sm text-text-secondary">
                   Agrupar por
                 </label>
-                <select id="explorer-group" v-model="groupBy" :class="[controlClass, 'max-w-full']">
-                  <option v-for="column in currentTable.columns" :key="column.name" :value="column.name">
-                    {{ column.name }}
-                  </option>
-                </select>
+                <div class="w-full max-w-xs">
+                  <AppSelect
+                    id="explorer-group"
+                    labelled-by="explorer-group-label"
+                    :model-value="groupBy"
+                    :options="groupByOptions"
+                    @update:model-value="groupBy = String($event ?? '')"
+                  />
+                </div>
               </div>
               <div v-if="rowsError" role="alert" class="p-6 text-sm text-error">
                 <p>
@@ -441,20 +451,19 @@ onBeforeUnmount(() => {
                     {{ result.total.toLocaleString('pt-BR') }}
                   </span>
                   <div class="flex flex-wrap items-center gap-3">
-                    <label for="explorer-page-size">
+                    <label id="explorer-page-size-label" for="explorer-page-size">
                       Por página
                     </label>
-                    <select id="explorer-page-size" v-model.number="pageSize" :class="[controlClass, 'py-1']">
-                      <option :value="25">
-                        25
-                      </option>
-                      <option :value="50">
-                        50
-                      </option>
-                      <option :value="100">
-                        100
-                      </option>
-                    </select>
+                    <div class="w-20">
+                      <AppSelect
+                        id="explorer-page-size"
+                        labelled-by="explorer-page-size-label"
+                        size="compact"
+                        :model-value="pageSize"
+                        :options="pageSizeOptions"
+                        @update:model-value="pageSize = Number($event)"
+                      />
+                    </div>
                     <span>
                       Página
                       {{ result.page }}

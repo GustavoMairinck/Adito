@@ -28,14 +28,21 @@ function mountFilterBar(filtrosOverride: Partial<Filters> = {}) {
 describe('modules/dashboard/components/FilterBar.vue', () => {
   it('emite update:filtros ao selecionar ano e não exibe botão Limpar quando filtros estão vazios', async () => {
     const wrapper = mountFilterBar()
-    expect(wrapper.find('button').exists()).toBe(false)
+    const clearBtn = wrapper.findAll('button').find((b) => b.text().includes('Limpar'))
+    expect(clearBtn).toBeUndefined()
 
-    const anoSelect = wrapper.findAll('select')[0]
-    await anoSelect.setValue('2024')
+    const anoSelect = wrapper.get('#dashboard-filter-ano')
+    await anoSelect.trigger('click')
+    const opt2024 = Array.from(document.body.querySelectorAll('li[role="option"]')).find(
+      (el) => el.textContent?.trim() === '2024'
+    )
+    expect(opt2024).toBeTruthy()
+    opt2024!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
 
     const emitted = wrapper.emitted('update:filtros')
     expect(emitted).toBeTruthy()
     expect(emitted![0][0]).toMatchObject({ ano: '2024' })
+    wrapper.unmount()
   })
 
   it('emite busca direta ao pressionar Enter e evita emissão redundante quando texto não muda', async () => {
@@ -52,11 +59,11 @@ describe('modules/dashboard/components/FilterBar.vue', () => {
 
   it('exibe botão Limpar quando há filtro ativo e emite evento clear ao clicar', async () => {
     const wrapper = mountFilterBar({ ano: '2023' })
-    const clearBtn = wrapper.find('button')
-    expect(clearBtn.exists()).toBe(true)
-    expect(clearBtn.text()).toContain('Limpar')
+    const clearBtn = wrapper.findAll('button').find((b) => b.text().includes('Limpar'))
+    expect(clearBtn).toBeDefined()
+    expect(clearBtn!.text()).toContain('Limpar')
 
-    await clearBtn.trigger('click')
+    await clearBtn!.trigger('click')
     expect(wrapper.emitted('clear')).toHaveLength(1)
   })
 })

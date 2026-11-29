@@ -22,7 +22,8 @@ test.describe('Dashboard analítico', () => {
     await page.goto('/#/dashboard')
 
     await expect(page.getByText('R$ 320.000,00')).toBeVisible()
-    await page.locator('select').first().selectOption('2023')
+    await page.locator('#dashboard-filter-ano').click()
+    await page.getByRole('option', { name: '2023', exact: true }).click()
     await expect(page.getByText('R$ 84.000,00')).toBeVisible()
     await expect(page.getByText('48', { exact: true })).toBeVisible()
 

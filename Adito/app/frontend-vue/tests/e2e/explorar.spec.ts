@@ -31,13 +31,15 @@ test.describe('Explorar dados', () => {
     await page.getByPlaceholder('Digite um termo…').fill('')
 
     // Filtro por valor exato de uma coluna
-    await page.locator('#explorer-filter-column').selectOption('ano')
+    await page.locator('#explorer-filter-column').click()
+    await page.getByRole('option', { name: 'ano', exact: true }).click()
     await page.getByPlaceholder('Informe o valor').fill('2024')
     await expect(consulta.getByText('1 – 16 de 16')).toBeVisible()
 
     // Gráfico: conta os registros filtrados por valor da coluna
     await consulta.getByRole('button', { name: /Gráfico/ }).click()
-    await page.locator('#explorer-group').selectOption('grande_area')
+    await page.locator('#explorer-group').click()
+    await page.getByRole('option', { name: 'grande_area', exact: true }).click()
     await expect(consulta.getByText('Ciências Exatas e da Terra')).toBeVisible()
 
     expect(getErrors()).toEqual([])

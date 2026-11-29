@@ -1,5 +1,6 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { DEFAULT_LLM_PROVIDERS, type LlmConfigStatus } from '@/common/api/llmKey'
 
@@ -8,13 +9,26 @@ const llmConfigStatusMock = vi.fn()
 const testAndSaveConfigMock = vi.fn()
 const clearKeyMock = vi.fn()
 const loadLocalUserMock = vi.fn()
+const callMock = vi.fn()
+const getVersionMock = vi.fn()
+
 const userRef = ref<Record<string, unknown> | null>({
   username: 'local',
   llm_configured: false,
   llm_provider: 'gemini',
   llm_provider_label: 'Gemini',
   llm_model: 'gemini-3.5-flash-lite',
+  llm_supports_embeddings: true,
+  llm_is_local: false,
 })
+
+vi.mock('@tauri-apps/api/app', () => ({
+  getVersion: (...args: unknown[]) => getVersionMock(...args),
+}))
+
+vi.mock('@/common/api/core', () => ({
+  call: (...args: unknown[]) => callMock(...args),
+}))
 
 vi.mock('@/common/api/llmKey', async () => {
   const actual = await vi.importActual<typeof import('@/common/api/llmKey')>('@/common/api/llmKey')
@@ -97,15 +111,101 @@ async function selectProviderOption(wrapper: VueWrapper, label: string) {
   await option!.trigger('mousedown')
 }
 
+function findDialogButton(text: string): HTMLButtonElement | undefined {
+  const dialogs = Array.from(document.body.querySelectorAll('[role="dialog"]'))
+  for (const dialog of dialogs) {
+    const btn = Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent?.trim() === text)
+    if (btn) return btn
+  }
+  return undefined
+}
+
+async function clickTab(wrapper: VueWrapper, label: string) {
+  const tab = wrapper.findAll('[role="tab"]').find((el) => el.text().includes(label))
+  expect(tab, `aba ${label} deveria existir`).toBeDefined()
+  await tab!.trigger('click')
+  await flushPromises()
+}
+
+function createTestRouter() {
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/configuracoes', name: 'Configuracoes', component: ConfiguracoesView },
+      { path: '/admin', redirect: '/configuracoes' },
+      { path: '/chat', name: 'Chat', component: { template: '<div>Chat</div>' } },
+    ],
+  })
+}
+
+const activeWrappers: VueWrapper[] = []
+
+function trackMount<T extends VueWrapper>(wrapper: T): T {
+  activeWrappers.push(wrapper)
+  return wrapper
+}
+
 describe('ConfiguracoesView.vue', () => {
   beforeEach(() => {
     _resetAtualizacoes()
+    localStorage.clear()
     listProvidersMock.mockReset().mockResolvedValue(DEFAULT_LLM_PROVIDERS)
     llmConfigStatusMock.mockReset().mockResolvedValue(makeStatus())
     testAndSaveConfigMock.mockReset()
     clearKeyMock.mockReset().mockResolvedValue(undefined)
     loadLocalUserMock.mockReset().mockResolvedValue(userRef.value)
     verificarAtualizacoesMock.mockReset().mockResolvedValue(undefined)
+    getVersionMock.mockReset().mockResolvedValue('0.4.2')
+    callMock.mockReset().mockImplementation((method: string) => {
+      if (method === 'admin.contextos') {
+        return Promise.resolve([
+          {
+            id: 'ctx-1',
+            slug: 'pesquisa-extensao-ifes',
+            nome: 'Pesquisa e Extensão IFES',
+            descricao: 'Base consolidada',
+            ativo: true,
+            tabelas: ['vfact_projeto_pesquisa_resolved'],
+            rag_itens: 12,
+            valores: 340,
+            atualizado_em: '2026-11-20T10:00:00Z',
+            erros: [],
+          },
+        ])
+      }
+      if (method === 'admin.query_executions') {
+        return Promise.resolve([
+          {
+            id: 'q-1',
+            question_original: 'Quantos projetos ativos?',
+            generated_sql: 'SELECT COUNT(*) FROM vfact_projeto_pesquisa_resolved',
+            is_valid: true,
+            error_message: null,
+            execution_time_ms: 14,
+            created_at: '2026-11-20T10:00:00Z',
+          },
+        ])
+      }
+      if (method === 'admin.system_status') {
+        return Promise.resolve({
+          services: [
+            { name: 'app.db', status: 'online', latency_ms: 1, url: '/local/app.db' },
+            { name: 'dados.db', status: 'online', latency_ms: 2, url: '/local/dados.db' },
+          ],
+          systemStats: { version: '0.1.1' },
+        })
+      }
+      return Promise.resolve({})
+    })
+    userRef.value = {
+      username: 'local',
+      llm_configured: false,
+      llm_provider: 'gemini',
+      llm_provider_label: 'Gemini',
+      llm_model: 'gemini-3.5-flash-lite',
+      llm_supports_embeddings: true,
+      llm_is_local: false,
+    }
     baseStatusRef.value = {
       instalado: true,
       versao: '2026-11-20',
@@ -116,8 +216,25 @@ describe('ConfiguracoesView.vue', () => {
     erroVerificacaoRef.value = null
   })
 
+  afterEach(() => {
+    while (activeWrappers.length > 0) {
+      activeWrappers.pop()?.unmount()
+    }
+    document.body.innerHTML = ''
+  })
+
+  it('exibe as 4 abas unificadas sem Base de conhecimento e abre Provedor de IA por padrão', async () => {
+    const wrapper = trackMount(mount(ConfiguracoesView))
+    await flushPromises()
+
+    const tabLabels = wrapper.findAll('[role="tab"]').map((t) => t.text().trim())
+    expect(tabLabels).toEqual(['Provedor de IA', 'Contextos de dados', 'Auditoria SQL', 'Sistema'])
+    expect(wrapper.text()).not.toContain('Base de conhecimento')
+    expect(wrapper.text()).not.toContain('Wipe & Retrain')
+  })
+
   it('troca de provedor no dropdown customizado preenche modelo padrão e atualiza texto de privacidade para Mistral AI', async () => {
-    const wrapper = mount(ConfiguracoesView)
+    const wrapper = trackMount(mount(ConfiguracoesView))
     await flushPromises()
 
     await selectProviderOption(wrapper, 'Mistral AI')
@@ -129,7 +246,7 @@ describe('ConfiguracoesView.vue', () => {
   })
 
   it('permite abrir Opções avançadas (Base URL) em provedores com URL customizável como Z.AI', async () => {
-    const wrapper = mount(ConfiguracoesView)
+    const wrapper = trackMount(mount(ConfiguracoesView))
     await flushPromises()
 
     await selectProviderOption(wrapper, 'Z.AI (GLM)')
@@ -146,7 +263,7 @@ describe('ConfiguracoesView.vue', () => {
       .mockResolvedValueOnce(makeStatus())
       .mockResolvedValueOnce(makeStatus({ provider: 'ollama', model: 'qwen2.5:7b', configured: true }))
 
-    const wrapper = mount(ConfiguracoesView)
+    const wrapper = trackMount(mount(ConfiguracoesView))
     await flushPromises()
 
     await selectProviderOption(wrapper, 'Ollama (Local)')
@@ -176,7 +293,7 @@ describe('ConfiguracoesView.vue', () => {
           model: 'gpt-4o-mini',
           configured: true,
           has_key_by_provider: { gemini: true, openai: true },
-        })
+        }),
       )
       .mockResolvedValue(
         makeStatus({
@@ -184,11 +301,11 @@ describe('ConfiguracoesView.vue', () => {
           model: 'gemini-3.5-flash-lite',
           configured: true,
           has_key_by_provider: { gemini: true, openai: true },
-        })
+        }),
       )
     testAndSaveConfigMock.mockResolvedValueOnce({ ok: true })
 
-    const wrapper = mount(ConfiguracoesView)
+    const wrapper = trackMount(mount(ConfiguracoesView, { attachTo: document.body }))
     await flushPromises()
 
     await selectProviderOption(wrapper, 'Gemini')
@@ -209,20 +326,17 @@ describe('ConfiguracoesView.vue', () => {
     expect(removeBtn).toBeDefined()
     await removeBtn!.trigger('click')
     await flushPromises()
-    // Exige confirmação via ConfirmModal (teleportado para body) antes de remover a chave
+
     expect(clearKeyMock).not.toHaveBeenCalled()
-    const confirmBtn = Array.from(document.body.querySelectorAll('button')).find(
-      (b) => b.textContent?.trim() === 'Remover chave',
-    )
+    const confirmBtn = findDialogButton('Remover chave')
     expect(confirmBtn).toBeDefined()
     confirmBtn!.click()
     await flushPromises()
     expect(clearKeyMock).toHaveBeenCalledWith('gemini')
-    wrapper.unmount()
   })
 
-  it('alterna visibilidade da chave API e verifica atualizações da base local sob demanda', async () => {
-    const wrapper = mount(ConfiguracoesView)
+  it('alterna visibilidade da chave API e verifica atualizações da base local na aba Contextos de dados', async () => {
+    const wrapper = trackMount(mount(ConfiguracoesView))
     await flushPromises()
 
     const keyInput = wrapper.get<HTMLInputElement>('#llm-api-key')
@@ -231,6 +345,8 @@ describe('ConfiguracoesView.vue', () => {
     const toggleBtn = wrapper.get('button[aria-label="Mostrar valor da chave"]')
     await toggleBtn.trigger('click')
     expect(keyInput.attributes('type')).toBe('text')
+
+    await clickTab(wrapper, 'Contextos de dados')
 
     expect(wrapper.text()).toContain('Base de dados local')
     expect(wrapper.text()).toContain('20/11/2026')
@@ -244,7 +360,7 @@ describe('ConfiguracoesView.vue', () => {
   it('exibe erro amigável quando a validação falha', async () => {
     testAndSaveConfigMock.mockResolvedValueOnce({ ok: false, reason: 'Chave inválida para OpenAI.' })
 
-    const wrapper = mount(ConfiguracoesView)
+    const wrapper = trackMount(mount(ConfiguracoesView))
     await flushPromises()
 
     await selectProviderOption(wrapper, 'OpenAI')
@@ -262,6 +378,8 @@ describe('ConfiguracoesView.vue', () => {
       llm_provider: 'mistral',
       llm_provider_label: 'Mistral AI',
       llm_model: 'ministral-8b-latest',
+      llm_supports_embeddings: true,
+      llm_is_local: false,
     }
     llmConfigStatusMock.mockResolvedValue(
       makeStatus({
@@ -269,10 +387,10 @@ describe('ConfiguracoesView.vue', () => {
         model: 'ministral-8b-latest',
         configured: true,
         has_key_by_provider: { gemini: true, mistral: true },
-      })
+      }),
     )
 
-    const wrapper = mount(ConfiguracoesView)
+    const wrapper = trackMount(mount(ConfiguracoesView))
     await flushPromises()
 
     expect(wrapper.text()).toContain('Em uso')
@@ -288,50 +406,242 @@ describe('ConfiguracoesView.vue', () => {
     expect(geminiOpt.text()).toContain('Chave salva')
   })
 
-  it('exibe toggle de atualização automática desligado por padrão e persiste preferência em localStorage', async () => {
-    const wrapper = mount(ConfiguracoesView)
+  it('abre direto a aba correta via deep-link ?aba=contextos e redireciona /admin para /configuracoes', async () => {
+    const router = createTestRouter()
+    await router.push('/admin')
+    await router.isReady()
+    expect(router.currentRoute.value.path).toBe('/configuracoes')
+
+    await router.push('/configuracoes?aba=contextos')
+    const wrapper = trackMount(mount(ConfiguracoesView, { global: { plugins: [router] } }))
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Atualização automática (app e dados)')
-    const toggle = wrapper.get<HTMLInputElement>('#auto-update-toggle')
-    expect(toggle.element.checked).toBe(false)
-    expect(toggle.attributes('role')).toBe('switch')
-    expect(toggle.attributes('aria-checked')).toBe('false')
-
-    await toggle.setValue(true)
-    expect(toggle.element.checked).toBe(true)
-    expect(toggle.attributes('aria-checked')).toBe('true')
-    expect(localStorage.getItem(AUTO_UPDATE_STORAGE_KEY)).toBe('true')
-
-    await toggle.setValue(false)
-    expect(toggle.element.checked).toBe(false)
-    expect(localStorage.getItem(AUTO_UPDATE_STORAGE_KEY)).toBe('false')
+    expect(wrapper.text()).toContain('Contextos carregados')
+    expect(wrapper.text()).toContain('pesquisa-extensao-ifes')
   })
 
-  it('diferencia erro de rede, modo dev e atualização de aplicativo ao verificar atualizações manualmente', async () => {
-    const wrapper = mount(ConfiguracoesView)
+  it('diferencia erro de rede, modo dev e atualização de aplicativo ao verificar atualizações em Contextos de dados', async () => {
+    const wrapper = trackMount(mount(ConfiguracoesView))
     await flushPromises()
+    await clickTab(wrapper, 'Contextos de dados')
+
     const checkBtn = () => wrapper.findAll('button').find((b) => b.text().includes('Verificar atualizações agora'))!
 
-    // Caso 1: offline / erro de rede — não deve afirmar que está atualizado
     erroVerificacaoRef.value = 'sem rede'
     await checkBtn().trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('Não foi possível verificar atualizações agora')
     expect(wrapper.text()).not.toContain('já estão na versão mais recente')
 
-    // Caso 2: nova versão apenas do aplicativo
     erroVerificacaoRef.value = null
     appUpdateRef.value = { version: '0.2.0' }
     await checkBtn().trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('Nova versão do aplicativo disponível (0.2.0)')
 
-    // Caso 3: modo desenvolvimento
     appUpdateRef.value = null
     baseStatusRef.value = { instalado: true, versao: null, desenvolvimento: true, chave_configurada: false }
     await checkBtn().trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('Modo desenvolvimento')
+  })
+
+  it('exige confirmação prévia e permite cancelamento cooperativo ($cancel) em Carregar e indexar contextos', async () => {
+    let capturedSignal: AbortSignal | undefined
+    callMock.mockImplementation((method: string, _params?: unknown, opts?: { signal?: AbortSignal }) => {
+      if (method === 'admin.contextos') return Promise.resolve([])
+      if (method === 'admin.bootstrap') {
+        capturedSignal = opts?.signal
+        return new Promise((_resolve, reject) => {
+          opts?.signal?.addEventListener('abort', () => {
+            const err = Object.assign(new Error('Cancelado'), { name: 'CanceledError', status: 499 })
+            reject(err)
+          })
+        })
+      }
+      return Promise.resolve({})
+    })
+
+    const wrapper = trackMount(mount(ConfiguracoesView, { attachTo: document.body }))
+    await flushPromises()
+    await clickTab(wrapper, 'Contextos de dados')
+
+    const syncBtn = wrapper.findAll('button').find((b) => b.text().includes('Carregar e indexar contextos'))!
+    await syncBtn.trigger('click')
+    await flushPromises()
+
+    // Ainda não disparou sem confirmar
+    expect(callMock.mock.calls.filter(([m]) => m === 'admin.bootstrap')).toHaveLength(0)
+
+    const confirmStart = findDialogButton('Carregar e indexar')
+    expect(confirmStart).toBeDefined()
+    confirmStart!.click()
+    await flushPromises()
+
+    expect(callMock.mock.calls.filter(([m]) => m === 'admin.bootstrap')).toHaveLength(1)
+    expect(capturedSignal?.aborted).toBe(false)
+
+    // Clica em Cancelar -> abre ConfirmModal de confirmação
+    const cancelBtn = wrapper.findAll('button').find((b) => b.text().trim() === 'Cancelar')
+    expect(cancelBtn).toBeDefined()
+    await cancelBtn!.trigger('click')
+    await flushPromises()
+    expect(document.body.textContent).toContain('Cancelar carregamento de contextos')
+    expect(capturedSignal?.aborted).toBe(false)
+
+    // Confirma cancelamento -> dispara AbortSignal e grava status Cancelado
+    findDialogButton('Sim, cancelar')!.click()
+    await flushPromises()
+
+    expect(capturedSignal?.aborted).toBe(true)
+    expect(wrapper.text()).toContain('Operação cancelada pelo usuário')
+    expect(wrapper.text()).toContain('Cancelado')
+  })
+
+  it('protege saída de rota durante indexação e dispara $cancel ao confirmar "Sair e cancelar"', async () => {
+    let capturedSignal: AbortSignal | undefined
+    callMock.mockImplementation((method: string, _params?: unknown, opts?: { signal?: AbortSignal }) => {
+      if (method === 'admin.contextos') return Promise.resolve([])
+      if (method === 'admin.bootstrap') {
+        capturedSignal = opts?.signal
+        return new Promise((_resolve, reject) => {
+          opts?.signal?.addEventListener('abort', () => {
+            reject(Object.assign(new Error('Cancelado'), { name: 'CanceledError', status: 499 }))
+          })
+        })
+      }
+      return Promise.resolve({})
+    })
+
+    const router = createTestRouter()
+    await router.push('/configuracoes?aba=contextos')
+    await router.isReady()
+
+    const Host = { template: '<RouterView />' }
+    const wrapper = trackMount(mount(Host, { attachTo: document.body, global: { plugins: [router] } }))
+    await flushPromises()
+
+    const syncBtn = wrapper.findAll('button').find((b) => b.text().includes('Carregar e indexar contextos'))!
+    await syncBtn.trigger('click')
+    await flushPromises()
+    findDialogButton('Carregar e indexar')!.click()
+    await flushPromises()
+
+    // Tenta navegar para /chat -> modal de saída bloqueia
+    const navPromise = router.push('/chat')
+    await flushPromises()
+    expect(document.body.textContent).toContain('Indexação em andamento')
+    expect(router.currentRoute.value.path).toBe('/configuracoes')
+
+    // Clica em "Permanecer aqui"
+    findDialogButton('Permanecer aqui')!.click()
+    await navPromise
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/configuracoes')
+    expect(capturedSignal?.aborted).toBe(false)
+
+    // Tenta navegar novamente e confirma "Sair e cancelar"
+    const navConfirm = router.push('/chat')
+    await flushPromises()
+    findDialogButton('Sair e cancelar')!.click()
+    await navConfirm
+    await flushPromises()
+    expect(capturedSignal?.aborted).toBe(true)
+    expect(router.currentRoute.value.path).toBe('/chat')
+  })
+
+  it('exibe Auditoria SQL com expansão de consulta e sem botão "Promover para Treinamento"', async () => {
+    const wrapper = trackMount(mount(ConfiguracoesView))
+    await flushPromises()
+    await clickTab(wrapper, 'Auditoria SQL')
+
+    expect(wrapper.text()).toContain('Total de Consultas')
+    expect(wrapper.text()).toContain('Quantos projetos ativos?')
+
+    const rowBtn = wrapper.findAll('button').find((b) => b.text().includes('Quantos projetos ativos?'))!
+    await rowBtn.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('SELECT COUNT(*) FROM vfact_projeto_pesquisa_resolved')
+    expect(wrapper.text()).not.toContain('Promover para Treinamento')
+  })
+
+  it('exibe aba Sistema sem SQLite Vec, com versão real via Tauri, status real da IA e toggle de atualização automática', async () => {
+    userRef.value = {
+      username: 'local',
+      llm_configured: true,
+      llm_provider: 'ollama',
+      llm_provider_label: 'Ollama (Local)',
+      llm_model: 'qwen2.5:7b',
+      llm_supports_embeddings: true,
+      llm_is_local: true,
+    }
+
+    const wrapper = trackMount(mount(ConfiguracoesView))
+    await flushPromises()
+    await clickTab(wrapper, 'Sistema')
+
+    const text = wrapper.text()
+    expect(text).toContain('Status do Ecossistema')
+    expect(text).toContain('app.db')
+    expect(text).toContain('dados.db')
+    expect(text).toContain('v0.4.2')
+    expect(text).toContain('20/11/2026')
+    expect(text).toContain('Atualizado')
+    expect(text).toContain('IA em Operação')
+    expect(text).toContain('Configurada')
+    expect(text).toContain('Ollama (Local)')
+    expect(text).toContain('qwen2.5:7b')
+    expect(text).toContain('Local')
+
+    // Itens removidos da aba Sistema
+    expect(text).not.toContain('SQLite Vec')
+    expect(text).not.toContain('Último Treino')
+    expect(text).not.toContain('Vector Store')
+    expect(text).not.toContain('Tempo de Atividade')
+
+    // Toggle de atualização automática persiste no localStorage
+    const toggle = wrapper.get<HTMLInputElement>('#auto-update-toggle')
+    expect(toggle.element.checked).toBe(false)
+    expect(toggle.attributes('role')).toBe('switch')
+    await toggle.setValue(true)
+    expect(toggle.element.checked).toBe(true)
+    expect(localStorage.getItem(AUTO_UPDATE_STORAGE_KEY)).toBe('true')
+  })
+
+  it('exibe "Não configurada" no card IA em Operação quando nenhuma IA está configurada e usa fallback de versão do backend', async () => {
+    getVersionMock.mockRejectedValueOnce(new Error('fora do Tauri'))
+    const wrapper = trackMount(mount(ConfiguracoesView))
+    await flushPromises()
+    await clickTab(wrapper, 'Sistema')
+
+    expect(wrapper.text()).toContain('v0.1.1')
+    expect(wrapper.text()).toContain('IA em Operação')
+    expect(wrapper.text()).toContain('Não configurada')
+  })
+
+  it('normaliza log legado "running" em localStorage sem travar o botão Carregar e indexar contextos', async () => {
+    localStorage.setItem(
+      'adito_etl_logs',
+      JSON.stringify([
+        {
+          id: 1,
+          timestamp: '2026-11-20T10:00:00Z',
+          message: 'Carga antiga interrompida',
+          status: 'running',
+          totalRecords: 0,
+          changedRecords: 0,
+          runs: [],
+        },
+      ]),
+    )
+
+    const wrapper = trackMount(mount(ConfiguracoesView))
+    await flushPromises()
+    await clickTab(wrapper, 'Contextos de dados')
+
+    const syncBtn = wrapper.findAll('button').find((b) => b.text().includes('Carregar e indexar contextos'))
+    expect(syncBtn).toBeDefined()
+    expect((syncBtn!.element as HTMLButtonElement).disabled).toBe(false)
   })
 })

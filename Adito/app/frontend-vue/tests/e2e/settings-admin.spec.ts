@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { installTauriMock } from './helpers/tauriMock'
 
-test.describe('Configurações e Administração', () => {
-  test('permite testar, salvar e remover provedor de IA em Configurações', async ({ page }) => {
+test.describe('Configurações unificadas', () => {
+  test('permite testar, salvar e trocar para provedor local em Configurações', async ({ page }) => {
     await installTauriMock(page, { llmConfigured: false })
     await page.goto('/#/configuracoes')
 
@@ -24,20 +24,25 @@ test.describe('Configurações e Administração', () => {
     await expect(page.getByText(/provedor local/i)).toBeVisible()
   })
 
-  test('exibe abas principais, lista contextos e aviso de reindexação na Administração', async ({ page }) => {
-    await installTauriMock(page, { llmProvider: 'openai', embeddingsNeedsRetrain: true })
+  test('redireciona /admin para /configuracoes e exibe as 4 abas sem Base de conhecimento nem SQLite Vec', async ({ page }) => {
+    await installTauriMock(page, { llmProvider: 'openai' })
     await page.goto('/#/admin')
 
-    await expect(page.getByRole('button', { name: 'Base de conhecimento' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Auditoria SQL' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Contextos de dados' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Sistema' })).toBeVisible()
+    await expect(page).toHaveURL(/#\/configuracoes/)
+    await expect(page.getByRole('tab', { name: 'Provedor de IA' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Contextos de dados' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Auditoria SQL' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Sistema' })).toBeVisible()
+    await expect(page.getByText('Base de conhecimento')).toHaveCount(0)
 
-    await expect(page.getByText(/Reindexação recomendada \(Wipe & Retrain\)/i)).toBeVisible()
-    await expect(page.getByRole('button', { name: /Wipe & Retrain/i })).toBeEnabled()
-
-    await page.getByRole('button', { name: /Contextos de dados/i }).click()
+    await page.getByRole('tab', { name: 'Contextos de dados' }).click()
     await expect(page.getByText('Contextos carregados')).toBeVisible()
     await expect(page.getByText('pesquisa-extensao-ifes')).toBeVisible()
+
+    await page.getByRole('tab', { name: 'Sistema' }).click()
+    await expect(page.getByText('Status do Ecossistema')).toBeVisible()
+    await expect(page.getByText('Versão do Sistema')).toBeVisible()
+    await expect(page.getByText('IA em Operação')).toBeVisible()
+    await expect(page.getByText('SQLite Vec')).toHaveCount(0)
   })
 })

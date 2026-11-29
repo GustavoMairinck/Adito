@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Database, Lock } from 'lucide-vue-next'
+import AppSelect from '@/common/components/AppSelect.vue'
 import { useContextos } from '@/common/composables/useContextos'
 
 /**
@@ -15,6 +16,7 @@ const { contextos, selectedId, select, nameOf, loaded } = useContextos()
 
 const fixedName = computed(() => nameOf(props.conversationContextoId) || 'Contexto removido')
 const singleContexto = computed(() => (contextos.value.length === 1 ? contextos.value[0] : null))
+const contextoOptions = computed(() => contextos.value.map((c) => ({ value: c.id, label: c.name })))
 </script>
 
 <template>
@@ -25,10 +27,10 @@ const singleContexto = computed(() => (contextos.value.length === 1 ? contextos.
       <template v-if="loaded && contextos.length === 0">
         <span class="text-amber-700 dark:text-amber-300">Nenhum contexto carregado.</span>
         <RouterLink
-          to="/admin"
+          to="/configuracoes?aba=contextos"
           class="font-semibold text-[var(--brand-primary)] underline-offset-2 hover:underline dark:text-[#68d388]"
         >
-          Carregar dados no Admin
+          Carregar dados em Configurações
         </RouterLink>
       </template>
 
@@ -39,19 +41,19 @@ const singleContexto = computed(() => (contextos.value.length === 1 ? contextos.
       </template>
 
       <template v-else>
-        <label for="chat-contexto-select" class="shrink-0">Contexto de dados:</label>
-        <select
-          id="chat-contexto-select"
-          aria-label="Contexto de dados"
-          :value="selectedId ?? ''"
-          class="min-w-0 cursor-pointer rounded-lg border border-border-subtle bg-surface px-2.5 py-1 text-xs font-medium text-text-primary outline-none transition-all hover:border-border-standard focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20"
-          @change="select(($event.target as HTMLSelectElement).value || null)"
-        >
-          <option value="" disabled>Escolha um contexto</option>
-          <option v-for="contexto in contextos" :key="contexto.id" :value="contexto.id">
-            {{ contexto.name }}
-          </option>
-        </select>
+        <label id="chat-contexto-label" for="chat-contexto-select" class="shrink-0">Contexto de dados:</label>
+        <div class="min-w-[180px] max-w-xs">
+          <AppSelect
+            id="chat-contexto-select"
+            labelled-by="chat-contexto-label"
+            aria-label="Contexto de dados"
+            size="compact"
+            placeholder="Escolha um contexto"
+            :model-value="selectedId ?? ''"
+            :options="contextoOptions"
+            @update:model-value="select($event ? String($event) : null)"
+          />
+        </div>
       </template>
     </template>
 

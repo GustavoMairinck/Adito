@@ -1,14 +1,21 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { Search, X } from 'lucide-vue-next'
+import AppSelect from '@/common/components/AppSelect.vue'
 import type { DataColumn } from '../types'
 
-defineProps<{ columns: DataColumn[]; search: string; column: string; value: string }>()
+const props = defineProps<{ columns: DataColumn[]; search: string; column: string; value: string }>()
 defineEmits<{
   'update:search': [value: string]
   'update:column': [value: string]
   'update:value': [value: string]
   clear: []
 }>()
+
+const columnOptions = computed(() => [
+  { value: '', label: 'Selecione uma coluna' },
+  ...props.columns.map((item) => ({ value: item.name, label: item.name })),
+])
 
 const inputClass = 'w-full rounded-lg border border-border-standard bg-surface px-3 py-2 text-sm text-primary outline-none focus:border-accent focus:ring-1 focus:ring-accent disabled:opacity-50'
 </script>
@@ -37,22 +44,16 @@ const inputClass = 'w-full rounded-lg border border-border-standard bg-surface p
       </div>
     </div>
     <div class="min-w-40 flex-1">
-      <label for="explorer-filter-column" class="mb-1.5 block text-xs font-medium text-text-secondary">
+      <label id="explorer-filter-column-label" for="explorer-filter-column" class="mb-1.5 block text-xs font-medium text-text-secondary">
         Filtrar por coluna
       </label>
-      <select
+      <AppSelect
         id="explorer-filter-column"
-        :value="column"
-        :class="inputClass"
-        @change="$emit('update:column', ($event.target as HTMLSelectElement).value)"
-      >
-        <option value="">
-          Selecione uma coluna
-        </option>
-        <option v-for="item in columns" :key="item.name" :value="item.name">
-          {{ item.name }}
-        </option>
-      </select>
+        labelled-by="explorer-filter-column-label"
+        :model-value="column"
+        :options="columnOptions"
+        @update:model-value="$emit('update:column', String($event ?? ''))"
+      />
     </div>
     <div class="min-w-40 flex-1">
       <label for="explorer-filter-value" class="mb-1.5 block text-xs font-medium text-text-secondary">

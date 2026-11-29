@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import { SlidersHorizontal, Search, X } from 'lucide-vue-next'
+import AppSelect, { type AppSelectValue } from '@/common/components/AppSelect.vue'
 import type { Filters } from '../composables/useDashboardData'
 
 interface Props {
@@ -22,9 +23,23 @@ watch(() => props.filtros.projeto, (newVal) => {
 
 const temFiltroAtivo = computed(() => Object.values(props.filtros).some(v => v !== ''))
 
-function handleSelect(key: keyof Filters, event: Event) {
-  const value = (event.target as HTMLSelectElement).value
-  emit('update:filtros', { ...props.filtros, [key]: value })
+const anoOptions = computed(() => [
+  { value: '', label: 'Todos' },
+  ...props.anosDisponiveis.map((a) => ({ value: a, label: a })),
+])
+
+const statusOptions = computed(() => [
+  { value: '', label: 'Todos' },
+  ...props.statusDisponiveis.map((s) => ({ value: s, label: s })),
+])
+
+const areaOptions = computed(() => [
+  { value: '', label: 'Todas' },
+  ...props.areasDisponiveis.map((a) => ({ value: a, label: a })),
+])
+
+function handleSelectValue(key: keyof Filters, value: AppSelectValue) {
+  emit('update:filtros', { ...props.filtros, [key]: value == null ? '' : String(value) })
 }
 
 function aplicarProjeto() {
@@ -57,27 +72,42 @@ const selectCls = `w-full min-h-[44px] rounded-lg border border-border-subtle bg
     </div>
 
     <div class="flex min-w-[120px] flex-1 flex-col gap-1.5 focus-within:text-accent transition-colors">
-      <label class="eyebrow px-1">Ano</label>
-      <select :value="filtros.ano" :class="selectCls" @change="handleSelect('ano', $event)">
-        <option value="">Todos</option>
-        <option v-for="a in anosDisponiveis" :key="a" :value="a">{{ a }}</option>
-      </select>
+      <label id="dashboard-filter-ano-label" for="dashboard-filter-ano" class="eyebrow px-1">Ano</label>
+      <AppSelect
+        id="dashboard-filter-ano"
+        labelled-by="dashboard-filter-ano-label"
+        aria-label="Ano"
+        :model-value="filtros.ano"
+        :options="anoOptions"
+        trigger-class="min-h-[44px]"
+        @update:model-value="handleSelectValue('ano', $event)"
+      />
     </div>
 
     <div class="flex min-w-[140px] flex-1 flex-col gap-1.5 focus-within:text-accent transition-colors">
-      <label class="eyebrow px-1">Porte</label>
-      <select :value="filtros.status" :class="selectCls" @change="handleSelect('status', $event)">
-        <option value="">Todos</option>
-        <option v-for="s in statusDisponiveis" :key="s" :value="s">{{ s }}</option>
-      </select>
+      <label id="dashboard-filter-status-label" for="dashboard-filter-status" class="eyebrow px-1">Porte</label>
+      <AppSelect
+        id="dashboard-filter-status"
+        labelled-by="dashboard-filter-status-label"
+        aria-label="Porte"
+        :model-value="filtros.status"
+        :options="statusOptions"
+        trigger-class="min-h-[44px]"
+        @update:model-value="handleSelectValue('status', $event)"
+      />
     </div>
 
     <div class="flex min-w-[160px] flex-1 flex-col gap-1.5 focus-within:text-accent transition-colors">
-      <label class="eyebrow px-1">Categoria</label>
-      <select :value="filtros.area" :class="selectCls" @change="handleSelect('area', $event)">
-        <option value="">Todas</option>
-        <option v-for="a in areasDisponiveis" :key="a" :value="a">{{ a }}</option>
-      </select>
+      <label id="dashboard-filter-area-label" for="dashboard-filter-area" class="eyebrow px-1">Categoria</label>
+      <AppSelect
+        id="dashboard-filter-area"
+        labelled-by="dashboard-filter-area-label"
+        aria-label="Categoria"
+        :model-value="filtros.area"
+        :options="areaOptions"
+        trigger-class="min-h-[44px]"
+        @update:model-value="handleSelectValue('area', $event)"
+      />
     </div>
 
     <div class="flex min-w-[200px] flex-1 flex-col gap-1.5 focus-within:text-accent transition-colors sm:col-span-2 md:col-span-1">

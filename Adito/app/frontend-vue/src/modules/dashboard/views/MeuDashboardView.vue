@@ -29,6 +29,7 @@ import {
 import VueApexCharts from 'vue3-apexcharts'
 import type { ApexOptions } from 'apexcharts'
 
+import AppSelect, { type AppSelectOption } from '@/common/components/AppSelect.vue'
 import ConfirmModal from '@/common/components/feedback/ConfirmModal.vue'
 import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
 import { usePersonalDashboard, type Widget } from '@/modules/dashboard/composables/usePersonalDashboard'
@@ -61,6 +62,32 @@ const MIN_W_TABLE = 6
 const MIN_H_TABLE = 8
 const MIN_W_CHART = 6
 const MIN_H_CHART = 12
+
+const widgetSortOptions: AppSelectOption[] = [
+  { value: 'none', label: 'Original' },
+  { value: 'desc', label: 'Maior p/ Menor' },
+  { value: 'asc', label: 'Menor p/ Maior' },
+]
+
+const widgetLimitOptions: AppSelectOption[] = [
+  { value: 0, label: 'Todas Linhas' },
+  { value: 5, label: 'Top 5' },
+  { value: 10, label: 'Top 10' },
+  { value: 15, label: 'Top 15' },
+]
+
+function widgetSizeOptions(size?: string): AppSelectOption[] {
+  const base: AppSelectOption[] = [
+    { value: 'small', label: 'Pequeno' },
+    { value: 'medium', label: 'Padrao' },
+    { value: 'large', label: 'Largo' },
+    { value: 'full', label: 'Tela Cheia' },
+  ]
+  if (size?.includes?.(':')) {
+    base.push({ value: size, label: 'Tamanho Custom' })
+  }
+  return base
+}
 
 const getMinDimensions = (chartType: string, size?: string) => {
   if (chartType === 'metric_card') return { minW: MIN_W_METRIC, minH: MIN_H_METRIC }
@@ -1415,41 +1442,38 @@ const getChartPixelHeight = (item: any): number => {
 
           <div class="flex w-full items-center justify-between gap-2 border-t border-border-subtle pt-1 dark:border-gray-800">
             <div class="flex w-full flex-wrap gap-2">
-              <select
-                :value="item.widget.size || 'medium'"
-                class="rounded-md border border-border-subtle bg-surface px-1.5 py-1 text-gray-600 outline-none transition-colors hover:border-accent/40 dark:border-gray-700 dark:bg-[#1a1a1a] dark:text-gray-300"
-                title="Tamanho do Card"
-                @change="handleUpdateWidget(item.widget.id, { size: ($event.target as HTMLSelectElement).value as Widget['size'] })"
-              >
-                <option value="small">Pequeno</option>
-                <option value="medium">Padrao</option>
-                <option value="large">Largo</option>
-                <option value="full">Tela Cheia</option>
-                <option v-if="item.widget.size?.includes?.(':') " :value="item.widget.size">Tamanho Custom</option>
-              </select>
+              <div class="w-auto min-w-[105px]">
+                <AppSelect
+                  size="xs"
+                  title="Tamanho do Card"
+                  aria-label="Tamanho do Card"
+                  :model-value="item.widget.size || 'medium'"
+                  :options="widgetSizeOptions(item.widget.size)"
+                  @update:model-value="handleUpdateWidget(item.widget.id, { size: String($event) as Widget['size'] })"
+                />
+              </div>
 
               <template v-if="item.widget.chart_type !== 'metric_card' && (item.widget.chart_type === 'table' || isChartable(item.widget.id))">
-                <select
-                  :value="item.widget.sort_order || 'none'"
-                  class="rounded-md border border-border-subtle bg-surface px-1.5 py-1 text-gray-600 outline-none transition-colors hover:border-accent/40 dark:border-gray-700 dark:bg-[#1a1a1a] dark:text-gray-300"
-                  title="Ordenacao dos Dados"
-                  @change="handleUpdateWidget(item.widget.id, { sort_order: ($event.target as HTMLSelectElement).value as Widget['sort_order'] })"
-                >
-                  <option value="none">Original</option>
-                  <option value="desc">Maior p/ Menor</option>
-                  <option value="asc">Menor p/ Maior</option>
-                </select>
-                <select
-                  :value="item.widget.limit_rows || 0"
-                  class="rounded-md border border-border-subtle bg-surface px-1.5 py-1 text-gray-600 outline-none transition-colors hover:border-accent/40 dark:border-gray-700 dark:bg-[#1a1a1a] dark:text-gray-300"
-                  title="Recorte (Top N)"
-                  @change="handleUpdateWidget(item.widget.id, { limit_rows: parseInt(($event.target as HTMLSelectElement).value) })"
-                >
-                  <option :value="0">Todas Linhas</option>
-                  <option :value="5">Top 5</option>
-                  <option :value="10">Top 10</option>
-                  <option :value="15">Top 15</option>
-                </select>
+                <div class="w-auto min-w-[125px]">
+                  <AppSelect
+                    size="xs"
+                    title="Ordenacao dos Dados"
+                    aria-label="Ordenacao dos Dados"
+                    :model-value="item.widget.sort_order || 'none'"
+                    :options="widgetSortOptions"
+                    @update:model-value="handleUpdateWidget(item.widget.id, { sort_order: String($event) as Widget['sort_order'] })"
+                  />
+                </div>
+                <div class="w-auto min-w-[105px]">
+                  <AppSelect
+                    size="xs"
+                    title="Recorte (Top N)"
+                    aria-label="Recorte (Top N)"
+                    :model-value="item.widget.limit_rows || 0"
+                    :options="widgetLimitOptions"
+                    @update:model-value="handleUpdateWidget(item.widget.id, { limit_rows: Number($event) })"
+                  />
+                </div>
               </template>
             </div>
           </div>

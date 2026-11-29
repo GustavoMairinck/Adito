@@ -453,31 +453,13 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
             ? { ok: false, reason: 'Chave Gemini rejeitada' }
             : { ok: true }
         case 'admin.system_status': {
-          const spec = activeSpec()
-          const supportsEmb = cfg.llmSupportsEmbeddings ?? spec.supports_embeddings
           return {
             services: [
               { name: 'app.db', status: 'online', latency_ms: 1, url: 'app.db' },
               { name: 'dados.db', status: 'online', latency_ms: 1, url: 'dados.db' },
             ],
             systemStats: {
-              version: '0.1.0',
-              uptime: '0h 5m',
-              vectorRows: 420,
-              trainedDdl: 1,
-              trainedDoc: 1,
-              trainedExamples: 16,
-              lastTraining: '2026-11-19T12:00:00Z',
-            },
-            embeddings: {
-              supports_embeddings: supportsEmb,
-              provider: spec.id,
-              provider_label: spec.label,
-              embedding_model: supportsEmb ? spec.default_embedding_model : null,
-              expected_dim: spec.id === 'gemini' ? 1024 : spec.id === 'openai' ? 1536 : null,
-              stored_dims: [1024],
-              needs_retrain: cfg.embeddingsNeedsRetrain,
-              incompatible_vectors: cfg.embeddingsNeedsRetrain ? 18 : 0,
+              version: '0.1.1',
             },
           }
         }
@@ -497,8 +479,6 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
             },
           ]
         case 'admin.query_executions':
-          return { results: [], count: 0 }
-        case 'admin.trainings.list':
           return []
         default:
           return {}
@@ -515,6 +495,7 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
         callbacks.delete(id)
       },
       async invoke(cmd: string, args: Record<string, unknown> = {}) {
+        if (cmd === 'plugin:app|version') return '0.1.1'
         if (cmd === 'core_ready') return undefined
         if (cmd === 'core_cancel') {
           const streamId = Number(args.id)
