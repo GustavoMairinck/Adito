@@ -10,6 +10,7 @@ Pasta de um contexto:
 import json
 import shutil
 import sqlite3
+import threading
 from pathlib import Path
 
 from . import db
@@ -273,12 +274,27 @@ def sync_default_contexts(tenant: Tenant, dados_path=None) -> list[Contexto]:
 ORIGEM_MANUAL = "admin_panel"
 
 
-def index_contexto(contexto: Contexto, examples: list[dict], dados_path=None) -> dict:
+class IndexacaoCancelada(Exception):
+    """Interrupção cooperativa da carga ou reindexação de contextos solicitada via `$cancel`."""
+
+
+def checar_cancelamento(cancel_event: threading.Event | None) -> None:
+    if cancel_event is not None and cancel_event.is_set():
+        raise IndexacaoCancelada("Operação cancelada pelo usuário.")
+
+
+def index_contexto(
+    contexto: Contexto,
+    examples: list[dict],
+    dados_path=None,
+    cancel_event: threading.Event | None = None,
+) -> dict:
     """Refaz a Base de conhecimento do contexto (esquema, regras, exemplos) a partir dos arquivos.
 
     Não gera embeddings: os exemplos são embedados na hora, pelo modelo local (query_extractor), e os
     valores do banco chegam com vetores prontos no dados.db (analytics_index/valores.py).
     """
+    checar_cancelamento(cancel_event)
     items = [("ddl", describe_views(contexto, dados_path), {})]
     if contexto.rules:
         items.append(("doc", contexto.rules, {}))
@@ -288,6 +304,7 @@ def index_contexto(contexto: Contexto, examples: list[dict], dados_path=None) ->
             f"Pergunta: {example['question']}\nSQL: {example['sql']}",
             {"question": example["question"], "sql": example["sql"]},
         ))
+    checar_cancelamento(cancel_event)
     with db.transaction():
         # Os itens que o admin pôs à mão (Novo treinamento, promover consulta) não vêm dos arquivos e ficam.
         db.execute(

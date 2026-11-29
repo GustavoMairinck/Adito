@@ -456,16 +456,10 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
               { name: 'dados.db', status: 'online', latency_ms: 1, url: 'dados.db' },
             ],
             systemStats: {
-              version: '0.1.0',
-              uptime: '0h 5m',
-              vectorRows: 420,
-              trainedDdl: 1,
-              trainedDoc: 1,
-              trainedExamples: 16,
-              lastTraining: '2026-11-19T12:00:00Z',
+              version: '0.1.1',
             },
             embeddings: {
-              modelo: 'minilm-l12-int8',
+              modelo: 'e5-small-int8',
               modelo_pronto: true,
               modelo_erro: null,
               valores_disponiveis: !cfg.semVetores,
@@ -490,8 +484,6 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
             },
           ]
         case 'admin.query_executions':
-          return { results: [], count: 0 }
-        case 'admin.trainings.list':
           return []
         default:
           return {}
@@ -508,6 +500,7 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
         callbacks.delete(id)
       },
       async invoke(cmd: string, args: Record<string, unknown> = {}) {
+        if (cmd === 'plugin:app|version') return '0.1.1'
         if (cmd === 'core_ready') return undefined
         if (cmd === 'core_cancel') {
           const streamId = Number(args.id)

@@ -612,6 +612,7 @@ impl Core {
         let log = OpenOptions::new().create(true).append(true).open(&self.log_path).map_err(|e| e.to_string())?;
         let mut cmd = core_command();
         cmd.env("ADITO_DATA_DIR", &self.data_dir)
+            .env("APP_VERSION", self.app.package_info().version.to_string())
             .env("PYTHONUNBUFFERED", "1")
             .env("PYTHONIOENCODING", "utf-8")
             .stdin(Stdio::piped())
@@ -1309,8 +1310,8 @@ pub fn run() {
     let mut builder = tauri::Builder::default();
     // Atualização do app (ADR-0006): lê o latest.json do GitHub Releases; o front pergunta antes.
     // Em desenvolvimento (`cargo tauri dev` / `debug_assertions`), o updater do executável fica
-    // desligado para não baixar releases antigas do GitHub sobre o build local (`tauri.conf.json`
-    // permanece em 0.1.0 e o CI injeta a versão da tag apenas no release).
+    // desligado para não baixar releases do GitHub sobre o build local (o CI sobrescreve a versão
+    // de `tauri.conf.json` pela tag ao gerar o release).
     #[cfg(not(debug_assertions))]
     {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().build());

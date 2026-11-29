@@ -13,8 +13,7 @@ test.describe('E2E Live — Frontend + Núcleo Python real (dados.db)', () => {
     await expect(page.getByText('Top 10 projetos por investimento')).toBeVisible()
     await expect(page.locator('table tbody tr').first()).toBeVisible()
 
-    await page.goto('/#/admin')
-    await page.getByRole('button', { name: /Contextos de dados/i }).click()
+    await page.goto('/#/configuracoes?aba=contextos')
     await expect(page.getByText('Contextos carregados')).toBeVisible()
     await expect(page.getByText('pesquisa-extensao-ifes')).toBeVisible()
 
@@ -31,11 +30,11 @@ test.describe('E2E Live — Frontend + Núcleo Python real (dados.db)', () => {
     await expect(projetosCard).not.toContainText('...')
     const projetosAntes = (await projetosCard.textContent()) || ''
 
-    const anoSelect = page.locator('select').first()
-    await expect.poll(async () => anoSelect.locator('option').count()).toBeGreaterThan(2)
-    const firstRealYear = await anoSelect.locator('option').nth(1).getAttribute('value')
-    expect(firstRealYear).toBeTruthy()
-    await anoSelect.selectOption(firstRealYear!)
+    const anoSelect = page.locator('#dashboard-filter-ano')
+    await anoSelect.click()
+    const options = page.getByRole('option')
+    await expect.poll(async () => options.count()).toBeGreaterThan(2)
+    await options.nth(1).click()
     await expect.poll(async () => {
       const txt = (await projetosCard.textContent()) || ''
       return txt.includes('...') ? projetosAntes : txt

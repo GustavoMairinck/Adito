@@ -314,8 +314,8 @@ class PainelContextosTests(AppDbTestCase):
 
 
 
-class BaseConhecimentoTests(AppDbTestCase):
-    """Aba Base de conhecimento: lista do app.db, item manual, remoção e reindex que mantém os manuais."""
+class AdminContextosESistemaTests(AppDbTestCase):
+    """Testes de US-ADM-04 e cancelamento cooperativo em admin.bootstrap / index_contexto / update_text_embeddings."""
 
     def setUp(self):
         super().setUp()
@@ -345,68 +345,164 @@ class BaseConhecimentoTests(AppDbTestCase):
         self.addCleanup(env.stop)
         load_handlers()
         _, tenant = session.current()
+        self.tenant = tenant
         self.ctx, _, erros = load_context_dir(self.folder, tenant)
         self.assertEqual(erros, [])
 
-    def _lista(self):
-        status, itens = call("admin.trainings.list")
-        self.assertEqual(status, 200, itens)
-        return itens
+    def test_rpcs_trainings_removidos_retornam_404(self):
+        for metodo, params in (
+            ("admin.trainings.list", {}),
+            ("admin.trainings.create", {"type": "documentation", "content": "Regra"}),
+            ("admin.trainings.delete", {"id": "00000000-0000-0000-0000-000000000000"}),
+            ("admin.trainings.retrain", {"contexto": self.ctx.id}),
+        ):
+            with self.subTest(metodo=metodo):
+                status, _ = call(metodo, params)
+                self.assertEqual(status, 404)
 
-    def test_reindex_gera_itens_do_contexto_e_bate_com_o_status(self):
-        status, body = call("admin.trainings.retrain", {"contexto": self.ctx.id})
+    def test_system_status_retorna_bancos_versao_e_busca_semantica_sem_metricas_rag(self):
+        from rpc import admin as admin_rpc
+
+        status, sistema = call("admin.system_status")
+        self.assertEqual(status, 200, sistema)
+        self.assertEqual(set(sistema.keys()), {"services", "systemStats", "embeddings"})
+        nomes = [s["name"] for s in sistema["services"]]
+        self.assertEqual(nomes, ["app.db", "dados.db"])
+        for svc in sistema["services"]:
+            self.assertEqual(svc["status"], "online")
+            self.assertIsNotNone(svc["latency_ms"])
+            self.assertTrue(svc["url"])
+        self.assertEqual(set(sistema["systemStats"].keys()), {"version"})
+        self.assertEqual(
+            set(sistema["embeddings"].keys()),
+            {"modelo", "modelo_pronto", "modelo_erro", "valores_disponiveis", "valores", "motivo"},
+        )
+        tauri_conf = json.loads((Path(__file__).resolve().parents[3] / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))
+        self.assertEqual(sistema["systemStats"]["version"], os.environ.get("APP_VERSION") or tauri_conf["version"])
+
+        with patch.dict(os.environ, {"APP_VERSION": "0.2.5"}):
+            _, sistema_env = call("admin.system_status")
+        self.assertEqual(sistema_env["systemStats"]["version"], "0.2.5")
+
+        with patch.dict(os.environ, {"APP_VERSION": ""}), \
+                patch.object(admin_rpc, "REPO_APP_DIR", Path("/caminho/inexistente")):
+            self.assertEqual(admin_rpc._app_version(), "desconhecida")
+
+    def test_index_contexto_cancelado_antes_da_transacao_preserva_rag(self):
+        from core.contexts import ORIGEM_MANUAL, IndexacaoCancelada, index_contexto
+        from core.records import KnowledgeItem
+
+        exemplos = json.loads((self.folder / "examples.json").read_text(encoding="utf-8"))
+        # Primeiro cria um estado inicial consistente (4 itens dos arquivos + 1 manual).
+        index_contexto(self.ctx, exemplos)
+        KnowledgeItem(
+            tenant_id=self.tenant.id,
+            contexto_id=self.ctx.id,
+            item_type="doc",
+            content="Regra manual preservada.",
+            metadata={"source": ORIGEM_MANUAL, "name": "Regra manual preservada."},
+        ).insert()
+        ids_antes = {i.id for i in KnowledgeItem.select("tenant_id = ?", [db.to_db_id(self.tenant.id)])}
+        self.assertEqual(len(ids_antes), 5)
+
+        cancel_event = threading.Event()
+        cancel_event.set()
+        with self.assertRaises(IndexacaoCancelada):
+            index_contexto(self.ctx, exemplos, cancel_event=cancel_event)
+
+        ids_depois = {i.id for i in KnowledgeItem.select("tenant_id = ?", [db.to_db_id(self.tenant.id)])}
+        self.assertEqual(ids_depois, ids_antes)
+
+    def test_bootstrap_funciona_sem_chave_de_ia(self):
+        # A indexação local de contextos não depende de chave de API externa.
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "", "GOOGLE_API_KEY": ""}), \
+                patch("rpc.admin._completar_vetores_locais"):
+            status, body = call("admin.bootstrap", {})
         self.assertEqual(status, 200, body)
-        self.assertTrue(body["contextos"][0]["indexado"], body)
-        itens = self._lista()
-        self.assertEqual(sorted(i["type"] for i in itens), ["ddl", "documentation", "sql", "sql"])
-        self.assertTrue(all(i["contexto_slug"] == "ctx-teste" and i["origem"] == "contexto" for i in itens))
-        self.assertIn("Esquema das views — Contexto teste", {i["name"] for i in itens})
-        _, sistema = call("admin.system_status")
-        stats = sistema["systemStats"]
-        self.assertEqual((stats["trainedDdl"], stats["trainedDoc"], stats["trainedExamples"]), (1, 1, 2))
+        self.assertFalse(body["chave_configurada"])
+        ctx_teste = next(c for c in body["contextos"] if c.get("slug") == "ctx-teste")
+        self.assertTrue(ctx_teste["indexado"], ctx_teste)
 
-    def test_item_manual_persiste_sobrevive_ao_reindex_e_pode_ser_removido(self):
-        call("admin.trainings.retrain", {"contexto": self.ctx.id})
-        status, novo = call("admin.trainings.create", {
-            "type": "sql", "question": "Quantas linhas?", "content": "SELECT COUNT(*) FROM t", "contexto": self.ctx.id,
-        })
-        self.assertEqual(status, 200, novo)
-        self.assertEqual((novo["origem"], novo["contexto_nome"]), ("manual", "Contexto teste"))
+    def test_bootstrap_cancelado_via_task_cancel_propaga_cancelled(self):
+        from core.contexts import checar_cancelamento
+        from rpc import admin as admin_rpc
 
-        # Reindex: os gerados são refeitos, o manual fica.
-        gerados_antes = {i["id"] for i in self._lista() if i["origem"] == "contexto"}
-        status, body = call("admin.trainings.retrain", {"contexto": self.ctx.id})
-        self.assertEqual(body["contextos"][0]["manuais_mantidos"], 1)
-        itens = self._lista()
-        self.assertIn(novo["id"], {i["id"] for i in itens})
-        self.assertFalse(gerados_antes & {i["id"] for i in itens if i["origem"] == "contexto"})
-        self.assertEqual(len(itens), 5)
+        iniciou = threading.Event()
+        liberar = threading.Event()
+        chamadas = []
 
-        status, body = call("admin.trainings.delete", {"id": novo["id"]})
-        self.assertEqual(status, 200, body)
-        self.assertNotIn(novo["id"], {i["id"] for i in self._lista()})
-        self.assertEqual(call("admin.trainings.delete", {"id": novo["id"]})[0], 404)
+        def index_lento(contexto, examples, dados_path=None, cancel_event=None):
+            chamadas.append(contexto.slug)
+            iniciou.set()
+            liberar.wait(timeout=2.0)
+            checar_cancelamento(cancel_event)
+            return {"knowledge_items": 1}
 
-    def test_create_e_reindex_funcionam_sem_chave_de_ia(self):
-        # A Base de conhecimento não gera mais embeddings por API: nada aqui depende da chave.
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "", "GOOGLE_API_KEY": ""}):
-            status, body = call("admin.trainings.create", {"type": "documentation", "content": "Regra qualquer."})
-            self.assertEqual(status, 200, body)
-            self.assertEqual(body["content"], "Regra qualquer.")
-            status, body = call("admin.trainings.retrain", {"contexto": self.ctx.id})
-        self.assertEqual(status, 200, body)
-        self.assertTrue(body["contextos"][0]["indexado"], body)
+        async def rodar_e_cancelar():
+            task = asyncio.create_task(dispatch("admin.bootstrap", {}))
+            await asyncio.to_thread(iniciou.wait, 2.0)
+            self.assertTrue(iniciou.is_set(), "admin.bootstrap não iniciou indexação")
+            task.cancel()
+            try:
+                await task
+                self.fail("admin.bootstrap deveria ter propagado CancelledError")
+            except asyncio.CancelledError:
+                pass
+            finally:
+                liberar.set()
+                # Aguarda a thread worker encerrar e liberar o lock antes do próximo teste.
+                await asyncio.to_thread(lambda: admin_rpc._bootstrap_lock.acquire(timeout=2.0) and admin_rpc._bootstrap_lock.release())
 
-    def test_item_sem_contexto_vale_para_todos_e_contexto_invalido_recusa(self):
-        status, novo = call("admin.trainings.create", {"type": "documentation", "content": "Bolsista é aluno com bolsa."})
-        self.assertEqual(status, 200, novo)
-        self.assertIsNone(novo["contexto"])
-        self.assertEqual(novo["origem"], "manual")
-        status, _ = call("admin.trainings.create", {
-            "type": "documentation", "content": "x", "contexto": "00000000-0000-0000-0000-000000000000",
-        })
-        self.assertEqual(status, 400)
+        with patch("rpc.admin.index_contexto", side_effect=index_lento), \
+                patch("rpc.admin._completar_vetores_locais") as completar:
+            asyncio.run(rodar_e_cancelar())
 
+        self.assertEqual(len(chamadas), 1)
+        completar.assert_not_called()
+
+    def test_bootstrap_concorrente_durante_encerramento_retorna_409(self):
+        from core.contexts import checar_cancelamento
+        from rpc import admin as admin_rpc
+        from rpc.errors import ApiError
+
+        iniciou = threading.Event()
+        liberar = threading.Event()
+
+        def index_travado(contexto, examples, dados_path=None, cancel_event=None):
+            iniciou.set()
+            liberar.wait(timeout=2.0)
+            checar_cancelamento(cancel_event)
+            return {"knowledge_items": 1}
+
+        async def cenario():
+            task = asyncio.create_task(dispatch("admin.bootstrap", {}))
+            try:
+                await asyncio.to_thread(iniciou.wait, 2.0)
+                self.assertTrue(iniciou.is_set())
+                # Cancela a 1ª task enquanto a thread ainda está em andamento.
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+
+                # Nova chamada imediata antes da thread anterior liberar o lock recebe 409.
+                with self.assertRaises(ApiError) as ctx:
+                    await dispatch("admin.bootstrap", {})
+                self.assertEqual(ctx.exception.status, 409)
+                self.assertIn("andamento", ctx.exception.data["detail"])
+            finally:
+                liberar.set()
+                await asyncio.to_thread(lambda: admin_rpc._bootstrap_lock.acquire(timeout=2.0) and admin_rpc._bootstrap_lock.release())
+
+        with patch("rpc.admin.index_contexto", side_effect=index_travado), \
+                patch("rpc.admin._completar_vetores_locais"):
+            asyncio.run(cenario())
+
+        # Após encerrar a 1ª execução, uma nova carga volta a rodar normalmente.
+        with patch("rpc.admin._completar_vetores_locais"):
+            status_ok, body_ok = call("admin.bootstrap", {})
+        self.assertEqual(status_ok, 200, body_ok)
 class ExplorerTests(AppDbTestCase):
     def setUp(self):
         super().setUp()
