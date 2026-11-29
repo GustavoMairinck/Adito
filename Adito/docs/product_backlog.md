@@ -40,6 +40,10 @@ Relatório montado por **modelo fixo**, sem LLM, a partir de respostas já receb
 Exportação direta dos dados completos retornados em tabelas e gráficos das respostas do Chat para **CSV** (padrão Excel PT-BR: UTF-8 BOM, separador `;`, proteção contra Formula Injection) e **Excel nativo (`.xlsx` OOXML)** em TypeScript puro (zero novas dependências em npm/Python), com comando Rust `exportar_arquivo` usando o plugin oficial `tauri-plugin-dialog = "2"` (aprovado pelo usuário) para abrir o diálogo nativo **"Salvar como..."** do SO com gravação atômica, fallback `showSaveFilePicker`/`Blob` no navegador/E2E e botão dropdown acessível **"Exportar"** com toast de confirmação. Origem: `Adito/docs/discovery/exportar-dados-csv-excel.md` e `Adito/docs/requirements/exportar-dados-csv-excel.md`.
 - **Stories**: US-EXP-01 e US-EXP-02.
 
+### EPIC-16: Padronização de Dropdowns, Cancelamento Seguro e Unificação de Configurações
+Criação de componente reutilizável (`AppSelect.vue`) no padrão visual de cores, tema claro/escuro e acessibilidade do `ProviderSelect.vue` com posicionamento via `Teleport` para substituir os `<select>` nativos do aplicativo (Chat, Dashboard e Explorar Dados), confirmação prévia + botão **Cancelar** com confirmação + cancelamento cooperativo real via RPC `$cancel` (`threading.Event`) e guarda de rota em **Carregar e indexar contextos**, além da unificação de **Configurações** (`/configuracoes`) e **Administração** (`/admin`) em uma única tela **Configurações** com 4 abas (**Provedor de IA**, **Contextos de dados**, **Auditoria SQL** e **Sistema**), remoção completa da funcionalidade de **Base de conhecimento** (UI + RPCs `admin.trainings.*`) e limpeza da aba **Sistema** (versão real via Tauri `getVersion()`, status dos bancos, atualização automática e IA em operação, sem *SQLite Vec*). Origem: `Adito/docs/discovery/ux-dropdowns-e-cancelamento-indexacao.md`, `Adito/docs/requirements/ux-dropdowns-e-cancelamento-indexacao.md`, `Adito/docs/discovery/unificacao-configuracoes-administracao.md` e `Adito/docs/requirements/unificacao-configuracoes-administracao.md`.
+- **Stories**: US-ADM-01 a US-ADM-05.
+
 ---
 
 ## User Stories Priorizadas
@@ -173,6 +177,23 @@ Exportação direta dos dados completos retornados em tabelas e gráficos das re
 > Total EPIC-15: 8 pts (Nível ScrumAIDev 1, branch `feat/exportar-dados-csv-excel`).  
 > - **Vertical Slice 1 (5 pts):** `US-EXP-01` (gerador CSV PT-BR + OOXML `.xlsx` em TS puro sem dependências npm/Python, comando Rust `exportar_arquivo` com diálogo nativo "Salvar como..." via `tauri-plugin-dialog = "2"` + fallback navegador, testes Rust e Vitest).  
 > - **Vertical Slice 2 (3 pts):** `US-EXP-02` (botão dropdown acessível **"Exportar"** teleportado no Chat, toast de confirmação/erro com cancelamento silencioso e testes Vitest + Playwright E2E).
+
+---
+
+### 🗂️ EPIC-16 — Padronização de Dropdowns, Cancelamento Seguro e Unificação de Configurações (Atualizado em 29/11/2026)
+
+| ID | Título | Epic | Estimativa (pts) | Prioridade | Depende de | Requisitos | Status |
+|----|--------|------|------------------|------------|------------|------------|--------|
+| [US-ADM-01](stories/US-ADM-01_componente-appselect-padronizacao-dropdowns.md) | Componente `AppSelect` no padrão visual do Adito e substituição dos `<select>` nativos | EPIC-16 | 5 | 🔴 Alta (slice 1) | — | FR01–FR04, BR05, NFR01, NFR02, NFR04 | 🔍 Review |
+| [US-ADM-02](stories/US-ADM-02_cancelamento-cooperativo-backend-indexacao.md) | Cancelamento cooperativo real no núcleo Python (`$cancel`) para indexação de contextos | EPIC-16 | 3 | 🔴 Alta (slice 2) | — | FR09, BR01, BR03, BR04, NFR01, NFR03, NFR04 | 🔍 Review |
+| [US-ADM-03](stories/US-ADM-03_confirmacao-cancelamento-guarda-rota-admin.md) | Confirmação prévia, botão Cancelar com confirmação e guarda de rota em Contextos de dados | EPIC-16 | 3 | 🔴 Alta (slice 2) | US-ADM-02 | FR05–FR08, FR10, BR02, NFR01, NFR03, NFR04, A01–A03 | 🔍 Review |
+| [US-ADM-04](stories/US-ADM-04_remocao-rpcs-trainings-simplificacao-system-status.md) | Remoção dos RPCs `admin.trainings.*` e simplificação de `admin.system_status` no núcleo Python | EPIC-16 | 3 | 🔴 Alta (slice 3) | — | FR09, FR10, BR01, NFR01, NFR04, A01 | 🔍 Review |
+| [US-ADM-05](stories/US-ADM-05_unificacao-configuracoes-administracao-quatro-abas.md) | Unificação de Configurações e Administração em `/configuracoes` (4 abas), remoção da UI de Base de Conhecimento e nova aba Sistema | EPIC-16 | 5 | 🔴 Alta (slice 3) | US-ADM-04 | FR01–FR08, FR11, BR02–BR04, NFR01–NFR04, A02–A03 | 🔍 Review |
+
+> Total EPIC-16: 19 pts (Nível ScrumAIDev 1, branch `feat/administracao-adito`).  
+> - **Vertical Slice 1 (5 pts):** `US-ADM-01` (`AppSelect.vue` no padrão visual/cores do `ProviderSelect.vue`, `Teleport` com flip dinâmico, teclado/ARIA, substituição dos `<select>` nativos e testes Vitest).  
+> - **Vertical Slice 2 (6 pts):** `US-ADM-02` + `US-ADM-03` (cancelamento cooperativo via `$cancel`/`threading.Event` em `admin.bootstrap`, `index_contexto` e `update_text_embeddings` com integridade do `app.db`, confirmação prévia, botão Cancelar com `ConfirmModal` e `onBeforeRouteLeave`).  
+> - **Vertical Slice 3 (8 pts):** `US-ADM-04` + `US-ADM-05` (remoção dos RPCs `admin.trainings.*` e da UI de Base de Conhecimento, unificação em `/configuracoes` com 4 abas e deep-link `?aba=...`, redirect `/admin`, e aba *Sistema* enxuta com versão real via Tauri `getVersion()` e estado real da IA).
 
 > 10/11/2026: o usuário pediu para implementar os slices 1 e 2 direto, sem sprint planning ("sem esse trem de sprint"). Status por story na própria story.
 >
