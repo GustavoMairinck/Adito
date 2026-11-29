@@ -26,7 +26,7 @@ use sha2::{Digest, Sha256};
 pub const MAGIC: &[u8] = b"ADITO-DADOS-1\n";
 const NONCE_LEN: usize = 12;
 /// Versão do formato do pacote. Um app antigo recusa formato que não conhece.
-pub const FORMATO: u32 = 1;
+pub const FORMATO: u32 = 2;
 /// Teto do download, para um manifesto adulterado não encher o disco.
 pub const TAMANHO_MAXIMO: u64 = 512 * 1024 * 1024;
 const MANIFESTO_MAXIMO: u64 = 64 * 1024;
@@ -52,10 +52,23 @@ pub struct Manifesto {
     pub chave_id: String,
 }
 
+/// Bancos gravados antes do campo `formato` em `dados.json` pertencem ao formato 1.
+fn formato_legado() -> u32 {
+    1
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Instalado {
+    #[serde(default = "formato_legado")]
+    pub formato: u32,
     pub versao: String,
     pub chave_id: String,
+}
+
+impl Instalado {
+    pub fn compativel(&self) -> bool {
+        self.formato == FORMATO
+    }
 }
 
 // ── Chave ────────────────────────────────────────────────────────────────────
@@ -165,8 +178,11 @@ fn nome_seguro(s: &str) -> bool {
 
 /// Confere o manifesto antes de qualquer download.
 pub fn validar_manifesto(m: &Manifesto) -> Result<(), String> {
-    if m.formato != FORMATO {
+    if m.formato > FORMATO {
         return Err("Estes dados precisam de uma versão mais nova do Adito. Atualize o app primeiro.".into());
+    }
+    if m.formato < FORMATO {
+        return Err("Os dados publicados estão em um formato antigo, incompatível com esta versão do Adito.".into());
     }
     if !nome_seguro(&m.arquivo) {
         return Err("Manifesto dos dados inválido (nome de arquivo).".into());
@@ -367,7 +383,10 @@ mod testes {
             let ruim = Manifesto { arquivo: arquivo.into(), ..m.clone() };
             assert!(validar_manifesto(&ruim).is_err(), "{arquivo}");
         }
-        assert!(validar_manifesto(&Manifesto { formato: 2, ..m.clone() }).is_err());
+        let err_futuro = validar_manifesto(&Manifesto { formato: FORMATO + 1, ..m.clone() }).unwrap_err();
+        assert!(err_futuro.contains("Atualize o app primeiro"), "{err_futuro}");
+        let err_antigo = validar_manifesto(&Manifesto { formato: 1, ..m.clone() }).unwrap_err();
+        assert!(err_antigo.contains("formato antigo"), "{err_antigo}");
         assert!(validar_manifesto(&Manifesto { tamanho: TAMANHO_MAXIMO + 1, ..m.clone() }).is_err());
         assert!(validar_manifesto(&Manifesto { sha256: "x".into(), ..m }).is_err());
     }
@@ -381,14 +400,29 @@ mod testes {
         assert_eq!(ler_instalado(&d), None);
 
         let novo = preparar(&d, &banco_falso()).unwrap();
-        let inst = Instalado { versao: "v2".into(), chave_id: "abc".into() };
+        let inst = Instalado { formato: FORMATO, versao: "v2".into(), chave_id: "abc".into() };
         trocar(&d, &novo, &inst).unwrap();
 
         assert_eq!(fs::read(d.join("dados.db")).unwrap(), banco_falso());
         assert!(!d.join("dados.db-wal").exists());
         assert!(!novo.exists());
         assert_eq!(fs::read_to_string(d.join("app.db")).unwrap(), "chat");
-        assert_eq!(ler_instalado(&d), Some(inst));
+        let lido = ler_instalado(&d).unwrap();
+        assert_eq!(lido, inst);
+        assert!(lido.compativel());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn instalado_sem_formato_e_tratado_como_legado_incompativel() {
+        let d = pasta("legado");
+        fs::write(d.join(BANCO), banco_falso()).unwrap();
+        fs::write(d.join(INSTALADO), r#"{"versao":"2026-11-22","chave_id":"abc"}"#).unwrap();
+
+        let lido = ler_instalado(&d).unwrap();
+        assert_eq!(lido.formato, 1);
+        assert_eq!(lido.versao, "2026-11-22");
+        assert!(!lido.compativel());
         let _ = fs::remove_dir_all(&d);
     }
 
