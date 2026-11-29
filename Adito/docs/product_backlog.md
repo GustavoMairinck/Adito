@@ -40,6 +40,14 @@ Relatório montado por **modelo fixo**, sem LLM, a partir de respostas já receb
 Exportação direta dos dados completos retornados em tabelas e gráficos das respostas do Chat para **CSV** (padrão Excel PT-BR: UTF-8 BOM, separador `;`, proteção contra Formula Injection) e **Excel nativo (`.xlsx` OOXML)** em TypeScript puro (zero novas dependências em npm/Python), com comando Rust `exportar_arquivo` usando o plugin oficial `tauri-plugin-dialog = "2"` (aprovado pelo usuário) para abrir o diálogo nativo **"Salvar como..."** do SO com gravação atômica, fallback `showSaveFilePicker`/`Blob` no navegador/E2E e botão dropdown acessível **"Exportar"** com toast de confirmação. Origem: `Adito/docs/discovery/exportar-dados-csv-excel.md` e `Adito/docs/requirements/exportar-dados-csv-excel.md`.
 - **Stories**: US-EXP-01 e US-EXP-02.
 
+### EPIC-16: Refatoração de Carga ETL e das 6 Views Analíticas (Issue #138)
+Correção de integridade da carga ETL (`orientacao` deduplicada por `id_origem` com atualização de estado mutável e `etl-cruzar` automático no `make db`), refatoração das 6 views analíticas em `04_fatos_views.sql` (remoção de colunas redundantes/constantes, `flag_*`, chaves `id_pessoa_<papel>` e IDs estruturais, novos atributos sem *fan-out* e política única de ausentes), proteção de compatibilidade de schema no Tauri (`FORMATO = 2`) e alinhamento completo de contexto, validador SQL, dashboard, spec e testes. Origem: `Adito/docs/discovery/refatoracao-etl-views-analiticas.md` e `Adito/docs/requirements/refatoracao-etl-views-analiticas.md`.
+- **Stories**: US-ETL-09 e US-SQLITE-05.
+
+### EPIC-17: Embeddings locais no `dados.db` e respostas mais estáveis (PR #141)
+Troca dos embeddings por API por um modelo local (`e5-small-int8`, fastembed/ONNX): os vetores dos valores são gerados na publicação do `dados.db` e completados na máquina do usuário no `app.db`, os exemplos e a Base de conhecimento deixam de usar API, os valores da pergunta são achados sem LLM e o validador recusa filtro com valor inexistente. Origem: [ADR-0009](../../Docs/ADR/ADR-0009-embeddings-locais-no-dados-db.md) e [ADR-0010](../../Docs/ADR/ADR-0010-contexto-da-conversa-no-gerador-de-sql.md).
+- **Stories**: US-EMB-01 a US-EMB-05.
+
 ---
 
 ## User Stories Priorizadas
@@ -55,6 +63,10 @@ Exportação direta dos dados completos retornados em tabelas e gráficos das re
 | [US-ETL-04](stories/US-ETL-04_extrator-cnpq-dgp.md) | Extrator do CNPq/DGP | EPIC-07 | 3 | 🟡 Média | 03 | FR05, BR04 | Backlog |
 | [US-ETL-05](stories/US-ETL-05_extrator-lattes.md) | Extrator do Lattes | EPIC-07 | 5 | 🟡 Média | 01 | FR06, A02, A05 | Backlog |
 | [US-ETL-07](stories/US-ETL-07_ligacoes-grupo-orientacao.md) | Ligações de grupo e de orientação | EPIC-07 | 3 | 🟡 Média | 03, 04, 05, 06 | FR12 | Backlog |
+
+> 10/11/2026: o usuário pediu para implementar os slices 1 e 2 direto, sem sprint planning ("sem esse trem de sprint"). Status por story na própria story.
+>
+> Total: 34 pts. Primeiro vertical slice: US-ETL-01 + US-ETL-02 (SRC completo até o bruto, 8 pts). Segundo: US-ETL-03 + US-ETL-06 (primeiro cruzamento SRC ↔ SigPesq, 10 pts). Terceiro: US-ETL-08 (ponte PostgreSQL `unificado` → JSON para as 6 views de fatos, 5 pts — posteriormente substituída pelo EPIC-08). Todas Nível ScrumAIDev 1, sem Spec nem Contract governados.
 
 ---
 
@@ -176,21 +188,30 @@ Exportação direta dos dados completos retornados em tabelas e gráficos das re
 
 ---
 
-### 🗂️ EPIC-16 — Embeddings locais no `dados.db` e respostas mais estáveis (Em revisão no PR #141 desde 29/11/2026)
+### 🗂️ EPIC-16 — Refatoração de Carga ETL e das 6 Views Analíticas (Aprovado em 28/11/2026 — Issue #138)
 
 | ID | Título | Epic | Estimativa (pts) | Prioridade | Depende de | Requisitos | Status |
 |----|--------|------|------------------|------------|------------|------------|--------|
-| [US-EMB-01](stories/US-EMB-01_modelo-local-e-vetores-no-dados-db.md) | Modelo de embedding local e vetores dos valores dentro do dados.db | EPIC-16 | 5 | 🔴 Alta (slice 1) | — | ADR-0009 (decisões 1 a 4) | 👀 Em revisão (PR #141) |
-| [US-EMB-02](stories/US-EMB-02_exemplos-e-base-de-conhecimento-sem-api.md) | Exemplos e Base de conhecimento sem embeddings por API | EPIC-16 | 3 | 🔴 Alta (slice 1) | US-EMB-01 | ADR-0009 (decisão 5) | 👀 Em revisão (PR #141) |
-| [US-EMB-03](stories/US-EMB-03_valores-da-pergunta-sem-llm-e-pergunta-original.md) | Valores da pergunta achados sem LLM, sinônimos do contexto e pergunta original até o SQL | EPIC-16 | 5 | 🔴 Alta (slice 2) | US-EMB-01 | ADR-0009 (decisão 6) | 👀 Em revisão (PR #141) |
-| [US-EMB-04](stories/US-EMB-04_validador-recusa-valor-inexistente.md) | Validador recusa filtro com valor que não existe no dados.db | EPIC-16 | 2 | 🟠 Alta (slice 2) | US-EMB-01 | ADR-0009 (decisão 7) | 👀 Em revisão (PR #141) |
-| [US-EMB-05](stories/US-EMB-05_comparar-modelos-e-calibrar-limites.md) | Comparar modelos de embedding e calibrar os limites de similaridade sem LLM | EPIC-16 | 2 | 🟠 Alta (slice 3) | US-EMB-01, US-EMB-03 | ADR-0009 (riscos) | 🚧 Em andamento |
+| [US-ETL-09](stories/US-ETL-09_deduplicacao-orientacao-e-cruzar-automatico.md) | Deduplicação de orientações na carga e `etl-cruzar` automático no `make db` | EPIC-16 | 3 | 🔴 Alta (slice 1) | — | FR01, FR02, FR08, NFR02, NFR03, A02, KD01 | 🔍 Review |
+| [US-SQLITE-05](stories/US-SQLITE-05_refatoracao-seis-views-analiticas-e-consistencia.md) | Refatoração das 6 views analíticas e consistência de contexto, validador e testes | EPIC-16 | 5 | 🔴 Alta (slice 2) | — | FR03–FR08, BR01–BR05, NFR01, NFR03, NFR04, A01, KD02, KD03 | 🔍 Review |
 
-> Total EPIC-16: 17 pts (Nível ScrumAIDev 1, branch `feat/embeddings-locais` no fork, uma branch com um commit por tarefa).  
+> Total EPIC-16: 8 pts (branch `refactor/138-etl-views-analiticas`, Discovery: `docs/discovery/refatoracao-etl-views-analiticas.md`, Requirements: `docs/requirements/refatoracao-etl-views-analiticas.md`).  
+> - **Vertical Slice 1 (3 pts):** `US-ETL-09` (deduplicação de `orientacao` por `id_origem` preservando estado mutável mais recente em `popular_banco.py` + `etl-cruzar` automático no `make db` quando `brutos/` for mais novo que `pessoas.json`).  
+> - **Vertical Slice 2 (5 pts):** `US-SQLITE-05` (limpeza de colunas redundantes, `flag_*`, IDs estruturais + `id_pessoa_<papel>`, novos atributos, política única de nulos, `FORMATO = 2` em `dados.rs`/`lib.rs` e atualização de consistência em `views.json`, `rules.md`, `examples.json`, `eval_dataset.json`, `sql_validator.py`, `dashboard.py`, spec e `core/tests.py`).
+
+---
+
+### 🗂️ EPIC-17 — Embeddings locais no `dados.db` e respostas mais estáveis (Em revisão no PR #141 desde 29/11/2026)
+
+| ID | Título | Epic | Estimativa (pts) | Prioridade | Depende de | Requisitos | Status |
+|----|--------|------|------------------|------------|------------|------------|--------|
+| [US-EMB-01](stories/US-EMB-01_modelo-local-e-vetores-no-dados-db.md) | Modelo de embedding local e vetores dos valores dentro do dados.db | EPIC-17 | 5 | 🔴 Alta (slice 1) | — | ADR-0009 (decisões 1 a 4) | 👀 Em revisão (PR #141) |
+| [US-EMB-02](stories/US-EMB-02_exemplos-e-base-de-conhecimento-sem-api.md) | Exemplos e Base de conhecimento sem embeddings por API | EPIC-17 | 3 | 🔴 Alta (slice 1) | US-EMB-01 | ADR-0009 (decisão 5) | 👀 Em revisão (PR #141) |
+| [US-EMB-03](stories/US-EMB-03_valores-da-pergunta-sem-llm-e-pergunta-original.md) | Valores da pergunta achados sem LLM, sinônimos do contexto e pergunta original até o SQL | EPIC-17 | 5 | 🔴 Alta (slice 2) | US-EMB-01 | ADR-0009 (decisão 6) | 👀 Em revisão (PR #141) |
+| [US-EMB-04](stories/US-EMB-04_validador-recusa-valor-inexistente.md) | Validador recusa filtro com valor que não existe no dados.db | EPIC-17 | 2 | 🟠 Alta (slice 2) | US-EMB-01 | ADR-0009 (decisão 7) | 👀 Em revisão (PR #141) |
+| [US-EMB-05](stories/US-EMB-05_comparar-modelos-e-calibrar-limites.md) | Comparar modelos de embedding e calibrar os limites de similaridade sem LLM | EPIC-17 | 2 | 🟠 Alta (slice 3) | US-EMB-01, US-EMB-03 | ADR-0009 (riscos) | 🚧 Em andamento |
+
+> Total EPIC-17: 17 pts (Nível ScrumAIDev 1, branch `feat/embeddings-locais` no fork, uma branch com um commit por tarefa).  
 > - **Vertical Slice 1 (8 pts):** `US-EMB-01` e `US-EMB-02` (modelo local, vetores gerados na publicação, Base de conhecimento sem API).  
 > - **Vertical Slice 2 (7 pts):** `US-EMB-03` e `US-EMB-04` (resolvedor determinístico, sinônimos, pergunta original e conferência de valores no validador).  
 > - **Vertical Slice 3 (2 pts):** `US-EMB-05` (comparação de modelos e calibração no `dados.db` real).
-
-> 10/11/2026: o usuário pediu para implementar os slices 1 e 2 direto, sem sprint planning ("sem esse trem de sprint"). Status por story na própria story.
->
-> Total: 34 pts. Primeiro vertical slice: US-ETL-01 + US-ETL-02 (SRC completo até o bruto, 8 pts). Segundo: US-ETL-03 + US-ETL-06 (primeiro cruzamento SRC ↔ SigPesq, 10 pts). Terceiro: US-ETL-08 (ponte PostgreSQL `unificado` → JSON para as 6 views de fatos, 5 pts). Todas Nível ScrumAIDev 1, sem Spec nem Contract governados.
