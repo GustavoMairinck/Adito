@@ -43,6 +43,16 @@ let disposed = false
 let pageSyncedFromServer = false
 
 const kindLabels = { fact: 'Fato', dimension: 'Dimensão', entity: 'Entidade' }
+// Nomes para quem não lê o nome técnico da view; sem entrada aqui, vale o `label` do núcleo.
+const friendlyNames: Record<string, string> = {
+  vfact_extensao_acao_resolved: 'Ações de Extensão',
+  vfact_extensao_participacao_resolved: 'Participações em Extensão',
+  vfact_projeto_pesquisa_resolved: 'Projetos de Pesquisa',
+  vfact_orientacao_bolsa_resolved: 'Bolsas e Orientações',
+  vfact_producao_cientifica_resolved: 'Produção Científica',
+  vfact_grupo_pesquisa_membro_resolved: 'Grupos de Pesquisa'
+}
+const tableLabel = (table: DataRelation) => friendlyNames[table.name] ?? table.label ?? table.name
 const currentTable = computed(() => catalog.value.find(table => table.name === tableName.value))
 const visibleColumns = computed(() => currentTable.value?.columns.filter(column => shownColumns.value.includes(column.name)) ?? [])
 const pages = computed(() => Math.max(1, Math.ceil((result.value?.total ?? 0) / Number(pageSize.value))))
@@ -51,7 +61,7 @@ const lastRecord = computed(() => firstRecord.value + (result.value?.rows.length
 const contextOptions = computed(() => contextos.value.map(context => ({ value: context.id, label: context.name })))
 const tableOptions = computed(() => catalog.value.map(table => ({
   value: table.name,
-  label: table.label,
+  label: tableLabel(table),
   description: table.available ? `${kindLabels[table.kind]} · ${table.columns.length} colunas` : 'Indisponível',
   disabled: !table.available
 })))
@@ -318,7 +328,7 @@ onBeforeUnmount(() => {
             @click="activeTab = 'table'"
           >
             <Table2 :size="15" aria-hidden="true" />
-            {{ currentTable?.label ?? 'Tabela' }}
+            {{ currentTable ? tableLabel(currentTable) : 'Tabela' }}
           </button>
           <div v-for="tab in sqlTabs" :key="tab.id" :class="tabClass(activeTab === tab.id)">
             <input
