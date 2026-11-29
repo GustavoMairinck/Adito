@@ -42,15 +42,15 @@ describe('modules/chat/utils/chartType', () => {
     ])).toBe('line')
   })
 
-  it('defaultChartType abre em barras o resto', () => {
+  it('defaultChartType abre categorias em barras horizontais e o resto em verticais', () => {
     // Poucos pontos no tempo
     expect(defaultChartType([{ ano: 2023, total: 1 }, { ano: 2024, total: 2 }])).toBe('bar')
-    // Dimensão que não é tempo
+    // Dimensão que não é tempo: rótulo deitado
     expect(defaultChartType([
       { grande_area: 'Engenharias', total: 120 },
       { grande_area: 'Ciências Exatas', total: 116 },
       { grande_area: 'Ciências Humanas', total: 40 },
-    ])).toBe('bar')
+    ])).toBe('horizontal_bar')
     // Tempo junto com outra dimensão
     expect(defaultChartType([
       { ano: 2023, modalidade: 'PIBIC', total: 1 },
@@ -82,7 +82,7 @@ describe('modules/chat/utils/chartType', () => {
     expect(initialChartType('pie', porAno)).toBe('pie')
     expect(initialChartType(undefined, porAno)).toBe('line')
     expect(initialChartType('metric_card', porAno)).toBe('line')
-    expect(initialChartType(null, [{ grande_area: 'Engenharias', total: 1 }])).toBe('bar')
+    expect(initialChartType(null, [{ grande_area: 'Engenharias', total: 1 }])).toBe('horizontal_bar')
   })
 
   it('canUsePie exige uma série só, sem negativos e com algum valor positivo', () => {

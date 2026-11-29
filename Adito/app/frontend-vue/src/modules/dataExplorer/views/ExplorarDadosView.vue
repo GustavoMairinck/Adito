@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { AlertCircle, BarChart2, ChevronLeft, ChevronRight, Code2, Database, Loader2, Plus, RefreshCw, Search, Table2, X } from 'lucide-vue-next'
+import { AlertCircle, BarChart2, Check, ChevronLeft, ChevronRight, Code2, Database, Loader2, Plus, RefreshCw, Search, Table2, X } from 'lucide-vue-next'
 import { CoreError, call } from '@/common/api/core'
 import { useContextos } from '@/common/composables/useContextos'
+import { isIdKey, isTimeKey } from '@/common/utils/chartKeys'
 import ChatResultChart from '@/modules/chat/components/ChatResultChart.vue'
 import { CHAT_CHART_TYPES, type ChatChartType } from '@/modules/chat/utils/chartType'
 import DataTable from '../components/DataTable.vue'
@@ -52,15 +53,22 @@ const tableOptions = computed(() => catalog.value.map(table => ({
   description: table.available ? `${kindLabels[table.kind]} · ${table.columns.length} colunas` : 'Indisponível',
   disabled: !table.available
 })))
-const groupOptions = computed(() => currentTable.value?.columns.map(column => ({ value: column.name, label: column.name })) ?? [])
+// Agrupar por identificador ou link dá uma barra por registro, sem nada a comparar.
+const groupColumns = computed(() => currentTable.value?.columns.filter(column => !isIdKey(column.name) && !/url|link/i.test(column.name)) ?? [])
+const groupOptions = computed(() => groupColumns.value.map(column => ({ value: column.name, label: column.name })))
 const pageSizeOptions = ['25', '50', '100'].map(value => ({ value, label: value }))
 const chartTypeOptions = CHAT_CHART_TYPES.map(type => ({ value: type.value, label: type.label }))
-const groupChart = computed(() => result.value?.distribution.length
-  ? {
-      categories: result.value.distribution.map(item => String(item.value ?? 'Sem valor')),
-      series: [{ name: 'Registros', data: result.value.distribution.map(item => item.count) }]
-    }
-  : null)
+const groupChart = computed(() => {
+  if (!result.value?.distribution.length) return null
+  // Tempo fica em ordem cronológica; categorias seguem do maior para o menor.
+  const items = isTimeKey(groupBy.value)
+    ? [...result.value.distribution].sort((a, b) => String(a.value).localeCompare(String(b.value), 'pt-BR', { numeric: true }))
+    : result.value.distribution
+  return {
+    categories: items.map(item => String(item.value ?? 'Sem valor')),
+    series: [{ name: 'Registros', data: items.map(item => item.count) }]
+  }
+})
 const tabClass = (active: boolean) => [
   'group flex shrink-0 items-center gap-2 rounded-t-lg border border-b-0 px-3.5 py-2 text-sm transition-colors',
   active
@@ -180,11 +188,15 @@ watch(currentTable, table => {
   search.value = ''
   sort.value = table?.columns[0]?.name ?? ''
   direction.value = 'asc'
-  groupBy.value = table?.columns.find(column => /TEXT|CHAR/i.test(column.type))?.name ?? table?.columns[0]?.name ?? ''
+  // Começa por uma coluna que agrupa de verdade: tempo; senão, texto que não seja título, nome ou descrição.
+  groupBy.value = groupColumns.value.find(column => isTimeKey(column.name))?.name
+    ?? groupColumns.value.find(column => /TEXT|CHAR/i.test(column.type) && !/titulo|nome|descri|resumo|processo/i.test(column.name))?.name
+    ?? groupColumns.value[0]?.name ?? ''
   shownColumns.value = table?.columns.map(column => column.name) ?? []
   page.value = 1
 })
 watch(mode, () => { result.value = null })
+watch(groupBy, column => { groupChartType.value = isTimeKey(column) ? 'bar' : 'horizontal_bar' })
 watch([search, sort, direction, pageSize], () => { page.value = 1 })
 watch([tableName, search, sort, direction, page, pageSize, mode, groupBy], (now, before) => {
   if (pageSyncedFromServer) {
@@ -359,12 +371,18 @@ onBeforeUnmount(() => {
                 >
                   <input
                     type="checkbox"
-                    class="h-4 w-4 shrink-0 accent-[var(--brand-primary)]"
+                    class="peer sr-only"
                     :checked="shownColumns.includes(column.name)"
                     :disabled="shownColumns.length === 1 && shownColumns.includes(column.name)"
                     @change="toggleColumn(column.name)"
                   />
-                  <span class="truncate text-text-primary" :title="column.name">{{ column.name }}</span>
+                  <span
+                    class="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border border-border-subtle bg-surface-elevated transition-colors peer-checked:border-[var(--brand-primary)] peer-checked:bg-[var(--brand-primary)] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--brand-primary)]/40 peer-disabled:opacity-60"
+                    aria-hidden="true"
+                  >
+                    <Check v-if="shownColumns.includes(column.name)" :size="13" :stroke-width="3" class="text-white" />
+                  </span>
+                  <span :class="['truncate', shownColumns.includes(column.name) ? 'text-text-primary' : 'text-text-muted']" :title="column.name">{{ column.name }}</span>
                 </label>
               </div>
             </fieldset>

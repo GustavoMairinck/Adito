@@ -56,23 +56,22 @@ test.describe('Chat — tipos de gráfico', () => {
     await installTauriMock(page, { chatData: POR_AREA })
     await ask(page)
 
-    // Categoria que não é tempo abre em barras verticais.
-    await expect(typeButton(page, 'Barras verticais')).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.locator('.apexcharts-bar-series')).toBeVisible()
-    const [vertical1, vertical2] = await barBoxes(page)
-    // Colunas em pé: lado a lado, com a mesma base.
-    expect(Math.abs(vertical1!.x - vertical2!.x)).toBeGreaterThan(20)
-    expect(Math.abs(vertical1!.y + vertical1!.height - (vertical2!.y + vertical2!.height))).toBeLessThan(2)
-
-    await typeButton(page, 'Barras horizontais').click()
+    // Categoria que não é tempo abre em barras horizontais, com o rótulo deitado.
     await expect(typeButton(page, 'Barras horizontais')).toHaveAttribute('aria-pressed', 'true')
-    await expect(typeButton(page, 'Barras verticais')).toHaveAttribute('aria-pressed', 'false')
     const [horizontal1, horizontal2] = await barBoxes(page)
     // Barras deitadas: uma embaixo da outra, saindo do mesmo ponto à esquerda.
     expect(Math.abs(horizontal1!.y - horizontal2!.y)).toBeGreaterThan(20)
     expect(Math.abs(horizontal1!.x - horizontal2!.x)).toBeLessThan(2)
     expect(horizontal1!.width).toBeGreaterThan(horizontal2!.width)
     await expect(page.locator('.apexcharts-yaxis-texts-g')).toContainText('Engenharias')
+
+    await typeButton(page, 'Barras verticais').click()
+    await expect(typeButton(page, 'Barras verticais')).toHaveAttribute('aria-pressed', 'true')
+    await expect(typeButton(page, 'Barras horizontais')).toHaveAttribute('aria-pressed', 'false')
+    const [vertical1, vertical2] = await barBoxes(page)
+    // Colunas em pé: lado a lado, com a mesma base.
+    expect(Math.abs(vertical1!.x - vertical2!.x)).toBeGreaterThan(20)
+    expect(Math.abs(vertical1!.y + vertical1!.height - (vertical2!.y + vertical2!.height))).toBeLessThan(2)
 
     await typeButton(page, 'Linhas').click()
     await expect(page.locator('.apexcharts-line-series')).toBeVisible()
@@ -116,7 +115,7 @@ test.describe('Chat — tipos de gráfico', () => {
     await expect(pie).toBeDisabled()
     await expect(pie).toHaveAttribute('title', /uma única série/)
     await pie.click({ force: true })
-    await expect(typeButton(page, 'Barras verticais')).toHaveAttribute('aria-pressed', 'true')
+    await expect(typeButton(page, 'Barras horizontais')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.locator('.apexcharts-pie-series')).toHaveCount(0)
     expect(getErrors()).toEqual([])
   })

@@ -6,7 +6,8 @@
  * - coluna de tempo (ano, mês, trimestre, data…) é sempre eixo, mesmo sendo número;
  * - coluna com algum valor que não é número é eixo;
  * - se nenhuma coluna for eixo, a primeira coluna vira o eixo;
- * - as outras colunas com números são as séries.
+ * - as outras colunas com números são as séries;
+ * - coluna de identificador (id, id_*, *_id, codigo…) nunca vira série nem divide o eixo com outra.
  */
 
 const TIME_KEY = /^(ano|anos|mes|m[eê]s|dia|data|trimestre|semestre|periodo|per[ií]odo|year|month|quarter|date)$|^(ano|mes|data|trimestre|semestre|year|month)_|_(ano|mes|data|year|month)$/i
@@ -18,6 +19,12 @@ export function parseStrictNumber(value: unknown): number | null {
   if (typeof value === 'boolean') return null
   const parsed = Number(String(value).trim())
   return Number.isFinite(parsed) ? parsed : null
+}
+
+const ID_KEY = /^(id|cod|codigo|c[oó]digo)$|^(id|cod|codigo)_|_(id|cod|codigo)$/i
+
+export function isIdKey(key: string): boolean {
+  return ID_KEY.test(key)
 }
 
 export function isTimeKey(key: string): boolean {
@@ -34,8 +41,8 @@ export function chartKeys(data: Array<Record<string, any>> | null | undefined): 
     })
   const hasNumber = (key: string) => data.some(row => parseStrictNumber(row[key]) !== null)
 
-  let dimensionKeys = keys.filter(key => isTimeKey(key) || hasText(key))
+  let dimensionKeys = keys.filter(key => !isIdKey(key) && (isTimeKey(key) || hasText(key)))
   if (dimensionKeys.length === 0 && keys.length > 1) dimensionKeys = [keys[0]]
-  const metricKeys = keys.filter(key => !dimensionKeys.includes(key) && hasNumber(key))
+  const metricKeys = keys.filter(key => !dimensionKeys.includes(key) && !isIdKey(key) && hasNumber(key))
   return { dimensionKeys, metricKeys }
 }

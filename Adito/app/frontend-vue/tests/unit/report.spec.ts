@@ -70,7 +70,7 @@ describe('modules/chat/utils/report', () => {
     if (view.kind !== 'data') return
     expect(view.rows).toHaveLength(REPORT_TABLE_LIMIT)
     expect(view.total).toBe(30)
-    expect(view.chartType).toBe('bar')
+    expect(view.chartType).toBe('horizontal_bar')
 
     // Pizza pedida com duas séries cai para barras
     const twoSeries = [{ area: 'A', total: 1, valor: 2 }, { area: 'B', total: 3, valor: 4 }]

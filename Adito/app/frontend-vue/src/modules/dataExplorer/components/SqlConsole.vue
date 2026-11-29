@@ -115,12 +115,11 @@ async function savePin() {
           <Loader2 v-if="running" :size="15" class="animate-spin" aria-hidden="true" />
           <Play v-else :size="15" aria-hidden="true" />
           Executar
-          <kbd class="ml-1 hidden rounded border border-white/30 px-1 text-[10px] font-normal opacity-80 sm:inline">Ctrl+Enter</kbd>
         </button>
       </div>
     </div>
 
-    <p v-if="error" role="alert" class="whitespace-pre-wrap rounded-xl border border-red-300 bg-surface p-4 font-mono text-xs text-error">{{ error }}</p>
+    <p v-if="error" role="alert" class="whitespace-pre-wrap rounded-xl bg-red-600 p-4 font-mono text-sm font-medium text-white">{{ error }}</p>
 
     <div
       v-if="result"

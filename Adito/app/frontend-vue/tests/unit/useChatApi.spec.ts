@@ -38,6 +38,12 @@ describe('modules/chat/composables/useChatApi', () => {
       ],
     })
     expect(buildChart([{ nome: 'Sem número' }])).toBeNull()
+    // Identificador não vira barra nem entra no rótulo
+    expect(buildChart([
+      { id_acao: 7, titulo_acao: 'Coral', participantes: 30 },
+      { id_acao: 9, titulo_acao: 'Robótica', participantes: 12 },
+    ])).toEqual({ categories: ['Coral', 'Robótica'], series: [{ name: 'Participantes', data: [30, 12] }] })
+    expect(buildChart([{ id_acao: 7, titulo_acao: 'Coral' }, { id_acao: 9, titulo_acao: 'Robótica' }])).toBeNull()
     expect(buildChart([])).toBeNull()
   })
 
