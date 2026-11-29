@@ -1,6 +1,6 @@
 # User Story: [US-EMB-03] Valores da pergunta achados sem LLM, sinônimos do contexto e pergunta original até o SQL
 
-**Epic:** EPIC-16 — Embeddings locais no `dados.db` e respostas mais estáveis
+**Epic:** EPIC-17 — Embeddings locais no `dados.db` e respostas mais estáveis
 **GitHub Epic Issue:** -
 **GitHub US Issue:** -
 **Prioridade:** 🔴 Alta (slice 2)

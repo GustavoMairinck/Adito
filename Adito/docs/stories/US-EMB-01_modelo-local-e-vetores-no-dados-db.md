@@ -1,6 +1,6 @@
 # User Story: [US-EMB-01] Modelo de embedding local e vetores dos valores dentro do dados.db
 
-**Epic:** EPIC-16 — Embeddings locais no `dados.db` e respostas mais estáveis
+**Epic:** EPIC-17 — Embeddings locais no `dados.db` e respostas mais estáveis
 **GitHub Epic Issue:** -
 **GitHub US Issue:** -
 **Prioridade:** 🔴 Alta (slice 1)

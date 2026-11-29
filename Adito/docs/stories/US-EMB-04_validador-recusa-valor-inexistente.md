@@ -1,6 +1,6 @@
 # User Story: [US-EMB-04] Validador recusa filtro com valor que não existe no dados.db
 
-**Epic:** EPIC-16 — Embeddings locais no `dados.db` e respostas mais estáveis
+**Epic:** EPIC-17 — Embeddings locais no `dados.db` e respostas mais estáveis
 **GitHub Epic Issue:** -
 **GitHub US Issue:** -
 **Prioridade:** 🟠 Alta (slice 2)

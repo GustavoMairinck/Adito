@@ -1,6 +1,6 @@
 # User Story: [US-EMB-05] Comparar modelos de embedding e calibrar os limites de similaridade sem LLM
 
-**Epic:** EPIC-16 — Embeddings locais no `dados.db` e respostas mais estáveis
+**Epic:** EPIC-17 — Embeddings locais no `dados.db` e respostas mais estáveis
 **GitHub Epic Issue:** -
 **GitHub US Issue:** -
 **Prioridade:** 🟠 Alta (slice 3)

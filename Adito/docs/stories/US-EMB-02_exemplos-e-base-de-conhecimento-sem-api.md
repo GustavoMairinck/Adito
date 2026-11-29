@@ -1,6 +1,6 @@
 # User Story: [US-EMB-02] Exemplos e Base de conhecimento sem embeddings por API
 
-**Epic:** EPIC-16 — Embeddings locais no `dados.db` e respostas mais estáveis
+**Epic:** EPIC-17 — Embeddings locais no `dados.db` e respostas mais estáveis
 **GitHub Epic Issue:** -
 **GitHub US Issue:** -
 **Prioridade:** 🔴 Alta (slice 1)
