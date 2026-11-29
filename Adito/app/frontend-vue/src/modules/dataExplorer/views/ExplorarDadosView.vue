@@ -311,10 +311,10 @@ onBeforeUnmount(() => {
           {{ contextos.length ? 'Selecione uma base para consultar os dados' : 'Nenhuma base de dados carregada' }}
         </h2>
         <p class="mt-2 text-sm text-text-secondary">
-          {{ contextos.length ? 'Escolha a base no seletor acima.' : 'Carregue os dados em Administração para disponibilizar as tabelas.' }}
+          {{ contextos.length ? 'Escolha a base no seletor acima.' : 'Carregue os dados em Configurações para disponibilizar as tabelas.' }}
         </p>
-        <RouterLink v-if="!contextos.length" to="/admin" class="btn-primary mt-5 inline-block">
-          Abrir Administração
+        <RouterLink v-if="!contextos.length" to="/configuracoes?aba=contextos" class="btn-primary mt-5 inline-block">
+          Abrir Configurações
         </RouterLink>
       </div>
 

@@ -39,14 +39,14 @@ describe('modules/chat/components/ContextoSelector', () => {
     selectMock.mockReset()
   })
 
-  it('exibe link para /admin quando há 0 contextos carregados', () => {
+  it('exibe link para /configuracoes?aba=contextos quando há 0 contextos carregados', () => {
     const wrapper = mount(ContextoSelector, {
       props: { isNewConversation: true },
       global: { stubs: { RouterLink: { template: '<a :href="to"><slot /></a>', props: ['to'] } } },
     })
 
-    const link = wrapper.get('a[href="/admin"]')
-    expect(link.text()).toContain('Carregar dados no Admin')
+    const link = wrapper.get('a[href="/configuracoes?aba=contextos"]')
+    expect(link.text()).toContain('Carregar dados em Configurações')
     expect(wrapper.find('select').exists()).toBe(false)
   })
 
@@ -65,7 +65,7 @@ describe('modules/chat/components/ContextoSelector', () => {
     expect(wrapper.text()).not.toContain('22/11/2026')
   })
 
-  it('exibe <label> e <select> associados quando há múltiplos contextos', async () => {
+  it('exibe <label> e combobox associados quando há múltiplos contextos', async () => {
     contextosRef.value = [
       { id: 'c1', slug: 'ctx-1', name: 'Contexto A', description: '', views: [] },
       { id: 'c2', slug: 'ctx-2', name: 'Contexto B', description: '', views: [] },
@@ -73,14 +73,22 @@ describe('modules/chat/components/ContextoSelector', () => {
     selectedIdRef.value = 'c1'
 
     const wrapper = mount(ContextoSelector, {
+      attachTo: document.body,
       props: { isNewConversation: true },
       global: { stubs: { RouterLink: true } },
     })
 
     expect(wrapper.find('label[for="chat-contexto-select"]').exists()).toBe(true)
-    const select = wrapper.get('#chat-contexto-select')
-    expect(select.attributes('aria-label')).toBe('Contexto de dados')
-    await select.setValue('c2')
+    const combobox = wrapper.get('#chat-contexto-select')
+    expect(combobox.attributes('role')).toBe('combobox')
+    expect(combobox.attributes('aria-label')).toBe('Contexto de dados')
+    await combobox.trigger('click')
+    const optionB = Array.from(document.body.querySelectorAll('li[role="option"]')).find((el) =>
+      el.textContent?.includes('Contexto B')
+    )
+    expect(optionB).toBeTruthy()
+    optionB!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
     expect(selectMock).toHaveBeenCalledWith('c2')
+    wrapper.unmount()
   })
 })

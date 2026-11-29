@@ -1,3 +1,4 @@
+import difflib
 import re
 import unicodedata
 
@@ -5,7 +6,7 @@ import sqlglot
 from sqlglot import exp
 
 from core.contexts import read_policy_for
-from core.datastore import connect_dados
+from core.datastore import _like_to_regex, connect_dados
 from core.rich_logging import (
     log_error,
     log_node_end,
@@ -47,9 +48,12 @@ _EXCLUSION_PATTERNS: tuple[str, ...] = (
     r"\bsomente\s+com\b",
 )
 
-_EMPTY_TEXT_MARKERS: frozenset[str] = frozenset({
-    "",
+_STANDARD_MISSING_MARKERS: frozenset[str] = frozenset({
     "nao informado",
+})
+
+_LEGACY_MISSING_MARKERS: frozenset[str] = frozenset({
+    "",
     "nao informada",
     "nao especificado",
     "nao especificada",
@@ -89,27 +93,36 @@ def _has_null_handling(tree: exp.Expression, col_name: str) -> bool:
     return False
 
 
-def _filters_column_only_by_empty_text(tree: exp.Expression, col_name: str) -> bool:
+def _filters_column_by_markers(
+    tree: exp.Expression,
+    col_name: str,
+    markers: frozenset[str],
+) -> bool:
     for clause in _filter_clauses(tree):
         for eq_node in clause.find_all(exp.EQ):
             for side, other in ((eq_node.this, eq_node.expression), (eq_node.expression, eq_node.this)):
                 if _column_matches(side, col_name) and isinstance(other, exp.Literal) and other.is_string:
-                    if _norm_text(other.this) in _EMPTY_TEXT_MARKERS:
+                    if _norm_text(other.this) in markers:
                         return True
         for like_node in clause.find_all((exp.Like, exp.ILike)):
             if _column_matches(like_node.this, col_name) and isinstance(like_node.expression, exp.Literal) and like_node.expression.is_string:
-                if _norm_text(like_node.expression.this.strip("%")) in _EMPTY_TEXT_MARKERS:
+                if _norm_text(like_node.expression.this.strip("%")) in markers:
                     return True
         for in_node in clause.find_all(exp.In):
             if _column_matches(in_node.this, col_name):
                 for arg in in_node.expressions or []:
-                    if isinstance(arg, exp.Literal) and arg.is_string and _norm_text(arg.this) in _EMPTY_TEXT_MARKERS:
+                    if isinstance(arg, exp.Literal) and arg.is_string and _norm_text(arg.this) in markers:
                         return True
     return False
 
 
 def check_missing_null_guard(question: str, sql: str, dialect: str = "sqlite") -> str | None:
-    """Garante checagem de IS NULL quando a pergunta pede registros ausentes e a SQL testa só strings."""
+    """Garante checagem de 'Não Informado' quando a pergunta pede registros ausentes em colunas padronizadas.
+
+    Nas views refatoradas (Issue #138), `coordenador_nome` e `programa_fomento` sempre usam
+    'Não Informado' em vez de NULL real ou rótulos legados ('Não Especificado', 'Não Informada', '');
+    filtrar apenas por IS NULL ou rótulos legados retornaria 0 linhas.
+    """
     q_norm = _norm_text(question)
     if not q_norm or any(re.search(pat, q_norm) for pat in _EXCLUSION_PATTERNS):
         return None
@@ -127,12 +140,90 @@ def check_missing_null_guard(question: str, sql: str, dialect: str = "sqlite") -
         return None
 
     for col in target_cols:
-        if _filters_column_only_by_empty_text(tree, col) and not _has_null_handling(tree, col):
+        uses_standard = _filters_column_by_markers(tree, col, _STANDARD_MISSING_MARKERS)
+        uses_null_or_legacy = (
+            _has_null_handling(tree, col)
+            or _filters_column_by_markers(tree, col, _LEGACY_MISSING_MARKERS)
+        )
+        if uses_null_or_legacy and not uses_standard:
             return (
-                f"A consulta filtra registros sem '{col}' apenas por texto padronizado/vazio, "
-                f"ignorando valores NULL reais. Inclua '{col} IS NULL' na condição."
+                f"A consulta filtra registros sem '{col}' apenas por IS NULL ou rótulo legado, mas nas views "
+                f"essa coluna usa o texto padronizado 'Não Informado'. Inclua \"{col} = 'Não Informado'\" na condição."
             )
     return None
+
+
+def _coluna_comparada(node: exp.Expression) -> str | None:
+    """Nome da coluna em `col`, `LOWER(col)`, `UPPER(col)` ou `TRIM(col)`."""
+    while isinstance(node, (exp.Lower, exp.Upper, exp.Trim)):
+        node = node.this
+    return (node.name or "").lower() if isinstance(node, exp.Column) else None
+
+
+def _literais_de_texto(tree: exp.Expression):
+    """(coluna, literal, é_like) de cada filtro de texto em WHERE/HAVING."""
+    for clause in _filter_clauses(tree):
+        for node in clause.find_all(exp.EQ, exp.Like, exp.ILike, exp.In):
+            # NOT IN / NOT LIKE excluem: valor inexistente ali não muda a resposta. Conforme a versão,
+            # o sqlglot representa a negação como exp.Not em volta do nó ou como negate=True nele.
+            if isinstance(node.parent, exp.Not) or node.args.get("negate"):
+                continue
+            if isinstance(node, exp.In):
+                coluna = _coluna_comparada(node.this)
+                literais = [a for a in node.expressions or [] if isinstance(a, exp.Literal) and a.is_string]
+                if coluna:
+                    for lit in literais:
+                        yield coluna, lit.this, False
+                continue
+            for lado, outro in ((node.this, node.expression), (node.expression, node.this)):
+                coluna = _coluna_comparada(lado)
+                if coluna and isinstance(outro, exp.Literal) and outro.is_string:
+                    yield coluna, outro.this, not isinstance(node, exp.EQ)
+                    break
+
+
+def check_valores_inexistentes(sql: str, catalogo: dict, views: set[str], dialect: str = "sqlite") -> str | None:
+    """Aponta filtros de texto cujo valor não existe no dados.db, com os valores reais mais próximos.
+
+    Só olha colunas com vetores no índice (embed_columns). Comparação sem acento e sem caixa, como
+    o LIKE do Adito; colunas agregadas com "; " passam se cada parte existir.
+    """
+    if not catalogo:
+        return None
+    try:
+        tree = sqlglot.parse_one(sql, read=dialect)
+    except Exception:
+        return None
+    # Só as views que a consulta lê: a mesma coluna tem valores diferentes em cada view
+    # (campus 'Serra' na extensão, 'Campus Serra' nos projetos).
+    lidas = {t.name.lower() for t in tree.find_all(exp.Table)}
+    usadas = {v for v in views if v.lower() in lidas} or views
+    problemas = []
+    for coluna, literal, e_like in _literais_de_texto(tree):
+        conhecidos: dict[str, str] = {}
+        for (view, col), valores in catalogo.items():
+            if col.lower() == coluna and view in usadas:
+                conhecidos.update(valores)
+        if not conhecidos or not literal.strip("% "):
+            continue
+        alvo = _norm_text(literal)
+        if e_like:
+            rx = _like_to_regex(alvo)
+            existe = any(rx.match(v) for v in conhecidos)
+        else:
+            partes = [_norm_text(p) for p in literal.split("; ")]
+            existe = alvo in conhecidos or all(p in conhecidos for p in partes)
+        if existe:
+            continue
+        proximos = difflib.get_close_matches(alvo.strip("%"), list(conhecidos), n=3, cutoff=0.6)
+        sugestao = ", ".join(f"'{conhecidos[p]}'" for p in proximos) or "nenhum parecido"
+        problemas.append(f"'{literal}' não existe em {coluna} (valores próximos: {sugestao})")
+    if not problemas:
+        return None
+    return (
+        "Filtro com valor que não existe no banco: " + "; ".join(problemas)
+        + ". Use o valor real mais próximo se ele corresponder à pergunta; se nenhum corresponder, mantenha o filtro."
+    )
 
 
 def sql_validator(
@@ -175,12 +266,26 @@ def sql_validator(
         log_node_end("validator", "valid=False")
         return {"validation_result": {"valid": False, "error": f"Erro de Banco: {exc}"}}
 
-    question = state.get("rewritten_user_input") or state.get("user_input", "")
+    question = state.get("user_input", "")
     semantic_error = check_missing_null_guard(question, sql, dialect=dialect)
     if semantic_error:
         log_warning("bi", f"Validação semântica (NULL guard) falhou: {semantic_error}")
         log_node_end("validator", "valid=False")
         return {"validation_result": {"valid": False, "error": semantic_error}}
+
+    # Uma chance só: se o valor pedido de fato não existe, a segunda tentativa passa e o resultado
+    # vazio mostra "nenhum registro" em vez de "não foi possível gerar a consulta".
+    if not state.get("correction_attempts"):
+        from analytics_index.valores import indice_valores
+
+        indice = indice_valores()
+        valor_error = check_valores_inexistentes(
+            sql, indice.catalogo() if indice.disponivel else {}, set(policy.exposed_views), dialect=dialect
+        )
+        if valor_error:
+            log_warning("bi", f"Validação de valores falhou: {valor_error}")
+            log_node_end("validator", "valid=False")
+            return {"validation_result": {"valid": False, "error": valor_error}}
 
     log_node_end("validator", "valid=True")
     return {"validation_result": {"valid": True, "error": None}}

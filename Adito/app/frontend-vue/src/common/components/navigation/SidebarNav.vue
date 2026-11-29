@@ -7,7 +7,6 @@ import {
   Check,
   CheckCircle2,
   Database,
-  KeyRound,
   Loader2,
   MessageSquare,
   Moon,
@@ -27,7 +26,6 @@ import BrandIcon from '@/common/components/BrandIcon.vue'
 import ConfirmModal from '@/common/components/feedback/ConfirmModal.vue'
 import AtualizacaoDisponivel from '@/common/components/navigation/AtualizacaoDisponivel.vue'
 import { useToast } from '@/common/composables/useToast'
-import { useAuth } from '@/modules/auth/composables/useAuth'
 import { useChatApi } from '@/modules/chat/composables/useChatApi'
 import { useChatHistory } from '@/modules/chat/composables/useChatHistory'
 import type { Conversation } from '@/modules/chat/types'
@@ -42,7 +40,6 @@ const props = defineProps<{
 
 const emit = defineEmits(['update:isOpen'])
 
-const { user } = useAuth()
 const route = useRoute()
 const router = useRouter()
 const { toast, showToast } = useToast()
@@ -160,13 +157,10 @@ const menuItems = [
   { icon: MessageSquare, label: 'Chat', path: '/chat' },
   { icon: AreaChart, label: 'Meu painel', path: '/meu-dashboard' },
   { icon: Database, label: 'Explorar dados', path: '/explorar' },
-  { icon: Settings, label: 'Administração', path: '/admin', adminOnly: true },
-  { icon: KeyRound, label: 'Configurações', path: '/configuracoes' },
+  { icon: Settings, label: 'Configurações', path: '/configuracoes' },
 ]
 
-const visibleMenuItems = computed(() =>
-  menuItems.filter((item) => !item.adminOnly || user.value?.role === 'admin'),
-)
+const visibleMenuItems = computed(() => menuItems)
 
 const normalizedQuery = computed(() => searchQuery.value.trim().toLowerCase())
 

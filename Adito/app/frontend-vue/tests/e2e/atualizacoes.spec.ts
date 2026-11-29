@@ -59,7 +59,7 @@ test.describe('Distribuição: primeiro uso e atualizações', () => {
   test('opt-in em Configurações: baixa executável em segundo plano, exibe contagem de 10s e permite Adiar', async ({ page }) => {
     const errors = trackPageErrors(page)
     await installTauriMock(page, { appNovaVersao: '0.2.0' })
-    await page.goto('/#/configuracoes')
+    await page.goto('/#/configuracoes?aba=sistema')
 
     const toggle = page.getByRole('switch', { name: 'Atualização automática (app e dados)' })
     await expect(toggle).toBeVisible()

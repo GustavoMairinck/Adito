@@ -21,7 +21,6 @@
    "llm_provider": "gemini",
    "llm_provider_label": "Gemini",
    "llm_model": "gemini-3.5-flash-lite",
-   "llm_supports_embeddings": true,
    "llm_is_local": false
   }
  },
@@ -35,8 +34,6 @@
     "protocol": "gemini",
     "base_url": "https://generativelanguage.googleapis.com/v1beta",
     "default_model": "gemini-3.5-flash-lite",
-    "supports_embeddings": true,
-    "default_embedding_model": "gemini-embedding-2",
     "requires_key": true,
     "allow_custom_base_url": false
    },
@@ -46,8 +43,6 @@
     "protocol": "openai_compatible",
     "base_url": "https://api.openai.com/v1",
     "default_model": "gpt-4o-mini",
-    "supports_embeddings": true,
-    "default_embedding_model": "text-embedding-3-small",
     "requires_key": true,
     "allow_custom_base_url": false
    },
@@ -57,8 +52,6 @@
     "protocol": "openai_compatible",
     "base_url": "https://openrouter.ai/api/v1",
     "default_model": "google/gemini-2.5-flash",
-    "supports_embeddings": true,
-    "default_embedding_model": "openai/text-embedding-3-small",
     "requires_key": true,
     "allow_custom_base_url": false
    },
@@ -68,8 +61,6 @@
     "protocol": "openai_compatible",
     "base_url": "https://api.mistral.ai/v1",
     "default_model": "ministral-8b-latest",
-    "supports_embeddings": true,
-    "default_embedding_model": "mistral-embed",
     "requires_key": true,
     "allow_custom_base_url": false
    },
@@ -79,8 +70,6 @@
     "protocol": "openai_compatible",
     "base_url": "https://api.z.ai/api/paas/v4",
     "default_model": "glm-4.5-flash",
-    "supports_embeddings": true,
-    "default_embedding_model": "embedding-3",
     "requires_key": true,
     "allow_custom_base_url": true
    },
@@ -90,8 +79,6 @@
     "protocol": "openai_compatible",
     "base_url": "https://api.together.xyz/v1",
     "default_model": "meta-llama/Llama-3.3-70B-Instruct-Turbo",
-    "supports_embeddings": true,
-    "default_embedding_model": "intfloat/multilingual-e5-large-instruct",
     "requires_key": true,
     "allow_custom_base_url": false
    },
@@ -101,8 +88,6 @@
     "protocol": "openai_compatible",
     "base_url": "https://api.fireworks.ai/inference/v1",
     "default_model": "accounts/fireworks/models/llama-v3p3-70b-instruct",
-    "supports_embeddings": true,
-    "default_embedding_model": "nomic-ai/nomic-embed-text-v1.5",
     "requires_key": true,
     "allow_custom_base_url": false
    },
@@ -112,8 +97,6 @@
     "protocol": "openai_compatible",
     "base_url": "http://localhost:11434/v1",
     "default_model": "qwen2.5:7b",
-    "supports_embeddings": true,
-    "default_embedding_model": "nomic-embed-text",
     "requires_key": false,
     "allow_custom_base_url": true
    }
@@ -2359,7 +2342,6 @@
    "llm_provider": "gemini",
    "llm_provider_label": "Gemini",
    "llm_model": "gemini-3.5-flash-lite",
-   "llm_supports_embeddings": true,
    "llm_is_local": false
   }
  },
@@ -2972,344 +2954,16 @@
     }
    ],
    "systemStats": {
-    "version": "0.1.0",
-    "uptime": "<volátil>",
-    "vectorRows": 0,
-    "trainedDdl": 0,
-    "trainedDoc": 0,
-    "trainedExamples": 0,
-    "lastTraining": null
+    "version": "0.1.1"
    },
    "embeddings": {
-    "supports_embeddings": true,
-    "provider": "gemini",
-    "provider_label": "Gemini",
-    "embedding_model": "gemini-embedding-2",
-    "expected_dim": 1024,
-    "stored_dims": [],
-    "needs_retrain": false,
-    "incompatible_vectors": 0
+    "modelo": "e5-small-int8",
+    "modelo_pronto": false,
+    "modelo_erro": null,
+    "valores_disponiveis": false,
+    "valores": 0,
+    "motivo": "O dados.db não traz os vetores de busca (publicado sem embeddings)."
    }
-  }
- },
- {
-  "nome": "trainings.create",
-  "status": "2xx",
-  "body": {
-   "id": "<id19>",
-   "type": "sql",
-   "name": "Quantas orientações?",
-   "question": "Quantas orientações?",
-   "content": "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved",
-   "metadata": {
-    "name": "Quantas orientações?",
-    "source": "admin_panel",
-    "embedding_provider": "gemini",
-    "embedding_model": "gemini-embedding-2",
-    "question": "Quantas orientações?",
-    "sql": "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved"
-   },
-   "contexto": null,
-   "contexto_slug": null,
-   "contexto_nome": null,
-   "origem": "manual",
-   "indexado": true,
-   "created_at": "<data>",
-   "updated_at": "<data>"
-  }
- },
- {
-  "nome": "trainings.create sem pergunta",
-  "status": 400,
-  "body": {
-   "question": [
-    "Pergunta é obrigatória para training SQL."
-   ]
-  }
- },
- {
-  "nome": "system_status depois",
-  "status": "2xx",
-  "body": {
-   "services": [
-    {
-     "name": "app.db",
-     "status": "online",
-     "latency_ms": "<volátil>",
-     "url": "<volátil>"
-    },
-    {
-     "name": "dados.db",
-     "status": "online",
-     "latency_ms": "<volátil>",
-     "url": "<volátil>"
-    }
-   ],
-   "systemStats": {
-    "version": "0.1.0",
-    "uptime": "<volátil>",
-    "vectorRows": 1,
-    "trainedDdl": 0,
-    "trainedDoc": 0,
-    "trainedExamples": 1,
-    "lastTraining": "<data>"
-   },
-   "embeddings": {
-    "supports_embeddings": true,
-    "provider": "gemini",
-    "provider_label": "Gemini",
-    "embedding_model": "gemini-embedding-2",
-    "expected_dim": 1024,
-    "stored_dims": [
-     1024
-    ],
-    "needs_retrain": false,
-    "incompatible_vectors": 0
-   }
-  }
- },
- {
-  "nome": "trainings.list",
-  "status": "2xx",
-  "body": [
-   {
-    "id": "<id19>",
-    "type": "sql",
-    "name": "Quantas orientações?",
-    "question": "Quantas orientações?",
-    "content": "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved",
-    "metadata": {
-     "name": "Quantas orientações?",
-     "source": "admin_panel",
-     "embedding_provider": "gemini",
-     "embedding_model": "gemini-embedding-2",
-     "question": "Quantas orientações?",
-     "sql": "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved"
-    },
-    "contexto": null,
-    "contexto_slug": null,
-    "contexto_nome": null,
-    "origem": "manual",
-    "indexado": true,
-    "created_at": "<data>",
-    "updated_at": "<data>"
-   }
-  ]
- },
- {
-  "nome": "trainings.create com contexto",
-  "status": "2xx",
-  "body": {
-   "id": "<id20>",
-   "type": "documentation",
-   "name": "Bolsista é aluno com bolsa.",
-   "question": "",
-   "content": "Bolsista é aluno com bolsa.",
-   "metadata": {
-    "name": "Bolsista é aluno com bolsa.",
-    "source": "admin_panel",
-    "embedding_provider": "gemini",
-    "embedding_model": "gemini-embedding-2"
-   },
-   "contexto": "<id2>",
-   "contexto_slug": "ctx-contrato",
-   "contexto_nome": "Contrato",
-   "origem": "manual",
-   "indexado": true,
-   "created_at": "<data>",
-   "updated_at": "<data>"
-  }
- },
- {
-  "nome": "trainings.create contexto inexistente",
-  "status": 400,
-  "body": {
-   "contexto": [
-    "Contexto não encontrado."
-   ]
-  }
- },
- {
-  "nome": "trainings.retrain",
-  "status": "2xx",
-  "body": {
-   "contextos": [
-    {
-     "contexto": "<id2>",
-     "slug": "ctx-contrato",
-     "nome": "Contrato",
-     "indexado": true,
-     "erros": [],
-     "rag_itens": 3,
-     "manuais_mantidos": 1
-    }
-   ]
-  }
- },
- {
-  "nome": "trainings.list depois do retrain",
-  "status": "2xx",
-  "body": [
-   {
-    "id": "<id21>",
-    "type": "sql",
-    "name": "Investimento por ano?",
-    "question": "Investimento por ano?",
-    "content": "SELECT ano, SUM(investimento_total_estimado) FROM vfact_orientacao_bolsa_resolved GROUP BY ano",
-    "metadata": {
-     "question": "Investimento por ano?",
-     "embedding_provider": "gemini",
-     "embedding_model": "gemini-embedding-2"
-    },
-    "contexto": "<id2>",
-    "contexto_slug": "ctx-contrato",
-    "contexto_nome": "Contrato",
-    "origem": "contexto",
-    "indexado": true,
-    "created_at": "<data>",
-    "updated_at": "<data>"
-   },
-   {
-    "id": "<id22>",
-    "type": "documentation",
-    "name": "Regras do contexto — Contrato",
-    "question": "",
-    "content": "Investimento: SUM(investimento_total_estimado)\n",
-    "metadata": {
-     "embedding_provider": "gemini",
-     "embedding_model": "gemini-embedding-2"
-    },
-    "contexto": "<id2>",
-    "contexto_slug": "ctx-contrato",
-    "contexto_nome": "Contrato",
-    "origem": "contexto",
-    "indexado": true,
-    "created_at": "<data>",
-    "updated_at": "<data>"
-   },
-   {
-    "id": "<id23>",
-    "type": "ddl",
-    "name": "Esquema das views — Contrato",
-    "question": "",
-    "content": "- vfact_orientacao_bolsa_resolved(id_orientacao INTEGER, ano INTEGER, grande_area TEXT, programa_fomento TEXT, modalidade TEXT, titulo_projeto TEXT, titulo_edital TEXT, investimento_total_estimado REAL, nome_orientador TEXT, agencia_financiadora TEXT, data_inicio TEXT)\n  Uma linha por orientação.\n- dim_area(nome TEXT)\n  Áreas.",
-    "metadata": {
-     "embedding_provider": "gemini",
-     "embedding_model": "gemini-embedding-2"
-    },
-    "contexto": "<id2>",
-    "contexto_slug": "ctx-contrato",
-    "contexto_nome": "Contrato",
-    "origem": "contexto",
-    "indexado": true,
-    "created_at": "<data>",
-    "updated_at": "<data>"
-   },
-   {
-    "id": "<id20>",
-    "type": "documentation",
-    "name": "Bolsista é aluno com bolsa.",
-    "question": "",
-    "content": "Bolsista é aluno com bolsa.",
-    "metadata": {
-     "name": "Bolsista é aluno com bolsa.",
-     "source": "admin_panel",
-     "embedding_provider": "gemini",
-     "embedding_model": "gemini-embedding-2"
-    },
-    "contexto": "<id2>",
-    "contexto_slug": "ctx-contrato",
-    "contexto_nome": "Contrato",
-    "origem": "manual",
-    "indexado": true,
-    "created_at": "<data>",
-    "updated_at": "<data>"
-   },
-   {
-    "id": "<id19>",
-    "type": "sql",
-    "name": "Quantas orientações?",
-    "question": "Quantas orientações?",
-    "content": "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved",
-    "metadata": {
-     "name": "Quantas orientações?",
-     "source": "admin_panel",
-     "embedding_provider": "gemini",
-     "embedding_model": "gemini-embedding-2",
-     "question": "Quantas orientações?",
-     "sql": "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved"
-    },
-    "contexto": null,
-    "contexto_slug": null,
-    "contexto_nome": null,
-    "origem": "manual",
-    "indexado": true,
-    "created_at": "<data>",
-    "updated_at": "<data>"
-   }
-  ]
- },
- {
-  "nome": "trainings.delete",
-  "status": "2xx",
-  "body": {
-   "id": "<id20>",
-   "deleted": true
-  }
- },
- {
-  "nome": "trainings.delete inexistente",
-  "status": 404,
-  "body": {
-   "detail": "No KnowledgeItem matches the given query."
-  }
- },
- {
-  "nome": "system_status depois do retrain",
-  "status": "2xx",
-  "body": {
-   "services": [
-    {
-     "name": "app.db",
-     "status": "online",
-     "latency_ms": "<volátil>",
-     "url": "<volátil>"
-    },
-    {
-     "name": "dados.db",
-     "status": "online",
-     "latency_ms": "<volátil>",
-     "url": "<volátil>"
-    }
-   ],
-   "systemStats": {
-    "version": "0.1.0",
-    "uptime": "<volátil>",
-    "vectorRows": 4,
-    "trainedDdl": 1,
-    "trainedDoc": 1,
-    "trainedExamples": 2,
-    "lastTraining": "<data>"
-   },
-   "embeddings": {
-    "supports_embeddings": true,
-    "provider": "gemini",
-    "provider_label": "Gemini",
-    "embedding_model": "gemini-embedding-2",
-    "expected_dim": 1024,
-    "stored_dims": [
-     1024
-    ],
-    "needs_retrain": false,
-    "incompatible_vectors": 0
-   }
-  }
- },
- {
-  "nome": "trainings.retrain sem chave",
-  "status": 400,
-  "body": {
-   "detail": "Configure a chave do Gemini em Configurações para refazer o índice."
   }
  },
  {
@@ -3325,7 +2979,9 @@
      "nome": "Contrato",
      "ativo": true,
      "erros": [],
-     "indexado": false
+     "indexado": true,
+     "rag_itens": 3,
+     "valores": 0
     },
     {
      "pasta": "pesquisa-extensao-ifes",

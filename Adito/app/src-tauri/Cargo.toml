@@ -1,6 +1,6 @@
 [package]
 name = "adito"
-version = "0.1.0"
+version = "0.1.1"
 description = "Adito desktop"
 edition = "2021"
 

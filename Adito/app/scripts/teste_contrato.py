@@ -31,6 +31,7 @@ REFERENCIA = Path(__file__).resolve().parent / "contrato" / "referencia.json"
 DATA_DIR = Path(tempfile.mkdtemp(prefix="adito-contrato-"))
 os.environ["ADITO_DATA_DIR"] = str(DATA_DIR)
 os.environ["ADITO_LOCAL_TOKEN"] = "token-contrato"
+os.environ["ADITO_MODELO_SEM_DOWNLOAD"] = "1"  # sem rede: não baixa o modelo de embedding
 os.environ["GEMINI_API_KEY"] = "chave-falsa"
 os.environ.pop("GOOGLE_API_KEY", None)
 for _var in ("ADITO_LLM_PROVIDER", "ADITO_LLM_MODEL", "ADITO_LLM_BASE_URL", "ADITO_LLM_API_KEY", "ADITO_LLM_EMBEDDING_MODEL"):
@@ -227,24 +228,6 @@ async def roteiro(api) -> list[dict]:
 
     await call("test_llm_key vazia", "config.test_llm_key", {"key": "  "})
     await call("system_status", "admin.system_status")
-    await call("trainings.create", "admin.trainings.create",
-               {"type": "sql", "question": "Quantas orientações?", "content": f"SELECT COUNT(*) FROM {VIEW}"})
-    await call("trainings.create sem pergunta", "admin.trainings.create", {"type": "sql", "content": "SELECT 1"})
-    await call("system_status depois", "admin.system_status")
-    await call("trainings.list", "admin.trainings.list")
-    manual = await call("trainings.create com contexto", "admin.trainings.create",
-                        {"type": "documentation", "content": "Bolsista é aluno com bolsa.", "contexto": cid})
-    await call("trainings.create contexto inexistente", "admin.trainings.create",
-               {"type": "documentation", "content": "x", "contexto": "00000000-0000-0000-0000-000000000000"})
-    await call("trainings.retrain", "admin.trainings.retrain", {"contexto": cid})
-    await call("trainings.list depois do retrain", "admin.trainings.list")
-    mid = manual.get("id") if isinstance(manual, dict) else None
-    await call("trainings.delete", "admin.trainings.delete", {"id": mid})
-    await call("trainings.delete inexistente", "admin.trainings.delete", {"id": mid})
-    await call("system_status depois do retrain", "admin.system_status")
-    del os.environ["GEMINI_API_KEY"]
-    await call("trainings.retrain sem chave", "admin.trainings.retrain", {"contexto": cid})
-    os.environ["GEMINI_API_KEY"] = "chave-falsa"
     del os.environ["GEMINI_API_KEY"]
     await call("bootstrap sem chave", "admin.bootstrap")
     os.environ["GEMINI_API_KEY"] = "chave-falsa"
@@ -256,7 +239,7 @@ async def roteiro(api) -> list[dict]:
 
 UUID_RE = re.compile(r"\b[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}\b")
 TS_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?\b")
-VOLATEIS = {"latency_ms", "uptime", "url", "duration_ms"}
+VOLATEIS = {"latency_ms", "url", "duration_ms"}
 
 
 def normalizar(obj, ids: dict):

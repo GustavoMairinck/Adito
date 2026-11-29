@@ -612,6 +612,7 @@ impl Core {
         let log = OpenOptions::new().create(true).append(true).open(&self.log_path).map_err(|e| e.to_string())?;
         let mut cmd = core_command();
         cmd.env("ADITO_DATA_DIR", &self.data_dir)
+            .env("APP_VERSION", self.app.package_info().version.to_string())
             .env("PYTHONUNBUFFERED", "1")
             .env("PYTHONIOENCODING", "utf-8")
             .stdin(Stdio::piped())
@@ -976,7 +977,7 @@ struct DadosStatus {
 async fn dados_status(state: CoreState<'_>) -> Result<DadosStatus, String> {
     let data_dir = state.data_dir.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let instalado = dados::ler_instalado(&data_dir);
+        let instalado = dados::ler_instalado(&data_dir).filter(dados::Instalado::compativel);
         let desenvolvimento = instalado.is_none() && dados_do_repositorio();
         DadosStatus {
             instalado: instalado.is_some() || desenvolvimento,
@@ -1010,7 +1011,7 @@ async fn dados_verificar(state: CoreState<'_>) -> Result<DadosRemoto, String> {
     .await
     .map_err(|e| e.to_string())?;
     Ok(DadosRemoto {
-        atualizacao: local.is_none_or(|l| l.versao != m.versao),
+        atualizacao: local.is_none_or(|l| !l.compativel() || l.versao != m.versao),
         precisa_chave: chave.is_none_or(|c| dados::chave_id(&c) != m.chave_id),
         versao: m.versao,
         tamanho: m.tamanho,
@@ -1069,7 +1070,11 @@ async fn dados_instalar(state: CoreState<'_>, chave: Option<String>) -> Result<S
         // O núcleo segura o dados.db aberto (no Windows, a troca falharia): para, troca, sobe.
         core.stop();
         core.fail_pending(CoreError::new(503, "O núcleo está reiniciando para carregar os dados novos."));
-        let instalado = dados::Instalado { versao: m.versao.clone(), chave_id: m.chave_id.clone() };
+        let instalado = dados::Instalado {
+            formato: m.formato,
+            versao: m.versao.clone(),
+            chave_id: m.chave_id.clone(),
+        };
         let trocou = dados::trocar(&core.data_dir, &novo, &instalado);
         if trocou.is_err() {
             let _ = fs::remove_file(&novo);
@@ -1305,8 +1310,8 @@ pub fn run() {
     let mut builder = tauri::Builder::default();
     // Atualização do app (ADR-0006): lê o latest.json do GitHub Releases; o front pergunta antes.
     // Em desenvolvimento (`cargo tauri dev` / `debug_assertions`), o updater do executável fica
-    // desligado para não baixar releases antigas do GitHub sobre o build local (`tauri.conf.json`
-    // permanece em 0.1.0 e o CI injeta a versão da tag apenas no release).
+    // desligado para não baixar releases do GitHub sobre o build local (o CI sobrescreve a versão
+    // de `tauri.conf.json` pela tag ao gerar o release).
     #[cfg(not(debug_assertions))]
     {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
