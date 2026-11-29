@@ -137,6 +137,8 @@ def _criar_fastembed(modelo: Modelo):
     local = pasta_modelos() / modelo.chave
     if (local / ".completo").exists():
         return TextEmbedding(modelo.nome, specific_model_path=str(local), local_files_only=True)
+    if os.environ.get("ADITO_MODELO_SEM_DOWNLOAD") == "1":  # testes: nada de rede
+        raise RuntimeError(f"Modelo {modelo.chave} não instalado e download desligado.")
     # Desenvolvimento: sem pacote baixado do release, o fastembed baixa do Hugging Face.
     return TextEmbedding(modelo.nome, cache_dir=str(pasta_modelos() / "cache"))
 
