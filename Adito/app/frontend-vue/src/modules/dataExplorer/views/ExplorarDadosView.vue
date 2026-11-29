@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { AlertCircle, BarChart2, ChevronLeft, ChevronRight, Database, Layers, Loader2, RefreshCw, Table2 } from 'lucide-vue-next'
+import { AlertCircle, BarChart2, ChevronLeft, ChevronRight, Code2, Database, Loader2, Plus, RefreshCw, Search, Table2, X } from 'lucide-vue-next'
 import { CoreError, call } from '@/common/api/core'
 import { useContextos } from '@/common/composables/useContextos'
-import FilterPanel from '../components/FilterPanel.vue'
+import ChatResultChart from '@/modules/chat/components/ChatResultChart.vue'
+import { CHAT_CHART_TYPES, type ChatChartType } from '@/modules/chat/utils/chartType'
 import DataTable from '../components/DataTable.vue'
-import DataChart from '../components/DataChart.vue'
+import ExplorerSelect from '../components/ExplorerSelect.vue'
+import SqlConsole from '../components/SqlConsole.vue'
 import type { DataRelation, ExplorerResult } from '../types'
 
-const { contextos, selectedId, selected, loadContextos, select } = useContextos()
+const { contextos, selectedId, loadContextos, select } = useContextos()
 const ready = ref(false)
 const catalog = ref<DataRelation[]>([])
 const catalogLoading = ref(true)
@@ -16,18 +18,20 @@ const catalogError = ref('')
 const rowsError = ref('')
 const loading = ref(false)
 const tableName = ref('')
-const kind = ref('all')
 const search = ref('')
-const filterColumn = ref('')
-const filterValue = ref('')
 const sort = ref('')
 const direction = ref<'asc' | 'desc'>('asc')
 const page = ref(1)
-const pageSize = ref(25)
+const pageSize = ref('25')
 const mode = ref<'table' | 'chart'>('table')
 const groupBy = ref('')
+const groupChartType = ref<ChatChartType>('bar')
 const shownColumns = ref<string[]>([])
 const result = ref<ExplorerResult | null>(null)
+// Abas como num navegador: a da tabela é fixa; as de SQL abrem e fecham.
+const sqlTabs = ref<Array<{ id: string; label: string }>>([])
+const activeTab = ref('table')
+let tabCounter = 0
 let catalogController: AbortController | undefined
 let rowsController: AbortController | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -35,24 +39,51 @@ let disposed = false
 // Quando o backend ajusta a página pedida, a mudança de `page` não deve refazer a mesma consulta.
 let pageSyncedFromServer = false
 
-const categories = [
-  { key: 'all', label: 'Todas' },
-  { key: 'fact', label: 'Fatos' },
-  { key: 'dimension', label: 'Dimensões' },
-  { key: 'entity', label: 'Entidades' }
-]
 const kindLabels = { fact: 'Fato', dimension: 'Dimensão', entity: 'Entidade' }
-const filteredTables = computed(() => catalog.value.filter(table => kind.value === 'all' || table.kind === kind.value))
 const currentTable = computed(() => catalog.value.find(table => table.name === tableName.value))
 const visibleColumns = computed(() => currentTable.value?.columns.filter(column => shownColumns.value.includes(column.name)) ?? [])
-const pages = computed(() => Math.max(1, Math.ceil((result.value?.total ?? 0) / pageSize.value)))
+const pages = computed(() => Math.max(1, Math.ceil((result.value?.total ?? 0) / Number(pageSize.value))))
 const firstRecord = computed(() => result.value?.total ? (result.value.page - 1) * result.value.page_size + 1 : 0)
 const lastRecord = computed(() => firstRecord.value + (result.value?.rows.length ?? 0) - (firstRecord.value ? 1 : 0))
-const controlClass = 'rounded-lg border border-border-standard bg-surface px-3 py-2 text-sm text-primary outline-none focus:border-accent focus:ring-1 focus:ring-accent'
+const contextOptions = computed(() => contextos.value.map(context => ({ value: context.id, label: context.name })))
+const tableOptions = computed(() => catalog.value.map(table => ({
+  value: table.name,
+  label: table.label,
+  description: table.available ? `${kindLabels[table.kind]} · ${table.columns.length} colunas` : 'Indisponível',
+  disabled: !table.available
+})))
+const groupOptions = computed(() => currentTable.value?.columns.map(column => ({ value: column.name, label: column.name })) ?? [])
+const pageSizeOptions = ['25', '50', '100'].map(value => ({ value, label: value }))
+const chartTypeOptions = CHAT_CHART_TYPES.map(type => ({ value: type.value, label: type.label }))
+const groupChart = computed(() => result.value?.distribution.length
+  ? {
+      categories: result.value.distribution.map(item => String(item.value ?? 'Sem valor')),
+      series: [{ name: 'Registros', data: result.value.distribution.map(item => item.count) }]
+    }
+  : null)
+const tabClass = (active: boolean) => [
+  'group flex shrink-0 items-center gap-2 rounded-t-lg border border-b-0 px-3.5 py-2 text-sm transition-colors',
+  active
+    ? 'relative -mb-px border-border-subtle bg-surface font-medium text-text-primary'
+    : 'border-transparent text-text-secondary hover:bg-[var(--conv-hover)] hover:text-text-primary'
+]
 
 function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof CoreError && typeof error.data?.detail === 'string') return error.data.detail
   return fallback
+}
+
+function addSqlTab() {
+  tabCounter += 1
+  const id = `sql-${tabCounter}`
+  sqlTabs.value = [...sqlTabs.value, { id, label: `Consulta ${tabCounter}` }]
+  activeTab.value = id
+}
+
+function closeSqlTab(id: string) {
+  const index = sqlTabs.value.findIndex(tab => tab.id === id)
+  sqlTabs.value = sqlTabs.value.filter(tab => tab.id !== id)
+  if (activeTab.value === id) activeTab.value = sqlTabs.value[Math.max(0, index - 1)]?.id ?? 'table'
 }
 
 async function fetchCatalog() {
@@ -62,7 +93,6 @@ async function fetchCatalog() {
   catalogController = controller
   catalog.value = []
   tableName.value = ''
-  kind.value = 'all'
   catalogError.value = ''
   catalogLoading.value = true
   try {
@@ -93,7 +123,7 @@ async function initialize() {
     ready.value = true
     await fetchCatalog()
   } catch (error) {
-    catalogError.value = errorMessage(error, 'Não foi possível carregar os contextos. Verifique o núcleo local do Adito.')
+    catalogError.value = errorMessage(error, 'Não foi possível carregar os dados. Verifique o núcleo local do Adito.')
     catalogLoading.value = false
   }
 }
@@ -106,9 +136,8 @@ async function fetchRows() {
   rowsError.value = ''
   try {
     const data = await call<ExplorerResult>('explorer.rows', {
-      contexto_id: selectedId.value, table: tableName.value,
-      search: search.value, filter_column: filterColumn.value, filter_value: filterValue.value,
-      sort: sort.value, direction: direction.value, page: page.value, page_size: pageSize.value,
+      contexto_id: selectedId.value, table: tableName.value, search: search.value,
+      sort: sort.value, direction: direction.value, page: page.value, page_size: Number(pageSize.value),
       group_by: mode.value === 'chart' ? groupBy.value : ''
     }, { signal: controller.signal })
     if (!controller.signal.aborted) {
@@ -125,19 +154,13 @@ async function fetchRows() {
   }
 }
 
-function scheduleRows() {
+// Mantém o resultado anterior na tela enquanto a nova consulta roda, para a tabela não piscar.
+function scheduleRows(delay = 0) {
   clearTimeout(timer)
   rowsController?.abort()
-  result.value = null
   rowsError.value = ''
   loading.value = !!currentTable.value?.available
-  if (loading.value) timer = setTimeout(fetchRows, 250)
-}
-
-function clearFilters() {
-  search.value = ''
-  filterColumn.value = ''
-  filterValue.value = ''
+  if (loading.value) timer = setTimeout(fetchRows, delay)
 }
 
 function toggleColumn(name: string) {
@@ -152,27 +175,24 @@ function changeSort(column: string) {
 }
 
 watch(selectedId, () => { if (ready.value) void fetchCatalog() }, { flush: 'sync' })
-watch(kind, () => {
-  if (!filteredTables.value.some(table => table.name === tableName.value)) {
-    tableName.value = filteredTables.value.find(table => table.available)?.name ?? ''
-  }
-})
 watch(currentTable, table => {
-  clearFilters()
+  result.value = null
+  search.value = ''
   sort.value = table?.columns[0]?.name ?? ''
   direction.value = 'asc'
   groupBy.value = table?.columns.find(column => /TEXT|CHAR/i.test(column.type))?.name ?? table?.columns[0]?.name ?? ''
   shownColumns.value = table?.columns.map(column => column.name) ?? []
   page.value = 1
 })
-watch(filterColumn, () => { filterValue.value = '' })
-watch([search, filterColumn, filterValue, sort, direction, pageSize], () => { page.value = 1 })
-watch([tableName, search, filterColumn, filterValue, sort, direction, page, pageSize, mode, groupBy], () => {
+watch(mode, () => { result.value = null })
+watch([search, sort, direction, pageSize], () => { page.value = 1 })
+watch([tableName, search, sort, direction, page, pageSize, mode, groupBy], (now, before) => {
   if (pageSyncedFromServer) {
     pageSyncedFromServer = false
     return
   }
-  scheduleRows()
+  // Só a digitação espera; clique em página, ordenação ou coluna consulta na hora.
+  scheduleRows(now[1] !== before[1] ? 250 : 0)
 }, { flush: 'post' })
 
 onMounted(initialize)
@@ -193,32 +213,35 @@ onBeforeUnmount(() => {
             Explorar dados
           </h1>
           <p class="mt-2 max-w-2xl text-sm text-text-secondary">
-            Consulte fatos, dimensões e entidades de pesquisa e extensão do Ifes.
+            Consulte as tabelas de pesquisa e extensão do Ifes ou escreva sua própria consulta SQL.
           </p>
         </div>
-        <div class="flex w-full items-end gap-2 sm:w-auto">
-          <div class="min-w-0 flex-1 sm:w-64">
-            <label for="explorer-context" class="mb-1.5 block text-xs font-medium text-text-secondary">
-              Contexto de dados
-            </label>
-            <select
+        <div class="flex w-full flex-wrap items-end gap-2 sm:w-auto">
+          <div v-if="contextos.length > 1" class="min-w-0 flex-1 sm:w-56">
+            <label id="explorer-context-label" class="eyebrow mb-1.5 block px-0.5">Base de dados</label>
+            <ExplorerSelect
               id="explorer-context"
-              :value="selectedId ?? ''"
-              :class="[controlClass, 'w-full']"
-              @change="select(($event.target as HTMLSelectElement).value || null)"
-            >
-              <option value="">
-                Selecione um contexto
-              </option>
-              <option v-for="context in contextos" :key="context.id" :value="context.id">
-                {{ context.name }}
-              </option>
-            </select>
+              labelled-by="explorer-context-label"
+              :model-value="selectedId ?? ''"
+              :options="contextOptions"
+              placeholder="Selecione uma base"
+              @update:model-value="select($event || null)"
+            />
+          </div>
+          <div v-if="catalog.length" class="min-w-0 flex-1 sm:w-72">
+            <label id="explorer-table-label" class="eyebrow mb-1.5 block px-0.5">Tabela</label>
+            <ExplorerSelect
+              id="explorer-table"
+              v-model="tableName"
+              labelled-by="explorer-table-label"
+              :options="tableOptions"
+              placeholder="Selecione uma tabela"
+            />
           </div>
           <button
-            class="btn-secondary p-2.5 disabled:opacity-50"
-            aria-label="Recarregar contextos e tabelas"
-            title="Recarregar contextos e tabelas"
+            class="btn-secondary flex h-[42px] w-[42px] shrink-0 items-center justify-center p-0 disabled:opacity-50"
+            aria-label="Recarregar tabelas"
+            title="Recarregar tabelas"
             :disabled="catalogLoading"
             @click="initialize"
           >
@@ -226,11 +249,8 @@ onBeforeUnmount(() => {
           </button>
         </div>
       </header>
-      <div
-        v-if="catalogError"
-        role="alert"
-        class="rounded-xl border border-red-300 bg-surface p-5 text-sm text-error"
-      >
+
+      <div v-if="catalogError" role="alert" class="rounded-xl border border-red-300 bg-surface p-5 text-sm text-error">
         <AlertCircle :size="18" class="mb-2" aria-hidden="true" />
         <p>
           {{ catalogError }}
@@ -250,127 +270,136 @@ onBeforeUnmount(() => {
       <div v-else-if="!selectedId" class="rounded-xl border border-border-subtle bg-surface p-8">
         <Database :size="32" class="mb-4 text-accent" aria-hidden="true" />
         <h2 class="text-lg">
-          {{ contextos.length ? 'Selecione um contexto para consultar os dados' : 'Nenhum contexto carregado' }}
+          {{ contextos.length ? 'Selecione uma base para consultar os dados' : 'Nenhuma base de dados carregada' }}
         </h2>
         <p class="mt-2 text-sm text-text-secondary">
-          {{ contextos.length ? 'Escolha o conjunto de dados no seletor acima.' : 'Carregue os contextos do modelo unificado em Administração para disponibilizar as tabelas.' }}
+          {{ contextos.length ? 'Escolha a base no seletor acima.' : 'Carregue os dados em Administração para disponibilizar as tabelas.' }}
         </p>
         <RouterLink v-if="!contextos.length" to="/admin" class="btn-primary mt-5 inline-block">
           Abrir Administração
         </RouterLink>
       </div>
+
       <template v-else>
-        <p v-if="selected?.description" class="text-sm text-text-secondary">
-          {{ selected.description }}
-        </p>
-        <div class="grid items-start gap-5 xl:grid-cols-[240px_minmax(0,1fr)]">
-          <aside
-            class="overflow-hidden rounded-xl border border-border-subtle bg-surface"
-            aria-label="Catálogo de tabelas"
+        <div class="flex items-end gap-1 overflow-x-auto border-b border-border-subtle" role="tablist" aria-label="Abas de consulta">
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="activeTab === 'table'"
+            :class="tabClass(activeTab === 'table')"
+            @click="activeTab = 'table'"
           >
-            <div class="border-b border-border-subtle p-4">
-              <h2 class="flex items-center gap-2 text-sm font-semibold">
-                <Layers :size="17" class="text-accent" aria-hidden="true" />
-                Tabelas do contexto
-              </h2>
-              <div class="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Tipo de tabela">
-                <button
-                  v-for="category in categories"
-                  :key="category.key"
-                  :aria-pressed="kind === category.key"
-                  :class="['rounded-md border px-2 py-1.5 text-xs transition-colors', kind === category.key ? 'border-accent bg-accent/10 text-accent' : 'border-border-subtle text-text-secondary hover:bg-surface-elevated']"
-                  @click="kind = category.key"
-                >
-                  {{ category.label }}
-                  <span class="ml-1 opacity-70">
-                    {{ catalog.filter(table => category.key === 'all' || table.kind === category.key).length }}
-                  </span>
-                </button>
-              </div>
-            </div>
-            <div class="max-h-[520px] space-y-1 overflow-y-auto p-2">
-              <p v-if="!filteredTables.length" class="p-4 text-sm text-text-muted">
-                Nenhuma tabela deste tipo no contexto.
-              </p>
-              <button
-                v-for="table in filteredTables"
-                :key="table.name"
-                :disabled="!table.available"
-                :aria-pressed="tableName === table.name"
-                :class="['w-full rounded-lg border p-3 text-left transition-colors disabled:opacity-50', tableName === table.name ? 'border-accent/30 bg-accent/10' : 'border-transparent hover:bg-surface-elevated']"
-                @click="tableName = table.name"
-              >
-                <span class="block break-words text-sm font-medium text-primary">
-                  {{ table.label }}
-                </span>
-                <span class="mt-1 block text-xs text-text-muted">
-                  {{ kindLabels[table.kind] }}
-                  ·
-                  {{ table.columns.length }}
-                  colunas
-                </span>
-                <span v-if="!table.available" class="mt-1 block text-xs text-error">
-                  Indisponível. Recarregue o contexto.
-                </span>
-              </button>
-            </div>
-          </aside>
-          <section v-if="currentTable" class="min-w-0 space-y-4" aria-label="Consulta da tabela">
+            <Table2 :size="15" aria-hidden="true" />
+            {{ currentTable?.label ?? 'Tabela' }}
+          </button>
+          <div v-for="tab in sqlTabs" :key="tab.id" :class="tabClass(activeTab === tab.id)">
+            <button type="button" role="tab" :aria-selected="activeTab === tab.id" class="flex items-center gap-2" @click="activeTab = tab.id">
+              <Code2 :size="15" aria-hidden="true" />
+              {{ tab.label }}
+            </button>
+            <button
+              type="button"
+              class="rounded p-0.5 text-text-muted opacity-60 transition hover:bg-surface-elevated hover:text-text-primary group-hover:opacity-100"
+              :aria-label="`Fechar ${tab.label}`"
+              @click="closeSqlTab(tab.id)"
+            >
+              <X :size="13" aria-hidden="true" />
+            </button>
+          </div>
+          <button
+            type="button"
+            class="mb-1 ml-1 flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-text-secondary transition-colors hover:bg-[var(--conv-hover)] hover:text-text-primary"
+            @click="addSqlTab"
+          >
+            <Plus :size="14" aria-hidden="true" />
+            Nova consulta SQL
+          </button>
+        </div>
+
+        <SqlConsole
+          v-for="tab in sqlTabs"
+          v-show="activeTab === tab.id"
+          :id="tab.id"
+          :key="tab.id"
+          :contexto-id="selectedId"
+          :tables="catalog.filter(table => table.available).map(table => table.name)"
+        />
+
+        <div
+          v-if="currentTable"
+          v-show="activeTab === 'table'"
+          class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]"
+        >
+          <aside class="space-y-5 rounded-xl border border-border-subtle bg-surface p-4 shadow-card lg:sticky lg:top-4" aria-label="Busca e colunas">
             <div>
-              <h2 class="break-words text-xl font-semibold">
-                {{ currentTable.label }}
-              </h2>
-              <p v-if="currentTable.description" class="mt-1.5 text-sm text-text-secondary">
-                {{ currentTable.description }}
-              </p>
-              <p
-                v-if="currentTable.label !== currentTable.name"
-                class="mt-2 break-all font-mono text-xs text-text-muted"
-              >
-                {{ currentTable.name }}
-              </p>
+              <label for="explorer-search" class="eyebrow mb-1.5 block px-0.5">Buscar nos registros</label>
+              <div class="relative">
+                <Search :size="16" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" aria-hidden="true" />
+                <input
+                  id="explorer-search"
+                  v-model="search"
+                  type="search"
+                  maxlength="200"
+                  placeholder="Digite um termo…"
+                  class="min-h-[42px] w-full rounded-lg border border-border-subtle bg-surface py-2 pl-9 pr-3 text-sm text-text-primary shadow-card placeholder:text-text-muted transition-colors hover:border-[var(--brand-primary)]/50 focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 dark:hover:border-[#68d388]/50 dark:focus:border-[#68d388]"
+                />
+              </div>
+              <p class="mt-1.5 px-0.5 text-[11px] text-text-muted">Procura o termo em todas as colunas.</p>
             </div>
-            <details class="rounded-xl border border-border-subtle bg-surface p-4">
-              <summary class="cursor-pointer text-sm font-medium text-text-secondary">
-                Estrutura e colunas visíveis
-              </summary>
-              <div class="mt-4 flex flex-wrap gap-2">
+            <fieldset>
+              <legend class="eyebrow mb-2 flex w-full items-center justify-between px-0.5">
+                Colunas visíveis
+                <span class="font-normal normal-case tracking-normal">{{ shownColumns.length }}/{{ currentTable.columns.length }}</span>
+              </legend>
+              <div class="max-h-[50vh] space-y-0.5 overflow-y-auto pr-1">
                 <label
                   v-for="column in currentTable.columns"
                   :key="column.name"
-                  class="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-border-subtle px-3 py-2 text-xs"
+                  class="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-[var(--conv-hover)]"
                 >
                   <input
                     type="checkbox"
-                    class="accent-accent"
+                    class="h-4 w-4 shrink-0 accent-[var(--brand-primary)]"
                     :checked="shownColumns.includes(column.name)"
                     :disabled="shownColumns.length === 1 && shownColumns.includes(column.name)"
                     @change="toggleColumn(column.name)"
                   />
-                  <span class="break-all text-primary">
-                    {{ column.name }}
-                    <span class="text-text-muted">
-                      {{ column.type || 'tipo não declarado' }}
-                    </span>
-                  </span>
+                  <span class="truncate text-text-primary" :title="column.name">{{ column.name }}</span>
                 </label>
               </div>
-            </details>
-            <div class="overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-sm">
-              <div
-                class="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle p-4"
-              >
-                <p class="text-sm text-text-secondary" role="status" aria-live="polite">
-                  {{ loading ? 'Consultando registros…' : result ? `${result.total.toLocaleString('pt-BR')} registros encontrados` : 'Consulta de registros' }}
-                </p>
-                <div
-                  class="flex gap-1 rounded-lg bg-surface-elevated p-1"
-                  role="group"
-                  aria-label="Visualização dos dados"
-                >
+            </fieldset>
+          </aside>
+
+          <section class="min-w-0 overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-sm" aria-label="Consulta da tabela">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle p-4">
+              <p class="flex items-center gap-2 text-sm text-text-secondary" role="status" aria-live="polite">
+                <Loader2 v-if="loading" :size="14" class="animate-spin" aria-hidden="true" />
+                {{ result ? `${result.total.toLocaleString('pt-BR')} registros encontrados` : 'Consultando registros…' }}
+              </p>
+              <div class="flex flex-wrap items-center gap-2">
+                <template v-if="mode === 'chart'">
+                  <label id="explorer-group-label" class="text-xs text-text-secondary">Agrupar por</label>
+                  <ExplorerSelect
+                    id="explorer-group"
+                    v-model="groupBy"
+                    labelled-by="explorer-group-label"
+                    :options="groupOptions"
+                    size="sm"
+                    class="w-48"
+                  />
+                  <ExplorerSelect
+                    id="explorer-group-chart"
+                    :model-value="groupChartType"
+                    :options="chartTypeOptions"
+                    size="sm"
+                    class="w-44"
+                    @update:model-value="groupChartType = $event as ChatChartType"
+                  />
+                </template>
+                <div class="flex gap-1 rounded-lg bg-surface-elevated p-1" role="group" aria-label="Visualização dos dados">
                   <button
                     :aria-pressed="mode === 'table'"
-                    :class="['flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs', mode === 'table' ? 'bg-surface text-accent shadow-sm' : 'text-text-secondary']"
+                    :class="['flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors', mode === 'table' ? 'bg-surface text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary']"
                     @click="mode = 'table'"
                   >
                     <Table2 :size="15" aria-hidden="true" />
@@ -378,7 +407,7 @@ onBeforeUnmount(() => {
                   </button>
                   <button
                     :aria-pressed="mode === 'chart'"
-                    :class="['flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs', mode === 'chart' ? 'bg-surface text-accent shadow-sm' : 'text-text-secondary']"
+                    :class="['flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors', mode === 'chart' ? 'bg-surface text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary']"
                     @click="mode = 'chart'"
                   >
                     <BarChart2 :size="15" aria-hidden="true" />
@@ -386,53 +415,29 @@ onBeforeUnmount(() => {
                   </button>
                 </div>
               </div>
-              <FilterPanel
-                v-model:search="search"
-                v-model:column="filterColumn"
-                v-model:value="filterValue"
-                :columns="currentTable.columns"
-                @clear="clearFilters"
-              />
-              <div v-if="mode === 'chart'" class="border-b border-border-subtle p-4">
-                <label for="explorer-group" class="mr-3 text-sm text-text-secondary">
-                  Agrupar por
-                </label>
-                <select id="explorer-group" v-model="groupBy" :class="[controlClass, 'max-w-full']">
-                  <option v-for="column in currentTable.columns" :key="column.name" :value="column.name">
-                    {{ column.name }}
-                  </option>
-                </select>
-              </div>
-              <div v-if="rowsError" role="alert" class="p-6 text-sm text-error">
-                <p>
-                  {{ rowsError }}
-                </p>
-                <button class="btn-secondary mt-3" @click="scheduleRows">
-                  Tentar novamente
-                </button>
-              </div>
-              <div
-                v-else-if="loading"
-                class="flex min-h-56 items-center justify-center gap-2 text-sm text-text-muted"
-                role="status"
-              >
-                <Loader2 :size="20" class="animate-spin" aria-hidden="true" />
-                Carregando dados…
-              </div>
-              <template v-else-if="result">
+            </div>
+            <div v-if="rowsError" role="alert" class="p-6 text-sm text-error">
+              <p>
+                {{ rowsError }}
+              </p>
+              <button class="btn-secondary mt-3" @click="scheduleRows()">
+                Tentar novamente
+              </button>
+            </div>
+            <div v-else-if="loading && !result" class="flex min-h-56 items-center justify-center gap-2 text-sm text-text-muted" role="status">
+              <Loader2 :size="20" class="animate-spin" aria-hidden="true" />
+              Carregando dados…
+            </div>
+            <div v-else-if="result" :aria-busy="loading" :class="['transition-opacity', loading ? 'opacity-60' : '']">
+              <template v-if="mode === 'table'">
                 <DataTable
-                  v-if="mode === 'table'"
                   :rows="result.rows"
                   :columns="visibleColumns"
                   :sort="sort"
                   :direction="direction"
                   @sort="changeSort"
                 />
-                <DataChart v-else :distribution="result.distribution" :total="result.total" />
-                <div
-                  v-if="mode === 'table'"
-                  class="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle p-4 text-xs text-text-secondary"
-                >
+                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle p-4 text-xs text-text-secondary">
                   <span>
                     {{ firstRecord.toLocaleString('pt-BR') }}
                     –
@@ -441,20 +446,15 @@ onBeforeUnmount(() => {
                     {{ result.total.toLocaleString('pt-BR') }}
                   </span>
                   <div class="flex flex-wrap items-center gap-3">
-                    <label for="explorer-page-size">
-                      Por página
-                    </label>
-                    <select id="explorer-page-size" v-model.number="pageSize" :class="[controlClass, 'py-1']">
-                      <option :value="25">
-                        25
-                      </option>
-                      <option :value="50">
-                        50
-                      </option>
-                      <option :value="100">
-                        100
-                      </option>
-                    </select>
+                    <label id="explorer-page-size-label">Por página</label>
+                    <ExplorerSelect
+                      id="explorer-page-size"
+                      v-model="pageSize"
+                      labelled-by="explorer-page-size-label"
+                      :options="pageSizeOptions"
+                      size="sm"
+                      class="w-20"
+                    />
                     <span>
                       Página
                       {{ result.page }}
@@ -462,7 +462,7 @@ onBeforeUnmount(() => {
                       {{ pages }}
                     </span>
                     <button
-                      class="rounded-md border border-border-subtle p-1.5 hover:bg-surface-elevated disabled:opacity-35"
+                      class="rounded-md border border-border-subtle p-1.5 transition-colors hover:bg-surface-elevated disabled:opacity-35"
                       aria-label="Página anterior"
                       :disabled="page <= 1"
                       @click="page--"
@@ -470,7 +470,7 @@ onBeforeUnmount(() => {
                       <ChevronLeft :size="16" aria-hidden="true" />
                     </button>
                     <button
-                      class="rounded-md border border-border-subtle p-1.5 hover:bg-surface-elevated disabled:opacity-35"
+                      class="rounded-md border border-border-subtle p-1.5 transition-colors hover:bg-surface-elevated disabled:opacity-35"
                       aria-label="Próxima página"
                       :disabled="page >= pages"
                       @click="page++"
@@ -480,14 +480,16 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
               </template>
+              <div v-else class="p-4">
+                <p class="mb-3 text-xs text-text-muted">
+                  Os 12 valores mais frequentes de <strong class="font-medium text-text-secondary">{{ groupBy }}</strong>
+                  entre os {{ result.total.toLocaleString('pt-BR') }} registros{{ search ? ' da busca' : '' }}.
+                </p>
+                <ChatResultChart v-if="groupChart" :chart="groupChart" :type="groupChartType" row-limit="all" />
+                <p v-else class="py-12 text-center text-sm text-text-muted">Nenhum registro para este agrupamento.</p>
+              </div>
             </div>
           </section>
-          <div
-            v-else
-            class="rounded-xl border border-border-subtle bg-surface p-8 text-sm text-text-secondary"
-          >
-            Selecione uma tabela disponível no catálogo para iniciar a consulta.
-          </div>
         </div>
       </template>
     </div>
