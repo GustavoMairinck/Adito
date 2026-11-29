@@ -120,9 +120,9 @@ def charts(params):
     filters = _fetchone(f"""
         SELECT
           COALESCE(json_group_array(DISTINCT ano) FILTER (WHERE ano IS NOT NULL), '[]') AS anos_disponiveis,
-          COALESCE(json_group_array(DISTINCT grande_area) FILTER (WHERE grande_area IS NOT NULL), '[]') AS areas_disponiveis,
-          COALESCE(json_group_array(DISTINCT programa_fomento) FILTER (WHERE programa_fomento IS NOT NULL), '[]') AS modalidades_disponiveis,
-          COALESCE(json_group_array(DISTINCT modalidade) FILTER (WHERE modalidade IS NOT NULL), '[]') AS statuses_disponiveis,
+          COALESCE(json_group_array(DISTINCT grande_area) FILTER (WHERE grande_area IS NOT NULL AND grande_area <> 'Não Informado'), '[]') AS areas_disponiveis,
+          COALESCE(json_group_array(DISTINCT programa_fomento) FILTER (WHERE programa_fomento IS NOT NULL AND programa_fomento <> 'Não Informado'), '[]') AS modalidades_disponiveis,
+          COALESCE(json_group_array(DISTINCT modalidade) FILTER (WHERE modalidade IS NOT NULL AND modalidade <> 'Não Informado'), '[]') AS statuses_disponiveis,
           COALESCE(MAX(ano), CAST(strftime('%Y', 'now') AS INTEGER)) AS ano_vigente
         FROM {ANALYTICS_VIEW}
     """, json_columns=_JSON_COLUMNS)

@@ -1,9 +1,9 @@
 # Especificação Técnica: Resoluções e Regras de Negócio das Fatos Analíticas (v2.0)
 
-**Status:** Aprovado / Implementado  
-**Data da Revisão:** 18/11/2026  
+**Status:** Aprovado / Implementado (atualizado na Revisão v2.1 — Issue #138)  
+**Data da Revisão:** 18/11/2026 (Revisão v2.1 em 29/11/2026)  
 **Foco:** Conceito, modelagem dimensional (Kimball) e resolução integral das inconsistências estruturais e semânticas identificadas nas **6 tabelas fato (`vfact_*_resolved`)**, adaptadas à arquitetura **100% SQLite (`dados.db`)** e implementadas como **VIEWs dinâmicas relacionais**.  
-**Documento Canônico de Fatos:** [Docs/Fatos/PropostaFatos.md](../../../Docs/Fatos/PropostaFatos.md)  
+**Documento Canônico de Fatos:** [Docs/Fatos/PropostaFatos.md](../../../Docs/Fatos/PropostaFatos.md) · **Requisitos v2.1 (Issue #138):** [refatoracao-etl-views-analiticas.md](../requirements/refatoracao-etl-views-analiticas.md)  
 **ADRs Relacionadas:** [ADR-0001 (Migração SQLite)](../../../Docs/ADR/ADR-0001-migracao-dados-100-sqlite.md) e [ADR-0003 (Views Dinâmicas OLTP)](../../../Docs/ADR/ADR-0003-camadas-3fn-e-fatos-materializadas.md)  
 
 ---
@@ -137,3 +137,31 @@ O Adito adota uma **Constelação de Fatos Conformes (Kimball)**: em vez de expo
 1. **DDL & Domínios SQLite:** definir schema SQLite equivalente sem `ENUM`s fechados incompletos (`pivic`, `pibic_em`, `jtc`, `picti`, `'EXCLUIDO'`, etc.) e `patente_registro.id_instituicao_depositante` anulável.
 2. **Gerador Python Único (`sqlite3` → `Adito/app/data/dados.db`):** preservar campus IFES no pesquisador (P1), gravar patentes (P5), mapear `'EXCLUIDO'` (P3) e materializar/criar as 6 fatos da [PropostaFatosV2.md](PropostaFatosV2.md).
 3. **Backend, Contexto e Testes (`datastore.py`, `sql_security.py`, `pesquisa-extensao-ifes/`, `core/tests.py`):** apontar leitura `read-only` para `dados.db`, dialeto `sqlite`, atualizar `views.json`/`rules.md`/`examples.json` e validar `manage.py test core` sem travas fixas.
+
+---
+
+## 6. Adendo — Revisão v2.1 (Issue #138, 29/11/2026)
+
+> As seções 1 a 5 acima preservam o histórico das resoluções v2.0 (EPIC-08). A partir da **Issue #138 (EPIC-16)**, o contrato ativo das 6 views (`Adito/scripts/sql/04_fatos_views.sql`) e da carga (`Adito/scripts/popular_banco.py`) passa a seguir as atualizações abaixo (requisitos completos em [refatoracao-etl-views-analiticas.md](../requirements/refatoracao-etl-views-analiticas.md)):
+
+1. **Limpeza de colunas redundantes e padronização `flag_*`:**
+   - Removidas das views as colunas `0/1` duplicadas (`relatorio_aprovado`, `certificado_emitido`, `cancelado`, `relatorio_enviado`) e todas as 6 colunas constantes `= 1` (`qtd_acoes`, `qtd_participacoes`, `qtd_projetos`, `qtd_orientacoes`, `qtd_autorias`, `qtd_membros`).
+   - `sigilo` renomeada para `flag_sigilo` em `vfact_projeto_pesquisa_resolved`.
+   - `id_pessoa_lattes` removida de `vfact_producao_cientifica_resolved` por ser idêntica a `id_pessoa_autor` (`plat.id == p.id`); grão da view passa a ser `(id_producao, id_pessoa_autor)`.
+   - Mantidos `flag_aprovado`, `status_participacao` + `flag_ativo` e `qtd_atividades_vinculadas`.
+2. **Chaves universais de pessoa e IDs estruturais:**
+   - Expostas em todas as 6 views as chaves `id_pessoa_<papel>` (`id_pessoa_coordenador`, `id_pessoa_participante`, `id_pessoa_orientador`, `id_pessoa_orientado`, `id_pessoa_autor`, `id_pessoa_membro`) compartilhando `pessoa.id` para contagens, agrupamentos e cruzamentos sem colisão de homônimos.
+   - Expostos os IDs estruturais `id_projeto` e `id_plano_trabalho` (`vfact_orientacao_bolsa_resolved`) e `id_acao_pai` (`vfact_extensao_acao_resolved`).
+   - Em `vfact_projeto_pesquisa_resolved`, `id_grupo_pesquisa` não é exposto (para evitar perda silenciosa em projetos vinculados a múltiplos grupos); os grupos ficam concatenados em `grupos_pesquisa`.
+3. **Novos atributos (zero *fan-out* via pré-agregação):**
+   - `vfact_extensao_acao_resolved`: `titulo_acao_pai`, `qtd_equipe_execucao`.
+   - `vfact_projeto_pesquisa_resolved`: `grupos_pesquisa` (`"Nome (SIGLA)"` com detecção de sigla por palavra inteira), `grupos_externos`, `qtd_pesquisadores_equipe`, `qtd_estudantes_equipe`.
+   - `vfact_grupo_pesquisa_membro_resolved`: `linhas_pesquisa`, `instituicoes_parceiras`, `data_situacao`, `data_ultimo_envio`.
+4. **Política única de valores ausentes e guardas de coerência:**
+   - Textos categóricos sem rótulo específico unificados em `'Não Informado'` (eliminando `'Não Informada'`, `'Campus Não Informado'`, `'Não Especificado'`, `'Não Classificado'`, `'Não Vinculada'` e `NULL` em textos categóricos).
+   - Rótulos semânticos próprios preservados/padronizados (`'Recurso Próprio / Sem Fomento'`, `'Recurso Institucional Ifes'`, `'Sem Parceiro Demandante'`, `'Sem Edital Vinculado'`, `'Externo / Não Vinculado'`, `'Sem Ação Vinculante'`, `'Sem Instituição Parceira'`, `'Sem Grupo de Pesquisa Vinculado'`, `'Sem Grupo Externo Vinculado'`, `'Sem Linha de Pesquisa Informada'`).
+   - `NULL` real preservado exclusivamente em datas, anos/meses, números/durações (incluindo guarda de data invertida em `duracao_meses`), IDs e campos de cancelamento (`nome_cancelador` e `data_cancelado`) quando `flag_cancelado = 0` (`nome_cancelador` recebe `'Não Informado'` apenas se `flag_cancelado = 1` sem nome).
+5. **Integridade da carga ETL e compatibilidade de formato do pacote (`FORMATO = 2`):**
+   - `popular_banco.py` deduplica `orientacao` por `id_origem` entre arquivos anuais (`2016..2026.json`), sobrescrevendo campos de estado mutável (`cancelado`, `nome_cancelador`, `data_cancelado`, `modalidade`, `id_financiador`, `valor_bolsa`, `relatorio_enviado`) mesmo quando `None`, e valida unicidade em `validar_sanidade_banco`.
+   - `Makefile` (`make db`) dispara `adito-etl cruzar` automaticamente quando houver arquivos em `brutos/` mais novos que `trabalho/pessoas.json`.
+   - Como a remoção/renomeação de colunas quebra o contexto da `v0.1.1`, `FORMATO` em `Adito/app/src-tauri/src/dados.rs` foi incrementado de `1` para `2` e gravado em `dados.json`, protegendo instalações antigas e exigindo atualização do `dados.db` no app novo.
