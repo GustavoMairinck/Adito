@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { AlertCircle, BarChart2, Check, ChevronLeft, ChevronRight, Code2, Database, Loader2, Plus, RefreshCw, Search, Table2, X } from 'lucide-vue-next'
+import { AlertCircle, BarChart2, Check, ChevronLeft, ChevronRight, Code2, Database, Loader2, Pencil, Plus, RefreshCw, Search, Table2, X } from 'lucide-vue-next'
 import { CoreError, call } from '@/common/api/core'
 import { useContextos } from '@/common/composables/useContextos'
 import { isIdKey, isTimeKey } from '@/common/utils/chartKeys'
@@ -32,7 +32,9 @@ const result = ref<ExplorerResult | null>(null)
 // Abas como num navegador: a da tabela é fixa; as de SQL abrem e fecham.
 const sqlTabs = ref<Array<{ id: string; label: string }>>([])
 const activeTab = ref('table')
-let tabCounter = 0
+const editingTab = ref('')
+const editingName = ref('')
+const vFocus = { mounted: (el: HTMLInputElement) => { el.focus(); el.select() } }
 let catalogController: AbortController | undefined
 let rowsController: AbortController | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -82,10 +84,24 @@ function errorMessage(error: unknown, fallback: string): string {
 }
 
 function addSqlTab() {
-  tabCounter += 1
-  const id = `sql-${tabCounter}`
-  sqlTabs.value = [...sqlTabs.value, { id, label: `Consulta ${tabCounter}` }]
+  // Menor número livre: fechar a Consulta 1 e abrir outra traz a Consulta 1 de volta.
+  let number = 1
+  while (sqlTabs.value.some(tab => tab.id === `sql-${number}`)) number++
+  const id = `sql-${number}`
+  sqlTabs.value = [...sqlTabs.value, { id, label: `Consulta ${number}` }]
   activeTab.value = id
+}
+
+function startRename(tab: { id: string; label: string }) {
+  editingName.value = tab.label
+  editingTab.value = tab.id
+}
+
+function saveRename() {
+  const tab = sqlTabs.value.find(item => item.id === editingTab.value)
+  const name = editingName.value.trim()
+  if (tab && name) tab.label = name
+  editingTab.value = ''
 }
 
 function closeSqlTab(id: string) {
@@ -305,9 +321,38 @@ onBeforeUnmount(() => {
             {{ currentTable?.label ?? 'Tabela' }}
           </button>
           <div v-for="tab in sqlTabs" :key="tab.id" :class="tabClass(activeTab === tab.id)">
-            <button type="button" role="tab" :aria-selected="activeTab === tab.id" class="flex items-center gap-2" @click="activeTab = tab.id">
+            <input
+              v-if="editingTab === tab.id"
+              v-model="editingName"
+              v-focus
+              maxlength="40"
+              :aria-label="`Nome de ${tab.label}`"
+              class="w-36 rounded border border-[var(--brand-primary)] bg-surface px-1.5 py-0.5 text-sm text-text-primary focus:outline-none"
+              @keydown.enter.prevent="saveRename"
+              @keydown.esc.prevent="editingTab = ''"
+              @blur="saveRename"
+            />
+            <button
+              v-else
+              type="button"
+              role="tab"
+              :aria-selected="activeTab === tab.id"
+              class="flex items-center gap-2"
+              title="Clique duas vezes para renomear"
+              @click="activeTab = tab.id"
+              @dblclick="startRename(tab)"
+            >
               <Code2 :size="15" aria-hidden="true" />
               {{ tab.label }}
+            </button>
+            <button
+              v-if="editingTab !== tab.id"
+              type="button"
+              class="rounded p-0.5 text-text-muted opacity-0 transition hover:bg-surface-elevated hover:text-text-primary focus-visible:opacity-100 group-hover:opacity-100"
+              :aria-label="`Renomear ${tab.label}`"
+              @click="startRename(tab)"
+            >
+              <Pencil :size="12" aria-hidden="true" />
             </button>
             <button
               type="button"

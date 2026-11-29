@@ -69,6 +69,16 @@ test.describe('Explorar dados', () => {
     await page.getByRole('button', { name: 'Fechar Consulta 1' }).click()
     await expect(page.getByRole('region', { name: 'Consulta da tabela' })).toBeVisible()
 
+    // Numeração reaproveita o número livre, e a aba pode ser renomeada.
+    await page.getByRole('button', { name: 'Nova consulta SQL' }).click()
+    await expect(page.getByRole('tab', { name: 'Consulta 1' })).toBeVisible()
+    await page.getByRole('button', { name: 'Renomear Consulta 1' }).click()
+    await page.getByLabel('Nome de Consulta 1').fill('Bolsas por ano')
+    await page.getByLabel('Nome de Consulta 1').press('Enter')
+    await expect(page.getByRole('tab', { name: 'Bolsas por ano' })).toBeVisible()
+    await page.getByRole('button', { name: 'Nova consulta SQL' }).click()
+    await expect(page.getByRole('tab', { name: 'Consulta 2' })).toBeVisible()
+
     expect(getErrors()).toEqual([])
   })
 })
