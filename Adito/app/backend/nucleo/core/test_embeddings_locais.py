@@ -398,8 +398,14 @@ class VetoresLocaisNoAppDbTests(unittest.TestCase):
         )
         sem_vetores = Path(self.tmp.name) / "sem.db"
         criar_banco(sem_vetores)
+        self.db.execute(
+            "INSERT INTO analytics_text_embedding (id, tenant_id, contexto_id, source_table, embedding_text, payload_json, "
+            "value_hash, embedding_provider, embedding_model, created_at, updated_at) "
+            "VALUES ('y', ?, ?, 'vfact_teste', 'Vitória', '{}', 'h2', 'local', NULL, '2026-01-01', '2026-01-01')",
+            [self.db.to_db_id(self.contexto.tenant_id), self.db.to_db_id(self.contexto.id)],
+        )
         resumo = vetores.completar_no_app_db(sem_vetores, [self.contexto], self.embedder)
-        self.assertEqual((resumo["feito"], resumo["removidos"]), (False, 1))
+        self.assertEqual((resumo["feito"], resumo["removidos"]), (False, 2))  # o da API e o local sem modelo
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM analytics_text_embedding").fetchone()[0], 0)
 
     def test_contexto_ativado_depois_da_abertura_roda_de_novo(self):

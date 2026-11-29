@@ -224,7 +224,7 @@ def completar_no_app_db(banco: Path, contextos: list, embedder, lote: int = LOTE
         f"DELETE FROM {TABELA_LOCAL} WHERE embedding_provider IS NULL OR embedding_provider <> ?", [PROVEDOR_LOCAL]
     ).rowcount
     removidos += db.execute(
-        f"DELETE FROM {TABELA_LOCAL} WHERE embedding_model <> ?", [modelo]
+        f"DELETE FROM {TABELA_LOCAL} WHERE embedding_model IS NULL OR embedding_model <> ?", [modelo]
     ).rowcount
     with closing(_abrir_leitura(banco)) as conn:
         gravados = _vetores_do_dados(conn, modelo)

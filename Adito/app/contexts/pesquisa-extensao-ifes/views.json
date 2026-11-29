@@ -57,6 +57,9 @@
       "local_search_columns": [
         "coordenador_nome",
         "titulo_projeto"
+      ],
+      "multi_valor_columns": [
+        "parceiros_demandantes"
       ]
     },
     {
