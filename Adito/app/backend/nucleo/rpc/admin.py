@@ -1,4 +1,4 @@
-"""Administração: carga dos contextos, status do sistema e auditoria de SQL."""
+"""Configurações do núcleo: carga dos contextos, status do sistema e auditoria de SQL."""
 import asyncio
 import json
 import os
@@ -22,11 +22,12 @@ from core.records import Contexto, QueryExecution, User
 from core.rich_logging import log_error, log_info, log_success
 
 from .core_methods import llm_configured
-from .errors import bad_request, forbidden
+from .errors import ApiError, bad_request, forbidden
 from .registry import rpc
 from .session import current
 
 SEM_PERMISSAO = "You do not have permission to perform this action."
+_bootstrap_lock = threading.Lock()
 
 
 def _staff():
@@ -119,44 +120,54 @@ def _bootstrap_sync(params, cancel_event: threading.Event):
     if not user.is_staff:
         raise forbidden("Apenas administradores podem preparar os dados.")
 
-    # As mesmas pastas da abertura do app: as do app mais as da pasta de dados. Antes, se a pasta
-    # de dados tivesse algum contexto, só ela era lida e os contextos do app ficavam de fora.
-    folders = context_folders()
-    if not folders:
-        raise bad_request({"detail": (
-            f"Nenhum contexto encontrado em {REPO_APP_DIR / 'contexts'} nem em {data_dir() / 'contexts'}."
-        )})
+    if not _bootstrap_lock.acquire(blocking=False):
+        raise ApiError(409, {
+            "detail": (
+                "Já existe uma carga ou encerramento de indexação em andamento. "
+                "Aguarde alguns instantes e tente novamente."
+            )
+        })
+    try:
+        # As mesmas pastas da abertura do app: as do app mais as da pasta de dados. Antes, se a pasta
+        # de dados tivesse algum contexto, só ela era lida e os contextos do app ficavam de fora.
+        folders = context_folders()
+        if not folders:
+            raise bad_request({"detail": (
+                f"Nenhum contexto encontrado em {REPO_APP_DIR / 'contexts'} nem em {data_dir() / 'contexts'}."
+            )})
 
-    loaded = []
-    for folder in folders:
-        checar_cancelamento(cancel_event)
-        try:
-            contexto, examples, errors = load_context_dir(folder, tenant)
-        except IndexacaoCancelada:
-            raise
-        except Exception as exc:
-            log_error("data_bootstrap", f"Falha ao carregar {folder.name}: {exc}")
-            loaded.append({"pasta": folder.name, "ativo": False, "erros": [str(exc)]})
-            continue
-        item = {"pasta": folder.name, "slug": contexto.slug, "nome": contexto.name, "ativo": contexto.is_active, "erros": errors}
-        cfg = resolve_active_llm_config()
-        if contexto.is_active and not errors and llm_configured() and cfg.supports_embeddings:
+        loaded = []
+        for folder in folders:
             checar_cancelamento(cancel_event)
             try:
-                summary = index_contexto(contexto, get_embedder(), examples, cancel_event=cancel_event)
-                item.update(indexado=True, rag_itens=summary["knowledge_items"], valores=summary["values"]["created"] + summary["values"]["skipped"])
+                contexto, examples, errors = load_context_dir(folder, tenant)
             except IndexacaoCancelada:
                 raise
             except Exception as exc:
-                log_error("data_bootstrap", f"Falha ao indexar {contexto.slug}: {exc}")
-                item.update(indexado=False, erros=[f"Indexação falhou: {exc}"])
-        else:
-            item["indexado"] = False
-        loaded.append(item)
+                log_error("data_bootstrap", f"Falha ao carregar {folder.name}: {exc}")
+                loaded.append({"pasta": folder.name, "ativo": False, "erros": [str(exc)]})
+                continue
+            item = {"pasta": folder.name, "slug": contexto.slug, "nome": contexto.name, "ativo": contexto.is_active, "erros": errors}
+            cfg = resolve_active_llm_config()
+            if contexto.is_active and not errors and llm_configured() and cfg.supports_embeddings:
+                checar_cancelamento(cancel_event)
+                try:
+                    summary = index_contexto(contexto, get_embedder(), examples, cancel_event=cancel_event)
+                    item.update(indexado=True, rag_itens=summary["knowledge_items"], valores=summary["values"]["created"] + summary["values"]["skipped"])
+                except IndexacaoCancelada:
+                    raise
+                except Exception as exc:
+                    log_error("data_bootstrap", f"Falha ao indexar {contexto.slug}: {exc}")
+                    item.update(indexado=False, erros=[f"Indexação falhou: {exc}"])
+            else:
+                item["indexado"] = False
+            loaded.append(item)
 
-    checar_cancelamento(cancel_event)
-    log_success("data_bootstrap", f"{sum(c['ativo'] for c in loaded)}/{len(loaded)} contexto(s) válidos")
-    return {"status": "success", "chave_configurada": llm_configured(), "contextos": loaded}
+        checar_cancelamento(cancel_event)
+        log_success("data_bootstrap", f"{sum(c['ativo'] for c in loaded)}/{len(loaded)} contexto(s) válidos")
+        return {"status": "success", "chave_configurada": llm_configured(), "contextos": loaded}
+    finally:
+        _bootstrap_lock.release()
 
 
 @rpc("admin.bootstrap")

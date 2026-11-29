@@ -192,7 +192,7 @@ const syncConfirmMessage = computed(() => {
   return (
     'Os contextos do aplicativo e da sua pasta de dados serão recarregados e validados contra o dados.db. ' +
     embInfo +
-    'Itens adicionados manualmente serão preservados. Deseja continuar?'
+    'Deseja continuar?'
   )
 })
 
@@ -327,11 +327,21 @@ async function handleSync() {
         runs: [],
       })
     } else {
-      const err = error as { response?: { data?: { detail?: string; error?: string } }; message?: string }
+      const err = error as {
+        data?: { detail?: string; error?: string }
+        response?: { data?: { detail?: string; error?: string } }
+        message?: string
+      }
       etlLogs.value.unshift({
         id: Date.now(),
         timestamp: new Date().toISOString(),
-        message: err?.response?.data?.detail || err?.response?.data?.error || err?.message || 'Falha ao preparar dados',
+        message:
+          err?.data?.detail ||
+          err?.data?.error ||
+          err?.response?.data?.detail ||
+          err?.response?.data?.error ||
+          err?.message ||
+          'Falha ao preparar dados',
         status: 'error',
         totalRecords: 0,
         changedRecords: 0,

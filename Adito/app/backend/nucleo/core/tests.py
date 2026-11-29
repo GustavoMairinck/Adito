@@ -560,6 +560,8 @@ class AdminContextosESistemaTests(AppDbTestCase):
         self.assertEqual(AnalyticsTextEmbedding.count("contexto_id = ?", [db.to_db_id(self.ctx.id)]), 1)
 
     def test_bootstrap_cancelado_via_task_cancel_propaga_cancelled(self):
+        from rpc import admin as admin_rpc
+
         iniciou = threading.Event()
         liberar = threading.Event()
         chamadas = []
@@ -587,13 +589,58 @@ class AdminContextosESistemaTests(AppDbTestCase):
                 pass
             finally:
                 liberar.set()
-                await asyncio.sleep(0.05)
+                # Aguarda a thread worker encerrar e liberar o lock antes do próximo teste.
+                await asyncio.to_thread(lambda: admin_rpc._bootstrap_lock.acquire(timeout=2.0) and admin_rpc._bootstrap_lock.release())
 
         with patch("rpc.admin.get_embedder", return_value=EmbedderLento()):
             asyncio.run(rodar_e_cancelar())
 
         # Apenas a 1ª chamada em voo ocorreu; após $cancel o loop parou sem disparar novas chamadas.
         self.assertEqual(len(chamadas), 1)
+
+    def test_bootstrap_concorrente_durante_encerramento_retorna_409(self):
+        from rpc import admin as admin_rpc
+        from rpc.errors import ApiError
+
+        iniciou = threading.Event()
+        liberar = threading.Event()
+
+        class EmbedderTravado:
+            def embed_query(self, text):
+                iniciou.set()
+                liberar.wait(timeout=2.0)
+                return [0.1] * 8
+
+            def embed_documents(self, texts):
+                return [[0.1] * 8 for _ in texts]
+
+        async def cenario():
+            task = asyncio.create_task(dispatch("admin.bootstrap", {}))
+            try:
+                await asyncio.to_thread(iniciou.wait, 2.0)
+                self.assertTrue(iniciou.is_set())
+                # Cancela a 1ª task enquanto a thread ainda aguarda a chamada de rede em voo.
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+
+                # Nova chamada imediata antes da thread anterior liberar o lock recebe 409.
+                with self.assertRaises(ApiError) as ctx:
+                    await dispatch("admin.bootstrap", {})
+                self.assertEqual(ctx.exception.status, 409)
+                self.assertIn("andamento", ctx.exception.data["detail"])
+            finally:
+                liberar.set()
+                await asyncio.to_thread(lambda: admin_rpc._bootstrap_lock.acquire(timeout=2.0) and admin_rpc._bootstrap_lock.release())
+
+        with patch("rpc.admin.get_embedder", return_value=EmbedderTravado()):
+            asyncio.run(cenario())
+
+        # Após encerrar a 1ª execução, uma nova carga volta a rodar normalmente.
+        status_ok, body_ok = call("admin.bootstrap", {})
+        self.assertEqual(status_ok, 200, body_ok)
 
 
 class ExplorerTests(AppDbTestCase):

@@ -58,7 +58,7 @@ def _kind(view):
 
 def _unavailable():
     return ApiError(503, {
-        "detail": "Não foi possível ler os dados. Verifique o dados.db e recarregue os contextos em Administração.",
+        "detail": "Não foi possível ler os dados. Verifique o dados.db e recarregue os contextos em Configurações → Contextos de dados.",
     })
 
 
