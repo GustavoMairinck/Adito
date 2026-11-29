@@ -7,7 +7,8 @@ dos vetores (`adito_embedding_meta`) e no `modelo.json` do release.
 
 O modelo é baixado da release `dados` (mesma tag do `dados.db`), sem criptografia, com conferência
 de tamanho e SHA-256, para `<pasta de dados>/models/<chave>/`. Em desenvolvimento, sem pacote
-baixado, o fastembed busca o modelo no Hugging Face.
+baixado, o fastembed busca o modelo no Hugging Face. No app empacotado, não: sem o pacote
+conferido do release, fica sem busca semântica.
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ import json
 import logging
 import os
 import shutil
+import sys
 import tarfile
 import tempfile
 import threading
@@ -137,6 +139,8 @@ def _criar_fastembed(modelo: Modelo):
     local = pasta_modelos() / modelo.chave
     if (local / ".completo").exists():
         return TextEmbedding(modelo.nome, specific_model_path=str(local), local_files_only=True)
+    if getattr(sys, "frozen", False):  # app empacotado: só o pacote do release, conferido pelo SHA-256
+        raise RuntimeError(f"Modelo {modelo.chave} ainda não foi baixado do release.")
     if os.environ.get("ADITO_MODELO_SEM_DOWNLOAD") == "1":  # testes: nada de rede
         raise RuntimeError(f"Modelo {modelo.chave} não instalado e download desligado.")
     # Desenvolvimento: sem pacote baixado do release, o fastembed baixa do Hugging Face.
@@ -158,8 +162,20 @@ def _sha256(caminho: Path) -> str:
     return h.hexdigest()
 
 
+def _conferir_manifesto(manifesto: dict, com_arquivo: bool = True) -> None:
+    """A chave tem de ser de um modelo conhecido e o arquivo, só um nome (sem pasta nem "..")."""
+    if manifesto.get("chave") not in MODELOS:
+        raise ValueError(f"Manifesto do modelo com chave desconhecida: {manifesto.get('chave')!r}.")
+    if not com_arquivo:
+        return
+    arquivo = str(manifesto.get("arquivo") or "")
+    if not arquivo or arquivo in {".", ".."} or "/" in arquivo or "\\" in arquivo:
+        raise ValueError(f"Manifesto do modelo com nome de arquivo inválido: {arquivo!r}.")
+
+
 def instalar_pacote(pacote: Path, manifesto: dict, destino_base: Path | None = None) -> Path:
     """Confere tamanho e SHA-256 do `.tar.gz` e extrai para `models/<chave>/` (troca atômica)."""
+    _conferir_manifesto(manifesto, com_arquivo=False)  # o pacote já chega como caminho local
     if pacote.stat().st_size != int(manifesto["tamanho"]) or _sha256(pacote) != manifesto["sha256"].lower():
         raise ValueError("Pacote do modelo corrompido (tamanho ou SHA-256 não confere).")
     base = destino_base or pasta_modelos()
@@ -170,12 +186,25 @@ def instalar_pacote(pacote: Path, manifesto: dict, destino_base: Path | None = N
         with tarfile.open(pacote, "r:gz") as tar:
             tar.extractall(temporaria, filter="data")  # recusa caminhos absolutos e "../"
         (temporaria / ".completo").write_text(json.dumps(manifesto), encoding="utf-8")
-        if destino.exists():
-            shutil.rmtree(destino)
-        temporaria.rename(destino)
     except Exception:
         shutil.rmtree(temporaria, ignore_errors=True)
         raise
+    # A instalação anterior vai para um backup e só é apagada depois que a nova entrou: se o rename
+    # falhar (no Windows, arquivo aberto), ela volta para o lugar.
+    backup = None
+    if destino.exists():
+        backup = base / f".antigo-{manifesto['chave']}-{os.getpid()}"
+        shutil.rmtree(backup, ignore_errors=True)
+        destino.rename(backup)
+    try:
+        temporaria.rename(destino)
+    except Exception:
+        if backup is not None:
+            backup.rename(destino)
+        shutil.rmtree(temporaria, ignore_errors=True)
+        raise
+    if backup is not None:
+        shutil.rmtree(backup, ignore_errors=True)
     return destino
 
 
@@ -189,6 +218,7 @@ def baixar_modelo(modelo: Modelo | None = None) -> Path | None:
     resposta = httpx.get(_url_base() + MANIFESTO_MODELO, follow_redirects=True, timeout=30)
     resposta.raise_for_status()
     manifesto = resposta.json()
+    _conferir_manifesto(manifesto)
     if manifesto.get("chave") != modelo.chave:
         raise ValueError(
             f"O release publica o modelo {manifesto.get('chave')!r}, mas este app usa {modelo.chave!r}."

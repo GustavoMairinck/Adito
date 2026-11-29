@@ -99,6 +99,12 @@ class ModeloLocalTests(unittest.TestCase):
         emb.embed_query("campus Serra")
         self.assertEqual(vistos, ["passage: Serra", "passage: Vitória", "query: campus Serra"])
 
+    def test_app_empacotado_nao_baixa_do_hugging_face(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"ADITO_MODELOS_DIR": tmp}), \
+                patch.object(modelo_local.sys, "frozen", True, create=True):
+            with self.assertRaisesRegex(RuntimeError, "release"):
+                modelo_local._criar_fastembed(modelo_local.MODELOS["e5-small-int8"])
+
     def test_modelo_desconhecido_falha_com_mensagem_clara(self):
         with patch.dict(os.environ, {"ADITO_EMBEDDING_MODELO": "nao-existe"}):
             with self.assertRaisesRegex(ValueError, "desconhecido"):
@@ -119,7 +125,7 @@ class InstalarPacoteTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             pacote = self._pacote(Path(tmp))
             manifesto = {
-                "chave": "falso",
+                "chave": "e5-small-int8",
                 "tamanho": pacote.stat().st_size,
                 "sha256": hashlib.sha256(pacote.read_bytes()).hexdigest(),
             }
@@ -130,10 +136,47 @@ class InstalarPacoteTests(unittest.TestCase):
     def test_recusa_pacote_corrompido_sem_deixar_nada(self):
         with tempfile.TemporaryDirectory() as tmp:
             pacote = self._pacote(Path(tmp))
-            manifesto = {"chave": "falso", "tamanho": pacote.stat().st_size, "sha256": "0" * 64}
+            manifesto = {"chave": "e5-small-int8", "tamanho": pacote.stat().st_size, "sha256": "0" * 64}
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 instalar_pacote(pacote, manifesto, Path(tmp) / "models")
-            self.assertFalse((Path(tmp) / "models" / "falso").exists())
+            self.assertFalse((Path(tmp) / "models" / "e5-small-int8").exists())
+
+    def _manifesto(self, pacote: Path, **extra) -> dict:
+        return {"chave": "e5-small-int8", "tamanho": pacote.stat().st_size,
+                "sha256": hashlib.sha256(pacote.read_bytes()).hexdigest(), **extra}
+
+    def test_recusa_manifesto_com_chave_desconhecida_ou_arquivo_com_caminho(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pacote = self._pacote(Path(tmp))
+            with self.assertRaisesRegex(ValueError, "chave desconhecida"):
+                instalar_pacote(pacote, {**self._manifesto(pacote), "chave": "../fora"}, Path(tmp) / "models")
+            self.assertFalse((Path(tmp) / "fora").exists())
+        for arquivo in ("../modelo.tar.gz", "a/b.tar.gz", "a\\b.tar.gz", "..", ""):
+            with self.assertRaisesRegex(ValueError, "nome de arquivo"):
+                modelo_local._conferir_manifesto({"chave": "e5-small-int8", "arquivo": arquivo})
+        modelo_local._conferir_manifesto({"chave": "e5-small-int8", "arquivo": "e5-small-int8.tar.gz"})
+
+    def test_reinstalar_mantem_a_versao_anterior_se_a_troca_falhar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pacote = self._pacote(Path(tmp))
+            base = Path(tmp) / "models"
+            destino = instalar_pacote(pacote, self._manifesto(pacote), base)
+            (destino / "marca").write_text("anterior")
+            rename = Path.rename
+
+            def falha_na_troca(origem, alvo):
+                if Path(alvo) == destino and Path(origem).name.startswith(".modelo-"):
+                    raise PermissionError("arquivo em uso")
+                return rename(origem, alvo)
+
+            with patch.object(Path, "rename", falha_na_troca), self.assertRaises(PermissionError):
+                instalar_pacote(pacote, self._manifesto(pacote), base)
+            self.assertEqual((destino / "marca").read_text(), "anterior")
+            self.assertEqual(sorted(p.name for p in base.iterdir()), ["e5-small-int8"])
+
+            instalar_pacote(pacote, self._manifesto(pacote), base)  # sem falha: troca e apaga o backup
+            self.assertFalse((destino / "marca").exists())
+            self.assertEqual(sorted(p.name for p in base.iterdir()), ["e5-small-int8"])
 
 
 class GeracaoEIndiceTests(unittest.TestCase):
