@@ -222,7 +222,7 @@ watch(currentTable, table => {
   page.value = 1
 })
 watch(mode, () => { result.value = null })
-watch(groupBy, column => { groupChartType.value = isTimeKey(column) ? 'bar' : 'horizontal_bar' })
+watch(groupBy, column => { groupChartType.value = isTimeKey(column) ? 'line' : 'horizontal_bar' })
 watch([search, sort, direction, pageSize], () => { page.value = 1 })
 watch([tableName, search, sort, direction, page, pageSize, mode, groupBy], (now, before) => {
   if (pageSyncedFromServer) {
@@ -319,10 +319,13 @@ onBeforeUnmount(() => {
       </div>
 
       <template v-else>
-        <div class="flex items-end gap-1 overflow-x-auto border-b border-border-subtle" role="tablist" aria-label="Abas de consulta">
+        <div class="flex items-end gap-1 overflow-x-auto border-b border-border-subtle">
+          <div class="flex items-end gap-1" role="tablist" aria-label="Abas de consulta">
           <button
+            id="tab-table"
             type="button"
             role="tab"
+            aria-controls="panel-table"
             :aria-selected="activeTab === 'table'"
             :class="tabClass(activeTab === 'table')"
             @click="activeTab = 'table'"
@@ -330,7 +333,7 @@ onBeforeUnmount(() => {
             <Table2 :size="15" aria-hidden="true" />
             {{ currentTable ? tableLabel(currentTable) : 'Tabela' }}
           </button>
-          <div v-for="tab in sqlTabs" :key="tab.id" :class="tabClass(activeTab === tab.id)">
+          <div v-for="tab in sqlTabs" :key="tab.id" role="presentation" :class="tabClass(activeTab === tab.id)">
             <input
               v-if="editingTab === tab.id"
               v-model="editingName"
@@ -344,8 +347,10 @@ onBeforeUnmount(() => {
             />
             <button
               v-else
+              :id="`tab-${tab.id}`"
               type="button"
               role="tab"
+              :aria-controls="`panel-${tab.id}`"
               :aria-selected="activeTab === tab.id"
               class="flex items-center gap-2"
               title="Clique duas vezes para renomear"
@@ -373,6 +378,7 @@ onBeforeUnmount(() => {
               <X :size="13" aria-hidden="true" />
             </button>
           </div>
+          </div>
           <button
             type="button"
             class="mb-1 ml-1 flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-text-secondary transition-colors hover:bg-[var(--conv-hover)] hover:text-text-primary"
@@ -383,18 +389,27 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <SqlConsole
+        <div
           v-for="tab in sqlTabs"
           v-show="activeTab === tab.id"
-          :id="tab.id"
+          :id="`panel-${tab.id}`"
           :key="tab.id"
-          :contexto-id="selectedId"
-          :tables="catalog.filter(table => table.available).map(table => table.name)"
-        />
+          role="tabpanel"
+          :aria-labelledby="`tab-${tab.id}`"
+        >
+          <SqlConsole
+            :id="tab.id"
+            :contexto-id="selectedId"
+            :tables="catalog.filter(table => table.available).map(table => table.name)"
+          />
+        </div>
 
         <div
           v-if="currentTable"
           v-show="activeTab === 'table'"
+          id="panel-table"
+          role="tabpanel"
+          aria-labelledby="tab-table"
           class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]"
         >
           <aside class="space-y-5 rounded-xl border border-border-subtle bg-surface p-4 shadow-card lg:sticky lg:top-4" aria-label="Busca e colunas">
@@ -563,6 +578,25 @@ onBeforeUnmount(() => {
               </div>
             </div>
           </section>
+        </div>
+        <div
+          v-else
+          v-show="activeTab === 'table'"
+          id="panel-table"
+          role="tabpanel"
+          aria-labelledby="tab-table"
+          class="rounded-xl border border-border-subtle bg-surface p-8"
+        >
+          <Database :size="32" class="mb-4 text-accent" aria-hidden="true" />
+          <h2 class="text-lg">
+            Nenhuma tabela disponível nesta base
+          </h2>
+          <p class="mt-2 text-sm text-text-secondary">
+            Esta base não tem tabela disponível para consulta. Recarregue os dados em Configurações.
+          </p>
+          <RouterLink to="/configuracoes?aba=contextos" class="btn-primary mt-5 inline-block">
+            Abrir Configurações
+          </RouterLink>
         </div>
       </template>
     </div>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { BarChart2, Check, Loader2, Pin, Play, Table2 } from 'lucide-vue-next'
 import { CoreError, call } from '@/common/api/core'
 import ChatPinModal from '@/modules/chat/components/ChatPinModal.vue'
@@ -43,6 +43,13 @@ const columns = computed(() => result.value?.columns.map(name => ({ name, type: 
 const chartOptions = computed(() => CHAT_CHART_TYPES
   .filter(type => type.value !== 'pie' || canUsePie(chart.value?.series))
   .map(type => ({ value: type.value, label: type.label })))
+
+// Trocar de base invalida o resultado: fixar no painel salvaria a consulta da base antiga na nova.
+watch(() => props.contextoId, () => {
+  result.value = null
+  error.value = ''
+  pinned.value = false
+})
 
 async function run() {
   if (!sql.value.trim() || running.value) return
@@ -130,7 +137,7 @@ async function savePin() {
     >
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle p-4">
         <p class="text-sm text-text-secondary" role="status">
-          {{ scalar ? 'Valor único' : `${result.rows.length.toLocaleString('pt-BR')} linhas` }}
+          {{ scalar ? 'Valor único' : `${result.rows.length.toLocaleString('pt-BR')} ${result.rows.length === 1 ? 'linha' : 'linhas'}` }}
           <span v-if="result.truncated" class="text-text-muted">· mostrando as primeiras 1.000</span>
         </p>
         <div class="flex flex-wrap items-center gap-2">

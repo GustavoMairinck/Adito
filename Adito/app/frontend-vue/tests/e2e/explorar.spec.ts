@@ -78,6 +78,10 @@ test.describe('Explorar dados', () => {
     await expect(page.getByRole('tab', { name: 'Bolsas por ano' })).toBeVisible()
     await page.getByRole('button', { name: 'Nova consulta SQL' }).click()
     await expect(page.getByRole('tab', { name: 'Consulta 2' })).toBeVisible()
+    // Abas ligadas aos painéis e botão de nova consulta fora da lista de abas.
+    await expect(page.getByRole('tab', { name: 'Consulta 2' })).toHaveAttribute('aria-controls', 'panel-sql-2')
+    await expect(page.getByRole('tabpanel', { name: 'Consulta 2' })).toBeVisible()
+    await expect(page.getByRole('tablist').getByRole('button', { name: 'Nova consulta SQL' })).toHaveCount(0)
 
     expect(getErrors()).toEqual([])
   })
