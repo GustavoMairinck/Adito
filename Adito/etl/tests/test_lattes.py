@@ -387,7 +387,7 @@ def test_extracao_api_completa_mapeamento_pii_e_leitor(base, tmp_path):
     info = gravado["informacoes_pessoais"]
     assert info["id_lattes"] == ID
     assert info["nome_completo"] == "Ana Souza"
-    assert info["bolsa_produtividade"] == "Nível 2"
+    assert info["bolsa_produtividade"] == "Produtividade em Pesquisa - Nível 2"
     assert info["atualizacao_cv"] == "25/11/2026"
     assert info["url"] == f"http://lattes.cnpq.br/{ID}"
     assert "Campus Serra" in info["endereco_profissional"]
@@ -623,4 +623,38 @@ def test_entidades_multiplo_escape_projeto_concluido_sem_fim_e_xml_malformado():
     assert cv["producao_bibliografica"]["artigos_periodicos"][0]["titulo"] == "Apps & Systems"
     assert cv["formacao_academica"] == []  # XML malformado não derruba o currículo
     assert cv["projetos_pesquisa"][0]["ano_conclusao"] == ""
+
+
+def test_formacao_interrompida_e_bolsa_com_e_sem_descricao():
+    fix = _api_fixture(ID, "Ana Souza")
+    fix["xml"]["formacao"] = """<?xml version="1.0" encoding="UTF-8"?>
+<formacao>
+  <FORMACAO-ACADEMICA-TITULACAO>
+    <GRADUACAO ANO-DE-INICIO="2010" ANO-DE-CONCLUSAO="2012" STATUS-DO-CURSO="INCOMPLETO"
+      NOME-INSTITUICAO="Universidade Federal do Espírito Santo" NOME-CURSO="Física" />
+    <MESTRADO ANO-DE-INICIO="2015" ANO-DE-CONCLUSAO="2016" STATUS-DO-CURSO="INCOMPLETO"
+      NOME-INSTITUICAO="Universidade Federal do Espírito Santo" NOME-CURSO="Informática" />
+    <GRADUACAO ANO-DE-INICIO="2012" ANO-DE-CONCLUSAO="2016" STATUS-DO-CURSO="CONCLUIDO"
+      NOME-INSTITUICAO="Universidade Federal do Espírito Santo" NOME-CURSO="Ciência da Computação" />
+  </FORMACAO-ACADEMICA-TITULACAO>
+</formacao>"""
+
+    # Caso 1: dscModalidade presente (preserva descrição completa + nível)
+    with ClienteLattesAPI(transport=_mock_transport({ID: fix}), dormir=lambda _: None) as cli:
+        cv, _ = mapear_curriculo(cli.buscar_curriculo(ID))
+
+    assert [f["tipo"] for f in cv["formacao_academica"]] == [
+        "Graduação interrompida em Física",
+        "Mestrado interrompido em Informática",
+        "Graduação em Ciência da Computação",
+    ]
+    assert cv["informacoes_pessoais"]["bolsa_produtividade"] == "Produtividade em Pesquisa - Nível 2"
+
+    # Caso 2: sem dscModalidade, cai em codModalidade
+    cvdoc_sem_desc = json.loads(fix["estrutura"]["cvdoc"])
+    cvdoc_sem_desc["BOLSA"] = {"codCategoria": "C", "dscModalidade": "", "codModalidade": "DTI"}
+    fix["estrutura"]["cvdoc"] = json.dumps(cvdoc_sem_desc, ensure_ascii=False)
+    with ClienteLattesAPI(transport=_mock_transport({ID: fix}), dormir=lambda _: None) as cli:
+        cv2, _ = mapear_curriculo(cli.buscar_curriculo(ID))
+    assert cv2["informacoes_pessoais"]["bolsa_produtividade"] == "DTI - Nível C"
 

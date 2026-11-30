@@ -57,6 +57,13 @@ _FORMACAO_TAGS: dict[str, str] = {
     "ENSINO-FUNDAMENTAL-PRIMEIRO-GRAU": "Ensino Fundamental (1º grau)",
 }
 
+_FORMACAO_FEMININO: frozenset[str] = frozenset({
+    "GRADUACAO",
+    "ESPECIALIZACAO",
+    "RESIDENCIA-MEDICA",
+    "LIVRE-DOCENCIA",
+})
+
 _VINCULOS: dict[str, str] = {
     "SERVIDOR_PUBLICO": "Servidor Público",
     "CELETISTA": "Celetista",
@@ -117,11 +124,10 @@ def _formatar_bolsa(bolsa: Any) -> str:
     cat = _limpar(bolsa.get("codCategoria"))
     mod = _limpar(bolsa.get("codModalidade"))
     desc = _limpar(bolsa.get("dscModalidade"))
+    rotulo = desc or mod
     if cat:
-        if mod and mod.upper() != "PQ":
-            return f"{mod} - Nível {cat}"
-        return f"Nível {cat}"
-    return desc or mod
+        return f"{rotulo} - Nível {cat}" if rotulo else f"Nível {cat}"
+    return rotulo
 
 
 def _extrair_resumo(dados_gerais: dict[str, Any]) -> str:
@@ -215,6 +221,10 @@ def _mapear_formacao(xml_formacao: str) -> list[dict[str, Any]]:
         if not nivel:
             continue
         a = elem.attrib
+        status = _limpar(a.get("STATUS-DO-CURSO")).upper()
+        if status == "INCOMPLETO":
+            sufixo = "interrompida" if elem.tag in _FORMACAO_FEMININO else "interrompido"
+            nivel = f"{nivel} {sufixo}"
         curso = _limpar(a.get("NOME-CURSO"))
         tipo = f"{nivel} em {curso}" if curso else nivel
         inst_nome = _limpar(a.get("NOME-INSTITUICAO"))
