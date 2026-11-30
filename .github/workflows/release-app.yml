@@ -147,8 +147,6 @@ jobs:
           tagName: ${{ env.TAG }}
           releaseName: Adito ${{ env.TAG }}
           releaseBody: |
-                    
-
             ## Download e instalação
 
             Na seção **Assets**, abaixo desta descrição, baixe
@@ -156,10 +154,10 @@ jobs:
 
             | Sistema operacional | Arquivo | Orientação |
             | --- | --- | --- |
-            | Windows (64 bits) | `Adito_<versão>_x64-setup.exe` | Recomendado para uso pessoal. |
-            | Windows (64 bits) | `Adito_<versão>_x64_en-US.msi` | Instalador alternativo. |
-            | Linux (64 bits) | `Adito_<versão>_amd64.AppImage` | Não exige instalação convencional. |
-            | Debian / Ubuntu (64 bits) | `Adito_<versão>_amd64.deb` | Instalação pelo gerenciador de pacotes. |
+            | Windows (64 bits) | `Adito_${{ steps.versao.outputs.versao }}_x64-setup.exe` | Recomendado para uso pessoal. |
+            | Windows (64 bits) | `Adito_${{ steps.versao.outputs.versao }}_x64_en-US.msi` | Instalador alternativo. |
+            | Linux (64 bits) | `Adito_${{ steps.versao.outputs.versao }}_amd64.AppImage` | Não exige instalação convencional. |
+            | Debian / Ubuntu (64 bits) | `Adito_${{ steps.versao.outputs.versao }}_amd64.deb` | Instalação pelo gerenciador de pacotes. |
 
             Os arquivos `.sig`, `latest.json` e `Source code`
             não são instaladores e podem ser ignorados.
@@ -178,13 +176,11 @@ jobs:
             programa em suas propriedades e abra-o.
 
             Para o pacote `.deb`, utilize o instalador de aplicativos
-            do sistema ou execute:
+            do sistema ou execute na pasta em que o arquivo foi baixado:
 
             ```bash
-            sudo apt install "./Adito_<versão>_amd64.deb"
+            sudo apt install "./Adito_${{ steps.versao.outputs.versao }}_amd64.deb"
             ```
-
-            Substitua `<versão>` pela versão do arquivo baixado.
 
             ## Primeiro acesso
 
