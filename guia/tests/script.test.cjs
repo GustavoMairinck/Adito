@@ -1,0 +1,21 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+function element(init={}) {return {hidden:false,dataset:{},classList:{toggle(){}},setAttribute(){},addEventListener(name,fn){this[name]=fn},...init}}
+const q = (category,label,text) => { const button=element({textContent:'Copiar'});return element({dataset:{category},textContent:label+' '+text+' Copiar',querySelector(s){return s==='.copy'?button: {textContent:s==='small'?label:text}}})};
+const questions=[q('extensao','Extensão','Projetos registrados'),q('pesquisa','Pesquisa','Bolsas e projetos')];
+const filters=['todos','extensao','pesquisa'].map(filter=>element({dataset:{filter}}));
+const search=element({value:''}),feedback=element(),empty=element(),root=element(),toggle=element(),themeColor=element();
+let clock=0, seq=0;const timers=new Map();let writes=[];let pending=[];let defer=false;
+const c={document:{documentElement:root,querySelector(s){return {'.theme-toggle':toggle,'meta[name="theme-color"]':themeColor,'#search':search,'#feedback':feedback,'#empty':empty}[s]},querySelectorAll(s){return {'.filter':filters,'.question':questions}[s]||[]},addEventListener(s,fn){fn()}},window:{matchMedia(){return element({matches:false})},isSecureContext:true},localStorage:{getItem(){return null},setItem(){}},navigator:{clipboard:{writeText(t){writes.push(t);return defer?new Promise((res,rej)=>pending.push({res,rej})):Promise.resolve()}}},setTimeout(fn,ms){timers.set(++seq,{fn,at:clock+ms});return seq},clearTimeout(id){timers.delete(id)}};
+const advance=(ms)=>{clock+=ms;for(const [id,t] of [...timers])if(t.at<=clock){timers.delete(id);t.fn()}};
+vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, '..', 'script.js'), 'utf8'),c);
+(async()=>{
+search.value='copiar';search.input();assert(questions.every(x=>x.hidden));assert(!empty.hidden);
+search.value='extensao';search.input();assert(!questions[0].hidden&&questions[1].hidden);
+search.value='projetos';search.input();filters[2].click();assert(questions[0].hidden&&!questions[1].hidden);
+const b=questions[0].querySelector('.copy');await b.click();assert.equal(b.textContent,'Copiado!');advance(800);await b.click();advance(900);assert.equal(b.textContent,'Copiado!');advance(800);assert.equal(b.textContent,'Copiar');
+const b2=questions[1].querySelector('.copy');await b.click();advance(500);await b2.click();advance(1200);assert.equal(b.textContent,'Copiar');assert.equal(b2.textContent,'Copiado!');advance(500);assert.equal(b2.textContent,'Copiar');
+defer=true;const first=b.click();const second=b.click();pending[1].res();await second;pending[0].rej(Error('late error'));await first;assert.equal(b.textContent,'Copiado!');advance(1700);assert.equal(b.textContent,'Copiar');
+console.log('OK: busca, acentos, filtro combinado, timer de cliques repetidos, botões independentes e resultado assíncrono atrasado');
+})().catch(e=>{console.error(e);process.exitCode=1});
