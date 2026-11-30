@@ -56,6 +56,10 @@ Criação de componente reutilizável (`AppSelect.vue`) no padrão visual de cor
 Redesenho da tela Explorar dados: tabela escolhida no topo, busca e colunas visíveis na lateral, cabeçalho e primeira coluna fixos e paginação sem piscar; abas de consulta SQL só com `SELECT` e sem IA (`explorer.sql`, até 1.000 linhas) com tabela, gráfico, valor único e fixar no painel; modo Gráfico mantido; nomes amigáveis das tabelas só no front; gráficos sem ID como métrica e com barras horizontais para categorias, também no chat, no Meu painel e no `dashboard_agent`. Origem: issue #134 e revisão de 2026-11-29.
 - **Stories**: US-EXPL-01.
 
+### EPIC-20: Correção do Extrator Lattes via Nova API Pública do CNPq (Issue #143)
+Substituição do download quebrado baseado em `scriptLattes`/Playwright pelo consumo direto da nova API pública oficial do CNPq (`busca-cv-lattes-api.cnpq.br`, endpoints JSON + XML canônico sem reCAPTCHA nem Playwright) via `httpx`, preservando 100% do contrato JSON de `brutos/lattes/<id16>.json`, as garantias de LGPD/anti-PII, retries com backoff exponencial, falha isolada por currículo, gravação atômica, retrocompatibilidade de `adito-etl lattes-converter` e validação ponta a ponta até o `dados.db` (`vfact_producao_cientifica_resolved`). Origem: `Adito/docs/discovery/extrator-lattes-api-cnpq.md` e `Adito/docs/requirements/extrator-lattes-api-cnpq.md`.
+- **Stories**: US-ETL-10 e US-ETL-11.
+
 ---
 
 ## User Stories Priorizadas
@@ -250,3 +254,16 @@ Redesenho da tela Explorar dados: tabela escolhida no topo, busca e colunas vis�
 | [US-EXPL-01](stories/US-EXPL-01_explorar-dados-abas-sql.md) | Explorar dados redesenhado, com abas de consulta SQL | EPIC-19 | 8 | 🔴 Alta | — | Issue #134 | 👀 Em revisão (PR #144) |
 
 > Total EPIC-19: 8 pts (Nível ScrumAIDev 1, branch `feat/explorar-dados-sql` no fork).
+
+---
+
+### 🗂️ EPIC-20 — Correção do Extrator Lattes via Nova API Pública do CNPq (Aprovado em 30/11/2026 — Issue #143)
+
+| ID | Título | Epic | Estimativa (pts) | Prioridade | Depende de | Requisitos | Status |
+|----|--------|------|------------------|------------|------------|------------|--------|
+| [US-ETL-10](stories/US-ETL-10_cliente-httpx-mapeador-api-lattes.md) | Cliente `httpx` da nova API pública do CNPq e mapeador JSON/XML para `brutos/lattes/<id16>.json` | EPIC-20 | 5 | 🔴 Alta (slice 1) | — | FR02–FR04, FR07 (unit), BR01–BR05, NFR01, NFR03, NFR04, A01, A02, KD01–KD03 | 🔍 Review |
+| [US-ETL-11](stories/US-ETL-11_orquestracao-resiliente-extrator-lattes-validacao-e2e.md) | Orquestração resiliente de `adito-etl lattes` sem `scriptLattes`/Playwright, gravação atômica e validação ponta a ponta no `dados.db` | EPIC-20 | 3 | 🔴 Alta (slice 2) | US-ETL-10 | FR01, FR05–FR07, BR01, BR02, NFR02, NFR05, A03, KD04, KD05 | 🔍 Review |
+
+> Total EPIC-20: 8 pts (Nível ScrumAIDev 1, branch `feat/extrator-lattes`, Issue #143).  
+> - **Vertical Slice 1 (5 pts):** `US-ETL-10` (cliente `httpx` da nova API pública do CNPq + mapeador puro JSON/XML para `brutos/lattes/<id16>.json` + LGPD/PII + testes offline via `httpx.MockTransport`).  
+> - **Vertical Slice 2 (3 pts):** `US-ETL-11` (orquestração resiliente com backoff/retries, falha isolada por currículo, gravação atômica, remoção de `scriptLattes` do download mantendo `lattes = []` e `lattes-converter`, testes de resiliência e validação ponta a ponta real no `dados.db`).
