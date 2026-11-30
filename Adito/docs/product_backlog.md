@@ -52,6 +52,10 @@ Troca dos embeddings por API por um modelo local (`e5-small-int8`, fastembed/ONN
 Criação de componente reutilizável (`AppSelect.vue`) no padrão visual de cores, tema claro/escuro e acessibilidade do `ProviderSelect.vue` com posicionamento via `Teleport` para substituir os `<select>` nativos do aplicativo (Chat, Dashboard e Explorar Dados), confirmação prévia + botão **Cancelar** com confirmação + cancelamento cooperativo real via RPC `$cancel` (`threading.Event`) e guarda de rota em **Carregar e indexar contextos**, além da unificação de **Configurações** (`/configuracoes`) e **Administração** (`/admin`) em uma única tela **Configurações** com 4 abas (**Provedor de IA**, **Contextos de dados**, **Auditoria SQL** e **Sistema**), remoção completa da funcionalidade de **Base de conhecimento** (UI + RPCs `admin.trainings.*`) e limpeza da aba **Sistema** (versão real via Tauri `getVersion()`, status dos bancos, atualização automática e IA em operação, sem *SQLite Vec*). Origem: `Adito/docs/discovery/ux-dropdowns-e-cancelamento-indexacao.md`, `Adito/docs/requirements/ux-dropdowns-e-cancelamento-indexacao.md`, `Adito/docs/discovery/unificacao-configuracoes-administracao.md` e `Adito/docs/requirements/unificacao-configuracoes-administracao.md`.
 - **Stories**: US-ADM-01 a US-ADM-05.
 
+### EPIC-19: Explorar dados (Issue #134)
+Redesenho da tela Explorar dados: tabela escolhida no topo, busca e colunas visíveis na lateral, cabeçalho e primeira coluna fixos e paginação sem piscar; abas de consulta SQL só com `SELECT` e sem IA (`explorer.sql`, até 1.000 linhas) com tabela, gráfico, valor único e fixar no painel; modo Gráfico mantido; nomes amigáveis das tabelas só no front; gráficos sem ID como métrica e com barras horizontais para categorias, também no chat, no Meu painel e no `dashboard_agent`. Origem: issue #134 e revisão de 2026-11-29.
+- **Stories**: US-EXPL-01.
+
 ---
 
 ## User Stories Priorizadas
@@ -236,3 +240,13 @@ Criação de componente reutilizável (`AppSelect.vue`) no padrão visual de cor
 > - **Vertical Slice 1 (5 pts):** `US-ADM-01` (`AppSelect.vue` no padrão visual/cores do `ProviderSelect.vue`, `Teleport` com flip dinâmico, teclado/ARIA, substituição dos `<select>` nativos e testes Vitest).  
 > - **Vertical Slice 2 (6 pts):** `US-ADM-02` + `US-ADM-03` (cancelamento cooperativo via `$cancel`/`threading.Event` em `admin.bootstrap` e `index_contexto` com integridade do `app.db`, proteção de concorrência 409, confirmação prévia, botão Cancelar com `ConfirmModal` e `onBeforeRouteLeave`).  
 > - **Vertical Slice 3 (8 pts):** `US-ADM-04` + `US-ADM-05` (remoção dos RPCs `admin.trainings.*` e da UI de Base de Conhecimento, unificação em `/configuracoes` com 4 abas e deep-link `?aba=...`, redirect `/admin`, e aba *Sistema* enxuta com versão real via Tauri `getVersion()` e estado real da IA).
+
+---
+
+### 🗂️ EPIC-19 — Explorar dados (Em revisão no PR #144 desde 29/11/2026)
+
+| ID | Título | Epic | Estimativa (pts) | Prioridade | Depende de | Requisitos | Status |
+|----|--------|------|------------------|------------|------------|------------|--------|
+| [US-EXPL-01](stories/US-EXPL-01_explorar-dados-abas-sql.md) | Explorar dados redesenhado, com abas de consulta SQL | EPIC-19 | 8 | 🔴 Alta | — | Issue #134 | 👀 Em revisão (PR #144) |
+
+> Total EPIC-19: 8 pts (Nível ScrumAIDev 1, branch `feat/explorar-dados-sql` no fork).

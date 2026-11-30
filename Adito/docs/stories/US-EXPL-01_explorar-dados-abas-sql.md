@@ -1,6 +1,6 @@
 # User Story: [US-EXPL-01] Explorar dados redesenhado, com abas de consulta SQL
 
-**Epic:** EPIC-17 — Explorar dados
+**Epic:** EPIC-19 — Explorar dados
 **GitHub Epic Issue:** -
 **GitHub US Issue:** #134
 **Prioridade:** 🔴 Alta
