@@ -12,7 +12,7 @@ Referências: `../docs/discovery/adito.md` (rev. 4), `../docs/requirements/adito
 | Extração SRC (participações) | Área autenticada: público-alvo e equipe de cada atividade, sem CPF/e-mail | `adito-etl src-participacoes` | US-ETL-02 |
 | Extração SigPesq | Baixa grupos, projetos e orientações e converte para JSON filtrado | `adito-etl sigpesq` | US-ETL-03 |
 | Extração CNPq/DGP | Espelho de cada grupo do SigPesq (URL em `Column1`) | `adito-etl cnpq` | US-ETL-04 |
-| Extração Lattes | Currículos da lista `entradas/lattes.csv` pelo `scriptLattes` | `adito-etl lattes` | US-ETL-05 |
+| Extração Lattes | Currículos da lista `entradas/lattes.csv` via API pública do CNPq (`httpx`) | `adito-etl lattes` | US-ETL-05 / EPIC-20 |
 | Cruzamento | Liga pessoas entre as fontes pelo nome (inferência do horizon) | `adito-etl cruzar` | US-ETL-06 |
 | Montagem | Parquet + `abrir.sql` + `manifesto.json` | — | fora deste recorte |
 
@@ -47,7 +47,7 @@ Outros comandos:
 - `adito-etl sigpesq-converter --de PASTA` converte XLSX do SigPesq já baixados (ex.: `data/raw/sigpesq` do horizon_etl), sem apagar a origem.
 - `adito-etl lattes-converter --de PASTA` converte JSON do scriptLattes já gerados (ex.: `data/lattes_json` do horizon_etl), sem apagar a origem. Currículo vazio (`[Nome-nao-identificado]`) vira falha.
 - `adito-etl cnpq --unidade Serra --max 3` baixa só 3 grupos da unidade Serra; grupos já gravados são pulados (use `--refazer` para baixar de novo).
-- `adito-etl lattes --max 2 --workers 1` baixa só 2 currículos. Cada currículo tem `LATTES_TENTATIVAS` tentativas (padrão 2), como no horizon.
+- `adito-etl lattes --max 2 --workers 1` baixa só 2 currículos diretamente da API pública do CNPq (`busca-cv-lattes-api.cnpq.br`, sem navegador nem `scriptLattes`). Variáveis opcionais: `LATTES_API_URL`, `LATTES_TIMEOUT_S` (padrão `30`), `LATTES_TENTATIVAS` (padrão `3`) e `LATTES_ESPERA_S` (padrão `2`, backoff exponencial respeitando `Retry-After`).
 
 Cada extrator grava `brutos/<fonte>/_extracao.json` com início, fim, commit, contagens, falhas e avisos por etapa. Código de saída: 0 ok; 1 terminou com falhas em unidades; 2 erro que impediu a execução.
 
@@ -63,7 +63,7 @@ Nenhuma fase guarda CPF, e-mail, telefone, fax, celular ou data de nascimento. A
 - Cada fonte tem uma **lista de colunas permitidas** (`fontes/src/participacoes.py`, `fontes/sigpesq/colunas.py`, `fontes/lattes/colunas.py`, `fontes/cnpq/grupos.py`). CPF, e-mail e celular são descartados na leitura; qualquer outra coluna fora da lista é descartada e aparece como aviso.
 - Textos livres passam por `pii.sanitizar` (e-mail no resumo, "Nome (email)" na lista de líderes do SigPesq).
 - `comum.gravar_json` recusa gravar JSON com CPF, e-mail, 11 dígitos seguidos ou coluna pessoal.
-- Os XLSX do SigPesq (`trabalho/sigpesq_xlsx/`) e o HTML e o JSON completo do Lattes (`trabalho/lattes_*`) são apagados ao fim. Do endereço profissional do Lattes saem telefone, fax e ramal; do endereço do grupo no CNPq saem telefone, fax e e-mail de contato.
+- Os XLSX do SigPesq (`trabalho/sigpesq_xlsx/`) são apagados ao fim; no Lattes, as respostas JSON/XML da API são filtradas e sanitizadas em memória antes da gravação atômica em `brutos/lattes/<id16>.json` (sem XML/HTML bruto em disco). Do endereço profissional do Lattes saem e-mail, telefone, fax e ramal; do endereço do grupo no CNPq saem telefone, fax e e-mail de contato.
 
 Mesmo assim, `brutos/`, `trabalho/`, `saida/`, `.env` e `*.xlsx` estão no `.gitignore` desta pasta.
 
@@ -86,7 +86,7 @@ Os repositórios de origem não foram alterados.
 | `src/adito_etl/fontes/src/` | SRCEtl (`github.com/ifesserra-lab/src`), `src/src_etl/etl/` (`scraper.py`, `detail.py`, `vinculadas.py`, `models.py`, `gerenciar.py`, partes de `pipeline.py`) | `d66fc746`; `scraper.py` da branch `fix/listagem-serial-acoes` (ordenação + conferência do total), ainda não commitada no SRCEtl |
 | `src/adito_etl/fontes/sigpesq/download.py` | horizon_etl, `src/adapters/sources/sigpesq/adapter.py` (sem Infisical) | `13a1cec` |
 | `src/adito_etl/fontes/cnpq/grupos.py` | horizon_etl, `src/flows/cnpq/groups.py` (validação da URL) e `src/adapters/sources/cnpq_crawler.py` | `13a1cec` |
-| `src/adito_etl/fontes/lattes/download.py` | horizon_etl, `src/flows/lattes/download.py` e `core/logic/lattes_generators.py` (sem Prefect/banco; lista em `entradas/lattes.csv`, extraída da lista fixa do horizon) | `13a1cec` |
+| `src/adito_etl/fontes/lattes/` | `converter.py`/`colunas.py` mantêm o contrato de `brutos/lattes/` do projeto; `api_cnpq.py`, `mapeador.py` e `download.py` foram reescritos para a nova API pública do CNPq (EPIC-20 / Issue #143) | — |
 | `src/adito_etl/cruzamento/normalizar.py`, leitor do CNPq | horizon_etl, `core/logic/person_identity.py`, `person_matcher.py`, `adapters/sources/cnpq_crawler.py` (`extract_members`) | `13a1cec` |
 | `src/adito_etl/segredos.py` | horizon_etl, `src/adapters/secrets/infisical.py` | `13a1cec` |
 | `src/adito_etl/pii.py` | baseado em `auditar_pii` do SRCEtl (`dashboard/export_json.py`) | `d66fc746` |

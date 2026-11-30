@@ -18,9 +18,11 @@ dependencies = [
 [project.optional-dependencies]
 # Download do SigPesq (US-ETL-03). A conversão XLSX -> JSON não precisa dele.
 sigpesq = ["agent-sigpesq @ git+https://github.com/ifesserra-lab/sigpesq_agent.git@v0.3.2"]
-# Espelho DGP/CNPq (US-ETL-04) e currículos Lattes (US-ETL-05); mesmas versões do horizon_etl.
+# Espelho DGP/CNPq (US-ETL-04); mesma versão do horizon_etl.
 cnpq = ["dgp-cnpq-lib @ git+https://github.com/ifesserra-lab/dgp.cnqp_lib.git@v0.5.0"]
-lattes = ["scriptLattes @ git+https://github.com/ifesserra-lab/scriptLattes.git@v0.8.0"]
+# Mantido vazio por compatibilidade com `make setup` / `pip install -e '.[...,lattes,...]'`
+# (extração Lattes agora usa `httpx` direto na API pública do CNPq — EPIC-20).
+lattes = []
 # Credenciais no Infisical (ADITO_CREDENCIAIS=infisical); mesma versão do horizon_etl.
 infisical = ["infisicalsdk==1.0.17"]
 dev = ["pytest>=8.0"]
