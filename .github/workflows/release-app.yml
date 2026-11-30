@@ -147,9 +147,73 @@ jobs:
           tagName: ${{ env.TAG }}
           releaseName: Adito ${{ env.TAG }}
           releaseBody: |
-            Instale pelo `.exe` (Windows, sem administrador) ou pelo `.AppImage` (Linux); `.msi` e `.deb` são alternativas para a TI e para quem tem administrador.
-            Não precisa de Python, Node nem Rust. No primeiro uso, o Adito pede a chave dos dados.
-            Quem já usa o Adito recebe o aviso "Atualização disponível" no canto da barra lateral.
+                    
+
+            ## Download e instalação
+
+            Na seção **Assets**, abaixo desta descrição, baixe
+            o instalador correspondente ao seu sistema operacional.
+
+            | Sistema operacional | Arquivo | Orientação |
+            | --- | --- | --- |
+            | Windows (64 bits) | `Adito_<versão>_x64-setup.exe` | Recomendado para uso pessoal. |
+            | Windows (64 bits) | `Adito_<versão>_x64_en-US.msi` | Instalador alternativo. |
+            | Linux (64 bits) | `Adito_<versão>_amd64.AppImage` | Não exige instalação convencional. |
+            | Debian / Ubuntu (64 bits) | `Adito_<versão>_amd64.deb` | Instalação pelo gerenciador de pacotes. |
+
+            Os arquivos `.sig`, `latest.json` e `Source code`
+            não são instaladores e podem ser ignorados.
+
+            Não é necessário instalar Python, Node.js ou Rust
+            para utilizar o Adito.
+
+            ### Windows
+
+            Abra o instalador baixado e siga as instruções
+            apresentadas na tela.
+
+            ### Linux
+
+            Para o AppImage, permita a execução do arquivo como
+            programa em suas propriedades e abra-o.
+
+            Para o pacote `.deb`, utilize o instalador de aplicativos
+            do sistema ou execute:
+
+            ```bash
+            sudo apt install "./Adito_<versão>_amd64.deb"
+            ```
+
+            Substitua `<versão>` pela versão do arquivo baixado.
+
+            ## Primeiro acesso
+
+            1. Solicite a chave institucional dos dados à equipe responsável.
+            2. Abra o Adito com uma conexão à internet.
+            3. Informe a chave institucional e clique em **Baixar os dados**.
+            4. Após o download, acesse **Configurações** para configurar
+               o provedor de IA disponível e sua chave de API, quando necessária.
+            5. Acesse o chat e comece suas consultas.
+
+            > [!IMPORTANT]
+            > A chave institucional dos dados e a chave de API da IA
+            > são diferentes. Não compartilhe suas chaves publicamente.
+
+            ## Já utiliza o Adito?
+
+            O aplicativo verifica a disponibilidade de novas versões
+            do programa e da base de dados.
+
+            Quando houver uma atualização, confira o aviso
+            **Atualização disponível** na barra lateral.
+
+            Usuários dos pacotes `.deb` e `.msi` devem baixar
+            o novo instalador manualmente.
+
+            ## Documentação e suporte
+
+            - [Documentação do Adito](https://github.com/SmartIdea-ifes-serra/Adito#readme)
+            - [Relatar problemas](https://github.com/SmartIdea-ifes-serra/Adito/issues)
           releaseDraft: true
           prerelease: false
           includeUpdaterJson: ${{ steps.assinatura.outputs.atualizador == 'true' }}
