@@ -33,15 +33,17 @@ RAIZ_REPO = Path(__file__).resolve().parents[5]
 FATOS_NOMES = frozenset({
     "vfact_extensao_acao_resolved",
     "vfact_extensao_participacao_resolved",
+    "vfact_extensao_equipe_execucao_resolved",
     "vfact_projeto_pesquisa_resolved",
     "vfact_orientacao_bolsa_resolved",
     "vfact_producao_cientifica_resolved",
+    "vfact_pesquisador_curriculo_resolved",
     "vfact_grupo_pesquisa_membro_resolved",
 })
 
 
 def _criar_sqlite_sintetico(caminho_sqlite: Path) -> None:
-    """Cria um arquivo `.db` mínimo contendo as 6 tabelas fato com as colunas do contexto."""
+    """Cria um arquivo `.db` mínimo contendo as 8 tabelas fato com as colunas do contexto."""
     spec = json.loads(
         (RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes" / "views.json").read_text(
             encoding="utf-8"
@@ -104,7 +106,7 @@ class SQLiteSecurityAndContextTests(AppDbTestCase):
         self.tenant = Tenant(name="ifes-test").insert()
 
     def test_fatos_nomes_cobertura_completa(self) -> None:
-        self.assertEqual(len(FATOS_NOMES), 6)
+        self.assertEqual(len(FATOS_NOMES), 8)
         spec = json.loads(
             (RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes" / "views.json").read_text(
                 encoding="utf-8"
@@ -205,7 +207,7 @@ class SQLiteSecurityAndContextTests(AppDbTestCase):
         )
         self.assertEqual(errors_ifes, [])
         self.assertTrue(ctx_ifes.is_active)
-        self.assertEqual(len(ctx_ifes.views), 6)
+        self.assertEqual(len(ctx_ifes.views), 8)
         self.assertGreaterEqual(len(examples_ifes), 6)
 
         ddl = describe_views(ctx_ifes, dados_path=self.synthetic_sqlite)
