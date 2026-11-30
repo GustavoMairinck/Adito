@@ -158,6 +158,14 @@ async def roteiro(api) -> list[dict]:
     await call("explorer.rows tabela inexistente", "explorer.rows", {**base, "table": "nao_existe"})
     await call("explorer.rows página inválida", "explorer.rows", {**base, "page": "0"})
     await call("explorer.rows dim", "explorer.rows", {**base, "table": "dim_area"})
+    sql_base = {"contexto_id": cid}
+    await call("explorer.sql", "explorer.sql",
+               {**sql_base, "sql": f"SELECT grande_area, COUNT(*) AS total FROM {VIEW} GROUP BY grande_area ORDER BY grande_area;"})
+    await call("explorer.sql escrita", "explorer.sql", {**sql_base, "sql": f"DELETE FROM {VIEW}"})
+    await call("explorer.sql SELECT *", "explorer.sql", {**sql_base, "sql": f"SELECT * FROM {VIEW}"})
+    await call("explorer.sql coluna sensível", "explorer.sql", {**sql_base, "sql": f"SELECT cpf_orientador FROM {VIEW}"})
+    await call("explorer.sql EXPLAIN", "explorer.sql", {**sql_base, "sql": f"EXPLAIN SELECT ano FROM {VIEW}"})
+    await call("explorer.sql sem contexto", "explorer.sql", {"sql": f"SELECT ano FROM {VIEW}"})
 
     await call("kpis", "dashboard.kpis")
     await call("kpis filtrado", "dashboard.kpis", {"ano": "2025", "area": "hum"})
