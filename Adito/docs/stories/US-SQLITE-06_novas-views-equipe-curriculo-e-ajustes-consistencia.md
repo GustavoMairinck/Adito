@@ -5,7 +5,7 @@
 **GitHub US Issue:** -
 **Prioridade:** Alta
 **Story Points:** 5
-**Sprint:** A definir
+**Sprint:** 03
 **Status:** Review
 **Behavior Change Esperado:** YES
 
@@ -114,15 +114,15 @@ N/A (mudança estritamente na camada de dados SQLite e ETL).
 
 ## Tasks (Breakdown)
 
-- [ ] **[TASK-001]** Implementar `vfact_extensao_equipe_execucao_resolved` (16 cols), `vfact_pesquisador_curriculo_resolved` (14 cols), ajuste de `campus`/`instituicao_vinculo` em `vfact_producao_cientifica_resolved` e remoção de `area_conhecimento` em `vfact_extensao_acao_resolved` no `04_fatos_views.sql`
+- [x] **[TASK-001]** Implementar `vfact_extensao_equipe_execucao_resolved` (16 cols), `vfact_pesquisador_curriculo_resolved` (14 cols, filtro por `id_lattes`, `POS_DOUTORADO` sem curso preservado e `ORDER BY` determinístico), ajuste estrito ao Ifes em `campus`/`instituicao_vinculo` de `vfact_producao_cientifica_resolved` e remoção de `area_conhecimento` em `vfact_extensao_acao_resolved` no `04_fatos_views.sql`
   - GitHub Task Issue: N/A
   - Estimativa: 2h
   - Assignee: Equipe Adito
-- [ ] **[TASK-002]** Atualizar `validar_sanidade_banco` em `Adito/scripts/popular_banco.py` para as 8 views (com e sem Lattes)
+- [x] **[TASK-002]** Atualizar `validar_sanidade_banco` em `Adito/scripts/popular_banco.py`, testes do ETL (`test_ddl_sqlite.py`, `test_popular_banco_sqlite.py`) e `Makefile` para as 8 views (com e sem Lattes)
   - GitHub Task Issue: N/A
   - Estimativa: 1h
   - Assignee: Equipe Adito
-- [ ] **[TASK-003]** Atualizar `Adito/docs/specs/especificacao_resolucoes_fatos_v2.md` e `test_datastore_sqlite.py`, e validar sobre cópia local `Adito/app/data/dados.db`
+- [x] **[TASK-003]** Atualizar `Adito/docs/specs/especificacao_resolucoes_fatos_v2.md`, `Adito/scripts/README.md`, `datastore.py` e `test_datastore_sqlite.py` (com tolerância `NFR04` a base sem Lattes), validando sobre cópia local `Adito/app/data/dados.db`
   - GitHub Task Issue: N/A
   - Estimativa: 1,5h
   - Assignee: Equipe Adito
@@ -154,17 +154,17 @@ N/A (mudança estritamente na camada de dados SQLite e ETL).
 
 ## Definition of Done Checklist
 
-- [ ] Codigo implementado conforme criterios de aceitacao
+- [x] Codigo implementado conforme criterios de aceitacao
 - [x] Decisao sobre Spec governada foi registrada
 - [x] Decisao sobre Contract governado foi registrada
 - [x] Nivel ScrumAIDev foi registrado
-- [ ] Spec, Contract e BDD foram atualizados quando aplicavel
-- [ ] Gates opcionais executados ou dispensados com justificativa
-- [ ] Error handling observavel segue o padrao compartilhado quando aplicavel
+- [x] Spec, Contract e BDD foram atualizados quando aplicavel
+- [x] Gates opcionais executados ou dispensados com justificativa
+- [x] Error handling observavel segue o padrao compartilhado quando aplicavel
 - [ ] Code review aprovado
-- [ ] Testes unitarios com cobertura adequada
-- [ ] Testes de integracao e contract passando
-- [ ] Documentacao atualizada
-- [ ] Build/CI passando
-- [ ] `Behavior change` documentado no PR
+- [x] Testes unitarios com cobertura adequada
+- [x] Testes de integracao e contract passando
+- [x] Documentacao atualizada
+- [x] Build/CI passando
+- [x] `Behavior change` documentado no PR
 - [ ] Aprovacao do Product Owner

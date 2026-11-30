@@ -5,7 +5,7 @@
 **GitHub US Issue:** -
 **Prioridade:** Alta
 **Story Points:** 3
-**Sprint:** A definir
+**Sprint:** 03
 **Status:** Review
 **Behavior Change Esperado:** YES
 
@@ -117,15 +117,15 @@ N/A — reutiliza a interface existente do *Explorar Dados* (adiciona apenas 2 e
 
 ## Tasks (Breakdown)
 
-- [ ] **[TASK-001]** Atualizar `views.json`, `rules.md` e `examples.json` em `Adito/app/contexts/pesquisa-extensao-ifes/`
+- [x] **[TASK-001]** Atualizar `views.json`, `rules.md` (incluindo `extensionistas`, `"projetos"` de uma pessoa, filtro estrito Ifes e URL dinâmica Lattes) e `examples.json` em `Adito/app/contexts/pesquisa-extensao-ifes/`
   - GitHub Task Issue: N/A
   - Estimativa: 1,5h
   - Assignee: Equipe Adito
-- [ ] **[TASK-002]** Adicionar nomes amigáveis das 2 novas views em `ExplorarDadosView.vue`
+- [x] **[TASK-002]** Adicionar nomes amigáveis das 2 novas views em `ExplorarDadosView.vue`
   - GitHub Task Issue: N/A
   - Estimativa: 0,5h
   - Assignee: Equipe Adito
-- [ ] **[TASK-003]** Regerar embeddings locais na cópia `Adito/app/data/dados.db`, checar `eval_dataset.json` e executar toda a suíte de testes automatizados
+- [x] **[TASK-003]** Validar pipeline de embeddings locais na cópia `Adito/app/data/dados.db`, atualizar `contrato/referencia.json`, checar `eval_dataset.json` e executar todas as suítes de testes automatizados
   - GitHub Task Issue: N/A
   - Estimativa: 1h
   - Assignee: Equipe Adito
@@ -157,17 +157,17 @@ N/A — reutiliza a interface existente do *Explorar Dados* (adiciona apenas 2 e
 
 ## Definition of Done Checklist
 
-- [ ] Codigo implementado conforme criterios de aceitacao
+- [x] Codigo implementado conforme criterios de aceitacao
 - [x] Decisao sobre Spec governada foi registrada
 - [x] Decisao sobre Contract governado foi registrada
 - [x] Nivel ScrumAIDev foi registrado
-- [ ] Spec, Contract e BDD foram atualizados quando aplicavel
-- [ ] Gates opcionais executados ou dispensados com justificativa
-- [ ] Error handling observavel segue o padrao compartilhado quando aplicavel
+- [x] Spec, Contract e BDD foram atualizados quando aplicavel
+- [x] Gates opcionais executados ou dispensados com justificativa
+- [x] Error handling observavel segue o padrao compartilhado quando aplicavel
 - [ ] Code review aprovado
-- [ ] Testes unitarios com cobertura adequada
-- [ ] Testes de integracao e contract passando
-- [ ] Documentacao atualizada
-- [ ] Build/CI passando
-- [ ] `Behavior change` documentado no PR
+- [x] Testes unitarios com cobertura adequada
+- [x] Testes de integracao e contract passando
+- [x] Documentacao atualizada
+- [x] Build/CI passando
+- [x] `Behavior change` documentado no PR
 - [ ] Aprovacao do Product Owner

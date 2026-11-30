@@ -358,10 +358,18 @@ SELECT
     COALESCE(NULLIF(TRIM(plat.id_lattes), ''), 'Não Informado') AS id_lattes_autor,
     CASE
         WHEN org_vinc.id IS NOT NULL AND org_vinc.id_organizacao_pai IS NOT NULL
-             AND LOWER(COALESCE(org_pai.nome, '')) LIKE '%instituto federal%'
+             AND (
+                 LOWER(COALESCE(org_pai.nome, '')) LIKE '%instituto federal%esp%rito santo%'
+                 OR LOWER(COALESCE(org_pai.nome, '')) LIKE '%instituto federal%do es%'
+             )
             THEN org_vinc.nome
         WHEN org_vinc.id IS NULL
-             OR LOWER(org_vinc.nome) LIKE '%instituto federal%'
+             OR LOWER(org_vinc.nome) LIKE '%instituto federal%esp%rito santo%'
+             OR LOWER(org_vinc.nome) LIKE '%instituto federal%do es%'
+             OR (
+                 LOWER(TRIM(org_vinc.nome)) LIKE 'instituto federal de educa%'
+                 AND LOWER(TRIM(org_vinc.nome)) LIKE '%tecnologia'
+             )
             THEN 'Não Informado'
         ELSE 'Externo / Não Vinculado'
     END AS campus,
@@ -504,6 +512,7 @@ LEFT JOIN (
         SELECT DISTINCT acamp.id_acao, org_c.nome AS nome_campus
         FROM acao_campus acamp
         INNER JOIN organizacao org_c ON acamp.id_organizacao = org_c.id
+        ORDER BY acamp.id_acao, org_c.nome
     ) c_dist
     GROUP BY id_acao
 ) camp_stat ON a.id = camp_stat.id_acao;
@@ -519,10 +528,18 @@ SELECT
     COALESCE(NULLIF(TRIM(pl.id_lattes), ''), 'Não Informado') AS id_lattes,
     CASE
         WHEN org_vinc.id IS NOT NULL AND org_vinc.id_organizacao_pai IS NOT NULL
-             AND LOWER(COALESCE(org_pai.nome, '')) LIKE '%instituto federal%'
+             AND (
+                 LOWER(COALESCE(org_pai.nome, '')) LIKE '%instituto federal%esp%rito santo%'
+                 OR LOWER(COALESCE(org_pai.nome, '')) LIKE '%instituto federal%do es%'
+             )
             THEN org_vinc.nome
         WHEN org_vinc.id IS NULL
-             OR LOWER(org_vinc.nome) LIKE '%instituto federal%'
+             OR LOWER(org_vinc.nome) LIKE '%instituto federal%esp%rito santo%'
+             OR LOWER(org_vinc.nome) LIKE '%instituto federal%do es%'
+             OR (
+                 LOWER(TRIM(org_vinc.nome)) LIKE 'instituto federal de educa%'
+                 AND LOWER(TRIM(org_vinc.nome)) LIKE '%tecnologia'
+             )
             THEN 'Não Informado'
         ELSE 'Externo / Não Vinculado'
     END AS campus,
@@ -552,6 +569,7 @@ LEFT JOIN (
         FROM area_atuacao aa
         INNER JOIN grande_area ga ON aa.id_grande_area = ga.id
         WHERE NULLIF(TRIM(ga.nome), '') IS NOT NULL
+        ORDER BY aa.id_pessoa_lattes, ga.nome
     ) ga_dist
     GROUP BY id_pessoa_lattes
 ) ga_stat ON pl.id = ga_stat.id_pessoa_lattes
@@ -561,6 +579,7 @@ LEFT JOIN (
         SELECT DISTINCT aa.id_pessoa_lattes, TRIM(aa.area) AS nome_area
         FROM area_atuacao aa
         WHERE NULLIF(TRIM(aa.area), '') IS NOT NULL
+        ORDER BY aa.id_pessoa_lattes, TRIM(aa.area)
     ) ar_dist
     GROUP BY id_pessoa_lattes
 ) ar_stat ON pl.id = ar_stat.id_pessoa_lattes
@@ -571,6 +590,7 @@ LEFT JOIN (
         FROM pesquisador_linha_pesquisa plp
         INNER JOIN linha_pesquisa lp ON plp.id_linha_pesquisa = lp.id
         WHERE NULLIF(TRIM(lp.descricao), '') IS NOT NULL
+        ORDER BY plp.id_pessoa_lattes, TRIM(lp.descricao)
     ) l_dist
     GROUP BY id_pessoa_lattes
 ) lin_stat ON pl.id = lin_stat.id_pessoa_lattes
@@ -581,6 +601,7 @@ LEFT JOIN (
         FROM proficiencia_idioma pi
         INNER JOIN idioma idi ON pi.id_idioma = idi.id
         WHERE NULLIF(TRIM(idi.nome_idioma), '') IS NOT NULL
+        ORDER BY pi.id_pessoa_lattes, TRIM(idi.nome_idioma)
     ) i_dist
     GROUP BY id_pessoa_lattes
 ) id_stat ON pl.id = id_stat.id_pessoa_lattes
@@ -590,23 +611,32 @@ LEFT JOIN (
         SELECT DISTINCT
             fa.id_pessoa_lattes,
             CASE
-                WHEN NULLIF(TRIM(org_inst.nome), '') IS NOT NULL
+                WHEN NULLIF(TRIM(c.nome), '') IS NOT NULL
+                     AND NULLIF(TRIM(org_inst.nome), '') IS NOT NULL
                      AND LENGTH(TRIM(org_inst.nome)) >= 3
                      AND LOWER(TRIM(org_inst.nome)) NOT LIKE '(carga hor%'
                     THEN COALESCE(tf.nome, 'FORMACAO') || ': ' || TRIM(c.nome) || ' (' || TRIM(org_inst.nome) || ')'
-                ELSE COALESCE(tf.nome, 'FORMACAO') || ': ' || TRIM(c.nome)
+                WHEN NULLIF(TRIM(c.nome), '') IS NOT NULL
+                    THEN COALESCE(tf.nome, 'FORMACAO') || ': ' || TRIM(c.nome)
+                WHEN NULLIF(TRIM(org_inst.nome), '') IS NOT NULL
+                     AND LENGTH(TRIM(org_inst.nome)) >= 3
+                     AND LOWER(TRIM(org_inst.nome)) NOT LIKE '(carga hor%'
+                    THEN tf.nome || ' (' || TRIM(org_inst.nome) || ')'
+                ELSE tf.nome
             END AS rotulo_formacao
         FROM formacao_academica fa
         LEFT JOIN tipo_formacao tf ON fa.id_tipo_formacao = tf.id
-        INNER JOIN curso c ON fa.id_curso = c.id
+        LEFT JOIN curso c ON fa.id_curso = c.id
         LEFT JOIN organizacao org_inst ON fa.id_instituicao = org_inst.id
-        WHERE NULLIF(TRIM(c.nome), '') IS NOT NULL
+        WHERE (NULLIF(TRIM(c.nome), '') IS NOT NULL OR tf.nome = 'POS_DOUTORADO')
           AND COALESCE(tf.nome, '') NOT IN (
+              'ENSINO_MEDIO',
               'ENSINO_MEDIO_2O_GRAU',
               'GRADUACAO_INTERROMPIDA',
               'MESTRADO_INTERROMPIDO'
           )
+        ORDER BY fa.id_pessoa_lattes, rotulo_formacao
     ) f_dist
     GROUP BY id_pessoa_lattes
 ) form_stat ON pl.id = form_stat.id_pessoa_lattes
-WHERE NULLIF(TRIM(pl.url_lattes), '') IS NOT NULL;
+WHERE NULLIF(TRIM(pl.id_lattes), '') IS NOT NULL;

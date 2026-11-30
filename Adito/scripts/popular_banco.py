@@ -1175,7 +1175,8 @@ def validar_sanidade_banco(conn: sqlite3.Connection) -> dict[str, Any]:
         ifes_como_externo = conn.execute(
             f"SELECT COUNT(*) FROM {view_lattes} "
             "WHERE campus = 'Externo / Não Vinculado' "
-            "AND LOWER(instituicao_vinculo) LIKE '%instituto federal%';"
+            "AND (LOWER(instituicao_vinculo) LIKE '%instituto federal%esp%rito santo%' "
+            "     OR LOWER(instituicao_vinculo) LIKE '%instituto federal%do es%');"
         ).fetchone()[0]
         if ifes_como_externo > 0:
             raise AssertionError(
@@ -1191,7 +1192,7 @@ def validar_sanidade_banco(conn: sqlite3.Connection) -> dict[str, Any]:
         )
 
     qtd_cv_base = conn.execute(
-        "SELECT COUNT(*) FROM pessoa_lattes WHERE NULLIF(TRIM(url_lattes), '') IS NOT NULL;"
+        "SELECT COUNT(*) FROM pessoa_lattes WHERE NULLIF(TRIM(id_lattes), '') IS NOT NULL;"
     ).fetchone()[0]
     qtd_cv_view = conn.execute("SELECT COUNT(*) FROM vfact_pesquisador_curriculo_resolved;").fetchone()[0]
     if qtd_cv_view != qtd_cv_base:

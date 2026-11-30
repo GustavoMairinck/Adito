@@ -167,40 +167,54 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
             conn.close()
 
     def test_todas_as_8_views_dinamicas_operam_com_sucesso(self):
-        views_esperadas = [
+        views_obrigatorias = [
             "vfact_extensao_acao_resolved",
             "vfact_extensao_participacao_resolved",
             "vfact_extensao_equipe_execucao_resolved",
             "vfact_projeto_pesquisa_resolved",
             "vfact_orientacao_bolsa_resolved",
+            "vfact_grupo_pesquisa_membro_resolved",
+        ]
+        views_lattes = [
             "vfact_producao_cientifica_resolved",
             "vfact_pesquisador_curriculo_resolved",
-            "vfact_grupo_pesquisa_membro_resolved",
         ]
         conn = connect_dados(path=DADOS_DB_PATH)
         try:
-            for v in views_esperadas:
+            tem_lattes = conn._conn.execute(
+                "SELECT COUNT(*) FROM pessoa_lattes WHERE NULLIF(TRIM(id_lattes), '') IS NOT NULL"
+            ).fetchone()[0] > 0
+            for v in views_obrigatorias + views_lattes:
+                cur_schema = conn.execute(f"SELECT * FROM {v} LIMIT 0")
+                self.assertGreater(len(cur_schema.description or ()), 0, f"View {v} sem colunas!")
                 cur = conn.execute(f"SELECT COUNT(*) AS total FROM {v}")
                 row = cur.fetchone()
                 self.assertIsNotNone(row)
-                self.assertGreater(row[0], 0, f"View {v} está vazia!")
+                if v in views_obrigatorias or tem_lattes:
+                    self.assertGreater(row[0], 0, f"View {v} está vazia!")
+                else:
+                    self.assertGreaterEqual(row[0], 0)
         finally:
             conn.close()
 
     def test_campos_novos_v2_fatos(self):
         conn = connect_dados(path=DADOS_DB_PATH)
         try:
+            tem_lattes = conn._conn.execute(
+                "SELECT COUNT(*) FROM pessoa_lattes WHERE NULLIF(TRIM(id_lattes), '') IS NOT NULL"
+            ).fetchone()[0] > 0
+
             # 1. Producao cientifica: id_pessoa_autor, flag_obra_unica, flag_software_sem_patente, instituicao_vinculo
             cur = conn.execute(
                 "SELECT id_pessoa_autor, flag_obra_unica, flag_software_sem_patente, instituicao_vinculo "
                 "FROM vfact_producao_cientifica_resolved LIMIT 1"
             )
+            col_names = [d[0] for d in (cur.description or ())]
+            for col in ("id_pessoa_autor", "flag_obra_unica", "flag_software_sem_patente", "instituicao_vinculo"):
+                self.assertIn(col, col_names)
             row = cur.fetchone()
-            self.assertIsNotNone(row)
-            self.assertIn("id_pessoa_autor", row.keys())
-            self.assertIn("flag_obra_unica", row.keys())
-            self.assertIn("flag_software_sem_patente", row.keys())
-            self.assertIn("instituicao_vinculo", row.keys())
+            if tem_lattes:
+                self.assertIsNotNone(row)
 
             # 2. Orientacao bolsa: id_projeto, id_plano_trabalho, id_pessoa_orientador, id_pessoa_orientado, metricas efetivas
             cur = conn.execute(
@@ -290,16 +304,19 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
                 "formacoes_academicas "
                 "FROM vfact_pesquisador_curriculo_resolved LIMIT 1"
             )
+            curriculo_cols = [d[0] for d in (cur.description or ())]
+            self.assertEqual(len(curriculo_cols), 14)
             row = cur.fetchone()
-            self.assertIsNotNone(row)
-            self.assertEqual(len(row.keys()), 14)
+            if tem_lattes:
+                self.assertIsNotNone(row)
 
             # 8. Consistencia campus/instituicao_vinculo e formacoes limpas (Issue #139)
             for view_lattes in ("vfact_producao_cientifica_resolved", "vfact_pesquisador_curriculo_resolved"):
                 ifes_externo = conn.execute(
                     f"SELECT COUNT(*) FROM {view_lattes} "
                     "WHERE campus = 'Externo / Não Vinculado' "
-                    "AND LOWER(instituicao_vinculo) LIKE '%instituto federal%'"
+                    "AND (LOWER(instituicao_vinculo) LIKE '%instituto federal%esp%rito santo%' "
+                    "     OR LOWER(instituicao_vinculo) LIKE '%instituto federal%do es%')"
                 ).fetchone()[0]
                 self.assertEqual(ifes_externo, 0, f"{view_lattes}: Ifes raiz classificado como Externo")
 
