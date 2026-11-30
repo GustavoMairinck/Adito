@@ -467,7 +467,7 @@ const apexSeries = computed(() => {
 </script>
 
 <template>
-  <div>
+  <div class="min-w-0 max-w-full">
     <div
       v-if="!print && displayedChartHasOthersBar && !showOriginalChart"
       class="mt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between px-4 py-3 rounded-xl border border-border-subtle bg-surface-elevated/50 text-xs shadow-sm dark:border-white/[0.06] gap-3"
@@ -492,7 +492,7 @@ const apexSeries = computed(() => {
     <div
       :class="print
         ? 'report-print-chart h-[260px]'
-        : 'mt-4 h-[320px] rounded-lg border border-border-subtle bg-surface-elevated/50 p-3 dark:border-white/[0.06] dark:bg-surface-elevated md:h-[360px] md:p-4'"
+        : 'mt-4 h-[320px] min-w-0 max-w-full overflow-hidden rounded-lg border border-border-subtle bg-surface-elevated/50 p-3 dark:border-white/[0.06] dark:bg-surface-elevated md:h-[360px] md:p-4'"
     >
       <VueApexCharts :key="`chart-${type}`" :type="apexChartType(type)" height="100%" :options="chartOptions" :series="apexSeries" />
     </div>

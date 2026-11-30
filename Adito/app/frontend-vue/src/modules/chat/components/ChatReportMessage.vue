@@ -134,9 +134,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex w-full justify-start" data-testid="report-message">
-    <div class="w-full mr-4 md:mr-0">
-      <div class="flex items-center justify-between gap-2 mb-3 pr-1">
+  <div class="flex w-full min-w-0 justify-start" data-testid="report-message">
+    <div class="w-full min-w-0 max-w-full">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pr-1">
         <div class="flex items-center gap-2">
           <div class="w-10 h-10 flex items-center justify-center">
             <BrandIcon alt="" class="h-9 w-9" />
@@ -248,7 +248,7 @@ onBeforeUnmount(() => {
           </button>
           <pre
             v-if="openSql[index]"
-            class="mt-2 overflow-x-auto whitespace-pre-wrap rounded-lg border border-border-subtle bg-surface-elevated p-3 font-mono text-xs text-accent dark:border-white/[0.06] dark:bg-black/20"
+            class="mt-2 max-w-full overflow-x-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-lg border border-border-subtle bg-surface-elevated p-3 font-mono text-xs text-accent dark:border-white/[0.06] dark:bg-black/20"
           >{{ section.sql }}</pre>
         </section>
       </article>

@@ -110,6 +110,7 @@
 
   html {
     background: var(--bg-primary);
+    overflow-x: clip;
   }
 
   body {
@@ -120,6 +121,7 @@
     line-height: 1.5;
     letter-spacing: -0.01em;
     text-rendering: optimizeLegibility;
+    overflow-x: clip;
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -288,10 +290,12 @@
   background: color-mix(in srgb, var(--text-secondary) 35%, transparent);
 }
 
-/* Padrões de interação compartilhados do Adito. */
-:where(button, a, input, select, textarea, summary):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
+/* Padrões de interação compartilhados do Adito (em @layer base para permitir override explícito de utilitários como outline-none). */
+@layer base {
+  :where(button, a, input, select, textarea, summary):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
 }
 
 button:not(:disabled), summary { cursor: pointer; }

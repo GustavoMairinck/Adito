@@ -296,13 +296,13 @@ onBeforeUnmount(() => {
 <template>
   <div
     :class="[
-      'bubble-enter flex w-full',
+      'bubble-enter flex w-full min-w-0',
       message.type === 'user' ? 'justify-end' : 'justify-start',
     ]"
   >
     <div :class="[
-      (message.chart?.series?.length || (hasRenderableTable && !message.isScalarResult) ? 'w-full' : 'max-w-full md:max-w-3xl'),
-      message.type === 'user' ? 'ml-4 md:ml-12 mr-4 md:mr-0' : 'mr-4 md:mr-0'
+      'min-w-0',
+      message.type === 'user' ? 'max-w-[88%] md:max-w-2xl' : 'w-full max-w-full'
     ]">
       <AditoReasoningTrace
         v-if="message.type === 'ai' && hasTrace && message.trace"
@@ -359,7 +359,7 @@ onBeforeUnmount(() => {
       <div
         v-if="message.type === 'user' || hasFinalResponseContent || (message.isLoading && !hasTrace)"
         :class="[
-          'relative group rounded-2xl p-4 transition-all',
+          'relative group min-w-0 max-w-full rounded-2xl p-4 transition-all',
           message.type === 'user'
             ? 'rounded-tr-sm bg-[var(--brand-dark)] text-white border border-transparent shadow-xs dark:bg-[#1E5E3A] dark:border-[rgba(54,146,81,0.35)]'
             : message.isFallback
@@ -368,8 +368,8 @@ onBeforeUnmount(() => {
         ]"
       >
         <template v-if="message.isFallback">
-          <div class="flex items-start gap-2">
-            <div class="flex-1">
+          <div class="flex min-w-0 items-start gap-2">
+            <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2 mb-1.5">
                 <BrandIcon alt="" class="h-4 w-4" />
                 <span class="text-sm font-semibold text-amber-800 dark:text-amber-500">Adito · Exploração</span>
@@ -423,15 +423,15 @@ onBeforeUnmount(() => {
           </div>
         </template>
 
-        <p v-if="message.type === 'user'" class="text-white">
+        <p v-if="message.type === 'user'" class="text-white break-words [overflow-wrap:anywhere] whitespace-pre-wrap">
           {{ message.text }}
         </p>
 
         <template v-else-if="!message.isFallback">
-          <div>
+          <div class="min-w-0 max-w-full">
             <div
               v-if="message.text"
-              class="chat-markdown text-text-primary"
+              class="chat-markdown min-w-0 max-w-full text-text-primary"
               v-html="renderedText"
             />
 
@@ -467,7 +467,7 @@ onBeforeUnmount(() => {
 
         <div
           v-if="message.explanation && !message.isFallback"
-          class="mt-3 rounded-lg border border-border-subtle bg-surface-elevated/50 px-3 py-2 text-xs leading-relaxed text-text-secondary dark:border-white/[0.06]"
+          class="mt-3 rounded-lg border border-border-subtle bg-surface-elevated/50 px-3 py-2 text-xs leading-relaxed text-text-secondary break-words [overflow-wrap:anywhere] dark:border-white/[0.06]"
         >
           <span class="font-semibold text-primary dark:text-slate-100">Interpretação:</span>
           {{ message.explanation }}
@@ -475,7 +475,7 @@ onBeforeUnmount(() => {
 
         <div
           v-if="message.isScalarResult && hasRenderableTable && message.table?.[0]"
-          class="mt-4 text-3xl font-semibold text-primary dark:text-slate-100"
+          class="mt-4 text-3xl font-semibold text-primary break-words dark:text-slate-100"
         >
           {{ formatTableValue(Object.keys(message.table[0])[0], Object.values(message.table[0])[0]) }}
         </div>
@@ -622,7 +622,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div v-if="message.sql && message.showSQL" class="mt-3 rounded-lg border border-border-subtle bg-surface-elevated overflow-hidden dark:border-white/[0.06] dark:bg-black/20">
+        <div v-if="message.sql && message.showSQL" class="mt-3 min-w-0 max-w-full rounded-lg border border-border-subtle bg-surface-elevated overflow-hidden dark:border-white/[0.06] dark:bg-black/20">
           <div class="flex items-center justify-between px-3 py-2 border-b border-border-subtle/50 bg-surface/30">
             <span class="text-[10px] font-bold uppercase tracking-wider text-text-muted">Query SQL</span>
             <button
@@ -637,8 +637,8 @@ onBeforeUnmount(() => {
               {{ isSqlCopied ? 'Copiado' : 'Copiar' }}
             </button>
           </div>
-          <div class="p-4 overflow-x-auto">
-            <pre class="text-sm text-accent font-mono whitespace-pre-wrap">{{ message.sql }}</pre>
+          <div class="p-4 overflow-x-auto max-w-full">
+            <pre class="text-sm text-accent font-mono whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{{ message.sql }}</pre>
           </div>
         </div>
 
@@ -727,6 +727,26 @@ onBeforeUnmount(() => {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+.chat-markdown {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.chat-markdown :deep(pre) {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-markdown :deep(table) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .chat-markdown :deep(p) {

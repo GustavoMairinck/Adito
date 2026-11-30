@@ -121,9 +121,12 @@ const handleKeydown = (event: KeyboardEvent) => {
 </script>
 
 <template>
-  <div class="px-4 pt-3 pb-8 sm:pb-12 bg-transparent">
-    <div class="mx-auto flex max-w-4xl flex-col">
-      <div class="relative flex items-end rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-card transition-all focus-within:border-[var(--brand-primary)] focus-within:ring-2 focus-within:ring-[var(--brand-primary)]/20">
+  <div class="px-3 pt-3 pb-8 sm:px-5 sm:pb-12 md:px-6 bg-transparent">
+    <div class="mx-auto flex w-full min-w-0 max-w-6xl flex-col">
+      <div
+        data-testid="chat-prompt-box"
+        class="relative flex min-w-0 items-end rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-card transition-colors focus-within:border-[var(--border-standard)]"
+      >
         <div v-if="canCreateReport" ref="moreRef" class="relative pl-2 pb-2 pt-2">
           <button
             type="button"
@@ -163,11 +166,11 @@ const handleKeydown = (event: KeyboardEvent) => {
           aria-label="Pergunta sobre pesquisa e extensão"
           aria-describedby="chat-ai-notice"
           placeholder="O que você quer consultar sobre pesquisa e extensão?"
-          class="min-h-[48px] w-full resize-none bg-transparent px-4 py-3 text-sm leading-relaxed text-[var(--neutral-dark)] outline-none placeholder:text-text-muted rounded-2xl"
+          class="chat-prompt-textarea min-h-[48px] min-w-0 w-full resize-none bg-transparent px-4 py-3 text-sm leading-relaxed text-[var(--neutral-dark)] outline-none focus:outline-none focus-visible:outline-none ring-0 focus:ring-0 placeholder:text-text-muted rounded-2xl"
           @input="handleInput"
           @keydown="handleKeydown"
         />
-        <div class="flex items-center gap-2 pr-3 pb-2 pt-2">
+        <div class="flex shrink-0 items-center gap-2 pr-3 pb-2 pt-2">
           <button
             v-if="speechSupported"
             type="button"
@@ -211,3 +214,11 @@ const handleKeydown = (event: KeyboardEvent) => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.chat-prompt-textarea:focus,
+.chat-prompt-textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+</style>
