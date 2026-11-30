@@ -166,13 +166,15 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
         finally:
             conn.close()
 
-    def test_todas_as_6_views_dinamicas_operam_com_sucesso(self):
+    def test_todas_as_8_views_dinamicas_operam_com_sucesso(self):
         views_esperadas = [
             "vfact_extensao_acao_resolved",
             "vfact_extensao_participacao_resolved",
+            "vfact_extensao_equipe_execucao_resolved",
             "vfact_projeto_pesquisa_resolved",
             "vfact_orientacao_bolsa_resolved",
             "vfact_producao_cientifica_resolved",
+            "vfact_pesquisador_curriculo_resolved",
             "vfact_grupo_pesquisa_membro_resolved",
         ]
         conn = connect_dados(path=DADOS_DB_PATH)
@@ -270,13 +272,64 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
             ):
                 self.assertIn(col, row.keys())
 
-            # 7. Colunas redundantes removidas nao devem existir nas 6 views
+            # 7. Novas views Issue #139 (EPIC-21): equipe de execucao e curriculo de pesquisador
+            cur = conn.execute(
+                "SELECT id_membro_equipe, id_acao, titulo_acao, id_atividade, nome_atividade, "
+                "tipo_atividade, tipo_acao, campus, grande_area, id_pessoa_membro, nome_membro, "
+                "vinculo, papel_membro, data_inicio, data_fim, ano_inicio "
+                "FROM vfact_extensao_equipe_execucao_resolved LIMIT 1"
+            )
+            row = cur.fetchone()
+            self.assertIsNotNone(row)
+            self.assertEqual(len(row.keys()), 16)
+
+            cur = conn.execute(
+                "SELECT id_pessoa_pesquisador, nome_pesquisador, id_lattes, campus, "
+                "instituicao_vinculo, titulacao, flag_bolsista_produtividade, bolsa_produtividade, "
+                "data_atualizacao_cv, grandes_areas, areas_atuacao, linhas_pesquisa, idiomas, "
+                "formacoes_academicas "
+                "FROM vfact_pesquisador_curriculo_resolved LIMIT 1"
+            )
+            row = cur.fetchone()
+            self.assertIsNotNone(row)
+            self.assertEqual(len(row.keys()), 14)
+
+            # 8. Consistencia campus/instituicao_vinculo e formacoes limpas (Issue #139)
+            for view_lattes in ("vfact_producao_cientifica_resolved", "vfact_pesquisador_curriculo_resolved"):
+                ifes_externo = conn.execute(
+                    f"SELECT COUNT(*) FROM {view_lattes} "
+                    "WHERE campus = 'Externo / Não Vinculado' "
+                    "AND LOWER(instituicao_vinculo) LIKE '%instituto federal%'"
+                ).fetchone()[0]
+                self.assertEqual(ifes_externo, 0, f"{view_lattes}: Ifes raiz classificado como Externo")
+
+                campus_sem_ifes = conn.execute(
+                    f"SELECT COUNT(*) FROM {view_lattes} "
+                    "WHERE campus = 'Serra' "
+                    "AND instituicao_vinculo <> 'Instituto Federal do Espírito Santo'"
+                ).fetchone()[0]
+                self.assertEqual(
+                    campus_sem_ifes, 0, f"{view_lattes}: campus Serra deve subir para instituicao_vinculo Ifes"
+                )
+
+            ruido_carga = conn.execute(
+                "SELECT COUNT(*) FROM vfact_pesquisador_curriculo_resolved "
+                "WHERE LOWER(formacoes_academicas) LIKE '%(carga hor%'"
+            ).fetchone()[0]
+            self.assertEqual(ruido_carga, 0)
+
+            # 9. Colunas redundantes removidas nao devem existir nas 8 views
             removidas = {
-                "vfact_extensao_acao_resolved": ("relatorio_aprovado", "qtd_acoes"),
+                "vfact_extensao_acao_resolved": ("relatorio_aprovado", "qtd_acoes", "area_conhecimento"),
                 "vfact_extensao_participacao_resolved": ("certificado_emitido", "qtd_participacoes"),
+                "vfact_extensao_equipe_execucao_resolved": ("area_conhecimento", "flag_coordenador", "duracao_dias"),
                 "vfact_projeto_pesquisa_resolved": ("sigilo", "qtd_projetos", "id_grupo_pesquisa"),
                 "vfact_orientacao_bolsa_resolved": ("cancelado", "relatorio_enviado", "qtd_orientacoes"),
                 "vfact_producao_cientifica_resolved": ("qtd_autorias", "id_pessoa_lattes"),
+                "vfact_pesquisador_curriculo_resolved": (
+                    "texto_resumo", "url_lattes", "nome_citacoes", "ano_atualizacao_cv",
+                    "instituicoes_atuacao_atual", "subareas_atuacao", "qtd_premios_titulos",
+                ),
                 "vfact_grupo_pesquisa_membro_resolved": ("qtd_membros",),
             }
             for view, cols in removidas.items():
@@ -284,7 +337,7 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
                 for col in cols:
                     self.assertNotIn(col, presentes, f"{view}.{col} deveria ter sido removida")
 
-            # 8. Coerencia de cancelamento: flag_cancelado = 0 deve zerar nome_cancelador e data_cancelado
+            # 10. Coerencia de cancelamento: flag_cancelado = 0 deve zerar nome_cancelador e data_cancelado
             incoerentes = conn.execute(
                 "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved "
                 "WHERE flag_cancelado = 0 AND (nome_cancelador IS NOT NULL OR data_cancelado IS NOT NULL)"
