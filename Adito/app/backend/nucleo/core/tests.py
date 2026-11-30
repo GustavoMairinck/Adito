@@ -674,6 +674,58 @@ class ExplorerTests(AppDbTestCase):
         self.assertFalse(self.catalog().data['tables'][0]['available'])
         self.assertEqual(self.rows().status_code, 400)
 
+    def sql(self, sql, **params):
+        return Resposta(*call('explorer.sql', {'contexto_id': str(self.contexto.id), 'sql': sql, **params}))
+
+    def test_sql_returns_columns_rows_and_the_query_without_semicolon(self):
+        response = self.sql('SELECT area, COUNT(*) AS total FROM v_fato_projeto GROUP BY area ORDER BY area;')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['columns'], ['area', 'total'])
+        self.assertEqual(response.data['rows'], [{'area': 'Computação', 'total': 16}, {'area': 'Educação', 'total': 17}])
+        self.assertFalse(response.data['truncated'])
+        self.assertEqual(response.data['sql'], 'SELECT area, COUNT(*) AS total FROM v_fato_projeto GROUP BY area ORDER BY area')
+
+    def test_sql_stops_at_the_row_limit_and_marks_truncated(self):
+        from rpc import explorer
+        self.assertEqual(explorer.SQL_MAX_ROWS, 1000)
+        with patch.object(explorer, 'SQL_MAX_ROWS', 5):
+            response = self.sql('SELECT id, titulo FROM v_fato_projeto')
+            exact = self.sql('SELECT id FROM v_fato_projeto WHERE id <= 5')
+        self.assertEqual(len(response.data['rows']), 5)
+        self.assertTrue(response.data['truncated'])
+        self.assertEqual(len(exact.data['rows']), 5)
+        self.assertFalse(exact.data['truncated'])
+
+    def test_sql_blocks_writes_star_sensitive_columns_other_tables_and_explain(self):
+        for sql in [
+            'DELETE FROM v_fato_projeto',
+            'SELECT * FROM v_fato_projeto',
+            'SELECT cpf FROM v_fato_projeto',
+            'SELECT titulo FROM projeto',
+            'EXPLAIN SELECT id FROM v_fato_projeto',
+            'explain query plan SELECT id FROM v_fato_projeto',
+            '-- plano\n  /* interno */ EXPLAIN SELECT id FROM v_fato_projeto',
+        ]:
+            with self.subTest(sql=sql):
+                response = self.sql(sql)
+                self.assertEqual(response.status_code, 400)
+                self.assertNotIn('\x1b', response.data['detail'])
+
+    def test_sql_errors_are_plain_text_without_terminal_colors(self):
+        with patch('rpc.explorer.connect_dados', side_effect=PermissionError('Coluna \x1b[4mcpf\x1b[0m bloqueada')):
+            response = self.sql('SELECT id FROM v_fato_projeto')
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data['detail'], 'Coluna cpf bloqueada')
+        syntax = self.sql('SELECT id FROM v_fato_projeto WHERE')
+        self.assertEqual(syntax.status_code, 400)
+
+    def test_sql_missing_database_and_foreign_context(self):
+        with patch.dict(os.environ, {'ADITO_DADOS_DB': str(self.db_path) + '.missing'}):
+            close_dados()
+            self.assertEqual(self.sql('SELECT id FROM v_fato_projeto').status_code, 503)
+        close_dados()
+        self.assertEqual(self.sql('SELECT id FROM v_fato_projeto', contexto_id=str(self.foreign.id)).status_code, 404)
+
 
 class ChaveGeminiTests(AppDbTestCase):
     """Teste da chave do Gemini antes de guardá-la no cofre (config.test_llm_key)."""

@@ -5,7 +5,7 @@ import { CoreError, call } from '@/common/api/core'
 import ChatPinModal from '@/modules/chat/components/ChatPinModal.vue'
 import ChatResultChart from '@/modules/chat/components/ChatResultChart.vue'
 import { buildChart, isScalarResultData } from '@/modules/chat/composables/useChatApi'
-import { CHAT_CHART_TYPES, defaultChartType, type ChatChartType } from '@/modules/chat/utils/chartType'
+import { CHAT_CHART_TYPES, canUsePie, defaultChartType, type ChatChartType } from '@/modules/chat/utils/chartType'
 import { usePersonalDashboard } from '@/modules/dashboard/composables/usePersonalDashboard'
 import DataTable from './DataTable.vue'
 import ExplorerSelect from './ExplorerSelect.vue'
@@ -39,7 +39,10 @@ const scalarValue = computed(() => {
 })
 const chart = computed(() => (result.value && !scalar.value ? buildChart(result.value.rows as Record<string, any>[]) : null))
 const columns = computed(() => result.value?.columns.map(name => ({ name, type: '' })) ?? [])
-const chartOptions = CHAT_CHART_TYPES.map(type => ({ value: type.value, label: type.label }))
+// Pizza só com uma série, sem negativos e com algum valor positivo, como no chat.
+const chartOptions = computed(() => CHAT_CHART_TYPES
+  .filter(type => type.value !== 'pie' || canUsePie(chart.value?.series))
+  .map(type => ({ value: type.value, label: type.label })))
 
 async function run() {
   if (!sql.value.trim() || running.value) return
