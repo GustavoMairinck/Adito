@@ -35,6 +35,7 @@ import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
 import { usePersonalDashboard, type Widget } from '@/modules/dashboard/composables/usePersonalDashboard'
 import WidgetTable from '@/modules/dashboard/components/WidgetTable.vue'
 import { chartKeys } from '@/common/utils/chartKeys'
+import { canUsePie } from '@/modules/chat/utils/chartType'
 import { GridLayout, GridItem } from 'grid-layout-plus'
 import { axisKind, formatValue, valueKind } from '@/common/utils/valueFormat'
 
@@ -799,7 +800,6 @@ const getChartDensitySettings = (widget: Widget, categoryCount: number) => {
   const chartIsWide = dims.w >= 8
   const chartIsTall = dims.h >= 12
   const fontSize = categoryCount > 35 ? '8px' : categoryCount > 20 ? '9px' : '10px'
-  const rotate = categoryCount > 25 ? -60 : categoryCount > 12 ? -50 : -35
   const labelLimit = categoryCount > 35 ? 10 : categoryCount > 20 ? 14 : 20
   const maxHeight = chartIsTall ? 140 : 120
 
@@ -807,7 +807,6 @@ const getChartDensitySettings = (widget: Widget, categoryCount: number) => {
     chartIsWide,
     chartIsTall,
     fontSize,
-    rotate,
     labelLimit,
     maxHeight
   }
@@ -844,7 +843,8 @@ const isChartable = (widgetId: string) => {
 
 const canUsePieChart = (widget: Widget) => {
   if (!isChartable(widget.id)) return false
-  return getChartModel(widget).series.length === 1
+  // Mesma regra do chat: uma série só, sem negativos e com algum valor positivo.
+  return canUsePie(getChartModel(widget).series)
 }
 
 const canSwitchVisualization = (widget: Widget) => {
@@ -951,7 +951,7 @@ const getChartOptions = (widget: Widget): ApexOptions => {
   const isHorizontalBar = chartType === 'horizontal_bar'
   // Eixo em R$ só quando todas as séries são dinheiro; contagens ficam como número.
   const eixoValores = axisKind(model.series.map((serie: DashboardChartSeries) => serie.name))
-  const { chartIsWide, fontSize, rotate, labelLimit, maxHeight } = getChartDensitySettings(widget, categories.length)
+  const { chartIsWide, fontSize, labelLimit, maxHeight } = getChartDensitySettings(widget, categories.length)
 
   // ApexCharts type: area, line, ou bar
   let apexType: string = 'bar'
@@ -1009,9 +1009,9 @@ const getChartOptions = (widget: Widget): ApexOptions => {
       },
       labels: {
         show: true,
-        rotate: isHorizontalBar ? 0 : rotate,
-        rotateAlways: !isHorizontalBar,
-        hideOverlappingLabels: false,
+        // Rótulo sempre deitado, como no chat; o que não cabe some e aparece no tooltip.
+        rotate: 0,
+        hideOverlappingLabels: true,
         trim: true,
         maxHeight,
         style: {
