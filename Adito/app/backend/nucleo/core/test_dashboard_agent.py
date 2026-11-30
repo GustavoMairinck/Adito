@@ -58,6 +58,12 @@ class ResumoDosDadosTests(unittest.TestCase):
         self.assertEqual(resumo.dimension_keys, ("codigo",))
         self.assertEqual(resumo.metric_keys, ("total",))
 
+        # Identificador não vira série nem entra no rótulo, como no `chartKeys` do front.
+        resumo = summarize_rows([{"id_acao": 7, "titulo_acao": "Coral", "participantes": 30}, {"id_acao": 9, "titulo_acao": "Robótica", "participantes": 12}])
+        self.assertEqual(resumo.dimension_keys, ("titulo_acao",))
+        self.assertEqual(resumo.metric_keys, ("participantes",))
+        self.assertFalse(summarize_rows([{"id_acao": 7, "titulo_acao": "Coral"}, {"id_acao": 9, "titulo_acao": "Robótica"}]).chartable)
+
     def test_resumo_guarda_contagens_e_tamanhos(self) -> None:
         resumo = summarize_rows(POR_AREA)
         self.assertEqual(resumo.row_count, 4)
@@ -112,9 +118,12 @@ class PedidoExplicitoTests(unittest.TestCase):
 class PlanoSemLLMTests(unittest.TestCase):
     def test_regra_decide_os_casos_obvios(self) -> None:
         self.assertEqual(plan_chart("projetos por ano", POR_ANO).suggestion(), ChartSuggestion("line", "regra", "Formato dos dados decide."))
-        # Duas linhas: nada a escolher.
+        # Duas linhas: nada a escolher; categoria abre em barras deitadas, como no front.
         plano = plan_chart("projetos por modalidade", [{"modalidade": "PIBIC", "total": 3}, {"modalidade": "PIBITI", "total": 2}])
-        self.assertEqual((plano.chart_type, plano.needs_agent), ("bar", False))
+        self.assertEqual((plano.chart_type, plano.needs_agent), ("horizontal_bar", False))
+        # Tempo junto com outra dimensão: colunas em pé.
+        plano = plan_chart("bolsas por ano e modalidade", [{"ano": 2023, "modalidade": "PIBIC", "total": 1}, {"ano": 2024, "modalidade": "PIBIC", "total": 2}])
+        self.assertEqual(plano.chart_type, "bar")
         # Muitas categorias deitam as barras.
         muitas = [{"campus": f"Campus {i:02d}", "total": i} for i in range(1, 15)]
         plano = plan_chart("projetos por campus", muitas)
@@ -129,12 +138,12 @@ class PlanoSemLLMTests(unittest.TestCase):
 
         com_negativo = [{"area": "A", "saldo": 3}, {"area": "B", "saldo": -1}, {"area": "C", "saldo": 2}]
         plano = plan_chart("saldo por área em pizza", com_negativo)
-        self.assertEqual((plano.chart_type, plano.source, plano.needs_agent), ("bar", "regra", False))
+        self.assertEqual((plano.chart_type, plano.source, plano.needs_agent), ("horizontal_bar", "regra", False))
 
     def test_categoria_com_uma_serie_e_poucas_linhas_vai_para_o_agente(self) -> None:
         plano = plan_chart("Quantos projetos por grande área?", POR_AREA)
         self.assertTrue(plano.needs_agent)
-        # Se o agente falhar, vale a regra: rótulo comprido deita as barras.
+        # Se o agente falhar, vale a regra: categoria deita as barras.
         self.assertEqual((plano.chart_type, plano.source), ("horizontal_bar", "regra"))
 
     def test_sem_grafico_nao_chama_nada(self) -> None:

@@ -1,7 +1,8 @@
 """Resumo do formato de um resultado, para decidir o gráfico sem olhar valor por valor.
 
 Mesma regra de eixo e séries do front (`src/common/utils/chartKeys.ts`): coluna de tempo ou de
-texto vira eixo (dimensão); as outras colunas com número viram séries (métricas). O resumo só
+texto vira eixo (dimensão); as outras colunas com número viram séries (métricas); coluna de
+identificador (id, id_*, *_id, codigo…) nunca vira série nem divide o eixo com outra. O resumo só
 guarda contagens e tamanhos; nenhum valor das linhas vai para o LLM.
 """
 from __future__ import annotations
@@ -17,6 +18,7 @@ TIME_KEY = re.compile(
     r"|^(ano|mes|data|trimestre|semestre|year|month)_|_(ano|mes|data|year|month)$",
     re.IGNORECASE,
 )
+ID_KEY = re.compile(r"^(id|cod|codigo|c[oó]digo)$|^(id|cod|codigo)_|_(id|cod|codigo)$", re.IGNORECASE)
 _NUMBER = re.compile(r"^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$")
 
 
@@ -38,6 +40,10 @@ def is_time_key(key: str) -> bool:
     return bool(TIME_KEY.search(str(key)))
 
 
+def is_id_key(key: str) -> bool:
+    return bool(ID_KEY.search(str(key)))
+
+
 def chart_keys(rows: list[dict]) -> tuple[list[str], list[str]]:
     """(dimensões, métricas) do resultado, como o `chartKeys` do front."""
     if not rows:
@@ -53,10 +59,10 @@ def chart_keys(rows: list[dict]) -> tuple[list[str], list[str]]:
     def has_number(key: str) -> bool:
         return any(parse_strict_number(row.get(key)) is not None for row in rows)
 
-    dimensions = [key for key in keys if is_time_key(key) or has_text(key)]
+    dimensions = [key for key in keys if not is_id_key(key) and (is_time_key(key) or has_text(key))]
     if not dimensions and len(keys) > 1:
         dimensions = [keys[0]]
-    metrics = [key for key in keys if key not in dimensions and has_number(key)]
+    metrics = [key for key in keys if key not in dimensions and not is_id_key(key) and has_number(key)]
     return dimensions, metrics
 
 

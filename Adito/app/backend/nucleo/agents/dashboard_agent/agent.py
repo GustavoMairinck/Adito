@@ -25,11 +25,9 @@ from .config import (
     AGENT_MIN_ROWS,
     CHAT_CHART_TYPES,
     DASHBOARD_CHART_SYSTEM_PROMPT,
-    LONG_LABEL,
-    MANY_CATEGORIES,
     ChartTypeResponse,
 )
-from .summary import DataSummary, summarize_rows
+from .summary import DataSummary, is_time_key, summarize_rows
 
 SOURCE_REQUEST = "pedido"
 SOURCE_RULE = "regra"
@@ -85,11 +83,12 @@ def explicit_chart_type(question: str) -> str | None:
 
 
 def rule_chart_type(summary: DataSummary) -> str:
+    """Mesma regra do `defaultChartType` do front: categorias deitam as barras, para o rótulo ficar legível."""
     if summary.time_dimension and summary.row_count >= 3:
         return "line"
-    if summary.max_label_length > LONG_LABEL or summary.row_count > MANY_CATEGORIES:
-        return "horizontal_bar"
-    return "bar"
+    if any(is_time_key(key) for key in summary.dimension_keys):
+        return "bar"
+    return "horizontal_bar"
 
 
 def _is_ambiguous(summary: DataSummary) -> bool:
