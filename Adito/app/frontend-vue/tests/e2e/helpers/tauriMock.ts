@@ -389,6 +389,25 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
           }
         case 'explorer.rows':
           return explorerQuery(params)
+        case 'explorer.sql': {
+          // Respostas fixas: valor único, agrupamento ou erro de só leitura.
+          const sql = String(params.sql || '').toLowerCase()
+          if (!sql.startsWith('select')) throw { status: 400, data: { detail: 'A consulta deve ser somente SELECT.' } }
+          if (sql.includes('group by')) {
+            const counts = new Map<string, number>()
+            for (const row of explorerRows.vfact_projeto_pesquisa_resolved) {
+              const area = String(row.grande_area)
+              counts.set(area, (counts.get(area) || 0) + 1)
+            }
+            return {
+              columns: ['grande_area', 'total'],
+              rows: [...counts].map(([grande_area, total]) => ({ grande_area, total })),
+              truncated: false,
+              sql: String(params.sql),
+            }
+          }
+          return { columns: ['total'], rows: [{ total: 33 }], truncated: false, sql: String(params.sql) }
+        }
         case 'chat.reports.create': {
           const sections = (params.sections as Array<Record<string, unknown>>) || []
           const report = {

@@ -28,6 +28,10 @@ ROWS = {
     "page_size": Choice(choices=(25, 50, 100), default=25),
     "group_by": Str(default=""),
 }
+SQL = {**CATALOG, "sql": Str(required=True, max_length=20000, allow_blank=False)}
+SQL_MAX_ROWS = 1000
+# A política tira o EXPLAIN do começo antes de validar; na aba SQL ele mostraria o plano e as tabelas internas.
+_EXPLAIN = re.compile(r"^\s*(?:(?:--[^\n]*(?:\n|$)|/\*.*?\*/)\s*)*EXPLAIN\b", re.IGNORECASE | re.DOTALL)
 
 
 def _contexto(params) -> Contexto:
@@ -153,4 +157,32 @@ def _record(row):
     return {
         key: "0x" + bytes(value).hex() if isinstance(value, (bytes, bytearray, memoryview)) else value
         for key, value in dict(row).items()
+    }
+
+
+@rpc("explorer.sql")
+def run_sql(params):
+    """Roda um SELECT escrito pelo usuário. A política do contexto barra escrita, outras tabelas e colunas sensíveis."""
+    params = validate(SQL, params)
+    contexto = _contexto(params)
+    sql = params["sql"].strip().rstrip(";")
+    if _EXPLAIN.match(sql):
+        raise bad_request({"detail": "A aba SQL aceita somente SELECT; EXPLAIN não é permitido."})
+    try:
+        with connect_dados(read_policy_for(contexto)) as conn:
+            cursor = conn.execute(sql)
+            columns = [d[0] for d in cursor.description or []]
+            fetched = cursor.fetchmany(SQL_MAX_ROWS + 1)
+    except FileNotFoundError:
+        raise _unavailable() from None
+    except PermissionError as exc:
+        # O sqlglot sublinha o trecho com códigos de cor do terminal; a tela mostra texto puro.
+        raise bad_request({"detail": re.sub(r"\x1b\[[0-9;]*m", "", str(exc))}) from None
+    except sqlite3.Error as exc:
+        raise bad_request({"detail": f"Erro na consulta: {exc}"}) from None
+    return {
+        "columns": columns,
+        "rows": [_record(row) for row in fetched[:SQL_MAX_ROWS]],
+        "truncated": len(fetched) > SQL_MAX_ROWS,
+        "sql": sql,
     }

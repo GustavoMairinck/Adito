@@ -196,7 +196,12 @@ const scrollToBottom = async () => {
   anchor?.scrollIntoView({ behavior: 'smooth' })
 }
 
-watch(messages, scrollToBottom, { deep: true })
+// Só rola com mensagem nova ou texto chegando no fim; abrir SQL ou trocar gráfico lá em cima não rola.
+watch(() => {
+  const last = messages.value.at(-1)
+  // Texto, não array: array novo a cada leitura dispararia o watch sempre.
+  return [messages.value.length, last?.id, last?.text?.length, last?.trace?.steps.length, last?.trace?.steps.at(-1)?.details?.length].join('|')
+}, scrollToBottom)
 watch(isCurrentConvLoading, scrollToBottom)
 watch(reportFormOpen, open => { if (open) scrollToBottom() })
 

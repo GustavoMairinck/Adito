@@ -22,13 +22,14 @@ export function apexChartType(type: ChatChartType): 'bar' | 'line' | 'area' | 'p
 
 /**
  * Tipo com que o gráfico abre: série no tempo (uma só dimensão de tempo, com 3 pontos ou mais)
- * abre em linhas; o resto abre em barras verticais.
+ * abre em linhas; outro eixo de tempo abre em barras verticais; categorias (texto) abrem em
+ * barras horizontais, para o rótulo ficar deitado e legível em vez de inclinado.
  */
 export function defaultChartType(rows: Array<Record<string, any>> | null | undefined): ChatChartType {
-  if (!Array.isArray(rows) || rows.length < 3) return 'bar'
+  if (!Array.isArray(rows) || rows.length === 0) return 'bar'
   const { dimensionKeys } = chartKeys(rows)
-  if (dimensionKeys.length === 1 && isTimeKey(dimensionKeys[0])) return 'line'
-  return 'bar'
+  if (dimensionKeys.some(isTimeKey)) return dimensionKeys.length === 1 && rows.length >= 3 ? 'line' : 'bar'
+  return 'horizontal_bar'
 }
 
 export function isChatChartType(value: unknown): value is ChatChartType {

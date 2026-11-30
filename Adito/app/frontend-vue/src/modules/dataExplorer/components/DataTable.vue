@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowUp, ArrowUpDown, Database } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, Database } from 'lucide-vue-next'
 import type { DataColumn, DataValue } from '../types'
 
 defineProps<{
   rows: Record<string, DataValue>[]
   columns: DataColumn[]
-  sort: string
-  direction: 'asc' | 'desc'
+  /** Sem `sort`, o cabeçalho não ordena (resultado de SQL, que já vem na ordem da consulta). */
+  sort?: string
+  direction?: 'asc' | 'desc'
 }>()
 
 defineEmits<{ sort: [column: string] }>()
@@ -25,41 +26,56 @@ const formatValue = (value: DataValue) => {
       Nenhum registro encontrado
     </p>
     <p class="text-sm">
-      Altere a busca ou limpe os filtros para consultar outros registros.
+      Altere a busca para consultar outros registros.
     </p>
   </div>
-  <div v-else class="overflow-x-auto">
-    <table class="w-full text-sm">
+  <div v-else class="max-h-[65vh] overflow-auto">
+    <table class="w-full min-w-max border-separate border-spacing-0 text-sm">
       <caption class="sr-only">
-        Registros da tabela selecionada. Use os cabeçalhos para ordenar.
+        Registros da tabela selecionada.
       </caption>
-      <thead class="border-b border-border-subtle bg-surface-elevated">
+      <thead>
         <tr>
           <th
-            v-for="column in columns"
+            v-for="(column, index) in columns"
             :key="column.name"
             scope="col"
-            :aria-sort="sort === column.name ? (direction === 'asc' ? 'ascending' : 'descending') : 'none'"
-            class="px-4 py-3 text-left font-medium text-text-secondary"
+            :aria-sort="sort === column.name ? (direction === 'asc' ? 'ascending' : 'descending') : undefined"
+            :class="[
+              'sticky top-0 z-10 border-b border-border-subtle bg-surface-elevated p-0 text-left text-xs font-semibold uppercase tracking-wide text-text-secondary',
+              index === 0 ? 'left-0 z-20 border-r' : '',
+            ]"
           >
             <button
-              class="flex w-full items-center gap-3 whitespace-nowrap rounded focus-visible:outline-2 focus-visible:outline-accent"
+              v-if="sort !== undefined"
+              type="button"
+              :class="[
+                'group flex w-full items-center gap-1.5 whitespace-nowrap px-4 py-3 transition-colors hover:bg-[var(--conv-hover)] hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--brand-primary)]/40',
+                sort === column.name ? 'text-[var(--brand-primary)] dark:text-[#68d388]' : '',
+              ]"
+              :title="`Ordenar por ${column.name}`"
               @click="$emit('sort', column.name)"
             >
               {{ column.name }}
-              <ArrowUp v-if="sort === column.name && direction === 'asc'" :size="14" aria-hidden="true" />
-              <ArrowDown v-else-if="sort === column.name" :size="14" aria-hidden="true" />
-              <ArrowUpDown v-else :size="14" class="text-text-muted" aria-hidden="true" />
+              <ArrowUp v-if="sort === column.name && direction === 'asc'" :size="13" aria-hidden="true" />
+              <ArrowDown v-else-if="sort === column.name" :size="13" aria-hidden="true" />
+              <ArrowUp v-else :size="13" class="opacity-0 transition-opacity group-hover:opacity-50" aria-hidden="true" />
             </button>
+            <span v-else class="block whitespace-nowrap px-4 py-3">{{ column.name }}</span>
           </th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-border-subtle">
-        <tr v-for="(row, index) in rows" :key="index" class="hover:bg-surface-elevated/50">
+      <tbody>
+        <tr v-for="(row, rowIndex) in rows" :key="rowIndex" class="group">
           <td
-            v-for="column in columns"
+            v-for="(column, index) in columns"
             :key="column.name"
-            :class="['min-w-32 max-w-md break-words px-4 py-3 align-top', typeof row[column.name] === 'number' ? 'text-right font-mono tabular-nums' : 'text-text-secondary']"
+            :title="formatValue(row[column.name] ?? null)"
+            :class="[
+              'max-w-xs truncate whitespace-nowrap border-b border-border-subtle bg-surface px-4 py-2.5 transition-colors group-hover:bg-surface-elevated',
+              index === 0 ? 'sticky left-0 z-[1] border-r font-medium text-text-primary' : '',
+              typeof row[column.name] === 'number' ? 'text-right font-mono tabular-nums' : index ? 'text-text-secondary' : '',
+            ]"
           >
             {{ formatValue(row[column.name] ?? null) }}
           </td>

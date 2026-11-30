@@ -26,6 +26,12 @@ export interface CreateWidgetPayload {
   chart_type: Widget['chart_type']
   mode?: string
   cache_ttl_hours?: number
+  contexto?: string | null
+  grid_x?: number
+  grid_y?: number
+  grid_w?: number
+  grid_h?: number
+  size?: string
 }
 
 export function usePersonalDashboard() {

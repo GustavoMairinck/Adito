@@ -262,8 +262,6 @@ const baseChartOptions = computed<ApexOptions>(() => {
     }
   }
 
-  const isBar = !isLineLikeChart.value
-
   return {
     chart: {
       ...baseChart,
@@ -312,8 +310,8 @@ const baseChartOptions = computed<ApexOptions>(() => {
           tickPlacement: 'between',
           labels: {
             show: categories.length <= 50,
-            rotate: -45,
-            rotateAlways: categories.length > 8,
+            // Rótulo sempre deitado; o que não cabe some e aparece no tooltip.
+            rotate: 0,
             hideOverlappingLabels: true,
             trim: true,
             maxHeight: 100,
@@ -382,7 +380,8 @@ const baseChartOptions = computed<ApexOptions>(() => {
         columnWidth: '58%',
         barHeight: isHorizontal ? '58%' : undefined,
         horizontal: isHorizontal,
-        distributed: isBar && seriesCount <= 1
+        // Uma cor só: cor por barra sugeria uma diferença entre categorias que não existe.
+        distributed: false
       }
     },
     legend: {

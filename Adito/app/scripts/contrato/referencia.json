@@ -1436,6 +1436,69 @@
   }
  },
  {
+  "nome": "explorer.sql",
+  "status": "2xx",
+  "body": {
+   "columns": [
+    "grande_area",
+    "total"
+   ],
+   "rows": [
+    {
+     "grande_area": "Exatas",
+     "total": 13
+    },
+    {
+     "grande_area": "Humanas",
+     "total": 14
+    },
+    {
+     "grande_area": "Saúde",
+     "total": 13
+    }
+   ],
+   "truncated": false,
+   "sql": "SELECT grande_area, COUNT(*) AS total FROM vfact_orientacao_bolsa_resolved GROUP BY grande_area ORDER BY grande_area"
+  }
+ },
+ {
+  "nome": "explorer.sql escrita",
+  "status": 400,
+  "body": {
+   "detail": "A consulta deve ser somente SELECT."
+  }
+ },
+ {
+  "nome": "explorer.sql SELECT *",
+  "status": 400,
+  "body": {
+   "detail": "SELECT * não é permitido para proteger colunas sensíveis (LGPD). Liste as colunas explicitamente."
+  }
+ },
+ {
+  "nome": "explorer.sql coluna sensível",
+  "status": 400,
+  "body": {
+   "detail": "Coluna sensível não permitida (LGPD): cpf_orientador."
+  }
+ },
+ {
+  "nome": "explorer.sql EXPLAIN",
+  "status": 400,
+  "body": {
+   "detail": "A aba SQL aceita somente SELECT; EXPLAIN não é permitido."
+  }
+ },
+ {
+  "nome": "explorer.sql sem contexto",
+  "status": 400,
+  "body": {
+   "contexto_id": [
+    "This field is required."
+   ]
+  }
+ },
+ {
   "nome": "kpis",
   "status": "2xx",
   "body": {
