@@ -82,7 +82,10 @@ function select(key: string) {
       </div>
     </div>
 
-    <div class="flex-1 overflow-y-auto p-4 min-h-[300px] bg-transparent md:p-6 scroll-fade-mask">
+    <div
+      data-testid="chat-scroll-container"
+      class="flex-1 min-w-0 overflow-y-auto overflow-x-hidden px-3 py-4 min-h-[300px] bg-transparent sm:px-5 md:px-6 md:py-6 scroll-fade-mask"
+    >
       <div
         v-if="showWelcome"
         class="mx-auto flex min-h-full max-w-2xl flex-col items-center gap-8 pt-6 sm:pt-12 pb-8 text-center"
@@ -182,7 +185,10 @@ function select(key: string) {
         </transition>
       </div>
 
-      <div class="mx-auto flex w-full max-w-4xl flex-col space-y-6 md:space-y-8">
+      <div
+        data-testid="chat-messages-container"
+        class="mx-auto flex w-full min-w-0 max-w-6xl flex-col space-y-6 md:space-y-8"
+      >
         <template
           v-for="message in activeMessages"
           :key="message.id"

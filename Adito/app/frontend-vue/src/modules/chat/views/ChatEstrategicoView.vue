@@ -560,7 +560,7 @@ const handleExport = async ({ message, format }: { message: ChatMessage; format:
         <div
           v-if="healthOnline === false"
           role="alert"
-          class="mx-auto mt-2 w-full max-w-4xl px-4"
+          class="mx-auto mt-2 w-full min-w-0 max-w-6xl px-3 sm:px-5 md:px-6"
         >
           <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-500/30 dark:bg-red-950/50 dark:text-red-200">
             <span class="flex items-center gap-2">
@@ -578,7 +578,7 @@ const handleExport = async ({ message, format }: { message: ChatMessage; format:
             </button>
           </div>
         </div>
-        <div v-if="!llmConfigured" class="mx-auto mt-2 w-full max-w-4xl px-4">
+        <div v-if="!llmConfigured" class="mx-auto mt-2 w-full min-w-0 max-w-6xl px-3 sm:px-5 md:px-6">
           <RouterLink
             to="/configuracoes"
             class="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 hover:bg-amber-100 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
