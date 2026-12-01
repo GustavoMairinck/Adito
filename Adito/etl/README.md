@@ -37,9 +37,11 @@ cp .env.example .env                     # ADITO_CREDENCIAIS=infisical + INFISIC
 .venv/bin/python -m pytest                        # testes (inclui a varredura de PII sobre os dados reais)
 ```
 
-A lista do Lattes (`entradas/lattes.csv`, colunas `nome,lattes_id`) é dado pessoal e não vai para o
-repositório (`entradas/` está no `.gitignore`). Peça o arquivo à equipe ou monte o seu com o
-cabeçalho `nome,lattes_id` e uma linha por pesquisador; `--lista <arquivo>` aponta para outro caminho.
+O roster padrão de docentes (nomes e IDs públicos do Lattes, sem CPF/e-mail/telefone) fica versionado
+em `Adito/scripts/roster_lattes.py` e é usado por `Adito/scripts/gerar_lista_lattes.py` para gerar
+`entradas/lattes.csv` automaticamente ao executar `make etl-lattes`. O diretório `entradas/` segue no
+`.gitignore` para preservar listas locais ou customizadas (`nome,lattes_id`, uma linha por pesquisador;
+`--lista <arquivo>` aponta para outro caminho).
 
 Outros comandos:
 - `adito-etl src-acoes --max 3` grava só 3 ações (teste). A listagem ordena por Processo nº, é sempre em série e confere o "Total" da consulta (sem ordem fixa, a consulta repete e omite ações: 159 de 207 em paralelo, 196-197 em série, em 2026-11-10).
