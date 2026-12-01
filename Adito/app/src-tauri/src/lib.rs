@@ -1307,15 +1307,15 @@ fn setup_core(app: &tauri::App) -> Result<Arc<Core>, Box<dyn std::error::Error>>
 
 pub fn run() {
     migrate_legacy_data();
-    let mut builder = tauri::Builder::default();
+    let builder = tauri::Builder::default();
     // Atualização do app (ADR-0006): lê o latest.json do GitHub Releases; o front pergunta antes.
     // Em desenvolvimento (`cargo tauri dev` / `debug_assertions`), o updater do executável fica
     // desligado para não baixar releases do GitHub sobre o build local (o CI sobrescreve a versão
     // de `tauri.conf.json` pela tag ao gerar o release).
+    #[cfg(debug_assertions)]
+    use tauri_plugin_updater as _;
     #[cfg(not(debug_assertions))]
-    {
-        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
-    }
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())

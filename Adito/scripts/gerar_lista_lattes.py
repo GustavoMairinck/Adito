@@ -7,7 +7,7 @@ Uso:
 
 Regras:
 - Nunca sobrescreve um lattes.csv já existente sem --force (preserva listas customizadas).
-- Extrai ROSTER_IDS via ast.parse (sem importar ou executar módulos do código legado).
+- Extrai ROSTER_IDS via ast.parse (sem importar ou executar o módulo de origem).
 - Se o arquivo fonte não existir, falha com instrução clara do caminho e formato CSV esperado.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-DEFAULT_FONTE = ROOT_DIR / "Etls" / "Horizon" / "Etl" / "src" / "scripts" / "generate_docentes_executive.py"
+DEFAULT_FONTE = Path(__file__).resolve().parent / "roster_lattes.py"
 DEFAULT_SAIDA = ROOT_DIR / "Adito" / "etl" / "entradas" / "lattes.csv"
 LATTES_ID_RE = re.compile(r"^\d{16}$")
 

@@ -79,6 +79,7 @@ Qualquer desenvolvedor em ambiente limpo consegue:
 
 ## Risks
 - **Risco 1 (Acoplamento ao código legado `Etls/Horizon/`):** se o diretório `Etls/` for removido no futuro, a geração automática de `lattes.csv` deixará de funcionar. *Mitigação:* parser isolado sem imports do projeto legado + mensagem de fallback clara com caminho e formato `nome,lattes_id`.
+  - *Nota (2026-12-01): fonte migrada para `Adito/scripts/roster_lattes.py` e `Etls/` removida (PR #154).*
 - **Risco 2 (Limpeza excessiva de `LD_LIBRARY_PATH` em sistemas customizados):** remover `LD_LIBRARY_PATH` incondicionalmente poderia afetar bibliotecas locais não-Snap. *Mitigação:* remover/filtrar apenas variáveis cujo valor contenha `/snap/`.
 - **Risco 3 (Falsos negativos na validação do `.env`):** arquivos `.env` com comentários, espaços, aspas ou CRLF (WSL/Windows) podem quebrar parsers simples em `grep`/`sed`. *Mitigação:* validar `.env` com rotina robusta (ex.: mini-validador em Python stdlib ou parser shell seguro que trate comentários, espaços, aspas e `\r` sem executar código arbitrário do `.env`).
 - **Risco 4 (Bloqueio acidental de ambientes sem Rust):** exigir `cargo` em `check-setup` quebraria fluxos Python-only/CI. *Mitigação:* separar `check-desktop` para os alvos Tauri/desktop e manter `check-setup` focado nos venvs Python.

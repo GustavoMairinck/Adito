@@ -71,6 +71,7 @@ Nenhum ponto pendente.
 
 ### Follow-up / Evolução Prevista
 - **Desacoplamento de `Etls/Horizon/`:** atualmente `gerar_lista_lattes.py` lê `ROSTER_IDS` do script legado `Etls/Horizon/Etl/src/scripts/generate_docentes_executive.py` via `ast` (com fallback claro caso o arquivo seja removido). Como follow-up futuro, migrar a fonte canônica de IDs Lattes para dentro do próprio `Adito/` (ou manter uma geração dinâmica sem dependência de `Etls/`).
+  - *Nota (2026-12-01): fonte migrada para `Adito/scripts/roster_lattes.py` e `Etls/` removida (PR #154).*
 
 ### Consideracoes de Performance
 - Execução local em < 100 ms.
