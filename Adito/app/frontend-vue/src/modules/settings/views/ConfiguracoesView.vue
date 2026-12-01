@@ -359,8 +359,8 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- ABA 1: PROVEDOR DE IA -->
-      <div v-show="activeTab === 'ia'" class="max-w-3xl space-y-6">
-        <section class="rounded-xl border border-border-subtle bg-surface p-5 shadow-premium">
+      <div v-show="activeTab === 'ia'" data-testid="settings-ia-tab" class="space-y-6">
+        <section class="rounded-xl border border-border-subtle bg-surface p-6 shadow-premium">
           <div class="mb-3 flex flex-wrap items-center gap-2">
             <KeyRound class="h-5 w-5 text-[var(--brand-primary)] dark:text-[#68d388]" />
             <h2 class="font-semibold text-text-primary">Provedor de IA</h2>
@@ -539,7 +539,7 @@ onBeforeUnmount(() => {
           </p>
         </section>
 
-        <section class="rounded-xl border border-border-subtle bg-surface p-5 text-sm shadow-premium">
+        <section class="rounded-xl border border-border-subtle bg-surface p-6 text-sm shadow-premium">
           <h2 class="mb-2 font-semibold text-text-primary">O que sai do seu computador</h2>
 
           <template v-if="selectedIsLocal">

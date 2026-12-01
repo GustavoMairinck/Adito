@@ -237,6 +237,10 @@ describe('ConfiguracoesView.vue', () => {
     expect(tabLabels).toEqual(['Provedor de IA', 'Contextos de dados', 'Auditoria SQL', 'Sistema'])
     expect(wrapper.text()).not.toContain('Base de conhecimento')
     expect(wrapper.text()).not.toContain('Wipe & Retrain')
+
+    const iaTab = wrapper.get('[data-testid="settings-ia-tab"]')
+    expect(iaTab.classes()).not.toContain('max-w-3xl')
+    expect(iaTab.classes()).toContain('space-y-6')
   })
 
   it('troca de provedor no dropdown customizado preenche modelo padrão e atualiza texto de privacidade para Mistral AI', async () => {
