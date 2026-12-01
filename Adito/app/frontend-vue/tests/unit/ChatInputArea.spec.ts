@@ -78,6 +78,7 @@ describe('modules/chat/components/ChatInputArea', () => {
     expect(classes).not.toContain('focus-within:border-[var(--brand-primary)]')
     expect(classes).not.toContain('focus-within:ring-[var(--brand-primary)]')
     expect(classes).toContain('focus-within:border-[var(--border-standard)]')
+    expect(classes).toContain('focus-within:ring-[var(--border-standard)]/40')
 
     const textarea = wrapper.get('textarea')
     expect(textarea.classes()).toContain('outline-none')

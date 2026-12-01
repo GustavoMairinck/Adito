@@ -246,7 +246,6 @@ test.describe('Chat estratégico', () => {
     await page.goto('/#/chat')
 
     const input = page.getByLabel('Pergunta sobre pesquisa e extensão')
-    const promptBox = page.getByTestId('chat-prompt-box')
     await input.click()
 
     // Sem contorno/anel verde ao focar a caixa de prompt

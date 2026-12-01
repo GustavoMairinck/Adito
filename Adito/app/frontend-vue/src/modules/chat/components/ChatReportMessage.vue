@@ -248,7 +248,7 @@ onBeforeUnmount(() => {
           </button>
           <pre
             v-if="openSql[index]"
-            class="mt-2 max-w-full overflow-x-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-lg border border-border-subtle bg-surface-elevated p-3 font-mono text-xs text-accent dark:border-white/[0.06] dark:bg-black/20"
+            class="mt-2 max-w-full overflow-x-auto whitespace-pre rounded-lg border border-border-subtle bg-surface-elevated p-3 font-mono text-xs text-accent dark:border-white/[0.06] dark:bg-black/20"
           >{{ section.sql }}</pre>
         </section>
       </article>

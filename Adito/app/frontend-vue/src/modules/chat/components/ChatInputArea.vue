@@ -125,7 +125,7 @@ const handleKeydown = (event: KeyboardEvent) => {
     <div class="mx-auto flex w-full min-w-0 max-w-6xl flex-col">
       <div
         data-testid="chat-prompt-box"
-        class="relative flex min-w-0 items-end rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-card transition-colors focus-within:border-[var(--border-standard)]"
+        class="relative flex min-w-0 items-end rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-card transition-all focus-within:border-[var(--border-standard)] focus-within:ring-2 focus-within:ring-[var(--border-standard)]/40"
       >
         <div v-if="canCreateReport" ref="moreRef" class="relative pl-2 pb-2 pt-2">
           <button

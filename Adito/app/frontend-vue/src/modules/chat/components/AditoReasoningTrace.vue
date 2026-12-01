@@ -219,7 +219,7 @@ async function copyCode(stepId: string, code: string) {
                       <span>{{ copiedStepId === step.id ? 'Copiado' : 'Copiar' }}</span>
                     </button>
                   </div>
-                  <pre class="max-w-full overflow-x-auto p-2.5 font-mono text-[11px] leading-relaxed text-text-primary whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{{ step.code }}</pre>
+                  <pre class="max-w-full overflow-x-auto p-2.5 font-mono text-[11px] leading-relaxed text-text-primary whitespace-pre">{{ step.code }}</pre>
                 </div>
               </div>
             </li>

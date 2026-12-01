@@ -638,7 +638,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <div class="p-4 overflow-x-auto max-w-full">
-            <pre class="text-sm text-accent font-mono whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{{ message.sql }}</pre>
+            <pre class="text-sm text-accent font-mono whitespace-pre">{{ message.sql }}</pre>
           </div>
         </div>
 
@@ -737,14 +737,6 @@ onBeforeUnmount(() => {
 }
 
 .chat-markdown :deep(pre) {
-  max-width: 100%;
-  overflow-x: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.chat-markdown :deep(table) {
-  display: block;
   max-width: 100%;
   overflow-x: auto;
 }
