@@ -57,8 +57,12 @@ Redesenho da tela Explorar dados: tabela escolhida no topo, busca e colunas vis�
 - **Stories**: US-EXPL-01.
 
 ### EPIC-20: Correção do Extrator Lattes via Nova API Pública do CNPq (Issue #143)
-Substituição do download quebrado baseado em `scriptLattes`/Playwright pelo consumo direto da nova API pública oficial do CNPq (`busca-cv-lattes-api.cnpq.br`, endpoints JSON + XML canônico sem reCAPTCHA nem Playwright) via `httpx`, preservando 100% do contrato JSON de `brutos/lattes/<id16>.json`, as garantias de LGPD/anti-PII, retries com backoff exponencial, falha isolada por currículo, gravação atômica, retrocompatibilidade de `adito-etl lattes-converter` e validação ponta a ponta até o `dados.db` (`vfact_producao_cientifica_resolved`). Origem: `Adito/docs/discovery/extrator-lattes-api-cnpq.md` e `Adito/docs/requirements/extrator-lattes-api-cnpq.md`.
+Substituição do download quebrado baseado em `scriptLattes`/Playwright pelo consumo direto da nova API pública oficial do CNPq (`busca-cv-lattes-api.cnpq.br`, endpoints JSON + XML canônico sem reCAPTCHA nem Playwright) via `httpx`, preservando 100% do contrato JSON de `brutos/lattes/<id16>.json`, as garantias de LGPD/anti-PII, retries com backoff exponencial, falha isolada por currículo, gravação atômica, retrocompatibilidade de `adito-etl lattes-converter` e validação ponta a ponta até o `dados.db` (`vfact_producao_cientifica_resolved` e `vfact_pesquisador_curriculo_resolved`). Origem: `Adito/docs/discovery/extrator-lattes-api-cnpq.md` e `Adito/docs/requirements/extrator-lattes-api-cnpq.md`.
 - **Stories**: US-ETL-10 e US-ETL-11.
+
+### EPIC-21: Novas Views Analíticas e Ajustes de Consistência no `dados.db` (Issue #139)
+Expansão da camada analítica do `dados.db` de 6 para 8 views (171 colunas líquidas, cobertura de 58/82 tabelas 3FN) com criação de `vfact_extensao_equipe_execucao_resolved` (16 colunas) e `vfact_pesquisador_curriculo_resolved` (14 colunas, `id_lattes` puro e `formacoes_academicas` limpa sem ruído de carga horária), correção unificada de `campus`/`instituicao_vinculo` em `vfact_producao_cientifica_resolved`, remoção da coluna redundante `area_conhecimento` em `vfact_extensao_acao_resolved`, atualização do ETL (`popular_banco.py`), contexto mínimo consistente (`views.json`, `rules.md` com URL dinâmica do Lattes, `examples.json`), embeddings locais (`multi_valor_columns`), nomes amigáveis no *Explorar Dados* e testes automatizados (mantendo `FORMATO = 2`). Origem: `Adito/docs/discovery/novas-views-analiticas.md` e `Adito/docs/requirements/novas-views-analiticas.md`.
+- **Stories**: US-SQLITE-06 e US-SQLITE-07.
 
 ---
 
@@ -267,3 +271,16 @@ Substituição do download quebrado baseado em `scriptLattes`/Playwright pelo co
 > Total EPIC-20: 8 pts (Nível ScrumAIDev 1, branch `feat/extrator-lattes`, Issue #143).  
 > - **Vertical Slice 1 (5 pts):** `US-ETL-10` (cliente `httpx` da nova API pública do CNPq + mapeador puro JSON/XML para `brutos/lattes/<id16>.json` + LGPD/PII + testes offline via `httpx.MockTransport`).  
 > - **Vertical Slice 2 (3 pts):** `US-ETL-11` (orquestração resiliente com backoff/retries, falha isolada por currículo, gravação atômica, remoção de `scriptLattes` do download mantendo `lattes = []` e `lattes-converter`, testes de resiliência e validação ponta a ponta real no `dados.db`).
+
+---
+
+### 🗂️ EPIC-21 — Novas Views Analíticas e Ajustes de Consistência no `dados.db` (Issue #139)
+
+| ID | Título | Epic | Estimativa (pts) | Prioridade | Depende de | Requisitos | Status |
+|----|--------|------|------------------|------------|------------|------------|--------|
+| [US-SQLITE-06](stories/US-SQLITE-06_novas-views-equipe-curriculo-e-ajustes-consistencia.md) | Criação das views de Equipe de Execução e Currículo de Pesquisador, ajustes em views existentes e validação no ETL | EPIC-21 | 5 | 🔴 Alta (slice 1) | — | FR01–FR04, FR07, BR01–BR05, NFR01, NFR03, NFR04 | 🔍 Review |
+| [US-SQLITE-07](stories/US-SQLITE-07_contexto-ia-embeddings-explorar-dados-oito-views.md) | Integração das 8 views no contexto de IA, embeddings locais, Explorar Dados e validação ponta a ponta | EPIC-21 | 3 | 🔴 Alta (slice 2) | US-SQLITE-06 | FR05, FR06, FR08, BR06, NFR01–NFR04, A01–A03 | 🔍 Review |
+
+> Total EPIC-21: 8 pts (Nível ScrumAIDev 2, branch `feat/139-novas-views-analiticas`, Discovery: `Adito/docs/discovery/novas-views-analiticas.md`, Requirements: `Adito/docs/requirements/novas-views-analiticas.md`).  
+> - **Vertical Slice 1 (5 pts):** `US-SQLITE-06` (`04_fatos_views.sql` com 8 views / 171 colunas líquidas, `popular_banco.py` / `validar_sanidade_banco`, `especificacao_resolucoes_fatos_v2.md` e `test_datastore_sqlite.py`).  
+> - **Vertical Slice 2 (3 pts):** `US-SQLITE-07` (`views.json` com `multi_valor_columns`, `rules.md` mínimo consistente + URL dinâmica Lattes, `examples.json` com top-16 cobrindo as 8 views, embeddings locais na cópia `Adito/app/data/dados.db`, `friendlyNames` em `ExplorarDadosView.vue` e suíte completa de testes).

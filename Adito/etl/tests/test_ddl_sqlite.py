@@ -4,7 +4,7 @@ import pytest
 
 
 def test_ddl_sqlite_execution_and_integrity():
-    """Valida a integridade do DDL 100% SQLite e compilação das 6 Views de Fatos."""
+    """Valida a integridade do DDL 100% SQLite e compilação das 8 Views de Fatos."""
     # Localiza o diretório de scripts SQL relativo à raiz do repositório
     root_dir = Path(__file__).resolve().parents[2]
     sql_dir = root_dir / "scripts" / "sql"
@@ -42,21 +42,23 @@ def test_ddl_sqlite_execution_and_integrity():
     for pii_table in ("email", "fax", "telefone"):
         assert pii_table not in tables, f"Tabela de contato/PII '{pii_table}' não deve existir no schema"
 
-    # 3. Verifica as 6 views analíticas criadas
+    # 3. Verifica as 8 views analíticas criadas
     views = [row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='view' ORDER BY name;")]
-    expected_views = [
-        "vfact_extensao_acao_resolved",
-        "vfact_extensao_participacao_resolved",
-        "vfact_grupo_pesquisa_membro_resolved",
-        "vfact_orientacao_bolsa_resolved",
-        "vfact_producao_cientifica_resolved",
-        "vfact_projeto_pesquisa_resolved"
-    ]
-    for ev in expected_views:
-        assert ev in views, f"View {ev} não encontrada no schema!"
-        # Testa compilação da query da view
+    expected_views = {
+        "vfact_extensao_acao_resolved": 20,
+        "vfact_extensao_equipe_execucao_resolved": 16,
+        "vfact_extensao_participacao_resolved": 18,
+        "vfact_grupo_pesquisa_membro_resolved": 24,
+        "vfact_orientacao_bolsa_resolved": 34,
+        "vfact_pesquisador_curriculo_resolved": 14,
+        "vfact_producao_cientifica_resolved": 18,
+        "vfact_projeto_pesquisa_resolved": 27,
+    }
+    assert set(views) == set(expected_views.keys()), f"Views esperadas {sorted(expected_views)}, encontradas {views}"
+    for ev, expected_cols in expected_views.items():
+        # Testa compilação da query da view e contagem exata de colunas
         cursor = conn.execute(f"SELECT * FROM {ev} LIMIT 0;")
         col_names = [desc[0] for desc in cursor.description]
-        assert len(col_names) > 0, f"View {ev} não possui colunas retornadas"
+        assert len(col_names) == expected_cols, f"View {ev}: esperadas {expected_cols} colunas, obtidas {len(col_names)}"
 
     conn.close()

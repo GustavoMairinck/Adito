@@ -2,8 +2,8 @@
 Bancos de dados locais do desktop.
 
 - app.db (SQLite): banco operacional do app (usuários, conversas, dashboards, checkpoints, índices derivados).
-- dados.db (SQLite OLTP / 100% Relacional): banco analítico com as 6 views analíticas (`vfact_*_resolved`)
-  calculadas dinamicamente sobre as 42 tabelas base em 3FN.
+- dados.db (SQLite OLTP / 100% Relacional): banco analítico com as 8 views analíticas (`vfact_*_resolved`)
+  calculadas dinamicamente sobre as tabelas base em 3FN.
   Sempre aberto em modo somente-leitura (`mode=ro`), com `PRAGMA query_only = ON`, protegido por
   `set_authorizer` em nível de driver de conexão e por `ReadPolicy` (AST sqlglot) para consultas de agentes.
 """
