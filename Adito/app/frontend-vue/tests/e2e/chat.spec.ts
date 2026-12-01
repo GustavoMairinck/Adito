@@ -248,6 +248,10 @@ test.describe('Chat estratégico', () => {
     const input = page.getByLabel('Pergunta sobre pesquisa e extensão')
     await input.click()
 
+    // Faixa visível de contexto não aparece no chat (conversa nova)
+    await expect(page.getByText(/Contexto desta conversa/i)).toHaveCount(0)
+    await expect(page.locator('#chat-contexto-select')).toHaveCount(0)
+
     // Sem contorno/anel verde ao focar a caixa de prompt
     const focusStyles = await page.evaluate(() => {
       const textarea = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Pergunta sobre pesquisa e extensão"]')!
@@ -296,6 +300,13 @@ test.describe('Chat estratégico', () => {
     await expect(page.getByRole('button', { name: /Ver SQL Gerado/i }).last()).toBeVisible()
     await page.getByRole('button', { name: /Ver SQL Gerado/i }).last().click()
     await assertNoHorizontalOverflow()
+
+    // Conversa existente também não exibe faixa de contexto e SVG do gráfico não gera <title> nativo estranho
+    await expect(page.getByText(/Contexto desta conversa/i)).toHaveCount(0)
+    const rootSvgTitles = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('.apexcharts-svg > title')).map((el) => el.textContent || '')
+    )
+    expect(rootSvgTitles).toEqual([])
 
     // Verifica largura expandida das respostas no desktop (acima do limite antigo de 896px)
     const desktopWidth = await page.getByTestId('chat-messages-container').boundingBox()

@@ -5,7 +5,7 @@ import { Minimize2 } from 'lucide-vue-next'
 import type { ApexOptions } from 'apexcharts'
 import type { ChatChart } from '@/modules/chat/types'
 import { apexChartType, type ChatChartType } from '@/modules/chat/utils/chartType'
-import { fmt, formatNumber } from '@/modules/chat/utils/format'
+import { escapeTooltipHtml, fmt, formatNumber, formatSeriesLabel } from '@/modules/chat/utils/format'
 
 /**
  * Gráfico de uma resposta: agrupamento em "Outros", limite de linhas, formatação e tema.
@@ -180,23 +180,36 @@ const chartTooltipHtml = (label: string, rows: Array<{ name: string; value: numb
   const border = isDark.value ? 'rgba(54,146,81,0.25)' : '#E2E8DF'
   const textColor = isDark.value ? '#F0F4F1' : '#241920'
   const muted = isDark.value ? 'rgba(255,255,255,0.72)' : '#465249'
+  const safeLabel = escapeTooltipHtml(label)
+
+  if (rows.length === 1) {
+    const [{ value, color }] = rows
+    return `
+          <div style="background:${background}; border:1px solid ${border}; color:${textColor}; box-shadow:rgba(0,0,0,0.16) 0px 6px 16px; min-width:150px; max-width:280px; white-space:normal; word-break:break-word; padding:10px 14px; border-radius:10px;">
+            <div style="font-weight:600; font-size:13px; line-height:1.3; margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid ${border};">${safeLabel}</div>
+            <div class="flex items-center gap-2">
+              <span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${color};flex-shrink:0;"></span>
+              <span class="font-bold text-sm" style="color:${color}">${formatNumber(value)}</span>
+            </div>
+          </div>
+        `
+  }
 
   const seriesRows = rows
     .map(({ name, value, color }) => `
               <div class="flex items-center justify-between gap-4 mt-1.5">
-                <div class="flex items-center gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
                   <span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${color};flex-shrink:0;"></span>
-                  <span style="color:${muted};" class="text-xs font-medium">${name}</span>
+                  <span style="color:${muted};" class="text-xs font-medium">${escapeTooltipHtml(formatSeriesLabel(name))}</span>
                 </div>
-                <span class="font-bold text-sm" style="color:${color}">${formatNumber(value)}</span>
+                <span class="font-bold text-sm shrink-0" style="color:${color}">${formatNumber(value)}</span>
               </div>
             `)
     .join('')
 
   return `
-          <div style="background:${background}; border:1px solid ${border}; color:${textColor}; box-shadow:rgba(0,0,0,0.16) 0px 6px 16px; min-width:200px; padding:12px 16px; border-radius:10px;">
-            <div style="color:${muted}; font-size:11px; font-weight:500; margin-bottom:4px;">Categoria</div>
-            <div style="font-weight:600; font-size:13px; line-height:1.3; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid ${border};">${label}</div>
+          <div style="background:${background}; border:1px solid ${border}; color:${textColor}; box-shadow:rgba(0,0,0,0.16) 0px 6px 16px; min-width:180px; max-width:280px; white-space:normal; word-break:break-word; padding:10px 14px; border-radius:10px;">
+            <div style="font-weight:600; font-size:13px; line-height:1.3; margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid ${border};">${safeLabel}</div>
             ${seriesRows}
           </div>
         `
@@ -211,6 +224,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
     type: apexChartType(props.type),
     toolbar: { show: false },
     background: 'transparent',
+    accessibility: { enabled: false },
     animations: {
       enabled: !props.print,
       easing: 'easeinout',
@@ -246,6 +260,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
       },
       tooltip: {
         enabled: true,
+        followCursor: true,
         theme: isDark.value ? 'dark' : 'light',
         custom: ({ series, seriesIndex, w }: any) => chartTooltipHtml(w.globals.labels[seriesIndex], [
           { name: seriesName, value: series[seriesIndex], color: w.globals.colors[seriesIndex] }
@@ -290,6 +305,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
     xaxis: isHorizontal
       ? {
           categories,
+          tooltip: { enabled: false },
           labels: {
             show: true,
             formatter: (value: number) => formatNumber(Number(value)),
@@ -326,6 +342,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
         },
     yaxis: isHorizontal
       ? {
+          tooltip: { enabled: false },
           labels: {
             formatter: (value: unknown) => String(value ?? ''),
             style: {
@@ -336,6 +353,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
           }
         }
       : {
+          tooltip: { enabled: false },
           // Área começa do zero quando não há negativos, para o tamanho da área não enganar.
           min: props.type === 'area' && chartSeries.value.every(serie => serie.data.every(value => Number(value) >= 0))
             ? 0
@@ -353,6 +371,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
       enabled: true,
       shared: true,
       intersect: false,
+      followCursor: true,
       theme: isDark.value ? 'dark' : 'light',
       custom: ({ series, dataPointIndex, w }: any) => chartTooltipHtml(
         w.globals.labels[dataPointIndex],
@@ -389,6 +408,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
       position: 'top',
       horizontalAlign: 'left',
       fontSize: '12px',
+      formatter: (seriesName: string) => formatSeriesLabel(seriesName),
       labels: {
         colors: labelColor
       }
@@ -490,9 +510,11 @@ const apexSeries = computed(() => {
     </div>
 
     <div
+      role="img"
+      aria-label="Gráfico de resultados"
       :class="print
         ? 'report-print-chart h-[260px]'
-        : 'mt-4 h-[320px] min-w-0 max-w-full overflow-x-clip rounded-lg border border-border-subtle bg-surface-elevated/50 p-3 dark:border-white/[0.06] dark:bg-surface-elevated md:h-[360px] md:p-4'"
+        : 'mt-4 h-[320px] min-w-0 max-w-full overflow-visible rounded-lg border border-border-subtle bg-surface-elevated/50 p-3 dark:border-white/[0.06] dark:bg-surface-elevated md:h-[360px] md:p-4'"
     >
       <VueApexCharts :key="`chart-${type}`" :type="apexChartType(type)" height="100%" :options="chartOptions" :series="apexSeries" />
     </div>
@@ -504,5 +526,7 @@ const apexSeries = computed(() => {
   border: none !important;
   background: transparent !important;
   box-shadow: none !important;
+  overflow: visible !important;
+  white-space: normal !important;
 }
 </style>

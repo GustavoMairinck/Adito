@@ -47,12 +47,15 @@ const {
   checkHealth,
   isConversationLoading,
 } = useChatApi()
-const { selectedId: selectedContextoId, loadContextos } = useContextos()
+const { contextos, loaded: contextosLoaded, selectedId: selectedContextoId, loadContextos } = useContextos()
 
 const isCurrentConvLoading = computed(() => isConversationLoading(currentConvId.value))
-
-// Conversa ainda não salva no backend: o contexto pode ser escolhido.
 const isNewConversation = computed(() => !!currentConvId.value?.startsWith('local-'))
+// Oculta a faixa no cenário padrão de 1 contexto e em conversas existentes;
+// mantém visível apenas quando o usuário precisa agir (0 contextos ou 2+ contextos em conversa nova).
+const showContextoSelector = computed(() =>
+  isNewConversation.value && contextosLoaded.value && contextos.value.length !== 1
+)
 
 // Sem chave do Gemini o app abre, mas o chat fica desativado com o motivo à vista.
 const { user } = useAuth()
@@ -588,6 +591,7 @@ const handleExport = async ({ message, format }: { message: ChatMessage; format:
           </RouterLink>
         </div>
         <ContextoSelector
+          v-if="showContextoSelector"
           :is-new-conversation="isNewConversation"
           :conversation-contexto-id="currentConversation?.contextoId"
         />

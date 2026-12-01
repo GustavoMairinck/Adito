@@ -26,6 +26,7 @@ import {
   Minimize2,
   MessageSquare
 } from 'lucide-vue-next'
+import { escapeTooltipHtml, formatSeriesLabel } from '@/modules/chat/utils/format'
 import VueApexCharts from 'vue3-apexcharts'
 import type { ApexOptions } from 'apexcharts'
 
@@ -876,7 +877,6 @@ const getProcessedData = (widget: Widget) => {
 // --- Tooltip Builder ---
 
 const buildChartTooltip = (
-  dimensionLabel: string,
   label: string,
   rows: Array<{ name: string; value: number; color: string }>
 ) => {
@@ -884,19 +884,33 @@ const buildChartTooltip = (
   const border = isDark.value ? 'rgba(54,146,81,0.25)' : '#E2E8DF'
   const text = isDark.value ? '#F0F4F1' : '#241920'
   const muted = isDark.value ? 'rgba(255,255,255,0.72)' : '#465249'
-  const content = rows.map((row: any) => `
-      <div class="flex items-center justify-between gap-4 mt-1.5">
-        <div class="flex items-center gap-1.5">
+  const safeLabel = escapeTooltipHtml(label)
+
+  if (rows.length === 1) {
+    const [row] = rows
+    return `
+      <div style="background:${bg}; border:1px solid ${border}; color:${text}; box-shadow:rgba(0,0,0,0.16) 0px 6px 16px; min-width:150px; max-width:280px; white-space:normal; word-break:break-word; padding:10px 14px; border-radius:10px;">
+        <div style="font-weight:600; font-size:13px; line-height:1.3; margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid ${border};">${safeLabel}</div>
+        <div class="flex items-center gap-2">
           <span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${row.color};flex-shrink:0;"></span>
-          <span style="color:${muted};" class="text-xs font-medium">${row.name}</span>
+          <span class="font-bold text-sm" style="color:${row.color}">${formatValue(row.value, valueKind(row.name), true)}</span>
         </div>
-        <span class="font-bold text-sm" style="color:${row.color}">${formatValue(row.value, valueKind(row.name), true)}</span>
+      </div>
+    `
+  }
+
+  const content = rows.map((row) => `
+      <div class="flex items-center justify-between gap-4 mt-1.5">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${row.color};flex-shrink:0;"></span>
+          <span style="color:${muted};" class="text-xs font-medium">${escapeTooltipHtml(formatSeriesLabel(row.name))}</span>
+        </div>
+        <span class="font-bold text-sm shrink-0" style="color:${row.color}">${formatValue(row.value, valueKind(row.name), true)}</span>
       </div>
     `).join('')
   return `
-    <div style="background:${bg}; border:1px solid ${border}; color:${text}; box-shadow:rgba(0,0,0,0.16) 0px 6px 16px; min-width:200px; padding:12px 16px; border-radius:10px;">
-      <div style="color:${muted}; font-size:11px; font-weight:500; margin-bottom:4px;">${dimensionLabel}</div>
-      <div style="font-weight:600; font-size:13px; line-height:1.3; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid ${border};">${label}</div>
+    <div style="background:${bg}; border:1px solid ${border}; color:${text}; box-shadow:rgba(0,0,0,0.16) 0px 6px 16px; min-width:180px; max-width:280px; white-space:normal; word-break:break-word; padding:10px 14px; border-radius:10px;">
+      <div style="font-weight:600; font-size:13px; line-height:1.3; margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid ${border};">${safeLabel}</div>
       ${content}
     </div>
   `
@@ -918,6 +932,7 @@ const getChartOptions = (widget: Widget): ApexOptions => {
         toolbar: { show: false },
         fontFamily: 'IBM Plex Sans, system-ui, sans-serif',
         background: 'transparent',
+        accessibility: { enabled: false },
         animations: { enabled: true, speed: 400 },
         events: {
           dataPointSelection: (_event: any, _chartContext: any, config?: any) => {
@@ -931,12 +946,13 @@ const getChartOptions = (widget: Widget): ApexOptions => {
       labels: categories,
       dataLabels: { enabled: true },
       tooltip: {
+        followCursor: true,
         theme: isDark.value ? 'dark' : 'light',
         custom: ({ series, seriesIndex, w }: any) => {
           const label = w.globals.labels[seriesIndex]
           const val = series[seriesIndex]
           const sliceColor = w.globals.colors[seriesIndex]
-          return buildChartTooltip(model.dimensionLabel, label, [{ name: model.series[0]?.name || 'Total', value: val, color: sliceColor }])
+          return buildChartTooltip(label, [{ name: model.series[0]?.name || 'Total', value: val, color: sliceColor }])
         }
       },
       stroke: { width: 2 },
@@ -964,6 +980,7 @@ const getChartOptions = (widget: Widget): ApexOptions => {
       toolbar: { show: false },
       fontFamily: 'IBM Plex Sans, system-ui, sans-serif',
       background: 'transparent',
+      accessibility: { enabled: false },
       animations: { enabled: true, speed: 400 },
       events: {
         dataPointSelection: (_event: any, _chartContext: any, config?: any) => {
@@ -999,7 +1016,7 @@ const getChartOptions = (widget: Widget): ApexOptions => {
       categories,
       tooltip: { enabled: false },
       title: {
-        text: isHorizontalBar ? 'Valor' : model.dimensionLabel,
+        text: isHorizontalBar ? 'Valor' : formatSeriesLabel(model.dimensionLabel),
         offsetY: isHorizontalBar ? 0 : 12,
         style: {
           fontSize: '11px',
@@ -1025,8 +1042,9 @@ const getChartOptions = (widget: Widget): ApexOptions => {
       axisTicks: { show: true }
     },
     yaxis: {
+      tooltip: { enabled: false },
       title: {
-        text: isHorizontalBar ? model.dimensionLabel : 'Valor',
+        text: isHorizontalBar ? formatSeriesLabel(model.dimensionLabel) : 'Valor',
         style: {
           fontSize: '11px',
           fontWeight: 600,
@@ -1047,6 +1065,7 @@ const getChartOptions = (widget: Widget): ApexOptions => {
       theme: isDark.value ? 'dark' : 'light',
       shared: true,
       intersect: false,
+      followCursor: true,
       custom: ({ series, dataPointIndex }: any) => {
         const label = categories[dataPointIndex]
         const rows = model.series.map((serie: any, index: number) => ({
@@ -1054,7 +1073,7 @@ const getChartOptions = (widget: Widget): ApexOptions => {
           value: series[index]?.[dataPointIndex] ?? 0,
           color: seriesColors[index % seriesColors.length]
         }))
-        return buildChartTooltip(model.dimensionLabel, label, rows)
+        return buildChartTooltip(label, rows)
       }
     },
     stroke: {
@@ -1084,6 +1103,7 @@ const getChartOptions = (widget: Widget): ApexOptions => {
       position: 'top',
       horizontalAlign: 'left',
       fontSize: '12px',
+      formatter: (seriesName: string) => formatSeriesLabel(seriesName),
       labels: {
         colors: isDark.value ? '#9baabf' : '#4a5568'
       }
@@ -1240,8 +1260,9 @@ const getChartPixelHeight = (item: any): number => {
         :i="item.i"
         :min-w="item.minW"
         :min-h="item.minH"
-        class="premium-card relative flex flex-col overflow-hidden"
+        class="premium-card relative flex flex-col"
         :class="[
+          item.widget.chart_type === 'table' || item.widget.chart_type === 'metric_card' ? 'overflow-hidden' : 'overflow-visible hover:z-20',
           syncingWidgetIds.includes(item.widget.id) ? 'ring-1 ring-accent/25 shadow-elevated' : ''
         ]"
       >
@@ -1298,7 +1319,12 @@ const getChartPixelHeight = (item: any): number => {
         </div>
 
         <!-- Widget Content -->
-        <div class="relative flex min-h-0 flex-1 flex-col justify-center overflow-hidden bg-surface px-2 py-4">
+        <div
+          :class="[
+            'relative flex min-h-0 flex-1 flex-col justify-center bg-surface px-2 py-4',
+            item.widget.chart_type === 'table' || item.widget.chart_type === 'metric_card' ? 'overflow-hidden' : 'overflow-visible',
+          ]"
+        >
           <div v-if="!widgetData[item.widget.id]" class="flex items-center justify-center h-full w-full min-h-[150px]">
             <Loader2 class="w-5 h-5 animate-spin text-gray-400" />
           </div>
@@ -1376,14 +1402,16 @@ const getChartPixelHeight = (item: any): number => {
               </button>
             </div>
 
-            <VueApexCharts
-              :key="`${item.widget.id}-${item.widget.chart_type}-${item.widget.limit_rows}-${item.widget.sort_order}-${isDark ? 'dark' : 'light'}-${item.w}-${item.h}`"
-              width="100%"
-              :height="getChartPixelHeight(item)"
-              :options="getChartOptions(item.widget)"
-              :series="getChartSeries(item.widget)"
-              class="w-full"
-            />
+            <div role="img" :aria-label="`Gráfico: ${item.widget.title}`" class="w-full">
+              <VueApexCharts
+                :key="`${item.widget.id}-${item.widget.chart_type}-${item.widget.limit_rows}-${item.widget.sort_order}-${isDark ? 'dark' : 'light'}-${item.w}-${item.h}`"
+                width="100%"
+                :height="getChartPixelHeight(item)"
+                :options="getChartOptions(item.widget)"
+                :series="getChartSeries(item.widget)"
+                class="w-full"
+              />
+            </div>
           </div>
         </div>
 
@@ -1540,5 +1568,13 @@ const getChartPixelHeight = (item: any): number => {
 
 :deep(.custom-scrollbar::-webkit-scrollbar-corner) {
   background: transparent;
+}
+
+:deep(.apexcharts-tooltip) {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  white-space: normal !important;
 }
 </style>
