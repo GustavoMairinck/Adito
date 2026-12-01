@@ -90,8 +90,9 @@ const labelColor = computed(() => isDark.value ? '#e7dece' : '#5d625f')
 const chartOptionsBase: any = computed(() => ({
   chart: {
     toolbar: { show: false },
-     fontFamily: 'IBM Plex Sans, system-ui, sans-serif',
+    fontFamily: 'IBM Plex Sans, system-ui, sans-serif',
     background: 'transparent',
+    accessibility: { enabled: false },
     animations: {
       enabled: true,
       easing: 'easeinout',
@@ -124,6 +125,7 @@ const chartOptionsBase: any = computed(() => ({
     }
   },
   yaxis: {
+    tooltip: { enabled: false },
     axisBorder: { show: true, color: axisColor.value },
     axisTicks: { show: true, color: axisColor.value },
     labels: {
@@ -139,6 +141,7 @@ const chartOptionsBase: any = computed(() => ({
     enabled: true,
     shared: true, // Show tooltip when hovering anywhere in the column (RE-004: UX parity)
     intersect: false, // Trigger via proximity, not just direct intersection
+    followCursor: true,
     // Use the reactive variable directly for bulletproof theme switches
     theme: isDark.value ? 'dark' : 'light',
     style: { fontSize: '12px' },

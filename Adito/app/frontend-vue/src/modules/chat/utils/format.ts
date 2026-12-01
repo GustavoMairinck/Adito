@@ -61,3 +61,28 @@ export function formatFieldValue(fieldFormats: Record<string, FieldFormat | stri
   // Número com decimais — formata com separadores pt-BR
   return new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(numericValue)
 }
+
+/** Escapa caracteres HTML antes de interpolar textos em tooltips customizados do ApexCharts. */
+export function escapeTooltipHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+/** Transforma aliases técnicos/SQL (ex.: `total_producoes`, `series-1`) em rótulo legível para gráficos. */
+export function formatSeriesLabel(raw: unknown): string {
+  const text = String(raw ?? '').trim()
+  if (!text) return ''
+  const seriesMatch = /^series[-_\s]?(\d+)$/i.exec(text)
+  if (seriesMatch) return `Série ${seriesMatch[1]}`
+  const spaced = text
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!spaced) return ''
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
+}
