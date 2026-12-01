@@ -155,6 +155,8 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
         titulo_projeto: i === 0 ? 'Robótica educacional 100%' : `Projeto ${String(i + 1).padStart(2, '0')}`,
         grande_area: AREAS[i % AREAS.length],
         ano: 2023 + (i % 2),
+        campus: i % 3 ? 'Serra' : 'Vitória',
+        natureza_projeto: i % 4 ? 'PESQUISA_APLICADA' : 'PESQUISA_BASICA',
       })),
       vfact_orientacao_bolsa_resolved: [
         { id_orientacao: 1, modalidade: 'PIBIC', ano: 2024 },
@@ -578,22 +580,32 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
               columns: explorerColumns(view.name),
               available: explorerColumns(view.name).length > 0,
             })),
+            links: [['vfact_orientacao_bolsa_resolved', 'vfact_projeto_pesquisa_resolved']],
           }
+        case 'explorer.values': {
+          const counts = new Map<unknown, number>()
+          for (const row of explorerRows[String(params.view)] || []) counts.set(row[String(params.column)], (counts.get(row[String(params.column)]) || 0) + 1)
+          return { values: [...counts].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count) }
+        }
         case 'explorer.rows':
           return explorerQuery(params)
         case 'explorer.chart': {
           // Conta os projetos pela coluna de "Agrupar por" (e, com "Separar por cor", uma coluna por valor).
           const x = params.x as { column: string; label: string } | null
           const legend = params.legend as { column: string } | null
-          const value = (params.values as Array<{ label: string }>)[0]
+          const measures = params.values as Array<{ label: string }>
+          const value = measures[0]
+          const checked = ((params.filters as Array<{ column: string; values?: string[] }>) || []).filter(item => item.values?.length)
           const rows = explorerRows.vfact_projeto_pesquisa_resolved
+            .filter(row => checked.every(item => item.values!.includes(String(row[item.column]))))
           if (!x) return { columns: [value.label], rows: [{ [value.label]: rows.length }], truncated: false, sql: 'SELECT 33' }
           const groups = new Map<string, Record<string, unknown>>()
           for (const row of rows) {
             const key = String(row[x.column])
             const group = groups.get(key) || { [x.label]: key }
-            const serie = legend ? String(row[legend.column]) : value.label
-            group[serie] = Number(group[serie] || 0) + 1
+            for (const serie of legend ? [String(row[legend.column])] : measures.map(item => item.label)) {
+              group[serie] = Number(group[serie] || 0) + 1
+            }
             groups.set(key, group)
           }
           const data = [...groups.values()]

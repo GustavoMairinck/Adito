@@ -42,13 +42,14 @@ O PO pediu que os gráficos do Explorar funcionem como no Power BI. O modo Gráf
 - [x] **Criterio 8 (Tipos):** barras verticais e horizontais (agrupadas e empilhadas), linhas, área, pizza, matriz e cartão de número (sem "Agrupar por").
 - [x] **Criterio 9 (Limite e ordem):** 12 primeiros, 25 primeiros ou todos, com "Outros"; ordem pelo maior valor ou pela ordem do grupo (padrão para colunas de tempo).
 - [x] **Criterio 10 (Fixar no painel):** o SQL montado pelo núcleo (`explorer.chart`) vai para o Meu painel; barras empilhadas entram como barras, a matriz como tabela e o cartão como cartão.
-- [ ] **Criterio 11:** Adicionar os resultados ao comentário da Issue.
+- [x] **Criterio 11 (Mais fácil de usar, 2026-12-01):** passos em forma de pergunta ("O que medir?", "Uma barra para cada…", "Dividir cada barra por…", "Só considerar…"), cada um com seletor só das colunas que cruzam; pastas com "Liga com o que você mede" ou "Só pelas colunas em comum" e colunas que não cruzam apagadas; frase acima do gráfico, com cada parte levando ao passo; 5 exemplos prontos; filtro "é um destes" com caixinhas dos valores que existem (`explorer.values`); exemplos de valores ao clicar ou passar o mouse na coluna; nota quando aparece "Sem valor"; nomes da direita quebram linha em vez de cortar.
+- [ ] **Criterio 12:** Adicionar os resultados ao comentário da Issue.
 
 ---
 
 ## Evidências
 
-- `core.tests` + `core.test_datastore_sqlite` + `core.test_embeddings_locais`: 162 OK; `teste_contrato.py`: 63/63; `teste_stdio.py`: 14 OK.
+- `core.tests` + `core.test_datastore_sqlite` + `core.test_embeddings_locais`: 165 OK; `teste_contrato.py`: 63/63; `teste_stdio.py`: 14 OK.
 - `npm run test:unit`: 151 passando; `npx playwright test --project=mock`: 42/42; `vue-tsc -b`: sem erro.
 
 ## Fora desta story

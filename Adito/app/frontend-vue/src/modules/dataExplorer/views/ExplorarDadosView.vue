@@ -13,6 +13,7 @@ import { viewLabel } from '../utils/friendlyNames'
 const { contextos, selectedId, loadContextos, select } = useContextos()
 const ready = ref(false)
 const catalog = ref<DataRelation[]>([])
+const links = ref<string[][]>([])
 const catalogLoading = ref(true)
 const catalogError = ref('')
 const rowsError = ref('')
@@ -104,11 +105,12 @@ async function fetchCatalog() {
   catalogLoading.value = true
   try {
     if (!selectedId.value) return
-    const data = await call<{ tables: DataRelation[] }>('explorer.tables', {
+    const data = await call<{ tables: DataRelation[]; links?: string[][] }>('explorer.tables', {
       contexto_id: selectedId.value
     }, { signal: controller.signal })
     if (controller.signal.aborted) return
     catalog.value = data.tables
+    links.value = data.links ?? []
     tableName.value = data.tables.find(table => table.available)?.name ?? ''
   } catch (error) {
     if (!controller.signal.aborted) catalogError.value = errorMessage(error, 'Não foi possível carregar as tabelas. Verifique o núcleo local do Adito.')
@@ -399,6 +401,7 @@ onBeforeUnmount(() => {
             v-show="mode === 'chart'"
             :contexto-id="selectedId"
             :tables="catalog.filter(table => table.available)"
+            :links="links"
           />
           <div v-show="mode === 'table'" class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
             <aside class="space-y-5 rounded-xl border border-border-subtle bg-surface p-4 shadow-card lg:sticky lg:top-4" aria-label="Busca e colunas">

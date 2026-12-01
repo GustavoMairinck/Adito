@@ -13,17 +13,20 @@ export const VIEW_NAMES: Record<string, string> = {
   vfact_grupo_pesquisa_membro_resolved: 'Grupos de Pesquisa'
 }
 
-/** O que cada linha (ou o ID que se conta sem repetir) representa, para "Quantidade de …". */
-export const COUNT_FIELDS: Record<string, { column: string; label: string }> = {
-  vfact_extensao_acao_resolved: { column: 'id_acao', label: 'ações de extensão' },
-  vfact_extensao_participacao_resolved: { column: 'id_participacao', label: 'participações' },
-  vfact_extensao_equipe_execucao_resolved: { column: 'id_membro_equipe', label: 'membros de equipe' },
-  vfact_projeto_pesquisa_resolved: { column: 'id_projeto', label: 'projetos' },
-  vfact_orientacao_bolsa_resolved: { column: 'id_orientacao', label: 'bolsas e orientações' },
+/**
+ * O ID que "Quantidade de …" conta sem repetir, o nome do que ele conta e o que cada linha da
+ * view representa.
+ */
+export const COUNT_FIELDS: Record<string, { column: string; label: string; row: string }> = {
+  vfact_extensao_acao_resolved: { column: 'id_acao', label: 'ações de extensão', row: 'uma ação de extensão' },
+  vfact_extensao_participacao_resolved: { column: 'id_participacao', label: 'participações', row: 'uma inscrição de pessoa numa atividade' },
+  vfact_extensao_equipe_execucao_resolved: { column: 'id_membro_equipe', label: 'membros de equipe', row: 'uma pessoa na equipe de uma atividade' },
+  vfact_projeto_pesquisa_resolved: { column: 'id_projeto', label: 'projetos', row: 'um projeto de pesquisa' },
+  vfact_orientacao_bolsa_resolved: { column: 'id_orientacao', label: 'bolsas e orientações', row: 'uma bolsa ou orientação' },
   // Uma linha por autoria: a quantidade de produções conta cada `id_producao` uma vez.
-  vfact_producao_cientifica_resolved: { column: 'id_producao', label: 'produções' },
-  vfact_pesquisador_curriculo_resolved: { column: 'id_pessoa_pesquisador', label: 'pesquisadores' },
-  vfact_grupo_pesquisa_membro_resolved: { column: 'id_grupo_pesquisa', label: 'grupos de pesquisa' }
+  vfact_producao_cientifica_resolved: { column: 'id_producao', label: 'produções', row: 'um autor de uma produção' },
+  vfact_pesquisador_curriculo_resolved: { column: 'id_pessoa_pesquisador', label: 'pesquisadores', row: 'um pesquisador com currículo Lattes' },
+  vfact_grupo_pesquisa_membro_resolved: { column: 'id_grupo_pesquisa', label: 'grupos de pesquisa', row: 'um membro de um grupo de pesquisa' }
 }
 
 const WORDS: Record<string, string> = {

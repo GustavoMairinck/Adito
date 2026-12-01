@@ -42,6 +42,8 @@ FILTER = {
     "op": Choice(choices=("eq", "contains", "between", "empty"), required=True),
     "value": Str(default="", max_length=200),
     "value2": Str(default="", max_length=200),
+    # "é igual a" com vários valores marcados vira IN.
+    "values": Field(default=[]),
 }
 CHART = {
     **CATALOG,
@@ -125,7 +127,36 @@ def tables(params):
     except (FileNotFoundError, sqlite3.Error):
         logger.exception("Falha ao ler o catálogo do contexto %s", contexto.id)
         raise _unavailable() from None
-    return {"tables": catalog}
+    names = {table["name"] for table in catalog}
+    # Pares de views ligados por chave, para o construtor de gráficos mostrar o que cruza com o quê.
+    links = sorted({tuple(sorted(pair)) for pair in LINKS if set(pair) <= names})
+    return {"tables": catalog, "links": [list(pair) for pair in links]}
+
+
+VALUES = {**CATALOG, "view": FIELD["view"], "column": Str(required=True, max_length=255, allow_blank=False)}
+
+
+@rpc("explorer.values")
+def column_values(params):
+    """Valores mais frequentes de uma coluna (até 100), para o filtro e os exemplos do construtor."""
+    params = validate(VALUES, params)
+    contexto = _contexto(params)
+    if contexto.view_config(params["view"]) is None:
+        raise ApiError(404, {"detail": "Tabela indisponível neste contexto."})
+    try:
+        if params["column"] not in [name for name, _ in visible_columns(contexto, params["view"])]:
+            raise bad_request({"column": "Selecione uma coluna disponível."})
+        column, source = _quote(params["column"]), _quote(params["view"])
+        with connect_dados(read_policy_for(contexto)) as conn:
+            rows = conn.execute(
+                f"SELECT {column} AS value, COUNT(*) AS count FROM {source} "
+                f"WHERE {column} IS NOT NULL AND CAST({column} AS TEXT) <> '' "
+                f"GROUP BY {column} ORDER BY COUNT(*) DESC, {column} LIMIT 100"
+            ).fetchall()
+    except (FileNotFoundError, PermissionError, sqlite3.Error):
+        logger.exception("Falha ao ler os valores de %s.%s", params["view"], params["column"])
+        raise _unavailable() from None
+    return {"values": [_record(row) for row in rows]}
 
 
 @rpc("explorer.rows")
@@ -221,6 +252,14 @@ def _chart_spec(params):
         raise bad_request({"values": "Escolha de 1 a 8 valores."})
     if not isinstance(params["filters"], list) or len(params["filters"]) > 20:
         raise bad_request({"filters": "Use no máximo 20 filtros."})
+    for item in params["filters"]:
+        values = item.get("values", []) if isinstance(item, dict) else []
+        if not isinstance(values, list) or len(values) > 100 or any(
+            not isinstance(value, (str, int, float)) or len(str(value)) > 200 for value in values
+        ):
+            raise bad_request({"filters": "Marque no máximo 100 valores."})
+        if isinstance(item, dict):
+            item["values"] = [str(value) for value in values]
     spec = {
         "x": fields(FIELD, [params["x"]])[0] if params["x"] else None,
         "legend": fields(FIELD, [params["legend"]])[0] if params["legend"] else None,
@@ -275,7 +314,9 @@ def _chart_sql(contexto, spec, sort, legend_values=None):
         where = []
         for item in spec["filters"]:
             expr = ref(item)
-            if item["op"] == "eq":
+            if item["op"] == "eq" and item["values"]:
+                where.append(f"CAST({expr} AS TEXT) IN ({', '.join(_literal(value) for value in item['values'])})")
+            elif item["op"] == "eq":
                 where.append(f"CAST({expr} AS TEXT) = {_literal(item['value'])}")
             elif item["op"] == "contains":
                 term = item["value"].replace("!", "!!").replace("%", "!%").replace("_", "!_")

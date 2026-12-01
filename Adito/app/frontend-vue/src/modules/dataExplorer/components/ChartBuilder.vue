@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { BarChart2, Calendar, Check, ChevronRight, Folder, FolderOpen, Hash, Loader2, Pin, Sigma, Type, X } from 'lucide-vue-next'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { BarChart2, Calendar, Check, ChevronRight, Folder, FolderOpen, Hash, Info, Link2, Loader2, Pin, Sigma, Sparkles, Type, X } from 'lucide-vue-next'
 import { CoreError, call } from '@/common/api/core'
 import { isIdKey, isTimeKey } from '@/common/utils/chartKeys'
 import ChatPinModal from '@/modules/chat/components/ChatPinModal.vue'
@@ -13,26 +13,27 @@ import { COUNT_FIELDS, columnLabel, friendlyMessage, viewLabel } from '../utils/
 import type { DataRelation, DataValue } from '../types'
 
 /**
- * Construtor de gráficos do Explorar (issue #153): as views viram pastas, e cada coluna vai, por
- * clique ou arrastando, para "Agrupar por", "Contar/Somar", "Separar por cor" ou "Filtros".
+ * Construtor de gráficos do Explorar (issue #153): as views viram pastas, e o gráfico se monta em
+ * quatro passos em forma de pergunta, por clique, arrastando ou pelos seletores de cada passo.
  * O núcleo monta o SQL (`explorer.chart`), cruzando views quando os campos vêm de pastas diferentes.
  */
-const props = defineProps<{ contextoId: string; tables: DataRelation[] }>()
+const props = withDefaults(defineProps<{ contextoId: string; tables: DataRelation[]; links?: string[][] }>(), { links: () => [] })
 
-type Area = 'x' | 'values' | 'legend' | 'filters'
+type Area = 'values' | 'x' | 'legend' | 'filters'
 type Agg = 'count' | 'count_distinct' | 'sum' | 'avg' | 'min' | 'max' | 'median' | 'stddev'
 type Op = 'eq' | 'contains' | 'between' | 'empty'
 type Kind = ChatChartType | 'bar_stacked' | 'horizontal_bar_stacked' | 'matrix' | 'card'
 interface Field { view: string; column: string; label: string; numeric: boolean; time: boolean; count?: boolean }
 interface ValueField extends Field { agg: Agg }
-interface FilterField extends Field { op: Op; value: string; value2: string }
+interface FilterField extends Field { op: Op; value: string; value2: string; values: string[]; search: string }
 interface ChartResult { columns: string[]; rows: Record<string, DataValue>[]; truncated: boolean; sql: string }
+interface Example { title: string; values: Array<{ view: string; column?: string; agg?: Agg }>; x: [string, string]; legend?: [string, string] }
 
 const AGGS: Record<Agg, string> = {
   count: 'Contagem', count_distinct: 'Contagem sem repetir', sum: 'Soma', avg: 'Média',
   min: 'Mínimo', max: 'Máximo', median: 'Mediana', stddev: 'Desvio padrão'
 }
-const OPS: Record<Op, string> = { eq: 'é igual a', contains: 'contém', between: 'está entre', empty: 'está vazio' }
+const OPS: Record<Op, string> = { eq: 'é um destes', contains: 'contém', between: 'está entre', empty: 'está vazio' }
 const KINDS: Array<{ value: Kind; label: string }> = [
   { value: 'bar', label: 'Barras verticais' },
   { value: 'bar_stacked', label: 'Barras verticais empilhadas' },
@@ -44,11 +45,20 @@ const KINDS: Array<{ value: Kind; label: string }> = [
   { value: 'matrix', label: 'Matriz' },
   { value: 'card', label: 'Cartão de número' }
 ]
-const AREAS: Array<{ id: Area; label: string; hint: string }> = [
-  { id: 'x', label: 'Agrupar por', hint: 'Uma coluna: cada valor vira uma barra.' },
-  { id: 'values', label: 'Contar/Somar', hint: 'O que medir em cada grupo.' },
-  { id: 'legend', label: 'Separar por cor', hint: 'Divide cada barra por outra coluna.' },
-  { id: 'filters', label: 'Filtros', hint: 'Só entram as linhas que atendem a todos.' }
+const STEPS: Array<{ id: Area; label: string; hint: string }> = [
+  { id: 'values', label: 'O que medir?', hint: 'Uma quantidade, ou uma coluna para somar, tirar média…' },
+  { id: 'x', label: 'Uma barra para cada…', hint: 'A coluna que separa os grupos, como campus ou ano.' },
+  { id: 'legend', label: 'Dividir cada barra por… (opcional)', hint: 'Outra coluna; cada valor dela ganha uma cor.' },
+  { id: 'filters', label: 'Só considerar… (opcional)', hint: 'Entram só as linhas que atendem a todos.' }
+]
+const P = 'vfact_projeto_pesquisa_resolved'
+const B = 'vfact_orientacao_bolsa_resolved'
+const EXAMPLES: Example[] = [
+  { title: 'Projetos por campus e natureza', values: [{ view: P }], x: [P, 'campus'], legend: [P, 'natureza_projeto'] },
+  { title: 'Projetos e bolsas por ano', values: [{ view: P }, { view: B }], x: [P, 'ano_inicio'] },
+  { title: 'Produções por titulação do pesquisador', values: [{ view: 'vfact_producao_cientifica_resolved' }], x: ['vfact_pesquisador_curriculo_resolved', 'titulacao'] },
+  { title: 'Pesquisa e extensão por campus', values: [{ view: P }, { view: 'vfact_extensao_acao_resolved' }], x: [P, 'campus'] },
+  { title: 'Valor da bolsa por programa (mediana)', values: [{ view: B, column: 'valor_bolsa_mensal', agg: 'median' }], x: [B, 'programa_fomento'] }
 ]
 const NUMERIC_TYPE = /INT|REAL|NUM|DEC|FLOAT|DOUBLE/i
 const NUMERIC_NAME = /^(qtd|valor|duracao|investimento|carga|tempo)_/
@@ -61,6 +71,7 @@ const expanded = ref<string[]>(props.tables[0] ? [props.tables[0].name] : [])
 const menuFor = ref('')
 const dragged = ref<Field | null>(null)
 const dropTarget = ref<Area | ''>('')
+const highlighted = ref<Area | ''>('')
 const chosenKind = ref<Kind | ''>('')
 const limit = ref('12')
 const sort = ref<'value' | 'label'>('value')
@@ -71,16 +82,20 @@ const pinOpen = ref(false)
 const pinTitle = ref('')
 const pinning = ref(false)
 const pinned = ref(false)
+const samples = ref<Record<string, Array<{ value: DataValue; count: number }>>>({})
 const { createWidget } = usePersonalDashboard()
 let timer: ReturnType<typeof setTimeout> | undefined
+let highlightTimer: ReturnType<typeof setTimeout> | undefined
 let sequence = 0
 
 // Identificador e link não agrupam nem medem nada sozinhos; a contagem de cada pasta já cobre o ID.
 const folders = computed(() => props.tables.map(table => {
-  const count = COUNT_FIELDS[table.name] ?? { column: table.columns[0]?.name ?? '', label: `registros de ${viewLabel(table.name, table.label).toLowerCase()}` }
+  const label = viewLabel(table.name, table.label)
+  const count = COUNT_FIELDS[table.name] ?? { column: table.columns[0]?.name ?? '', label: `registros de ${label.toLowerCase()}`, row: 'um registro' }
   return {
     name: table.name,
-    label: viewLabel(table.name, table.label),
+    label,
+    row: count.row,
     fields: [
       { view: table.name, column: count.column, label: `Quantidade de ${count.label}`, numeric: true, time: false, count: true },
       ...table.columns
@@ -95,6 +110,7 @@ const folders = computed(() => props.tables.map(table => {
     ] as Field[]
   }
 }))
+const allFields = computed(() => folders.value.flatMap(folder => folder.fields))
 const folderLabel = (view: string) => folders.value.find(folder => folder.name === view)?.label ?? view
 const fieldKey = (field: Field) => `${field.view}.${field.column}.${field.count ? 'n' : 'c'}`
 const valueLabel = (value: ValueField) => (value.count ? value.label : `${AGGS[value.agg]} de ${value.label.toLowerCase()}`)
@@ -103,11 +119,29 @@ const aggOptions = (value: ValueField) => (Object.keys(AGGS) as Agg[])
   .map(agg => ({ value: agg, label: AGGS[agg] }))
 const opOptions = (Object.keys(OPS) as Op[]).map(op => ({ value: op, label: OPS[op] }))
 
+// Mesmas regras do núcleo: mesma view, views ligadas por chave, ou coluna de mesmo nome nas duas.
+const linked = (a: string, b: string) => a === b || props.links.some(([p, q]) => (p === a && q === b) || (p === b && q === a))
+const hasColumn = (view: string, column: string) => !!props.tables.find(table => table.name === view)?.columns.some(item => item.name === column)
+const reaches = (field: Field, view: string) => linked(field.view, view) || hasColumn(view, field.column)
+const measureViews = computed(() => [...new Set(values.value.map(value => value.view))])
+const dims = computed(() => [x.value, legend.value, ...filters.value].filter(Boolean) as Field[])
+
 function canAdd(field: Field, area: Area): boolean {
-  if (field.count) return area === 'values'
-  if (area === 'legend') return values.value.length <= 1 && !!x.value
-  if (area === 'values') return !legend.value || values.value.length === 0
-  return true
+  if (area === 'values') {
+    if ((field.count || !field.numeric) && values.value.some(value => value.view === field.view && value.column === field.column)) return false
+    return (!legend.value || values.value.length === 0) && dims.value.every(dim => reaches(dim, field.view))
+  }
+  if (field.count) return false
+  if (area === 'legend' && (values.value.length > 1 || !x.value)) return false
+  if (area !== 'filters' && !values.value.length) return area === 'x'
+  return measureViews.value.every(view => reaches(field, view))
+}
+
+/** Como a pasta se liga ao que está sendo medido, para a etiqueta ao lado do nome. */
+function folderLink(view: string): string {
+  if (!values.value.length || measureViews.value.includes(view)) return ''
+  if (measureViews.value.every(measured => linked(view, measured))) return 'Liga com o que você mede'
+  return 'Só pelas colunas em comum'
 }
 
 function add(field: Field, area: Area) {
@@ -115,16 +149,28 @@ function add(field: Field, area: Area) {
   if (!canAdd(field, area)) return
   const { view, column, label, numeric, time, count } = field
   const base = { view, column, label, numeric, time, count }
-  if (area === 'x') x.value = base
-  else if (area === 'legend') legend.value = base
+  if (area === 'x') {
+    x.value = base
+    sort.value = time ? 'label' : 'value'
+  } else if (area === 'legend') legend.value = base
   else if (area === 'values') values.value = [...values.value, { ...base, agg: count ? 'count_distinct' : numeric ? 'sum' : 'count_distinct' }]
-  else filters.value = [...filters.value, { ...base, op: 'eq', value: '', value2: '' }]
-  if (area === 'x') sort.value = time ? 'label' : 'value'
+  else {
+    filters.value = [...filters.value, { ...base, op: 'eq', value: '', value2: '', values: [], search: '' }]
+    void loadSamples(base)
+  }
+}
+
+function addFromSelect(key: string, area: Area) {
+  const field = allFields.value.find(item => fieldKey(item) === key)
+  if (field) add(field, area)
 }
 
 function onPick(field: Field) {
   if (field.count) add(field, 'values')
-  else menuFor.value = menuFor.value === fieldKey(field) ? '' : fieldKey(field)
+  else {
+    menuFor.value = menuFor.value === fieldKey(field) ? '' : fieldKey(field)
+    void loadSamples(field)
+  }
 }
 
 function onDrop(area: Area) {
@@ -133,22 +179,80 @@ function onDrop(area: Area) {
   dropTarget.value = ''
 }
 
-function removeX() {
-  x.value = null
-  legend.value = null
+function removeValue(index: number) {
+  values.value = values.value.filter((_, item) => item !== index)
+  if (!values.value.length) {
+    x.value = null
+    legend.value = null
+  }
 }
 
 function toggleFolder(name: string) {
   expanded.value = expanded.value.includes(name) ? expanded.value.filter(item => item !== name) : [...expanded.value, name]
 }
 
-const filterReady = (filter: FilterField) => filter.op === 'empty' || (filter.op === 'between' ? !!filter.value.trim() && !!filter.value2.trim() : !!filter.value.trim())
+async function loadSamples(field: Field) {
+  const key = `${field.view}.${field.column}`
+  if (field.count || samples.value[key]) return
+  samples.value = { ...samples.value, [key]: [] }
+  try {
+    const data = await call<{ values: Array<{ value: DataValue; count: number }> }>('explorer.values', {
+      contexto_id: props.contextoId, view: field.view, column: field.column
+    })
+    samples.value = { ...samples.value, [key]: data.values }
+  } catch {
+    // Sem os exemplos, a coluna continua utilizável: o filtro aceita digitar o valor.
+  }
+}
+const samplesOf = (field: Field) => samples.value[`${field.view}.${field.column}`] ?? []
+const exampleText = (field: Field) => samplesOf(field).slice(0, 3).map(item => String(item.value)).join(', ')
+const fieldTitle = (field: Field) => (field.count ? 'Clique para contar' : exampleText(field) ? `${field.label}. Exemplos: ${exampleText(field)}` : field.label)
+const filterChoices = (filter: FilterField) => samplesOf(filter)
+  .map(item => String(item.value))
+  .filter(item => item.toLocaleLowerCase('pt-BR').includes(filter.search.toLocaleLowerCase('pt-BR')))
+
+function toggleFilterValue(filter: FilterField, item: string) {
+  filter.values = filter.values.includes(item) ? filter.values.filter(value => value !== item) : [...filter.values, item]
+}
+
+function applyExample(example: Example) {
+  const find = (view: string, column?: string) => allFields.value.find(field => field.view === view && (column ? field.column === column && !field.count : field.count))
+  x.value = null
+  legend.value = null
+  filters.value = []
+  values.value = []
+  chosenKind.value = ''
+  for (const item of example.values) {
+    const field = find(item.view, item.column)
+    if (field) values.value = [...values.value, { ...field, agg: item.agg ?? 'count_distinct' }]
+  }
+  const xField = find(...example.x)
+  if (xField) add(xField, 'x')
+  const legendField = example.legend && find(...example.legend)
+  if (legendField) add(legendField, 'legend')
+}
+const examples = computed(() => EXAMPLES.filter(example => [...example.values.map(item => item.view), example.x[0], example.legend?.[0]]
+  .every(view => !view || props.tables.some(table => table.name === view))))
+
+function focusStep(area: Area) {
+  highlighted.value = area
+  void nextTick(() => document.getElementById(`builder-step-${area}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
+  clearTimeout(highlightTimer)
+  highlightTimer = setTimeout(() => { highlighted.value = '' }, 1500)
+}
+
+const optionsFor = (area: Area) => folders.value.flatMap(folder => folder.fields
+  .filter(field => !field.count && canAdd(field, area))
+  .map(field => ({ value: fieldKey(field), label: `${field.label}`, description: folder.label })))
+
+const filterReady = (filter: FilterField) => filter.op === 'empty'
+  || (filter.op === 'eq' ? filter.values.length > 0 || !!filter.value.trim() : filter.op === 'between' ? !!filter.value.trim() && !!filter.value2.trim() : !!filter.value.trim())
 const request = computed(() => (values.value.length ? {
   contexto_id: props.contextoId,
   x: x.value && { view: x.value.view, column: x.value.column, label: x.value.label },
   legend: legend.value && { view: legend.value.view, column: legend.value.column },
   values: values.value.map(value => ({ view: value.view, column: value.column, agg: value.agg, label: valueLabel(value) })),
-  filters: filters.value.filter(filterReady).map(({ view, column, op, value, value2 }) => ({ view, column, op, value, value2 })),
+  filters: filters.value.filter(filterReady).map(({ view, column, op, value, value2, values: checked }) => ({ view, column, op, value, value2, values: checked })),
   sort: sort.value
 } : null))
 
@@ -189,8 +293,12 @@ watch(() => props.contextoId, () => {
   legend.value = null
   values.value = []
   filters.value = []
+  samples.value = {}
 })
-onBeforeUnmount(() => clearTimeout(timer))
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  clearTimeout(highlightTimer)
+})
 
 const chart = computed(() => {
   const data = result.value
@@ -219,9 +327,27 @@ const limitOptions = [{ value: '12', label: '12 primeiros' }, { value: '25', lab
 const sortOptions = [{ value: 'value', label: 'Maior valor' }, { value: 'label', label: 'Ordem do grupo' }]
 const formatCard = (value: DataValue) => (typeof value === 'number' ? value.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : String(value ?? '—'))
 
+function filterText(filter: FilterField): string {
+  if (filter.op === 'empty') return `${filter.label} está vazio`
+  if (filter.op === 'between') return `${filter.label} entre ${filter.value} e ${filter.value2}`
+  if (filter.op === 'contains') return `${filter.label} contém "${filter.value}"`
+  return `${filter.label} é ${filter.values.length ? filter.values.join(', ') : filter.value}`
+}
+/** A frase que explica o gráfico, em pedaços que levam ao passo correspondente. */
+const sentence = computed(() => {
+  if (!values.value.length) return []
+  const parts: Array<{ text: string; area?: Area }> = [{ text: values.value.map(valueLabel).join(' e '), area: 'values' }]
+  if (x.value) parts.push({ text: ' por ' }, { text: x.value.label.toLowerCase(), area: 'x' })
+  if (legend.value) parts.push({ text: ', dividido por ' }, { text: legend.value.label.toLowerCase(), area: 'legend' })
+  const ready = filters.value.filter(filterReady)
+  if (ready.length) parts.push({ text: ', só onde ' }, { text: ready.map(filterText).join(' e '), area: 'filters' })
+  return parts
+})
+const crossesViews = computed(() => new Set([...measureViews.value, ...dims.value.map(dim => dim.view)]).size > 1)
+const showsNoValue = computed(() => !!chart.value?.categories.includes('Sem valor'))
+
 function openPin() {
-  const measured = values.value.map(valueLabel).join(' e ')
-  pinTitle.value = (x.value ? `${measured} por ${x.value.label.toLowerCase()}` : measured).slice(0, 80)
+  pinTitle.value = sentence.value.map(part => part.text).join('').slice(0, 80)
   pinOpen.value = true
 }
 
@@ -253,98 +379,138 @@ async function savePin() {
   }
 }
 
-const chipClass = 'flex min-w-0 items-center gap-2 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-sm text-text-primary'
+const chipClass = 'flex min-w-0 items-start gap-2 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-sm text-text-primary'
 const inputClass = 'min-h-[34px] w-full min-w-0 rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 dark:focus:border-[#68d388]'
+const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-text-primary'
 </script>
 
 <template>
-  <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[260px_minmax(0,1fr)_300px]">
+  <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[260px_minmax(0,1fr)_320px]">
     <aside class="rounded-xl border border-border-subtle bg-surface p-3 shadow-card xl:sticky xl:top-4" aria-label="Tabelas e colunas">
       <p class="eyebrow mb-1 px-1.5">Tabelas e colunas</p>
-      <p class="mb-2 px-1.5 text-[11px] text-text-muted">Clique numa coluna ou arraste para a direita.</p>
+      <p class="mb-2 px-1.5 text-[11px] text-text-muted">Clique numa coluna ou arraste para os passos à direita. As colunas apagadas não cruzam com o que você mede.</p>
       <ul class="max-h-[70vh] space-y-0.5 overflow-y-auto pr-1" role="tree" aria-label="Tabelas">
         <li v-for="folder in folders" :key="folder.name" role="treeitem" :aria-expanded="expanded.includes(folder.name)">
           <button
             type="button"
-            class="flex w-full items-center gap-1.5 rounded-md px-1.5 py-1.5 text-left text-sm font-medium text-text-primary transition-colors hover:bg-[var(--conv-hover)]"
+            class="flex w-full items-start gap-1.5 rounded-md px-1.5 py-1.5 text-left text-sm font-medium text-text-primary transition-colors hover:bg-[var(--conv-hover)]"
             @click="toggleFolder(folder.name)"
           >
-            <ChevronRight :size="14" :class="['shrink-0 text-text-muted transition-transform', expanded.includes(folder.name) ? 'rotate-90' : '']" aria-hidden="true" />
-            <component :is="expanded.includes(folder.name) ? FolderOpen : Folder" :size="15" class="shrink-0 text-accent" aria-hidden="true" />
-            <span class="truncate">{{ folder.label }}</span>
+            <ChevronRight :size="14" :class="['mt-0.5 shrink-0 text-text-muted transition-transform', expanded.includes(folder.name) ? 'rotate-90' : '']" aria-hidden="true" />
+            <component :is="expanded.includes(folder.name) ? FolderOpen : Folder" :size="15" class="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
+            <span class="min-w-0">
+              {{ folder.label }}
+              <span v-if="folderLink(folder.name)" class="mt-0.5 flex items-center gap-1 text-[11px] font-normal text-accent">
+                <Link2 :size="11" aria-hidden="true" />{{ folderLink(folder.name) }}
+              </span>
+            </span>
           </button>
-          <ul v-if="expanded.includes(folder.name)" role="group" class="ml-4 border-l border-border-subtle pl-1.5">
-            <li v-for="field in folder.fields" :key="fieldKey(field)" role="none">
-              <button
-                type="button"
-                draggable="true"
-                :aria-expanded="field.count ? undefined : menuFor === fieldKey(field)"
-                :class="['flex w-full cursor-grab items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[13px] transition-colors hover:bg-[var(--conv-hover)] active:cursor-grabbing', field.count ? 'font-medium text-text-primary' : 'text-text-secondary']"
-                :title="field.count ? 'Clique para contar' : field.column"
-                @click="onPick(field)"
-                @dragstart="dragged = field"
-                @dragend="dragged = null; dropTarget = ''"
-              >
-                <component :is="field.count ? Sigma : field.time ? Calendar : field.numeric ? Hash : Type" :size="13" class="shrink-0 text-text-muted" aria-hidden="true" />
-                <span class="truncate">{{ field.label }}</span>
-              </button>
-              <div v-if="menuFor === fieldKey(field)" class="my-1 ml-5 grid gap-0.5 rounded-lg border border-border-subtle bg-surface-elevated p-1" role="group" :aria-label="`Usar ${field.label} em`">
+          <div v-if="expanded.includes(folder.name)" class="ml-4 border-l border-border-subtle pl-1.5">
+            <p class="px-1.5 pb-1 text-[11px] text-text-muted">Cada linha é {{ folder.row }}.</p>
+            <ul role="group">
+              <li v-for="field in folder.fields" :key="fieldKey(field)" role="none">
                 <button
-                  v-for="area in AREAS"
-                  :key="area.id"
                   type="button"
-                  :disabled="!canAdd(field, area.id)"
-                  class="rounded-md px-2 py-1 text-left text-xs text-text-secondary transition-colors hover:bg-surface hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40"
-                  @click="add(field, area.id)"
+                  draggable="true"
+                  :aria-expanded="field.count ? undefined : menuFor === fieldKey(field)"
+                  :class="[
+                    'flex w-full cursor-grab items-start gap-1.5 rounded-md px-1.5 py-1 text-left text-[13px] transition-colors hover:bg-[var(--conv-hover)] active:cursor-grabbing',
+                    field.count ? 'font-medium text-text-primary' : 'text-text-secondary',
+                    values.length && !field.count && !canAdd(field, 'x') && !canAdd(field, 'filters') ? 'opacity-40' : ''
+                  ]"
+                  :title="fieldTitle(field)"
+                  @click="onPick(field)"
+                  @mouseenter="loadSamples(field)"
+                  @dragstart="dragged = field"
+                  @dragend="dragged = null; dropTarget = ''"
                 >
-                  {{ area.label }}
+                  <component :is="field.count ? Sigma : field.time ? Calendar : field.numeric ? Hash : Type" :size="13" class="mt-0.5 shrink-0 text-text-muted" aria-hidden="true" />
+                  <span class="min-w-0 break-words">{{ field.label }}</span>
                 </button>
-              </div>
-            </li>
-          </ul>
+                <div v-if="menuFor === fieldKey(field)" class="my-1 ml-5 grid gap-0.5 rounded-lg border border-border-subtle bg-surface-elevated p-1" role="group" :aria-label="`Usar ${field.label} em`">
+                  <p v-if="exampleText(field)" class="px-2 pb-1 pt-0.5 text-[11px] text-text-muted">Exemplos: {{ exampleText(field) }}</p>
+                  <button
+                    v-for="step in STEPS"
+                    :key="step.id"
+                    type="button"
+                    :disabled="!canAdd(field, step.id)"
+                    class="rounded-md px-2 py-1 text-left text-xs text-text-secondary transition-colors hover:bg-surface hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                    @click="add(field, step.id)"
+                  >
+                    {{ step.label.replace(' (opcional)', '') }}
+                  </button>
+                </div>
+              </li>
+            </ul>
+          </div>
         </li>
       </ul>
     </aside>
 
     <section class="min-w-0 overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-sm" aria-label="Gráfico montado">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle p-4">
-        <p class="flex items-center gap-2 text-sm text-text-secondary" role="status" aria-live="polite">
-          <Loader2 v-if="loading" :size="14" class="animate-spin" aria-hidden="true" />
-          <template v-if="result && values.length">
-            {{ x ? `${result.rows.length.toLocaleString('pt-BR')} ${result.rows.length === 1 ? 'grupo' : 'grupos'}` : 'Resultado' }}
-            <span v-if="result.truncated" class="text-text-muted">· mostrando os primeiros 1.000</span>
+      <div class="space-y-3 border-b border-border-subtle p-4">
+        <p v-if="sentence.length" class="text-base text-text-primary" aria-label="O que o gráfico mostra">
+          <template v-for="(part, index) in sentence" :key="index">
+            <button
+              v-if="part.area"
+              type="button"
+              class="rounded font-semibold text-accent underline decoration-dotted underline-offset-4 hover:decoration-solid"
+              :title="`Trocar em “${STEPS.find(step => step.id === part.area)?.label}”`"
+              @click="focusStep(part.area)"
+            >{{ part.text }}</button>
+            <span v-else>{{ part.text }}</span>
           </template>
-          <template v-else-if="!values.length">Monte o gráfico escolhendo as colunas</template>
         </p>
-        <div v-if="result && values.length" class="flex flex-wrap items-center gap-2">
-          <ExplorerSelect
-            id="builder-kind"
-            :model-value="kind"
-            :options="kindOptions"
-            size="sm"
-            class="w-56"
-            @update:model-value="chosenKind = $event as Kind"
-          />
-          <template v-if="x && kind !== 'card'">
-            <ExplorerSelect id="builder-sort" :model-value="sort" :options="sortOptions" size="sm" class="w-40" @update:model-value="sort = $event as 'value' | 'label'" />
-            <ExplorerSelect v-if="kind !== 'matrix'" id="builder-limit" v-model="limit" :options="limitOptions" size="sm" class="w-36" />
-          </template>
-          <button type="button" class="btn-secondary flex items-center gap-1.5 text-xs" :disabled="pinned || !result.rows.length" @click="openPin">
-            <Check v-if="pinned" :size="14" aria-hidden="true" />
-            <Pin v-else :size="14" aria-hidden="true" />
-            {{ pinned ? 'Fixado no painel' : 'Fixar no painel' }}
-          </button>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="flex items-center gap-2 text-sm text-text-secondary" role="status" aria-live="polite">
+            <Loader2 v-if="loading" :size="14" class="animate-spin" aria-hidden="true" />
+            <template v-if="result && values.length">
+              {{ x ? `${result.rows.length.toLocaleString('pt-BR')} ${result.rows.length === 1 ? 'grupo' : 'grupos'}` : 'Resultado' }}
+              <span v-if="result.truncated" class="text-text-muted">· mostrando os primeiros 1.000</span>
+            </template>
+            <template v-else-if="!values.length">Comece por um exemplo ou pelo passo 1 à direita</template>
+          </p>
+          <div v-if="result && values.length" class="flex flex-wrap items-center gap-2">
+            <ExplorerSelect
+              id="builder-kind"
+              :model-value="kind"
+              :options="kindOptions"
+              size="sm"
+              class="w-56"
+              @update:model-value="chosenKind = $event as Kind"
+            />
+            <template v-if="x && kind !== 'card'">
+              <ExplorerSelect id="builder-sort" :model-value="sort" :options="sortOptions" size="sm" class="w-40" @update:model-value="sort = $event as 'value' | 'label'" />
+              <ExplorerSelect v-if="kind !== 'matrix'" id="builder-limit" v-model="limit" :options="limitOptions" size="sm" class="w-36" />
+            </template>
+            <button type="button" class="btn-secondary flex items-center gap-1.5 text-xs" :disabled="pinned || !result.rows.length" @click="openPin">
+              <Check v-if="pinned" :size="14" aria-hidden="true" />
+              <Pin v-else :size="14" aria-hidden="true" />
+              {{ pinned ? 'Fixado no painel' : 'Fixar no painel' }}
+            </button>
+          </div>
         </div>
       </div>
 
       <p v-if="error" role="alert" class="m-4 rounded-xl bg-red-600 p-4 text-sm font-medium text-white">{{ error }}</p>
-      <div v-else-if="!values.length" class="flex flex-col items-center gap-3 px-6 py-20 text-center text-text-muted">
-        <BarChart2 :size="36" :stroke-width="1.5" aria-hidden="true" />
-        <p class="font-medium text-primary">Escolha o que contar ou somar</p>
-        <p class="max-w-md text-sm">
-          Abra uma tabela à esquerda, clique em "Quantidade de …" e depois escolha uma coluna para agrupar.
-          Colunas de tabelas diferentes podem entrar no mesmo gráfico.
-        </p>
+      <div v-else-if="!values.length" class="px-6 py-10">
+        <div class="mx-auto max-w-xl text-center text-text-muted">
+          <BarChart2 :size="36" :stroke-width="1.5" class="mx-auto" aria-hidden="true" />
+          <p class="mt-3 font-medium text-primary">Monte um gráfico respondendo os passos à direita</p>
+          <p class="mt-1 text-sm">Ou comece por um destes exemplos e mude o que quiser:</p>
+        </div>
+        <div class="mx-auto mt-5 grid max-w-2xl gap-2 sm:grid-cols-2">
+          <button
+            v-for="example in examples"
+            :key="example.title"
+            type="button"
+            class="flex items-center gap-2 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-2.5 text-left text-sm text-text-primary transition-colors hover:border-[var(--brand-primary)]/50"
+            @click="applyExample(example)"
+          >
+            <Sparkles :size="15" class="shrink-0 text-accent" aria-hidden="true" />
+            {{ example.title }}
+          </button>
+        </div>
       </div>
       <div v-else-if="loading && !result" class="flex min-h-56 items-center justify-center gap-2 text-sm text-text-muted" role="status">
         <Loader2 :size="20" class="animate-spin" aria-hidden="true" />
@@ -367,66 +533,104 @@ const inputClass = 'min-h-[34px] w-full min-w-0 rounded-lg border border-border-
             :row-limit="limit === 'all' ? 'all' : Number(limit)"
           />
         </div>
+        <p v-if="showsNoValue" class="flex items-start gap-1.5 border-t border-border-subtle px-4 py-3 text-xs text-text-muted">
+          <Info :size="14" class="mt-px shrink-0" aria-hidden="true" />
+          <span>
+            “Sem valor” reúne os registros sem {{ x?.label.toLowerCase() }}{{ crossesViews ? ', inclusive os que não se ligam à tabela dessa coluna' : '' }}.
+          </span>
+        </p>
       </div>
     </section>
 
-    <aside class="space-y-4 rounded-xl border border-border-subtle bg-surface p-4 shadow-card xl:sticky xl:top-4" aria-label="Montagem do gráfico">
+    <aside class="space-y-3 rounded-xl border border-border-subtle bg-surface p-4 shadow-card xl:sticky xl:top-4" aria-label="Montagem do gráfico">
       <div
-        v-for="area in AREAS"
-        :key="area.id"
-        :class="['rounded-lg border border-dashed p-2.5 transition-colors', dropTarget === area.id ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/5' : 'border-border-subtle']"
+        v-for="(step, index) in STEPS"
+        :id="`builder-step-${step.id}`"
+        :key="step.id"
+        :class="[
+          'rounded-lg border p-2.5 transition-colors',
+          dropTarget === step.id || highlighted === step.id ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/5' : 'border-dashed border-border-subtle',
+          step.id !== 'values' && !values.length ? 'opacity-50' : ''
+        ]"
         role="group"
-        :aria-label="area.label"
-        @dragover.prevent="dropTarget = dragged && canAdd(dragged, area.id) ? area.id : ''"
+        :aria-label="step.label"
+        @dragover.prevent="dropTarget = dragged && canAdd(dragged, step.id) ? step.id : ''"
         @dragleave="dropTarget = ''"
-        @drop.prevent="onDrop(area.id)"
+        @drop.prevent="onDrop(step.id)"
       >
-        <p class="eyebrow px-0.5">{{ area.label }}</p>
-        <p class="mb-2 px-0.5 text-[11px] text-text-muted">{{ area.hint }}</p>
+        <p class="flex items-center gap-2 text-sm font-semibold text-text-primary">
+          <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--brand-primary)] text-[11px] text-white">{{ index + 1 }}</span>
+          {{ step.label }}
+        </p>
+        <p class="mb-2 mt-0.5 pl-7 text-[11px] text-text-muted">{{ step.hint }}</p>
 
-        <template v-if="area.id === 'x'">
-          <div v-if="x" :class="chipClass">
-            <span class="min-w-0 flex-1 truncate" :title="`${folderLabel(x.view)} · ${x.label}`">{{ x.label }}</span>
-            <button type="button" class="rounded p-0.5 text-text-muted hover:text-text-primary" :aria-label="`Remover ${x.label}`" @click="removeX"><X :size="13" aria-hidden="true" /></button>
-          </div>
-        </template>
-
-        <template v-else-if="area.id === 'legend'">
-          <div v-if="legend" :class="chipClass">
-            <span class="min-w-0 flex-1 truncate" :title="`${folderLabel(legend.view)} · ${legend.label}`">{{ legend.label }}</span>
-            <button type="button" class="rounded p-0.5 text-text-muted hover:text-text-primary" :aria-label="`Remover ${legend.label}`" @click="legend = null"><X :size="13" aria-hidden="true" /></button>
-          </div>
-          <p v-else-if="values.length > 1" class="px-0.5 text-[11px] text-text-muted">Com mais de um valor, cada valor já tem sua cor.</p>
-          <p v-else-if="!x" class="px-0.5 text-[11px] text-text-muted">Escolha antes como agrupar.</p>
-        </template>
-
-        <div v-else-if="area.id === 'values'" class="space-y-1.5">
-          <div v-for="(value, index) in values" :key="index" :class="[chipClass, 'flex-wrap']">
-            <span class="min-w-0 flex-1 truncate" :title="`${folderLabel(value.view)} · ${valueLabel(value)}`">
-              {{ value.label }}
-              <span class="block truncate text-[11px] text-text-muted">{{ folderLabel(value.view) }}</span>
-            </span>
+        <div v-if="step.id === 'values'" class="space-y-1.5">
+          <div v-for="(value, position) in values" :key="position" :class="[chipClass, 'flex-col']">
+            <div class="flex w-full items-start gap-2">
+              <span class="min-w-0 flex-1 break-words">
+                {{ value.label }}
+                <span class="block text-[11px] text-text-muted">{{ folderLabel(value.view) }}</span>
+              </span>
+              <button type="button" :class="removeClass" :aria-label="`Remover ${valueLabel(value)}`" @click="removeValue(position)"><X :size="13" aria-hidden="true" /></button>
+            </div>
             <ExplorerSelect
               v-if="!value.count"
-              :id="`builder-agg-${index}`"
+              :id="`builder-agg-${position}`"
               :model-value="value.agg"
               :options="aggOptions(value)"
               size="sm"
-              class="w-40"
+              class="w-full"
               @update:model-value="value.agg = $event as Agg"
             />
-            <button type="button" class="rounded p-0.5 text-text-muted hover:text-text-primary" :aria-label="`Remover ${valueLabel(value)}`" @click="values.splice(index, 1)"><X :size="13" aria-hidden="true" /></button>
           </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="folder in folders.filter(item => canAdd(item.fields[0], 'values'))"
+              :key="folder.name"
+              type="button"
+              class="rounded-full border border-border-subtle px-2.5 py-1 text-xs text-text-secondary transition-colors hover:border-[var(--brand-primary)]/50 hover:text-text-primary"
+              @click="add(folder.fields[0], 'values')"
+            >
+              + {{ folder.fields[0].label.replace('Quantidade de ', '') }}
+            </button>
+          </div>
+          <p v-if="values.length === 1 && !legend" class="text-[11px] text-text-muted">Para comparar, adicione outra medida aqui (pode ser de outra tabela).</p>
         </div>
 
+        <template v-else-if="step.id === 'x'">
+          <div v-if="x" :class="chipClass">
+            <span class="min-w-0 flex-1 break-words">{{ x.label }}<span class="block text-[11px] text-text-muted">{{ folderLabel(x.view) }}</span></span>
+            <button type="button" :class="removeClass" :aria-label="`Remover ${x.label}`" @click="x = null; legend = null"><X :size="13" aria-hidden="true" /></button>
+          </div>
+          <ExplorerSelect v-else-if="values.length" id="builder-pick-x" model-value="" :options="optionsFor('x')" placeholder="Escolha a coluna" size="sm" @update:model-value="addFromSelect($event, 'x')" />
+        </template>
+
+        <template v-else-if="step.id === 'legend'">
+          <div v-if="legend" :class="chipClass">
+            <span class="min-w-0 flex-1 break-words">{{ legend.label }}<span class="block text-[11px] text-text-muted">{{ folderLabel(legend.view) }}</span></span>
+            <button type="button" :class="removeClass" :aria-label="`Remover ${legend.label}`" @click="legend = null"><X :size="13" aria-hidden="true" /></button>
+          </div>
+          <p v-else-if="values.length > 1" class="text-[11px] text-text-muted">Com mais de uma medida, cada medida já tem sua cor.</p>
+          <ExplorerSelect v-else-if="x" id="builder-pick-legend" model-value="" :options="optionsFor('legend')" placeholder="Escolha a coluna" size="sm" @update:model-value="addFromSelect($event, 'legend')" />
+        </template>
+
         <div v-else class="space-y-2">
-          <div v-for="(filter, index) in filters" :key="index" class="space-y-1.5 rounded-lg border border-border-subtle bg-surface-elevated p-2">
-            <div class="flex items-center gap-2 text-sm text-text-primary">
-              <span class="min-w-0 flex-1 truncate" :title="`${folderLabel(filter.view)} · ${filter.label}`">{{ filter.label }}</span>
-              <button type="button" class="rounded p-0.5 text-text-muted hover:text-text-primary" :aria-label="`Remover filtro de ${filter.label}`" @click="filters.splice(index, 1)"><X :size="13" aria-hidden="true" /></button>
+          <div v-for="(filter, position) in filters" :key="position" class="space-y-1.5 rounded-lg border border-border-subtle bg-surface-elevated p-2">
+            <div class="flex items-start gap-2 text-sm text-text-primary">
+              <span class="min-w-0 flex-1 break-words">{{ filter.label }}<span class="block text-[11px] text-text-muted">{{ folderLabel(filter.view) }}</span></span>
+              <button type="button" :class="removeClass" :aria-label="`Remover filtro de ${filter.label}`" @click="filters.splice(position, 1)"><X :size="13" aria-hidden="true" /></button>
             </div>
-            <ExplorerSelect :id="`builder-op-${index}`" :model-value="filter.op" :options="opOptions" size="sm" @update:model-value="filter.op = $event as Op" />
-            <div v-if="filter.op !== 'empty'" class="flex items-center gap-1.5">
+            <ExplorerSelect :id="`builder-op-${position}`" :model-value="filter.op" :options="opOptions" size="sm" @update:model-value="filter.op = $event as Op" />
+            <template v-if="filter.op === 'eq' && samplesOf(filter).length">
+              <input v-if="samplesOf(filter).length > 8" v-model="filter.search" :class="inputClass" :aria-label="`Procurar valor de ${filter.label}`" placeholder="Procurar valor" />
+              <div class="max-h-44 space-y-0.5 overflow-y-auto">
+                <label v-for="item in filterChoices(filter)" :key="item" class="flex cursor-pointer items-start gap-2 rounded px-1 py-0.5 text-xs text-text-secondary hover:bg-surface">
+                  <input type="checkbox" class="mt-0.5 accent-[var(--brand-primary)]" :checked="filter.values.includes(item)" @change="toggleFilterValue(filter, item)" />
+                  <span class="min-w-0 break-words">{{ item }}</span>
+                </label>
+              </div>
+            </template>
+            <div v-else-if="filter.op !== 'empty'" class="flex items-center gap-1.5">
               <input v-model="filter.value" :class="inputClass" maxlength="200" :aria-label="`Valor do filtro de ${filter.label}`" :placeholder="filter.op === 'between' ? 'De' : 'Valor'" />
               <template v-if="filter.op === 'between'">
                 <span class="text-xs text-text-muted">e</span>
@@ -434,6 +638,7 @@ const inputClass = 'min-h-[34px] w-full min-w-0 rounded-lg border border-border-
               </template>
             </div>
           </div>
+          <ExplorerSelect v-if="values.length" id="builder-pick-filter" model-value="" :options="optionsFor('filters')" placeholder="Adicionar filtro" size="sm" @update:model-value="addFromSelect($event, 'filters')" />
         </div>
       </div>
     </aside>

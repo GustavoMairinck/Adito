@@ -33,7 +33,7 @@ test.describe('Explorar dados', () => {
     expect(getErrors()).toEqual([])
   })
 
-  test('monta gráfico com pastas, clique, arrasto, cor por coluna e fixa no painel', async ({ page }) => {
+  test('monta gráfico em passos, com exemplo, clique, arrasto, filtro e fixa no painel', async ({ page }) => {
     const getErrors = trackPageErrors(page)
     await installTauriMock(page)
     await page.goto('/#/explorar')
@@ -43,27 +43,36 @@ test.describe('Explorar dados', () => {
     await expect(page.locator('#explorer-table')).toHaveCount(0)
     const arvore = page.getByRole('complementary', { name: 'Tabelas e colunas' })
     const grafico = page.getByRole('region', { name: 'Gráfico montado' })
-    await expect(grafico.getByText('Escolha o que contar ou somar')).toBeVisible()
+    const frase = grafico.getByLabel('O que o gráfico mostra')
 
-    // A primeira pasta começa aberta e fecha no clique; a quantidade vai para "Contar/Somar" com um clique.
-    await arvore.getByRole('button', { name: 'Bolsas e Orientações', exact: true }).click()
-    await expect(arvore.getByRole('button', { name: 'Quantidade de bolsas e orientações', exact: true })).toHaveCount(0)
-    await arvore.getByRole('button', { name: 'Projetos de Pesquisa', exact: true }).click()
-    await arvore.getByRole('button', { name: 'Quantidade de projetos', exact: true }).click()
-    await expect(grafico.getByText('Quantidade de projetos', { exact: true })).toBeVisible()
+    // Exemplo pronto monta o gráfico e a frase explica o que ele mostra.
+    await grafico.getByRole('button', { name: 'Projetos por campus e natureza' }).click()
+    await expect(frase).toHaveText('Quantidade de projetos por campus, dividido por natureza projeto')
+    await expect(grafico.getByText('2 grupos')).toBeVisible()
+    await page.getByRole('button', { name: 'Remover Quantidade de projetos' }).click()
+    await expect(grafico.getByRole('button', { name: 'Projetos por campus e natureza' })).toBeVisible()
 
-    // Clique na coluna abre as áreas; "Separar por cor" só depois de agrupar.
+    // Passo 1 por botão; passo 2 pelo menu da coluna na pasta (a primeira pasta começa aberta).
+    await page.getByRole('group', { name: 'O que medir?' }).getByRole('button', { name: '+ projetos' }).click()
+    await arvore.getByRole('button', { name: /^Bolsas e Orientações/ }).click()
+    await arvore.getByRole('button', { name: /^Projetos de Pesquisa/ }).click()
     await arvore.getByRole('button', { name: 'Grande área', exact: true }).click()
     const menu = arvore.getByRole('group', { name: 'Usar Grande área em' })
-    await expect(menu.getByRole('button', { name: 'Separar por cor' })).toBeDisabled()
-    await menu.getByRole('button', { name: 'Agrupar por' }).click()
+    await expect(menu.getByText(/Exemplos: /)).toBeVisible()
+    await expect(menu.getByRole('button', { name: 'Dividir cada barra por…' })).toBeDisabled()
+    await menu.getByRole('button', { name: 'Uma barra para cada…' }).click()
     await expect(grafico.getByText('4 grupos')).toBeVisible()
 
-    // Arrastar a coluna para "Separar por cor" divide cada barra por ano.
-    await arvore.getByRole('button', { name: 'Ano', exact: true }).dragTo(page.getByRole('group', { name: 'Separar por cor' }))
-    await expect(page.getByRole('group', { name: 'Separar por cor' }).getByText('Ano')).toBeVisible()
-    await page.locator('#builder-kind').click()
-    await page.getByRole('option', { name: 'Barras verticais empilhadas' }).click()
+    // Arrastar a coluna para o passo 3 divide cada barra por ano.
+    await arvore.getByRole('button', { name: 'Ano', exact: true }).dragTo(page.getByRole('group', { name: 'Dividir cada barra por… (opcional)' }))
+    await expect(frase).toContainText('dividido por ano')
+
+    // Filtro com caixinhas dos valores que existem.
+    await page.locator('#builder-pick-filter').click()
+    await page.getByRole('option', { name: /Campus/ }).click()
+    await page.getByRole('checkbox', { name: 'Vitória' }).check()
+    await expect(frase).toContainText('só onde Campus é Vitória')
+
     await page.locator('#builder-kind').click()
     await page.getByRole('option', { name: 'Matriz' }).click()
     await expect(grafico.getByRole('columnheader', { name: '2023' })).toBeVisible()

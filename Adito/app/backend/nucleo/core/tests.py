@@ -829,6 +829,27 @@ class ExplorerTests(AppDbTestCase):
         self.assertEqual(total('between', '5', '10'), 6)
         self.assertEqual(total('empty'), 0)
 
+    def test_chart_filter_with_several_checked_values(self):
+        response = self.chart(values=[{'view': 'v_fato_projeto', 'agg': 'count'}], filters=[
+            {'view': 'v_fato_projeto', 'column': 'ano', 'op': 'eq', 'values': ['2025', "2026' OR '1'='1"]},
+        ])
+        self.assertEqual(response.data['rows'][0]['Registros'], 16)
+        self.assertEqual(self.chart(values=[{'view': 'v_fato_projeto', 'agg': 'count'}], filters=[
+            {'view': 'v_fato_projeto', 'column': 'ano', 'op': 'eq', 'values': ['x'] * 101},
+        ]).status_code, 400)
+
+    def test_values_lists_the_most_frequent_and_hides_sensitive_columns(self):
+        values = Resposta(*call('explorer.values', {'contexto_id': str(self.contexto.id), 'view': 'v_fato_projeto', 'column': 'area'}))
+        self.assertEqual(values.data['values'], [{'value': 'Educação', 'count': 17}, {'value': 'Computação', 'count': 16}])
+        for column in ('cpf', 'area" FROM area --'):
+            response = Resposta(*call('explorer.values', {'contexto_id': str(self.contexto.id), 'view': 'v_fato_projeto', 'column': column}))
+            self.assertEqual(response.status_code, 400)
+
+    def test_catalog_lists_linked_views(self):
+        self.add_bolsas()
+        with patch.dict('rpc.explorer.LINKS', {('v_fato_projeto', 'v_fato_bolsa'): ('id', 'id_projeto')}):
+            self.assertEqual(self.catalog().data['links'], [['v_fato_bolsa', 'v_fato_projeto']])
+
     def test_chart_rejects_sensitive_columns_unknown_views_and_invalid_specs(self):
         count = [{'view': 'v_fato_projeto', 'agg': 'count'}]
         for params in [
