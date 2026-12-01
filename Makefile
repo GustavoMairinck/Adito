@@ -95,15 +95,15 @@ dev-tauri: check-desktop ## Roda a casca desktop Tauri diretamente via cargo run
 # ------------------------------------------------------------------------------
 # 🔄 Banco de Dados & Fatos Analíticas (SQLite)
 # ------------------------------------------------------------------------------
-db: check-setup check-brutos ## Reconstrói o banco SQLite (dados.db) com tabelas relacionais e 6 Views dinâmicas das fatos
+db: check-setup check-brutos ## Reconstrói o banco SQLite (dados.db) com tabelas relacionais e 8 Views dinâmicas das fatos
 	@echo -e "$(COLOR_CYAN)→ Processando carga e populando banco SQLite nativo (dados.db)...$(COLOR_RESET)"
-	@if [ -f "$(ETL_DIR)/trabalho/pessoas.json" ]; then \
-		echo -e "  [1/2] Usando trabalho/pessoas.json existente para carga rápida..."; \
+	@if [ -f "$(ETL_DIR)/trabalho/pessoas.json" ] && [ -z "$$(find "$(ETL_DIR)/brutos" -type f ! -name '.*' -newer "$(ETL_DIR)/trabalho/pessoas.json" 2>/dev/null | head -n 1)" ]; then \
+		echo -e "  [1/2] Usando trabalho/pessoas.json atualizado para carga rápida..."; \
 	else \
-		echo -e "  [1/2] Gerando cruzamento inicial de identidades..."; \
+		echo -e "  [1/2] Gerando/atualizando cruzamento de identidades (brutos mais recentes que pessoas.json)..."; \
 		cd "$(ETL_DIR)" && "$(ETL_CLI)" cruzar; \
 	fi
-	@echo -e "  [2/2] Inserindo tabelas relacionais e gerando 6 Views de fatos analíticas v2.0..."
+	@echo -e "  [2/2] Inserindo tabelas relacionais e gerando 8 Views de fatos analíticas v2.2..."
 	@"$(APP_PYTHON)" "$(SCRIPTS_DIR)/popular_banco.py" --etl "$(ETL_DIR)" --banco "$(APP_DIR)/data/dados.db"
 	@mkdir -p "$(DATA_DIR)"
 	@cp -f "$(APP_DIR)/data/dados.db" "$(DATA_DIR)/dados.db"
@@ -157,7 +157,7 @@ test-etl: check-setup ## Executa os testes automatizados do ETL (pytest)
 
 test-core: check-setup ## Executa os testes unitários do núcleo Python (datastore, authorizer e regressão)
 	@echo -e "$(COLOR_CYAN)→ Executando testes unitários do núcleo Python...$(COLOR_RESET)"
-	@cd "$(APP_DIR)/backend/nucleo" && "$(APP_PYTHON)" -m unittest core.tests core.test_datastore_sqlite
+	@cd "$(APP_DIR)/backend/nucleo" && "$(APP_PYTHON)" -m unittest core.tests core.test_datastore_sqlite core.test_embeddings_locais
 
 test-mcp: check-setup ## Executa os testes de contrato e integração STDIO/MCP
 	@echo -e "$(COLOR_CYAN)→ Executando testes de STDIO e Contrato RPC...$(COLOR_RESET)"

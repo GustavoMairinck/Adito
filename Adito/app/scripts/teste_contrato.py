@@ -31,8 +31,11 @@ REFERENCIA = Path(__file__).resolve().parent / "contrato" / "referencia.json"
 DATA_DIR = Path(tempfile.mkdtemp(prefix="adito-contrato-"))
 os.environ["ADITO_DATA_DIR"] = str(DATA_DIR)
 os.environ["ADITO_LOCAL_TOKEN"] = "token-contrato"
+os.environ["ADITO_MODELO_SEM_DOWNLOAD"] = "1"  # sem rede: não baixa o modelo de embedding
 os.environ["GEMINI_API_KEY"] = "chave-falsa"
 os.environ.pop("GOOGLE_API_KEY", None)
+for _var in ("ADITO_LLM_PROVIDER", "ADITO_LLM_MODEL", "ADITO_LLM_BASE_URL", "ADITO_LLM_API_KEY", "ADITO_LLM_EMBEDDING_MODEL"):
+    os.environ.pop(_var, None)
 os.environ.pop("ADITO_DADOS_DB", None)
 os.environ.pop("ADITO_APP_DB", None)
 os.environ.pop("ADITO_CHECKPOINT_DB", None)
@@ -139,8 +142,30 @@ async def roteiro(api) -> list[dict]:
 
     await call("health", "health")
     await call("me", "me")
+    await call("llm_providers", "config.llm_providers")
     ctxs = await call("contextos", "contextos.list")
     cid = ctxs[0]["id"] if isinstance(ctxs, list) and ctxs else None
+
+    await call("explorer.tables", "explorer.tables", {"contexto_id": cid})
+    await call("explorer.tables sem contexto", "explorer.tables", {})
+    base = {"contexto_id": cid, "table": VIEW}
+    await call("explorer.rows padrão", "explorer.rows", base)
+    await call("explorer.rows busca", "explorer.rows", {**base, "search": "Projeto 0", "page_size": "50"})
+    await call("explorer.rows ordenado", "explorer.rows", {**base, "sort": "ano", "direction": "desc", "page": "2"})
+    await call("explorer.rows filtro+grupo", "explorer.rows",
+               {**base, "filter_column": "grande_area", "filter_value": "Exatas", "group_by": "programa_fomento"})
+    await call("explorer.rows coluna sensível", "explorer.rows", {**base, "sort": "cpf_orientador"})
+    await call("explorer.rows tabela inexistente", "explorer.rows", {**base, "table": "nao_existe"})
+    await call("explorer.rows página inválida", "explorer.rows", {**base, "page": "0"})
+    await call("explorer.rows dim", "explorer.rows", {**base, "table": "dim_area"})
+    sql_base = {"contexto_id": cid}
+    await call("explorer.sql", "explorer.sql",
+               {**sql_base, "sql": f"SELECT grande_area, COUNT(*) AS total FROM {VIEW} GROUP BY grande_area ORDER BY grande_area;"})
+    await call("explorer.sql escrita", "explorer.sql", {**sql_base, "sql": f"DELETE FROM {VIEW}"})
+    await call("explorer.sql SELECT *", "explorer.sql", {**sql_base, "sql": f"SELECT * FROM {VIEW}"})
+    await call("explorer.sql coluna sensível", "explorer.sql", {**sql_base, "sql": f"SELECT cpf_orientador FROM {VIEW}"})
+    await call("explorer.sql EXPLAIN", "explorer.sql", {**sql_base, "sql": f"EXPLAIN SELECT ano FROM {VIEW}"})
+    await call("explorer.sql sem contexto", "explorer.sql", {"sql": f"SELECT ano FROM {VIEW}"})
 
     await call("kpis", "dashboard.kpis")
     await call("kpis filtrado", "dashboard.kpis", {"ano": "2025", "area": "hum"})
@@ -184,32 +209,33 @@ async def roteiro(api) -> list[dict]:
         await call(f"message_rows {i}", "chat.message_rows", {"id": m["id"]})
     if msgs:
         await call("message_rows de pergunta", "chat.message_rows", {"id": msgs[0]["id"]})
+
+    # Relatório (EPIC-14): mensagem da conversa por modelo fixo, sem LLM; uma seção boa e uma com SQL quebrado.
+    conversa = next((c for c in convs if c["id"] == conv_id), None) if isinstance(convs, list) else None
+    analises = [m for m in (conversa or {}).get("messages", [])
+                if m["role"] == "assistant" and (m.get("metadata") or {}).get("type") == "analysis"]
+    relatorio = await call("reports.create", "chat.reports.create", {
+        "conversation_id": conv_id, "title": "Relatório do contrato",
+        "sections": [{"message_id": m["id"], "title": f"Seção {i + 1}"} for i, m in enumerate(analises)],
+    })
+    await call("reports.create sem seções", "chat.reports.create",
+               {"conversation_id": conv_id, "title": "Vazio", "sections": []})
+    await call("report_rows", "chat.report_rows", {"id": relatorio.get("id") if isinstance(relatorio, dict) else None})
+    await call("report_rows de resposta comum", "chat.report_rows", {"id": analises[0]["id"] if analises else None})
     await call("query_executions", "admin.query_executions", {"limit": "100"})
     await call("query_executions inválidas", "admin.query_executions", {"limit": "100", "is_valid": "false"})
+    await call("conversations.update", "chat.conversations.update", {
+        "id": conv_id, "title": "Conversa renomeada", "is_pinned": True,
+    })
+    await call("conversations.update título vazio", "chat.conversations.update", {
+        "id": conv_id, "title": "   ",
+    })
     await call("conversations.delete", "chat.conversations.delete", {"id": conv_id})
     await call("conversations.list depois", "chat.conversations.list")
     await call("query_executions depois", "admin.query_executions", {"limit": "100"})
 
     await call("test_llm_key vazia", "config.test_llm_key", {"key": "  "})
     await call("system_status", "admin.system_status")
-    await call("trainings.create", "admin.trainings.create",
-               {"type": "sql", "question": "Quantas orientações?", "content": f"SELECT COUNT(*) FROM {VIEW}"})
-    await call("trainings.create sem pergunta", "admin.trainings.create", {"type": "sql", "content": "SELECT 1"})
-    await call("system_status depois", "admin.system_status")
-    await call("trainings.list", "admin.trainings.list")
-    manual = await call("trainings.create com contexto", "admin.trainings.create",
-                        {"type": "documentation", "content": "Bolsista é aluno com bolsa.", "contexto": cid})
-    await call("trainings.create contexto inexistente", "admin.trainings.create",
-               {"type": "documentation", "content": "x", "contexto": "00000000-0000-0000-0000-000000000000"})
-    await call("trainings.retrain", "admin.trainings.retrain", {"contexto": cid})
-    await call("trainings.list depois do retrain", "admin.trainings.list")
-    mid = manual.get("id") if isinstance(manual, dict) else None
-    await call("trainings.delete", "admin.trainings.delete", {"id": mid})
-    await call("trainings.delete inexistente", "admin.trainings.delete", {"id": mid})
-    await call("system_status depois do retrain", "admin.system_status")
-    del os.environ["GEMINI_API_KEY"]
-    await call("trainings.retrain sem chave", "admin.trainings.retrain", {"contexto": cid})
-    os.environ["GEMINI_API_KEY"] = "chave-falsa"
     del os.environ["GEMINI_API_KEY"]
     await call("bootstrap sem chave", "admin.bootstrap")
     os.environ["GEMINI_API_KEY"] = "chave-falsa"
@@ -221,7 +247,7 @@ async def roteiro(api) -> list[dict]:
 
 UUID_RE = re.compile(r"\b[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}\b")
 TS_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?\b")
-VOLATEIS = {"latency_ms", "uptime", "url"}
+VOLATEIS = {"latency_ms", "url", "duration_ms"}
 
 
 def normalizar(obj, ids: dict):

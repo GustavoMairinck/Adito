@@ -35,18 +35,42 @@ def test_popular_banco_sqlite_execution(tmp_path):
     fk_errors = list(conn.execute("PRAGMA foreign_key_check;"))
     assert len(fk_errors) == 0, f"Erros de Foreign Key: {fk_errors}"
 
-    # 2. As 6 views analíticas dinâmicas
-    views = [
+    # 1b. Contrato de tabelas da ADR-0003 revisada: 82 tabelas 3FN, sem tabelas PII vazias
+    tables = [
+        row[0]
+        for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name;"
+        )
+    ]
+    assert len(tables) == 82, f"Esperadas 82 tabelas 3FN (ADR-0003), encontradas {len(tables)}"
+    for pii_table in ("email", "fax", "telefone"):
+        assert pii_table not in tables, f"Tabela PII '{pii_table}' não deve existir em dados.db"
+
+    # 2. As 8 views analíticas dinâmicas (tolerando 0 linhas nas 2 views Lattes se a carga não tiver Lattes)
+    views_obrigatorias = [
         "vfact_extensao_acao_resolved",
         "vfact_extensao_participacao_resolved",
+        "vfact_extensao_equipe_execucao_resolved",
         "vfact_grupo_pesquisa_membro_resolved",
         "vfact_orientacao_bolsa_resolved",
-        "vfact_producao_cientifica_resolved",
-        "vfact_projeto_pesquisa_resolved"
+        "vfact_projeto_pesquisa_resolved",
     ]
-    for v in views:
+    views_lattes = [
+        "vfact_producao_cientifica_resolved",
+        "vfact_pesquisador_curriculo_resolved",
+    ]
+    tem_lattes = conn.execute(
+        "SELECT COUNT(*) FROM pessoa_lattes WHERE NULLIF(TRIM(id_lattes), '') IS NOT NULL;"
+    ).fetchone()[0] > 0
+    for v in views_obrigatorias:
         qtd = conn.execute(f"SELECT COUNT(*) FROM {v};").fetchone()[0]
         assert qtd > 0, f"View {v} está vazia!"
+    for v in views_lattes:
+        qtd = conn.execute(f"SELECT COUNT(*) FROM {v};").fetchone()[0]
+        if tem_lattes:
+            assert qtd > 0, f"View {v} está vazia apesar de haver dados Lattes!"
+        else:
+            assert qtd >= 0
 
     # 3. Validações de sanidade de regras P1 a P12
     # P1: Nenhuma ocorrência de FAPES ou UFES na coluna campus de produção científica
@@ -65,10 +89,327 @@ def test_popular_banco_sqlite_execution(tmp_path):
     ).fetchone()[0]
     assert neg_dias == 0, f"P3 violado: {neg_dias} registros com dias negativos"
 
-    # Obra única
+    # Obra única (tolera 0 linhas quando carga local não possui Lattes)
     row_prod = conn.execute(
         "SELECT SUM(flag_obra_unica), COUNT(DISTINCT id_producao) FROM vfact_producao_cientifica_resolved;"
     ).fetchone()
-    assert row_prod[0] == row_prod[1], f"P4 violado: flag_obra_unica ({row_prod[0]}) != distinct id_producao ({row_prod[1]})"
+    assert (row_prod[0] or 0) == (row_prod[1] or 0), f"P4 violado: flag_obra_unica ({row_prod[0]}) != distinct id_producao ({row_prod[1]})"
+
+    # Unicidade de orientacao por id_origem
+    dup_orient = conn.execute(
+        "SELECT COUNT(*) FROM (SELECT id_origem FROM orientacao WHERE id_origem IS NOT NULL GROUP BY id_origem HAVING COUNT(*) > 1);"
+    ).fetchone()[0]
+    assert dup_orient == 0, f"orientacao possui {dup_orient} id_origem duplicado(s)"
 
     conn.close()
+
+
+def test_deduplicacao_orientacao_por_id_origem_preserva_estado_mais_recente(tmp_path):
+    """Mesma orientação em dois arquivos anuais deve virar 1 registro com o estado mais recente."""
+    import importlib.util
+    import json
+
+    repo_root = Path(__file__).resolve().parents[2]
+    script_path = repo_root / "scripts" / "popular_banco.py"
+    spec = importlib.util.spec_from_file_location("popular_banco_mod", script_path)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+
+    etl_dir = tmp_path / "etl"
+    (etl_dir / "brutos" / "sigpesq" / "orientacoes").mkdir(parents=True)
+    (etl_dir / "trabalho").mkdir(parents=True)
+
+    pessoas = [
+        {
+            "nome": "Orientador Exemplo Um",
+            "nome_normalizado": "orientador exemplo um",
+            "variantes": [],
+            "fontes": {"sigpesq": [{"id_fonte": None}]},
+        },
+        {
+            "nome": "Estudante Exemplo Um",
+            "nome_normalizado": "estudante exemplo um",
+            "variantes": [],
+            "fontes": {"sigpesq": [{"id_fonte": None}]},
+        },
+        {
+            "nome": "Estudante Exemplo Dois",
+            "nome_normalizado": "estudante exemplo dois",
+            "variantes": [],
+            "fontes": {"sigpesq": [{"id_fonte": None}]},
+        },
+    ]
+    (etl_dir / "trabalho" / "pessoas.json").write_text(json.dumps(pessoas, ensure_ascii=False), encoding="utf-8")
+
+    linha_base = {
+        "Id": 9636,
+        "Ano": 2025,
+        "Gerenciamento": "Reitoria",
+        "Modalidade": "Bolsista",
+        "Programa": "Pibic",
+        "Valor": "900,00",
+        "Inicio": "01-09-25",
+        "Fim": "31-08-26",
+        "AgFinanciadora": "Fapes",
+        "Cancelado": False,
+        "CanceladoPor": None,
+        "AvaliacaoRelatorio": "Não enviado",
+        "CampusExecucao": "Serra",
+        "Orientador": "Orientador Exemplo Um",
+        "CampusOrientador": "Serra",
+        "Orientado": "Estudante Exemplo Um",
+        "Curso": "Sistemas de Informação",
+        "Campus": "Serra",
+        "Edital": "04/2025 - Picti",
+        "CodPT": "PT 17339",
+        "TituloPT": "Plano de Trabalho A",
+        "CodPJ": "PJ 8302",
+        "TituloPJ": "Projeto A",
+        "AreaConhecimento": "Ciência da Computação",
+        "GradeArea": "Ciências Exatas e da Terra",
+    }
+    linha_atualizada = dict(
+        linha_base,
+        Cancelado=True,
+        CanceladoPor="Por Gestor Exemplo em 15/03/2026",
+        AvaliacaoRelatorio="Enviado",
+    )
+    linha_distinta = dict(
+        linha_base,
+        Id=9637,
+        Orientado="Estudante Exemplo Dois",
+    )
+    linha_reativada_2025 = dict(
+        linha_base,
+        Id=9638,
+        Orientado="Estudante Exemplo Dois",
+        Cancelado=True,
+        CanceladoPor="Por Gestor Exemplo em 10/11/2025",
+        Modalidade="Bolsista",
+        AgFinanciadora="Fapes",
+        Valor="900,00",
+    )
+    linha_reativada_2026 = dict(
+        linha_reativada_2025,
+        Cancelado=False,
+        CanceladoPor=None,
+        Modalidade="Voluntario",
+        AgFinanciadora="Voluntario",
+        Valor=None,
+    )
+    (etl_dir / "brutos" / "sigpesq" / "orientacoes" / "2025.json").write_text(
+        json.dumps({"linhas": [linha_base, linha_reativada_2025]}, ensure_ascii=False), encoding="utf-8"
+    )
+    (etl_dir / "brutos" / "sigpesq" / "orientacoes" / "2026.json").write_text(
+        json.dumps({"linhas": [linha_atualizada, linha_distinta, linha_reativada_2026]}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    carga = mod.Carga(etl_dir)
+    carga.carregar_pessoas()
+    carga.sigpesq()
+    carga.completar_areas()
+
+    db_path = tmp_path / "orient_dedup.db"
+    conn = mod.inicializar_banco_sqlite(db_path)
+    try:
+        conn.executescript(carga.sql())
+        rows = conn.execute(
+            "SELECT id_origem, cancelado, relatorio_enviado, nome_cancelador, data_cancelado, "
+            "modalidade, id_financiador, valor_bolsa "
+            "FROM orientacao ORDER BY id_origem"
+        ).fetchall()
+        assert len(rows) == 3
+        assert rows[0][:5] == (9636, 1, 1, "Gestor Exemplo", "2026-03-15")
+        assert rows[1][0] == 9637
+        assert rows[1][1] == 0
+        # Registro 9638: descancelado e alterado de bolsista (Fapes) para voluntário no arquivo mais recente
+        assert rows[2] == (9638, 0, 0, None, None, "VOLUNTARIO", None, None)
+
+        # Valida também guarda na view: data_cancelado e nome_cancelador ficam NULL quando flag_cancelado = 0
+        conn.execute("UPDATE orientacao SET data_cancelado = '2025-12-01', nome_cancelador = 'Residuo' WHERE id_origem = 9637")
+        vrow = conn.execute(
+            "SELECT flag_cancelado, nome_cancelador, data_cancelado "
+            "FROM vfact_orientacao_bolsa_resolved WHERE id_origem_sigpesq = 9637"
+        ).fetchone()
+        assert vrow == (0, None, None)
+    finally:
+        conn.close()
+
+
+def test_projeto_com_multiplos_grupos_preserva_grao_e_sigla_palavra_inteira(tmp_path):
+    """Projeto ligado a 2 grupos mantém 1 linha em vfact_projeto_pesquisa_resolved e formata siglas por palavra inteira."""
+    import importlib.util
+    import json
+
+    repo_root = Path(__file__).resolve().parents[2]
+    script_path = repo_root / "scripts" / "popular_banco.py"
+    spec = importlib.util.spec_from_file_location("popular_banco_mod_grp", script_path)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+
+    etl_dir = tmp_path / "etl"
+    (etl_dir / "brutos" / "sigpesq" / "grupos").mkdir(parents=True)
+    (etl_dir / "brutos" / "sigpesq" / "projetos").mkdir(parents=True)
+    (etl_dir / "brutos" / "sigpesq" / "orientacoes").mkdir(parents=True)
+    (etl_dir / "trabalho").mkdir(parents=True)
+
+    pessoas = [
+        {
+            "nome": "Coordenador Exemplo Um",
+            "nome_normalizado": "coordenador exemplo um",
+            "variantes": [],
+            "fontes": {"sigpesq": [{"id_fonte": None}]},
+        }
+    ]
+    (etl_dir / "trabalho" / "pessoas.json").write_text(json.dumps(pessoas, ensure_ascii=False), encoding="utf-8")
+
+    grupos = [
+        {
+            "Nome": "Grupo de Estudo em Formação Colaborativa",
+            "Sigla": "COLABORA",
+            "AreaConhecimento": "Ciência da Computação",
+            "Unidade": "Serra",
+            "Lideres": "Coordenador Exemplo Um",
+        },
+        {
+            "Nome": "Grupo de Automação Industrial - GAIn",
+            "Sigla": "GAIn",
+            "AreaConhecimento": "Engenharia Elétrica",
+            "Unidade": "Serra",
+            "Lideres": "Coordenador Exemplo Um",
+        },
+    ]
+    projetos = [
+        {
+            "Id": 501,
+            "Titulo": "Projeto Multigrupo Exemplo",
+            "Natureza": "Pesquisa Aplicada",
+            "ParecerDiretoria": "Aprovado",
+            "Sigilo": False,
+            "Inicio": "01-03-25",
+            "Fim": "28-02-26",
+            "CampusExecucao": "Serra",
+            "AreaConhecimento": "Ciência da Computação",
+            "Coordenador": "Coordenador Exemplo Um",
+            "GrupoPesquisa": "Grupo de Estudo em Formação Colaborativa; Grupo de Automação Industrial - GAIn",
+        }
+    ]
+    (etl_dir / "brutos" / "sigpesq" / "grupos" / "relatorio.json").write_text(
+        json.dumps({"linhas": grupos}, ensure_ascii=False), encoding="utf-8"
+    )
+    (etl_dir / "brutos" / "sigpesq" / "projetos" / "relatorio.json").write_text(
+        json.dumps({"linhas": projetos}, ensure_ascii=False), encoding="utf-8"
+    )
+
+    carga = mod.Carga(etl_dir)
+    carga.carregar_pessoas()
+    carga.sigpesq()
+    carga.completar_areas()
+
+    db_path = tmp_path / "proj_multigrupo.db"
+    conn = mod.inicializar_banco_sqlite(db_path)
+    try:
+        conn.executescript(carga.sql())
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(vfact_projeto_pesquisa_resolved)").fetchall()}
+        assert "id_grupo_pesquisa" not in cols
+        rows = conn.execute(
+            "SELECT id_origem_sigpesq, grupos_pesquisa FROM vfact_projeto_pesquisa_resolved"
+        ).fetchall()
+        assert len(rows) == 1
+        rotulos = {p.strip() for p in rows[0][1].split(";")}
+        assert rotulos == {
+            "Grupo de Estudo em Formação Colaborativa (COLABORA)",
+            "Grupo de Automação Industrial - GAIn",
+        }
+    finally:
+        conn.close()
+
+
+def test_makefile_db_dispara_cruzar_quando_brutos_mais_novo():
+    """Garante que o alvo `db` do Makefile checa arquivos em brutos/ mais novos que pessoas.json."""
+    makefile_path = Path(__file__).resolve().parents[3] / "Makefile"
+    text = makefile_path.read_text(encoding="utf-8")
+    assert '-newer "$(ETL_DIR)/trabalho/pessoas.json"' in text
+
+
+def test_curriculo_preserva_pos_doutorado_e_separa_outros_ifs_do_ifes(tmp_path):
+    """Valida POS_DOUTORADO sem curso, filtro por id_lattes (sem url_lattes) e outros IFs como externos."""
+    import importlib.util
+
+    repo_root = Path(__file__).resolve().parents[2]
+    script_path = repo_root / "scripts" / "popular_banco.py"
+    spec = importlib.util.spec_from_file_location("popular_banco_mod_cv", script_path)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+
+    db_path = tmp_path / "curriculo_edge.db"
+    conn = mod.inicializar_banco_sqlite(db_path)
+    try:
+        conn.executescript(
+            """
+            INSERT INTO organizacao (id, nome, id_organizacao_pai) VALUES
+                (1, 'Instituto Federal do Espírito Santo', NULL),
+                (2, 'Serra', 1),
+                (3, 'Instituto Federal Fluminense', NULL),
+                (4, 'Campus Campos Centro', 3),
+                (5, 'Universidade Federal do Espírito Santo', NULL),
+                (6, '(Carga Horária: 360h)', NULL),
+                (7, 'D', NULL);
+            INSERT INTO instituicao_lattes (id) VALUES (5), (6), (7);
+            INSERT INTO titulacao (id, nome) VALUES (1, 'Pós-Doutorado'), (2, 'Doutorado');
+            INSERT INTO curso (id, nome) VALUES (1, 'Engenharia Elétrica'), (2, 'Redes de Computadores');
+            INSERT INTO pessoa (id, nome) VALUES
+                (10, 'Pesquisador Campus Serra'),
+                (11, 'Pesquisador Ifes Raiz'),
+                (12, 'Pesquisador Outro IF Raiz'),
+                (13, 'Pesquisador Outro IF Campus'),
+                (14, 'Coautor Sem Lattes');
+            INSERT INTO pesquisador (id, id_titulacao, id_organizacao) VALUES
+                (10, 1, 2),
+                (11, 2, 1),
+                (12, 2, 3),
+                (13, 2, 4);
+            -- url_lattes propositalmente NULL no id=10 para garantir que o filtro depende de id_lattes
+            INSERT INTO pessoa_lattes (id, id_lattes, url_lattes, data_atualizacao_cv) VALUES
+                (10, '1111111111111111', NULL, '2026-10-01'),
+                (11, '2222222222222222', 'http://lattes.cnpq.br/2222222222222222', '2026-10-02'),
+                (12, '3333333333333333', 'http://lattes.cnpq.br/3333333333333333', '2026-10-03'),
+                (13, '4444444444444444', 'http://lattes.cnpq.br/4444444444444444', '2026-10-04'),
+                (14, NULL, NULL, NULL);
+            INSERT INTO formacao_academica (id_tipo_formacao, id_pessoa_lattes, id_instituicao, id_curso) VALUES
+                ((SELECT id FROM tipo_formacao WHERE nome = 'POS_DOUTORADO'), 10, 5, NULL),
+                ((SELECT id FROM tipo_formacao WHERE nome = 'DOUTORADO'), 10, 5, 1),
+                ((SELECT id FROM tipo_formacao WHERE nome = 'ESPECIALIZACAO'), 10, 6, 2),
+                ((SELECT id FROM tipo_formacao WHERE nome = 'ENSINO_MEDIO'), 10, 5, NULL),
+                ((SELECT id FROM tipo_formacao WHERE nome = 'GRADUACAO_INTERROMPIDA'), 10, 7, 1);
+            """
+        )
+        rows = {
+            r[0]: r[1:]
+            for r in conn.execute(
+                "SELECT id_pessoa_pesquisador, campus, instituicao_vinculo, formacoes_academicas "
+                "FROM vfact_pesquisador_curriculo_resolved ORDER BY id_pessoa_pesquisador"
+            ).fetchall()
+        }
+        assert set(rows.keys()) == {10, 11, 12, 13}
+        # 10: Campus Serra sobe para Ifes; POS_DOUTORADO sem curso preservado; ruido carga horaria omitido;
+        # ENSINO_MEDIO e GRADUACAO_INTERROMPIDA excluidos; ordenacao deterministica
+        assert rows[10][0] == "Serra"
+        assert rows[10][1] == "Instituto Federal do Espírito Santo"
+        assert rows[10][2] == (
+            "DOUTORADO: Engenharia Elétrica (Universidade Federal do Espírito Santo); "
+            "ESPECIALIZACAO: Redes de Computadores; "
+            "POS_DOUTORADO (Universidade Federal do Espírito Santo)"
+        )
+        # 11: Ifes raiz -> campus 'Não Informado'
+        assert rows[11][:2] == ("Não Informado", "Instituto Federal do Espírito Santo")
+        # 12 e 13: outro IF do país (raiz e unidade filha) -> 'Externo / Não Vinculado'
+        assert rows[12][:2] == ("Externo / Não Vinculado", "Instituto Federal Fluminense")
+        assert rows[13][:2] == ("Externo / Não Vinculado", "Instituto Federal Fluminense")
+    finally:
+        conn.close()
+

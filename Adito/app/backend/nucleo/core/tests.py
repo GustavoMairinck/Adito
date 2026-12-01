@@ -14,7 +14,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from agents.bi_agent.agent import BIAgent
 from agents.bi_agent.sql_security import validate_read_only_sql
-from analytics_index.services import fetch_distinct_candidates
 from core import db
 from core.contexts import describe_views, load_context_dir, view_columns
 from core.datastore import (
@@ -34,15 +33,17 @@ RAIZ_REPO = Path(__file__).resolve().parents[5]
 FATOS_NOMES = frozenset({
     "vfact_extensao_acao_resolved",
     "vfact_extensao_participacao_resolved",
+    "vfact_extensao_equipe_execucao_resolved",
     "vfact_projeto_pesquisa_resolved",
     "vfact_orientacao_bolsa_resolved",
     "vfact_producao_cientifica_resolved",
+    "vfact_pesquisador_curriculo_resolved",
     "vfact_grupo_pesquisa_membro_resolved",
 })
 
 
 def _criar_sqlite_sintetico(caminho_sqlite: Path) -> None:
-    """Cria um arquivo `.db` mínimo contendo as 6 tabelas fato com as colunas do contexto."""
+    """Cria um arquivo `.db` mínimo contendo as 8 tabelas fato com as colunas do contexto."""
     spec = json.loads(
         (RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes" / "views.json").read_text(
             encoding="utf-8"
@@ -105,7 +106,7 @@ class SQLiteSecurityAndContextTests(AppDbTestCase):
         self.tenant = Tenant(name="ifes-test").insert()
 
     def test_fatos_nomes_cobertura_completa(self) -> None:
-        self.assertEqual(len(FATOS_NOMES), 6)
+        self.assertEqual(len(FATOS_NOMES), 8)
         spec = json.loads(
             (RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes" / "views.json").read_text(
                 encoding="utf-8"
@@ -206,14 +207,14 @@ class SQLiteSecurityAndContextTests(AppDbTestCase):
         )
         self.assertEqual(errors_ifes, [])
         self.assertTrue(ctx_ifes.is_active)
-        self.assertEqual(len(ctx_ifes.views), 6)
+        self.assertEqual(len(ctx_ifes.views), 8)
         self.assertGreaterEqual(len(examples_ifes), 6)
 
         ddl = describe_views(ctx_ifes, dados_path=self.synthetic_sqlite)
         for view_name in FATOS_NOMES:
             self.assertIn(view_name, ddl)
 
-    def test_bi_agent_execute_query_e_fetch_distinct_candidates(self) -> None:
+    def test_bi_agent_execute_query(self) -> None:
         pasta_ifes = RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes"
         ctx_ifes, _, _ = load_context_dir(
             pasta_ifes, self.tenant, dados_path=self.synthetic_sqlite
@@ -232,16 +233,6 @@ class SQLiteSecurityAndContextTests(AppDbTestCase):
         cols = view_columns("vfact_extensao_acao_resolved", dados_path=self.synthetic_sqlite)
         self.assertTrue(any(c[0] == "campus" for c in cols))
 
-        old_env = os.environ.get("ADITO_DADOS_DB")
-        os.environ["ADITO_DADOS_DB"] = str(self.synthetic_sqlite)
-        try:
-            candidates = fetch_distinct_candidates(ctx_ifes, "vfact_extensao_acao_resolved")
-            self.assertEqual(len(candidates), 1)
-        finally:
-            if old_env is None:
-                os.environ.pop("ADITO_DADOS_DB", None)
-            else:
-                os.environ["ADITO_DADOS_DB"] = old_env
 
     def test_banco_sqlite_real_contagens_fatos_quando_presente(self) -> None:
         if not DEFAULT_REPO_SQLITE.exists():
@@ -324,98 +315,9 @@ class PainelContextosTests(AppDbTestCase):
         self.assertEqual((meu["rag_itens"], meu["valores"]), (0, 0))
 
 
-class EmbedderFalso:
-    """Devolve um vetor por texto; pode recusar com 429 nas chamadas escolhidas."""
 
-    def __init__(self, recusas=(), erro="429 RESOURCE_EXHAUSTED. Please retry in 12.5s."):
-        self.recusas, self.erro, self.chamadas, self.textos = set(recusas), erro, 0, []
-
-    def embed_documents(self, texts):
-        self.chamadas += 1
-        if self.chamadas in self.recusas:
-            raise RuntimeError(self.erro)
-        self.textos.extend(texts)
-        return [[float(len(t)), 1.0] for t in texts]
-
-    def embed_query(self, text):
-        return self.embed_documents([text])[0]
-
-
-class EmbedderComEsperaTests(unittest.TestCase):
-    """Cota por minuto do Gemini: espera o tempo pedido e tenta de novo; cota diária para com aviso."""
-
-    def test_espera_o_tempo_pedido_e_tenta_de_novo(self):
-        from analytics_index.embedder import EmbedderComEspera
-        esperas = []
-        real = EmbedderFalso(recusas={1, 2})
-        self.assertEqual(EmbedderComEspera(real, dormir=esperas.append).embed_documents(["ab"]), [[2.0, 1.0]])
-        self.assertEqual(esperas, [13.5, 13.5])
-
-    def test_cota_diaria_nao_espera(self):
-        from analytics_index.embedder import CotaEsgotada, EmbedderComEspera
-        esperas = []
-        real = EmbedderFalso(recusas={1}, erro="429 RESOURCE_EXHAUSTED quotaId: EmbedContentRequestsPerDayPerUserPerProjectPerModel-FreeTier")
-        with self.assertRaisesRegex(CotaEsgotada, "cota diária"):
-            EmbedderComEspera(real, dormir=esperas.append).embed_query("x")
-        self.assertEqual(esperas, [])
-
-    def test_desiste_depois_das_tentativas_e_outros_erros_passam_direto(self):
-        from analytics_index.embedder import CotaEsgotada, EmbedderComEspera
-        with self.assertRaises(CotaEsgotada):
-            EmbedderComEspera(EmbedderFalso(recusas={1, 2, 3}), dormir=lambda s: None, tentativas=3).embed_query("x")
-        with self.assertRaisesRegex(RuntimeError, "chave inválida"):
-            EmbedderComEspera(EmbedderFalso(recusas={1}, erro="400 chave inválida"), dormir=lambda s: None).embed_query("x")
-
-
-class IndexacaoIncrementalTests(AppDbTestCase):
-    """A carga continua de onde parou: não apaga o que já foi indexado e só envia o que falta."""
-
-    def setUp(self):
-        super().setUp()
-        pasta = tempfile.TemporaryDirectory()
-        self.addCleanup(pasta.cleanup)
-        self.dados_db = Path(pasta.name) / "dados.db"
-        self._gravar_nomes([f"nome {i}" for i in range(5)])
-        env = patch.dict(os.environ, {"ADITO_DADOS_DB": str(self.dados_db)})
-        env.start()
-        self.addCleanup(env.stop)
-        _, tenant = session.current()
-        self.ctx = Contexto(tenant_id=tenant.id, slug="teste", name="Teste", views=[{"name": "t", "embed_columns": ["nome"]}])
-        self.ctx.insert()
-
-    def _gravar_nomes(self, nomes):
-        close_dados()
-        conn = sqlite3.connect(self.dados_db)
-        conn.execute("DROP TABLE IF EXISTS t")
-        conn.execute("CREATE TABLE t (nome TEXT)")
-        conn.executemany("INSERT INTO t VALUES (?)", [(n,) for n in nomes])
-        conn.commit()
-        conn.close()
-
-    def _indexados(self):
-        return db.execute("SELECT COUNT(*) FROM analytics_text_embedding").fetchone()[0]
-
-    def test_continua_de_onde_parou_e_apaga_o_que_sumiu(self):
-        from analytics_index.services import update_text_embeddings
-        # Lotes de 2: o 2º lote falha, o 1º fica gravado.
-        with self.assertRaises(RuntimeError):
-            update_text_embeddings(self.ctx, EmbedderFalso(recusas={2}, erro="rede caiu"), batch_size=2)
-        self.assertEqual(self._indexados(), 2)
-
-        segundo = EmbedderFalso()
-        resumo = update_text_embeddings(self.ctx, segundo, batch_size=2)
-        self.assertEqual((resumo["created"], resumo["skipped"]), (3, 2))
-        self.assertEqual(len(segundo.textos), 3)  # só o que faltava foi enviado
-        self.assertEqual(self._indexados(), 5)
-
-        self._gravar_nomes(["nome 0", "nome novo"])
-        resumo = update_text_embeddings(self.ctx, EmbedderFalso(), batch_size=2)
-        self.assertEqual((resumo["created"], resumo["removed"]), (1, 4))
-        self.assertEqual(self._indexados(), 2)
-
-
-class BaseConhecimentoTests(AppDbTestCase):
-    """Aba Base de conhecimento: lista do app.db, item manual, remoção e reindex que mantém os manuais."""
+class AdminContextosESistemaTests(AppDbTestCase):
+    """Testes de US-ADM-04 e cancelamento cooperativo em admin.bootstrap / index_contexto / update_text_embeddings."""
 
     def setUp(self):
         super().setUp()
@@ -443,89 +345,388 @@ class BaseConhecimentoTests(AppDbTestCase):
         })
         env.start()
         self.addCleanup(env.stop)
-        p = patch("rpc.admin.get_embedder", return_value=EmbedderFalso())
-        p.start()
-        self.addCleanup(p.stop)
         load_handlers()
         _, tenant = session.current()
+        self.tenant = tenant
         self.ctx, _, erros = load_context_dir(self.folder, tenant)
         self.assertEqual(erros, [])
 
-    def _lista(self):
-        status, itens = call("admin.trainings.list")
-        self.assertEqual(status, 200, itens)
-        return itens
+    def test_rpcs_trainings_removidos_retornam_404(self):
+        for metodo, params in (
+            ("admin.trainings.list", {}),
+            ("admin.trainings.create", {"type": "documentation", "content": "Regra"}),
+            ("admin.trainings.delete", {"id": "00000000-0000-0000-0000-000000000000"}),
+            ("admin.trainings.retrain", {"contexto": self.ctx.id}),
+        ):
+            with self.subTest(metodo=metodo):
+                status, _ = call(metodo, params)
+                self.assertEqual(status, 404)
 
-    def test_reindex_gera_itens_do_contexto_e_bate_com_o_status(self):
-        status, body = call("admin.trainings.retrain", {"contexto": self.ctx.id})
+    def test_system_status_retorna_bancos_versao_e_busca_semantica_sem_metricas_rag(self):
+        from rpc import admin as admin_rpc
+
+        status, sistema = call("admin.system_status")
+        self.assertEqual(status, 200, sistema)
+        self.assertEqual(set(sistema.keys()), {"services", "systemStats", "embeddings"})
+        nomes = [s["name"] for s in sistema["services"]]
+        self.assertEqual(nomes, ["app.db", "dados.db"])
+        for svc in sistema["services"]:
+            self.assertEqual(svc["status"], "online")
+            self.assertIsNotNone(svc["latency_ms"])
+            self.assertTrue(svc["url"])
+        self.assertEqual(set(sistema["systemStats"].keys()), {"version"})
+        self.assertEqual(
+            set(sistema["embeddings"].keys()),
+            {"modelo", "modelo_pronto", "modelo_erro", "valores_disponiveis", "valores", "motivo"},
+        )
+        tauri_conf = json.loads((Path(__file__).resolve().parents[3] / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))
+        self.assertEqual(sistema["systemStats"]["version"], os.environ.get("APP_VERSION") or tauri_conf["version"])
+
+        with patch.dict(os.environ, {"APP_VERSION": "0.2.5"}):
+            _, sistema_env = call("admin.system_status")
+        self.assertEqual(sistema_env["systemStats"]["version"], "0.2.5")
+
+        with patch.dict(os.environ, {"APP_VERSION": ""}), \
+                patch.object(admin_rpc, "REPO_APP_DIR", Path("/caminho/inexistente")):
+            self.assertEqual(admin_rpc._app_version(), "desconhecida")
+
+    def test_index_contexto_cancelado_antes_da_transacao_preserva_rag(self):
+        from core.contexts import ORIGEM_MANUAL, IndexacaoCancelada, index_contexto
+        from core.records import KnowledgeItem
+
+        exemplos = json.loads((self.folder / "examples.json").read_text(encoding="utf-8"))
+        # Primeiro cria um estado inicial consistente (4 itens dos arquivos + 1 manual).
+        index_contexto(self.ctx, exemplos)
+        KnowledgeItem(
+            tenant_id=self.tenant.id,
+            contexto_id=self.ctx.id,
+            item_type="doc",
+            content="Regra manual preservada.",
+            metadata={"source": ORIGEM_MANUAL, "name": "Regra manual preservada."},
+        ).insert()
+        ids_antes = {i.id for i in KnowledgeItem.select("tenant_id = ?", [db.to_db_id(self.tenant.id)])}
+        self.assertEqual(len(ids_antes), 5)
+
+        cancel_event = threading.Event()
+        cancel_event.set()
+        with self.assertRaises(IndexacaoCancelada):
+            index_contexto(self.ctx, exemplos, cancel_event=cancel_event)
+
+        ids_depois = {i.id for i in KnowledgeItem.select("tenant_id = ?", [db.to_db_id(self.tenant.id)])}
+        self.assertEqual(ids_depois, ids_antes)
+
+    def test_bootstrap_funciona_sem_chave_de_ia(self):
+        # A indexação local de contextos não depende de chave de API externa.
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "", "GOOGLE_API_KEY": ""}), \
+                patch("rpc.admin._completar_vetores_locais"):
+            status, body = call("admin.bootstrap", {})
         self.assertEqual(status, 200, body)
-        self.assertTrue(body["contextos"][0]["indexado"], body)
-        itens = self._lista()
-        self.assertEqual(sorted(i["type"] for i in itens), ["ddl", "documentation", "sql", "sql"])
-        self.assertTrue(all(i["contexto_slug"] == "ctx-teste" and i["origem"] == "contexto" for i in itens))
-        self.assertIn("Esquema das views — Contexto teste", {i["name"] for i in itens})
-        _, sistema = call("admin.system_status")
-        stats = sistema["systemStats"]
-        self.assertEqual((stats["trainedDdl"], stats["trainedDoc"], stats["trainedExamples"]), (1, 1, 2))
+        self.assertFalse(body["chave_configurada"])
+        ctx_teste = next(c for c in body["contextos"] if c.get("slug") == "ctx-teste")
+        self.assertTrue(ctx_teste["indexado"], ctx_teste)
 
-    def test_item_manual_persiste_sobrevive_ao_reindex_e_pode_ser_removido(self):
-        call("admin.trainings.retrain", {"contexto": self.ctx.id})
-        status, novo = call("admin.trainings.create", {
-            "type": "sql", "question": "Quantas linhas?", "content": "SELECT COUNT(*) FROM t", "contexto": self.ctx.id,
-        })
-        self.assertEqual(status, 200, novo)
-        self.assertEqual((novo["origem"], novo["contexto_nome"]), ("manual", "Contexto teste"))
+    def test_bootstrap_cancelado_via_task_cancel_propaga_cancelled(self):
+        from core.contexts import checar_cancelamento
+        from rpc import admin as admin_rpc
 
-        # Reindex: os gerados são refeitos, o manual fica.
-        gerados_antes = {i["id"] for i in self._lista() if i["origem"] == "contexto"}
-        status, body = call("admin.trainings.retrain", {"contexto": self.ctx.id})
-        self.assertEqual(body["contextos"][0]["manuais_mantidos"], 1)
-        itens = self._lista()
-        self.assertIn(novo["id"], {i["id"] for i in itens})
-        self.assertFalse(gerados_antes & {i["id"] for i in itens if i["origem"] == "contexto"})
-        self.assertEqual(len(itens), 5)
+        iniciou = threading.Event()
+        liberar = threading.Event()
+        chamadas = []
 
-        status, body = call("admin.trainings.delete", {"id": novo["id"]})
-        self.assertEqual(status, 200, body)
-        self.assertNotIn(novo["id"], {i["id"] for i in self._lista()})
-        self.assertEqual(call("admin.trainings.delete", {"id": novo["id"]})[0], 404)
+        def index_lento(contexto, examples, dados_path=None, cancel_event=None):
+            chamadas.append(contexto.slug)
+            iniciou.set()
+            liberar.wait(timeout=2.0)
+            checar_cancelamento(cancel_event)
+            return {"knowledge_items": 1}
 
-    def test_create_sem_chave_do_gemini_devolve_aviso_claro(self):
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "", "GOOGLE_API_KEY": ""}):
-            status, body = call("admin.trainings.create", {"type": "documentation", "content": "Regra qualquer."})
-        self.assertEqual(status, 400, body)
-        self.assertIn("chave do Gemini", body["detail"])
+        async def rodar_e_cancelar():
+            task = asyncio.create_task(dispatch("admin.bootstrap", {}))
+            await asyncio.to_thread(iniciou.wait, 2.0)
+            self.assertTrue(iniciou.is_set(), "admin.bootstrap não iniciou indexação")
+            task.cancel()
+            try:
+                await task
+                self.fail("admin.bootstrap deveria ter propagado CancelledError")
+            except asyncio.CancelledError:
+                pass
+            finally:
+                liberar.set()
+                # Aguarda a thread worker encerrar e liberar o lock antes do próximo teste.
+                await asyncio.to_thread(lambda: admin_rpc._bootstrap_lock.acquire(timeout=2.0) and admin_rpc._bootstrap_lock.release())
 
-    def test_item_sem_contexto_vale_para_todos_e_contexto_invalido_recusa(self):
-        status, novo = call("admin.trainings.create", {"type": "documentation", "content": "Bolsista é aluno com bolsa."})
-        self.assertEqual(status, 200, novo)
-        self.assertIsNone(novo["contexto"])
-        self.assertEqual(novo["origem"], "manual")
-        status, _ = call("admin.trainings.create", {
-            "type": "documentation", "content": "x", "contexto": "00000000-0000-0000-0000-000000000000",
-        })
-        self.assertEqual(status, 400)
+        with patch("rpc.admin.index_contexto", side_effect=index_lento), \
+                patch("rpc.admin._completar_vetores_locais") as completar:
+            asyncio.run(rodar_e_cancelar())
 
-    def test_reindex_sem_chave_recusa(self):
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "", "GOOGLE_API_KEY": ""}):
-            status, _ = call("admin.trainings.retrain", {"contexto": self.ctx.id})
-        self.assertEqual(status, 400)
+        self.assertEqual(len(chamadas), 1)
+        completar.assert_not_called()
 
-    def test_reindex_com_cota_esgotada_devolve_mensagem_clara(self):
-        from analytics_index.embedder import CotaEsgotada
+    def test_bootstrap_concorrente_durante_encerramento_retorna_409(self):
+        from core.contexts import checar_cancelamento
+        from rpc import admin as admin_rpc
+        from rpc.errors import ApiError
 
-        class SemCota:
-            def embed_documents(self, texts):
-                raise CotaEsgotada("A cota diária da chave do Gemini acabou.")
+        iniciou = threading.Event()
+        liberar = threading.Event()
 
-            embed_query = embed_documents
+        def index_travado(contexto, examples, dados_path=None, cancel_event=None):
+            iniciou.set()
+            liberar.wait(timeout=2.0)
+            checar_cancelamento(cancel_event)
+            return {"knowledge_items": 1}
 
-        with patch("rpc.admin.get_embedder", return_value=SemCota()):
-            status, body = call("admin.trainings.retrain", {"contexto": self.ctx.id})
-        self.assertEqual(status, 200, body)
-        erro = body["contextos"][0]["erros"][0]
-        self.assertFalse(body["contextos"][0]["indexado"])
-        self.assertIn("cota diária", erro)
+        async def cenario():
+            task = asyncio.create_task(dispatch("admin.bootstrap", {}))
+            try:
+                await asyncio.to_thread(iniciou.wait, 2.0)
+                self.assertTrue(iniciou.is_set())
+                # Cancela a 1ª task enquanto a thread ainda está em andamento.
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+
+                # Nova chamada imediata antes da thread anterior liberar o lock recebe 409.
+                with self.assertRaises(ApiError) as ctx:
+                    await dispatch("admin.bootstrap", {})
+                self.assertEqual(ctx.exception.status, 409)
+                self.assertIn("andamento", ctx.exception.data["detail"])
+            finally:
+                liberar.set()
+                await asyncio.to_thread(lambda: admin_rpc._bootstrap_lock.acquire(timeout=2.0) and admin_rpc._bootstrap_lock.release())
+
+        with patch("rpc.admin.index_contexto", side_effect=index_travado), \
+                patch("rpc.admin._completar_vetores_locais"):
+            asyncio.run(cenario())
+
+        # Após encerrar a 1ª execução, uma nova carga volta a rodar normalmente.
+        with patch("rpc.admin._completar_vetores_locais"):
+            status_ok, body_ok = call("admin.bootstrap", {})
+        self.assertEqual(status_ok, 200, body_ok)
+class ExplorerTests(AppDbTestCase):
+    def setUp(self):
+        super().setUp()
+        tenant_env = patch.dict(os.environ, {'DEFAULT_TENANT_NAME': 'Campus Serra'})
+        tenant_env.start()
+        self.addCleanup(tenant_env.stop)
+        user = get_local_user()
+        self.contexto = Contexto(
+            tenant_id=user.tenant_id, slug='unificado', name='Modelo unificado',
+            views=[
+                {'name': 'v_fato_projeto', 'sensitive_columns': ['cpf']},
+                {'name': 'dim_area'},
+                {'name': 'iniciativa', 'label': 'Iniciativas'},
+                {'name': 'projetos_pesquisa', 'kind': 'fact', 'label': 'Projetos de pesquisa'},
+            ],
+        ).insert()
+        self.foreign = Contexto(
+            tenant_id=Tenant(name='Outro campus').insert().id, slug='outro', name='Outro contexto',
+        ).insert()
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.db_path = Path(self.folder.name) / 'dados.db'
+        self.env = patch.dict(os.environ, {'ADITO_DADOS_DB': str(self.db_path)})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        close_dados()
+        conn = sqlite3.connect(str(self.db_path))
+        try:
+            conn.execute('''
+                CREATE TABLE area (id INTEGER PRIMARY KEY, nome TEXT);
+            ''')
+            conn.execute("INSERT INTO area VALUES (1, 'Computação')")
+            conn.execute("INSERT INTO area VALUES (2, 'Educação')")
+            conn.execute('''
+                CREATE TABLE projeto (id INTEGER PRIMARY KEY, titulo TEXT, id_area INTEGER, ano INTEGER, cpf TEXT);
+            ''')
+            conn.execute('''
+                CREATE VIEW v_fato_projeto AS
+                    SELECT p.id, p.titulo, a.nome AS area, p.ano, p.cpf
+                    FROM projeto p JOIN area a ON a.id = p.id_area;
+            ''')
+            conn.execute("CREATE VIEW dim_area AS SELECT * FROM area;")
+            conn.execute("CREATE VIEW iniciativa AS SELECT id, titulo FROM projeto;")
+            conn.execute("CREATE VIEW projetos_pesquisa AS SELECT id, titulo FROM projeto;")
+            conn.executemany('INSERT INTO projeto VALUES (?, ?, ?, ?, ?)', [
+                (i, 'Projeto 100%_IFES' if i == 1 else f'Projeto {i}', 1 + i % 2, 2025 + i % 2, 'restrito')
+                for i in range(1, 34)
+            ])
+            conn.commit()
+        finally:
+            conn.close()
+
+    def catalog(self, **params):
+        return Resposta(*call('explorer.tables', {'contexto_id': str(self.contexto.id), **params}))
+
+    def rows(self, **params):
+        return Resposta(*call('explorer.rows', {
+            'contexto_id': str(self.contexto.id), 'table': 'v_fato_projeto', **params,
+        }))
+
+    def test_catalog_uses_context_metadata_and_hides_sensitive_columns(self):
+        response = self.catalog()
+        self.assertEqual(response.status_code, 200)
+        tables = response.data['tables']
+        self.assertEqual([table['kind'] for table in tables], ['fact', 'dimension', 'entity', 'fact'])
+        self.assertEqual(tables[2]['label'], 'Iniciativas')
+        self.assertNotIn('cpf', [column['name'] for column in tables[0]['columns']])
+
+    def test_paginated_rows_sorting_and_last_page(self):
+        first = self.rows()
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.data['total'], 33)
+        self.assertEqual(len(first.data['rows']), 25)
+        self.assertEqual(first.data['rows'][0]['id'], 1)
+        self.assertNotIn('cpf', first.data['rows'][0])
+        last = self.rows(page=999, sort='id', direction='desc')
+        self.assertEqual(last.data['page'], 2)
+        self.assertEqual(len(last.data['rows']), 8)
+        self.assertEqual(last.data['rows'][-1]['id'], 1)
+
+    def test_search_escapes_wildcards_and_sql_is_parameterized(self):
+        self.assertEqual(self.rows(search='100%_').data['total'], 1)
+        self.assertEqual(self.rows(search="' OR 1=1 --").data['total'], 0)
+        self.assertEqual(self.rows(search='restrito').data['total'], 0)
+
+    def test_search_ignores_accents_and_case_with_literal_wildcards(self):
+        # A busca usa LIKE ... ESCAPE (3 argumentos); deve seguir sem acento e sem caixa.
+        self.assertEqual(self.rows(search='educacao').data['total'], 17)
+        self.assertEqual(self.rows(search='COMPUTACAO').data['total'], 16)
+        self.assertEqual(self.rows(search='EDUCAÇÃO').data['total'], 17)
+        self.assertEqual(self.rows(search='100%_ifes').data['total'], 1)
+        self.assertEqual(self.rows(search='100_%').data['total'], 0)
+
+    def test_filters_and_distribution_use_all_matching_rows(self):
+        response = self.rows(filter_column='ano', filter_value='2026', group_by='area')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['total'], 17)
+        self.assertEqual(response.data['distribution'], [{'value': 'Educação', 'count': 17}])
+        all_rows = self.rows(group_by='area')
+        self.assertEqual(sum(item['count'] for item in all_rows.data['distribution']), 33)
+
+    def test_dimensions_entities_and_empty_results(self):
+        self.assertEqual(self.rows(table='dim_area').data['total'], 2)
+        self.assertEqual(self.rows(table='iniciativa').data['total'], 33)
+        empty = self.rows(search='inexistente')
+        self.assertEqual(empty.data['rows'], [])
+        self.assertEqual(empty.data['total'], 0)
+        self.assertEqual(empty.data['page'], 1)
+
+    def test_null_and_binary_values_and_relations_with_only_sensitive_columns(self):
+        close_dados()
+        conn = sqlite3.connect(str(self.db_path))
+        try:
+            conn.execute('CREATE TABLE dim_nullable (codigo INTEGER, arquivo BLOB)')
+            conn.executemany('INSERT INTO dim_nullable VALUES (?, ?)', [(None, b'\xff'), (0, b'')])
+            conn.commit()
+        finally:
+            conn.close()
+        self.contexto.views.append({'name': 'dim_nullable'})
+        self.contexto.views[2]['sensitive_columns'] = ['id', 'titulo']
+        self.contexto.update('views')
+        response = self.rows(table='dim_nullable', group_by='codigo')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['total'], 2)
+        self.assertIsNone(response.data['rows'][0]['codigo'])
+        self.assertEqual(response.data['rows'][0]['arquivo'], '0xff')
+        self.assertFalse(self.catalog().data['tables'][2]['available'])
+        self.assertEqual(self.rows(table='iniciativa').status_code, 400)
+
+    def test_rejects_unexposed_tables_sensitive_columns_and_invalid_parameters(self):
+        self.assertEqual(self.rows(table='projeto').status_code, 404)
+        self.assertEqual(self.rows(table='projeto; DROP TABLE area').status_code, 404)
+        for params in [
+            {'sort': 'cpf'}, {'filter_column': 'cpf', 'filter_value': 'restrito'},
+            {'group_by': 'cpf'}, {'sort': 'id DESC; DROP TABLE area'},
+            {'page': 0}, {'page_size': 1000}, {'direction': 'invalido'},
+            {'contexto_id': 'invalido'}, {'filter_value': '2026'},
+        ]:
+            with self.subTest(params=params):
+                self.assertEqual(self.rows(**params).status_code, 400)
+
+    def test_requires_an_active_context_from_same_tenant(self):
+        self.assertEqual(self.catalog(contexto_id=str(self.foreign.id)).status_code, 404)
+        self.assertEqual(self.rows(contexto_id=str(self.foreign.id)).status_code, 404)
+        self.contexto.is_active = False
+        self.contexto.update('is_active')
+        self.assertEqual(self.catalog().status_code, 404)
+
+    def test_exploration_works_without_a_gemini_key(self):
+        with patch.dict(os.environ, {'GEMINI_API_KEY': '', 'GOOGLE_API_KEY': ''}):
+            self.assertEqual(self.catalog().status_code, 200)
+            response = self.rows()
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.data['total'], 33)
+
+    def test_missing_database_and_stale_context_return_actionable_errors(self):
+        with self.assertLogs('rpc.explorer', level='ERROR'), patch.dict(
+            os.environ, {'ADITO_DADOS_DB': str(self.db_path) + '.missing'},
+        ):
+            self.assertEqual(self.catalog().status_code, 503)
+            self.assertEqual(self.rows().status_code, 503)
+        close_dados()
+        conn = sqlite3.connect(str(self.db_path))
+        try:
+            conn.execute('DROP VIEW v_fato_projeto')
+            conn.commit()
+        finally:
+            conn.close()
+        self.assertFalse(self.catalog().data['tables'][0]['available'])
+        self.assertEqual(self.rows().status_code, 400)
+
+    def sql(self, sql, **params):
+        return Resposta(*call('explorer.sql', {'contexto_id': str(self.contexto.id), 'sql': sql, **params}))
+
+    def test_sql_returns_columns_rows_and_the_query_without_semicolon(self):
+        response = self.sql('SELECT area, COUNT(*) AS total FROM v_fato_projeto GROUP BY area ORDER BY area;')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['columns'], ['area', 'total'])
+        self.assertEqual(response.data['rows'], [{'area': 'Computação', 'total': 16}, {'area': 'Educação', 'total': 17}])
+        self.assertFalse(response.data['truncated'])
+        self.assertEqual(response.data['sql'], 'SELECT area, COUNT(*) AS total FROM v_fato_projeto GROUP BY area ORDER BY area')
+
+    def test_sql_stops_at_the_row_limit_and_marks_truncated(self):
+        from rpc import explorer
+        self.assertEqual(explorer.SQL_MAX_ROWS, 1000)
+        with patch.object(explorer, 'SQL_MAX_ROWS', 5):
+            response = self.sql('SELECT id, titulo FROM v_fato_projeto')
+            exact = self.sql('SELECT id FROM v_fato_projeto WHERE id <= 5')
+        self.assertEqual(len(response.data['rows']), 5)
+        self.assertTrue(response.data['truncated'])
+        self.assertEqual(len(exact.data['rows']), 5)
+        self.assertFalse(exact.data['truncated'])
+
+    def test_sql_blocks_writes_star_sensitive_columns_other_tables_and_explain(self):
+        for sql in [
+            'DELETE FROM v_fato_projeto',
+            'SELECT * FROM v_fato_projeto',
+            'SELECT cpf FROM v_fato_projeto',
+            'SELECT titulo FROM projeto',
+            'EXPLAIN SELECT id FROM v_fato_projeto',
+            'explain query plan SELECT id FROM v_fato_projeto',
+            '-- plano\n  /* interno */ EXPLAIN SELECT id FROM v_fato_projeto',
+        ]:
+            with self.subTest(sql=sql):
+                response = self.sql(sql)
+                self.assertEqual(response.status_code, 400)
+                self.assertNotIn('\x1b', response.data['detail'])
+
+    def test_sql_errors_are_plain_text_without_terminal_colors(self):
+        with patch('rpc.explorer.connect_dados', side_effect=PermissionError('Coluna \x1b[4mcpf\x1b[0m bloqueada')):
+            response = self.sql('SELECT id FROM v_fato_projeto')
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data['detail'], 'Coluna cpf bloqueada')
+        syntax = self.sql('SELECT id FROM v_fato_projeto WHERE')
+        self.assertEqual(syntax.status_code, 400)
+
+    def test_sql_missing_database_and_foreign_context(self):
+        with patch.dict(os.environ, {'ADITO_DADOS_DB': str(self.db_path) + '.missing'}):
+            close_dados()
+            self.assertEqual(self.sql('SELECT id FROM v_fato_projeto').status_code, 503)
+        close_dados()
+        self.assertEqual(self.sql('SELECT id FROM v_fato_projeto', contexto_id=str(self.foreign.id)).status_code, 404)
 
 
 class ChaveGeminiTests(AppDbTestCase):
@@ -821,7 +1022,11 @@ class MigracaoV2Tests(unittest.TestCase):
                 "VALUES (?, ?, ?, '', '[]', '', ?, ?, ?, ?)", [cid, slug, slug, int(slug != "exemplo-vendas"), a, a, self.T],
             )
         for conv, ctx in ((self.CONV_PESQ, self.PESQ), (self.CONV_VENDAS, self.VENDAS)):
-            c.execute("INSERT INTO chat_conversation VALUES (?, 't', ?, ?, ?, ?, ?)", [conv, a, a, ctx, self.T, self.U])
+            c.execute(
+                "INSERT INTO chat_conversation (id, title, created_at, updated_at, contexto_id, tenant_id, user_id) "
+                "VALUES (?, 't', ?, ?, ?, ?, ?)",
+                [conv, a, a, ctx, self.T, self.U],
+            )
             msg = conv[:30] + "ff"
             c.execute("INSERT INTO chat_message VALUES (?, 'assistant', 'r', '{}', ?, ?)", [msg, a, conv])
             c.execute(
@@ -847,12 +1052,17 @@ class MigracaoV2Tests(unittest.TestCase):
         from core.schema import TABELAS_DJANGO, VERSAO
 
         self.assertEqual(ensure_schema(), VERSAO)
-        self.assertEqual(VERSAO, 2)
+        self.assertEqual(VERSAO, 4)
         self.assertTrue(Path(str(self.app_db) + ".bak-v1").exists(), "faltou a cópia de segurança")
         self.assertFalse(set(TABELAS_DJANGO) & self._tabelas())
         colunas = [r[1] for r in db.execute("PRAGMA table_info(core_user)")]
         self.assertEqual(sorted(colunas), sorted(
             ["id", "username", "first_name", "last_name", "email", "is_staff", "created_at", "updated_at", "tenant_id"]))
+        colunas_ate = {r[1] for r in db.execute("PRAGMA table_info(analytics_text_embedding)")}
+        self.assertIn("embedding_provider", colunas_ate)
+        self.assertIn("embedding_model", colunas_ate)
+        colunas_conv = {r[1] for r in db.execute("PRAGMA table_info(chat_conversation)")}
+        self.assertIn("is_pinned", colunas_conv)
         self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
         self.assertEqual(db.execute("PRAGMA foreign_keys").fetchone()[0], 1)
 
@@ -895,6 +1105,59 @@ class MigracaoV2Tests(unittest.TestCase):
         self.assertFalse(pasta.exists())
         self.assertTrue((Path(self.pasta.name) / "contexts.removidos" / "exemplo-vendas" / "views.json").exists())
         self.assertEqual([r[0] for r in db.execute("SELECT slug FROM core_contexto WHERE slug = 'exemplo-vendas'")], [])
+
+
+class MigracaoV4EConversasUpdateTests(AppDbTestCase):
+    """Migração v3 → v4 (is_pinned) e RPC chat.conversations.update."""
+
+    def test_migra_banco_v3_sem_is_pinned_para_v4(self):
+        from core.schema import SCHEMA_SQL, VERSAO
+
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        banco_v3 = Path(pasta.name) / "v3.db"
+        sql_v3 = SCHEMA_SQL.read_text(encoding="utf-8").replace('"is_pinned" bool NOT NULL DEFAULT 0, ', "")
+        conn = sqlite3.connect(banco_v3)
+        conn.executescript(sql_v3)
+        conn.execute("PRAGMA user_version = 3")
+        conn.commit()
+        conn.close()
+
+        db.close()
+        with patch.dict(os.environ, {"ADITO_APP_DB": str(banco_v3), "ADITO_DATA_DIR": pasta.name}):
+            self.assertEqual(ensure_schema(), VERSAO)
+            self.assertTrue(Path(str(banco_v3) + ".bak-v3").exists())
+            cols = {r[1] for r in db.execute("PRAGMA table_info(chat_conversation)")}
+            self.assertIn("is_pinned", cols)
+            db.close()
+
+    def test_renomear_e_fixar_conversa_sem_alterar_updated_at_e_ordenacao(self):
+        from core.records import Conversation
+        from rpc.chat import conversations_list, conversations_update
+        from rpc.errors import ApiError
+
+        user = get_local_user()
+        c1 = Conversation(user_id=user.id, tenant_id=user.tenant_id, title="Primeira").insert()
+        c2 = Conversation(user_id=user.id, tenant_id=user.tenant_id, title="Segunda").insert()
+
+        original_updated_at = c1.updated_at
+
+        res = conversations_update({"id": c1.id, "title": "Primeira Renomeada", "is_pinned": True})
+        self.assertEqual(res["title"], "Primeira Renomeada")
+        self.assertTrue(res["is_pinned"])
+
+        reloaded = Conversation.first("id = ?", [db.to_db_id(c1.id)])
+        self.assertEqual(reloaded.updated_at, original_updated_at)
+
+        listed = conversations_list({})
+        self.assertEqual([c["id"] for c in listed], [c1.id, c2.id])
+        self.assertTrue(listed[0]["is_pinned"])
+        self.assertFalse(listed[1]["is_pinned"])
+
+        with self.assertRaises(ApiError):
+            conversations_update({"id": c1.id, "title": "   "})
+        with self.assertRaises(ApiError):
+            conversations_update({"id": c1.id})
 
 
 class AgentesMemoriaEscopoTests(unittest.TestCase):
@@ -1111,47 +1374,36 @@ class AgentesRevisaoTests(unittest.TestCase):
         sends = route_from_orchestrator({"calls": [{"intent": "bi_agent", "delegation_instruction": "contar projetos"}]})
         self.assertEqual(sends[0].arg["delegation_instruction"], "contar projetos")
 
-    def test_busca_de_valores_isolada_por_execucao(self):
-        import threading
-        from langchain_core.runnables.config import ContextThreadPoolExecutor
-        from agents.bi_agent.tools import vector_search as vs
+    def test_sql_da_resposta_anterior_chega_a_ferramenta(self):
+        """ "Todos esses já foram pesquisadores?" partia das 5.178 pessoas da extensão, e não dos 69 de antes."""
+        import asyncio
+        from langchain_core.tools import StructuredTool
+        from agents.orchestrator import graph
 
-        def busca(**kw):
-            return [{"distance": 0.1, "embedding_text": f"{kw['contexto']}:{kw['query_embedding']}"}]
+        sends = graph.route_from_orchestrator({
+            "calls": [{"intent": "bi_agent", "delegation_instruction": "esses 69 já foram pesquisadores?"}],
+            "sql_used": "SELECT COUNT(*) FROM pesquisadores_serra",
+            "tenant_id": "t", "contexto_id": "c", "thread_id": "th",
+        })
+        self.assertEqual(sends[0].arg["sql_anterior"], "SELECT COUNT(*) FROM pesquisadores_serra")
 
-        embedder = MagicMock()
-        embedder.embed_query.side_effect = lambda q: q
-        resultados, barreira = {}, threading.Barrier(2)
+        recebido = {}
 
-        def execucao(nome):
-            vs.configure_vector_search(contexto=nome, embedder=embedder, top_k=3)
-            barreira.wait()  # as duas configuram antes de qualquer busca
-            # Como o ToolNode do LangGraph: a ferramenta roda numa thread do executor que copia o contexto.
-            with ContextThreadPoolExecutor(max_workers=1) as ex:
-                ex.submit(vs.search_analytics_values.invoke, {"query": f"termo-{nome}", "source_table": "v"}).result()
-            resultados[nome] = vs.vector_search_results()
+        def falso(instruction: str, tenant_id: str, contexto_id: str, thread_id: str = "t",
+                  pergunta_original: str = "", sql_anterior: str = "") -> str:
+            recebido.update(sql_anterior=sql_anterior)
+            return "{}"
 
-        with patch.object(vs, "configured_tables", return_value=["v"]), \
-                patch.object(vs, "search_text_embeddings", side_effect=busca):
-            threads = [threading.Thread(target=execucao, args=(n,)) for n in ("A", "B")]
-            for t in threads:
-                t.start()
-            for t in threads:
-                t.join()
+        ferramenta = StructuredTool.from_function(func=falso, name="bi_agent", description="x")
+        with patch.object(graph, "mcp_tools", [ferramenta]):
+            asyncio.run(graph.mcp_tool_node(sends[0].arg))
+        self.assertEqual(recebido["sql_anterior"], "SELECT COUNT(*) FROM pesquisadores_serra")
 
-        for nome in ("A", "B"):
-            candidatos, termos, _ = resultados[nome]
-            self.assertEqual(termos, [f"termo-{nome}"])
-            self.assertEqual([c["embedding_text"] for c in candidatos], [f"{nome}:termo-{nome}"])
+    def test_primeira_pergunta_vai_sem_sql_anterior(self):
+        from agents.orchestrator.graph import route_from_orchestrator
 
-
-    def test_busca_de_valores_e_solta_ao_terminar(self):
-        from agents.bi_agent.tools import vector_search as vs
-
-        token = vs.configure_vector_search(contexto="X", embedder=MagicMock(), top_k=3)
-        self.assertIsNotNone(vs._busca.get())
-        vs.reset_vector_search(token)
-        self.assertIsNone(vs._busca.get())
+        sends = route_from_orchestrator({"calls": [{"intent": "bi_agent", "delegation_instruction": "contar projetos"}]})
+        self.assertEqual(sends[0].arg["sql_anterior"], "")
 
     def test_resposta_dos_dados_passa_callbacks_do_langfuse(self):
         from agents.bi_agent import tool
@@ -1244,14 +1496,6 @@ class AgentesRevisaoTests(unittest.TestCase):
         self.assertIn("CREATE VIEW v (campus TEXT)", sistema.content)
         self.assertIn("regras do contexto", sistema.content)
         self.assertIn("quantos projetos por campus?", humano.content)
-
-    def test_prompt_do_resolvedor_sem_vendas(self):
-        from agents.bi_agent.config import BI_VALUE_RESOLVER_SYSTEM_PROMPT as prompt
-
-        for termo in ("sales", "client", "CRM", "vendas", "salesperson", "product names"):
-            self.assertNotIn(termo, prompt)
-        self.assertIn("research group", prompt)
-
 
 class EvalAcuraciaComparatorTests(unittest.TestCase):
     """Valida comparador semântico e integridade do dataset gabarito (US-QA-04)."""
@@ -1414,90 +1658,52 @@ class QaAccuracyGuardsTests(unittest.TestCase):
                 rows = conn.execute(ex["sql"]).fetchall()
                 self.assertGreater(len(rows), 0, f"Exemplo #{idx} retornou 0 linhas: {ex['question']}")
 
-    def _run_extractor(self, system_prompt: str, fake_items: dict[str, list]) -> str:
-        from types import SimpleNamespace
-        from agents.bi_agent.nodes.query_extractor import query_extractor
+    def test_reprova_sql_apenas_com_is_null_em_pergunta_de_projetos_sem_coordenador(self) -> None:
+        from agents.bi_agent.nodes.sql_validator import check_missing_null_guard
 
-        embedder = SimpleNamespace(embed_query=lambda _text: [0.1, 0.2])
-        state = {
-            "tenant_id": "00000000-0000-0000-0000-000000000001",
-            "contexto_id": "00000000-0000-0000-0000-000000000002",
-            "user_input": "quantos projetos existem?",
-            "system_prompt": system_prompt,
-        }
-        with patch("agents.bi_agent.nodes.query_extractor.KnowledgeItem.count", return_value=3), patch(
-            "agents.bi_agent.nodes.query_extractor._search_knowledge",
-            side_effect=lambda _t, _c, _emb, item_type: fake_items.get(item_type, []),
+        sql = (
+            "SELECT COUNT(DISTINCT id_projeto) FROM vfact_projeto_pesquisa_resolved "
+            "WHERE coordenador_nome IS NULL"
+        )
+        err = check_missing_null_guard("Quantos projetos estão sem coordenador informado?", sql)
+        self.assertIsNotNone(err)
+        self.assertIn("Não Informado", err)
+
+    def test_reprova_sql_apenas_com_is_null_para_orientacoes_sem_programa(self) -> None:
+        from agents.bi_agent.nodes.sql_validator import check_missing_null_guard
+
+        sql = (
+            "SELECT COUNT(DISTINCT id_orientacao) FROM vfact_orientacao_bolsa_resolved "
+            "WHERE programa_fomento IS NULL"
+        )
+        err = check_missing_null_guard("Quantas orientações estão sem programa de fomento informado?", sql)
+        self.assertIsNotNone(err)
+        self.assertIn("Não Informado", err)
+
+    def test_reprova_sql_com_rotulo_legado_sem_nao_informado(self) -> None:
+        from agents.bi_agent.nodes.sql_validator import check_missing_null_guard
+
+        for sql in (
+            "SELECT COUNT(DISTINCT id_orientacao) FROM vfact_orientacao_bolsa_resolved "
+            "WHERE programa_fomento IS NULL OR programa_fomento = 'Não Especificado'",
+            "SELECT COUNT(DISTINCT id_orientacao) FROM vfact_orientacao_bolsa_resolved "
+            "WHERE programa_fomento = 'Não Especificado'",
         ):
-            out = query_extractor(state, embedder)
-        return out["retrieved_schema"]
+            err = check_missing_null_guard("Quantas orientações estão sem programa de fomento informado?", sql)
+            self.assertIsNotNone(err)
+            self.assertIn("Não Informado", err)
 
-    def test_remove_ddl_e_doc_quando_identicos_ao_system_prompt(self) -> None:
-        from types import SimpleNamespace
-
-        ddl_text = "- vfact_projeto_pesquisa_resolved(id_projeto INTEGER)"
-        doc_text = "Regras oficiais do contexto pesquisa-extensao-ifes."
-        ex_text = "Pergunta: Total?\nSQL: SELECT COUNT(*) FROM vfact_projeto_pesquisa_resolved"
-        fake_items = {
-            "ddl": [SimpleNamespace(content=ddl_text)],
-            "doc": [SimpleNamespace(content=doc_text)],
-            "query_example": [SimpleNamespace(content=ex_text)],
-        }
-        retrieved = self._run_extractor(
-            f"ALLOWED VIEWS:\n{ddl_text}\n\nBUSINESS RULES:\n{doc_text}",
-            fake_items,
-        )
-        self.assertNotIn(ddl_text, retrieved)
-        self.assertNotIn(doc_text, retrieved)
-        self.assertIn(ex_text, retrieved)
-
-    def test_preserva_doc_extra_nao_contido_no_system_prompt(self) -> None:
-        from types import SimpleNamespace
-
-        extra_doc = "Nota adicional indexada fora do rules.md."
-        fake_items = {
-            "ddl": [],
-            "doc": [SimpleNamespace(content=extra_doc)],
-            "query_example": [],
-        }
-        retrieved = self._run_extractor("ALLOWED VIEWS:\n- v1(id INT)", fake_items)
-        self.assertIn(extra_doc, retrieved)
-
-    def test_preserva_ddl_e_doc_quando_system_prompt_vazio(self) -> None:
-        from types import SimpleNamespace
-
-        ddl_text = "- vfact_projeto_pesquisa_resolved(id_projeto INTEGER)"
-        fake_items = {
-            "ddl": [SimpleNamespace(content=ddl_text)],
-            "doc": [],
-            "query_example": [],
-        }
-        retrieved = self._run_extractor("", fake_items)
-        self.assertIn(ddl_text, retrieved)
-
-    def test_reprova_sql_sem_is_null_em_pergunta_de_projetos_sem_coordenador(self) -> None:
+    def test_aprova_sql_com_nao_informado_para_projetos_sem_coordenador(self) -> None:
         from agents.bi_agent.nodes.sql_validator import check_missing_null_guard
 
         sql = (
             "SELECT COUNT(DISTINCT id_projeto) FROM vfact_projeto_pesquisa_resolved "
-            "WHERE coordenador_nome IN ('Não Informado', '')"
+            "WHERE coordenador_nome = 'Não Informado'"
         )
         err = check_missing_null_guard("Quantos projetos estão sem coordenador informado?", sql)
-        self.assertIsNotNone(err)
-        self.assertIn("coordenador_nome IS NULL", err)
+        self.assertIsNone(err)
 
-    def test_reprova_sql_com_is_not_null_e_texto_vazio_sem_is_null(self) -> None:
-        from agents.bi_agent.nodes.sql_validator import check_missing_null_guard
-
-        sql = (
-            "SELECT COUNT(DISTINCT id_projeto) FROM vfact_projeto_pesquisa_resolved "
-            "WHERE coordenador_nome IS NOT NULL AND coordenador_nome = 'Não Informado'"
-        )
-        err = check_missing_null_guard("Quantos projetos estão sem coordenador informado?", sql)
-        self.assertIsNotNone(err)
-        self.assertIn("coordenador_nome IS NULL", err)
-
-    def test_reprova_sql_com_like_nao_informado_sem_is_null(self) -> None:
+    def test_aprova_sql_com_like_nao_informado(self) -> None:
         from agents.bi_agent.nodes.sql_validator import check_missing_null_guard
 
         sql = (
@@ -1505,27 +1711,16 @@ class QaAccuracyGuardsTests(unittest.TestCase):
             "WHERE coordenador_nome LIKE '%Não Informado%'"
         )
         err = check_missing_null_guard("Quantos projetos não possuem coordenador?", sql)
-        self.assertIsNotNone(err)
-        self.assertIn("coordenador_nome IS NULL", err)
-
-    def test_aprova_sql_com_is_null_para_projetos_sem_coordenador(self) -> None:
-        from agents.bi_agent.nodes.sql_validator import check_missing_null_guard
-
-        sql = (
-            "SELECT COUNT(DISTINCT id_projeto) FROM vfact_projeto_pesquisa_resolved "
-            "WHERE coordenador_nome IS NULL OR TRIM(coordenador_nome) = '' OR coordenador_nome = 'Não Informado'"
-        )
-        err = check_missing_null_guard("Quantos projetos estão sem coordenador informado?", sql)
         self.assertIsNone(err)
 
-    def test_aprova_sql_com_coalesce(self) -> None:
+    def test_aprova_sql_com_is_null_e_nao_informado_juntos(self) -> None:
         from agents.bi_agent.nodes.sql_validator import check_missing_null_guard
 
         sql = (
             "SELECT COUNT(DISTINCT id_projeto) FROM vfact_projeto_pesquisa_resolved "
-            "WHERE COALESCE(coordenador_nome, 'Não Informado') = 'Não Informado'"
+            "WHERE coordenador_nome IS NULL OR coordenador_nome = 'Não Informado'"
         )
-        err = check_missing_null_guard("Quantos projetos não possuem coordenador?", sql)
+        err = check_missing_null_guard("Quantos projetos estão sem coordenador informado?", sql)
         self.assertIsNone(err)
 
     def test_nao_gera_falso_positivo_em_exclusao(self) -> None:
@@ -1533,7 +1728,7 @@ class QaAccuracyGuardsTests(unittest.TestCase):
 
         sql = (
             "SELECT COUNT(DISTINCT id_projeto) FROM vfact_projeto_pesquisa_resolved "
-            "WHERE coordenador_nome IS NOT NULL"
+            "WHERE coordenador_nome <> 'Não Informado'"
         )
         err = check_missing_null_guard("Exclua projetos sem coordenador e conte os restantes", sql)
         self.assertIsNone(err)
@@ -1548,140 +1743,700 @@ class QaAccuracyGuardsTests(unittest.TestCase):
         err = check_missing_null_guard("Quantos projetos cada coordenador possui?", sql)
         self.assertIsNone(err)
 
-    def test_reprova_coalesce_no_select_quando_where_ignora_is_null(self) -> None:
-        from agents.bi_agent.nodes.sql_validator import check_missing_null_guard
 
-        sql = (
-            "SELECT COALESCE(coordenador_nome, 'N/A'), COUNT(*) "
-            "FROM vfact_projeto_pesquisa_resolved "
-            "WHERE coordenador_nome = 'Não Informado'"
+class MultiProvedorLLMTests(AppDbTestCase):
+    """US-LLM-01 e US-LLM-02: catálogo multi-provedor, validação RPC, embeddings híbridos e fallback."""
+
+    def _clean_llm_env(self, overrides: dict[str, str]):
+        base = {
+            "ADITO_LLM_PROVIDER": "",
+            "ADITO_LLM_MODEL": "",
+            "ADITO_LLM_BASE_URL": "",
+            "ADITO_LLM_API_KEY": "",
+            "ADITO_LLM_EMBEDDING_MODEL": "",
+            "GEMINI_API_KEY": "",
+            "GOOGLE_API_KEY": "",
+        }
+        base.update(overrides)
+        return patch.dict(os.environ, base)
+
+    def test_catalogo_expoe_8_provedores_via_rpc(self) -> None:
+        status, providers = call("config.llm_providers")
+        self.assertEqual(status, 200, providers)
+        ids = [p["id"] for p in providers]
+        self.assertEqual(ids, ["gemini", "openai", "openrouter", "mistral", "zai", "together", "fireworks", "ollama"])
+        by_id = {p["id"]: p for p in providers}
+        self.assertTrue(all("supports_embeddings" not in p for p in providers))
+        self.assertFalse(by_id["ollama"]["requires_key"])
+
+    def test_retrocompatibilidade_gemini_e_metadados_no_me(self) -> None:
+        with self._clean_llm_env({"GEMINI_API_KEY": "chave-legada"}):
+            status, body = call("me")
+        self.assertEqual(status, 200)
+        self.assertTrue(body["llm_configured"])
+        self.assertEqual(body["llm_provider"], "gemini")
+        self.assertEqual(body["llm_provider_label"], "Gemini")
+        self.assertFalse(body["llm_is_local"])
+
+    def test_ollama_local_configurado_sem_chave_e_fabrica_openai(self) -> None:
+        from agents.config import get_chat_llm, get_embeddings
+        with self._clean_llm_env({"ADITO_LLM_PROVIDER": "ollama"}):
+            status, body = call("me")
+            llm = get_chat_llm(temperature=0.0)
+            emb = get_embeddings()
+        self.assertEqual(status, 200)
+        self.assertTrue(body["llm_configured"])
+        self.assertTrue(body["llm_is_local"])
+        self.assertEqual(type(llm).__name__, "ChatOpenAI")
+        # O embedding é sempre o modelo local, qualquer que seja o provedor do chat.
+        self.assertEqual(type(emb).__name__, "EmbedderLocal")
+
+    def test_mistral_e_openrouter_instanciam_chat_e_embeddings(self) -> None:
+        from agents.config import get_chat_llm, get_embeddings
+        with self._clean_llm_env({"ADITO_LLM_PROVIDER": "mistral", "ADITO_LLM_API_KEY": "mis-fake"}):
+            llm = get_chat_llm(temperature=0.0)
+            emb = get_embeddings()
+        self.assertEqual(type(llm).__name__, "ChatOpenAI")
+        self.assertEqual(type(emb).__name__, "EmbedderLocal")
+
+        with self._clean_llm_env({"ADITO_LLM_PROVIDER": "openrouter", "ADITO_LLM_API_KEY": "or-fake"}):
+            emb_or = get_embeddings()
+        self.assertIs(emb_or, emb)
+
+    def test_validacao_test_llm_key_openai_compativel_e_loopback(self) -> None:
+        import httpx
+
+        with patch("rpc.core_methods.httpx.post") as post:
+            post.return_value.status_code = 200
+            status, body = call("config.test_llm_key", {
+                "provider": "openai",
+                "key": "sk-test",
+                "model": "gpt-4o-mini",
+            })
+        self.assertEqual(status, 200)
+        self.assertTrue(body["ok"])
+        self.assertEqual(post.call_args.args[0], "https://api.openai.com/v1/chat/completions")
+        self.assertEqual(post.call_args.kwargs["headers"], {"Authorization": "Bearer sk-test"})
+
+        # Ollama local sem chave é permitido
+        with patch("rpc.core_methods.httpx.post") as post:
+            post.return_value.status_code = 200
+            status, body = call("config.test_llm_key", {
+                "provider": "ollama",
+                "key": "",
+                "model": "qwen2.5:7b",
+                "base_url": "http://localhost:11434/v1",
+            })
+        self.assertEqual(status, 200)
+        self.assertTrue(body["ok"])
+        self.assertEqual(post.call_args.kwargs["headers"], {})
+
+        # Ollama desligado retorna aviso amigável com URL local
+        with patch("rpc.core_methods.httpx.post", side_effect=httpx.ConnectError("refused")):
+            status, body = call("config.test_llm_key", {"provider": "ollama", "key": ""})
+        self.assertEqual(status, 200)
+        self.assertFalse(body["ok"])
+        self.assertIn("localhost:11434", body["reason"])
+
+        # Endpoint remoto sem chave é rejeitado antes da rede
+        with patch("rpc.core_methods.httpx.post") as post:
+            status, body = call("config.test_llm_key", {
+                "provider": "mistral",
+                "key": "",
+                "model": "mistral-small-latest",
+            })
+        self.assertEqual(status, 400)
+        self.assertFalse(body["ok"])
+        post.assert_not_called()
+
+        # Erro 429 da Mistral com "Service tier capacity exceeded" explica capacidade do plano em vez de cota genérica
+        with patch("rpc.core_methods.httpx.post") as post:
+            post.return_value.status_code = 429
+            post.return_value.json.return_value = {"message": "Service tier capacity exceeded for this model."}
+            status, body = call("config.test_llm_key", {
+                "provider": "mistral",
+                "key": "mis-valida",
+                "model": "mistral-small-latest",
+            })
+        self.assertEqual(status, 200)
+        self.assertFalse(body["ok"])
+        self.assertIn("capacidade", body["reason"])
+        self.assertIn("Service tier capacity exceeded", body["reason"])
+
+    def test_is_loopback_rejeita_host_malicioso(self) -> None:
+        from agents.providers import is_loopback_url
+        self.assertTrue(is_loopback_url("http://localhost:11434/v1"))
+        self.assertTrue(is_loopback_url("http://127.0.0.1:8080/v1"))
+        self.assertTrue(is_loopback_url("http://[::1]:11434/v1"))
+        self.assertFalse(is_loopback_url("https://localhost.evil.com/v1"))
+        self.assertFalse(is_loopback_url("ftp://localhost:11434/v1"))
+        self.assertFalse(is_loopback_url("https://api.openai.com/v1"))
+
+    def test_llm_error_message_reflete_provedor_ativo_e_structured_output(self) -> None:
+        import httpx
+        with self._clean_llm_env({"ADITO_LLM_PROVIDER": "mistral", "ADITO_LLM_API_KEY": "mis-x"}):
+            msg_chave = llm_error_message(Exception("401 invalid_api_key"))
+            msg_tool = llm_error_message(Exception("model does not support tools"))
+            self.assertIn("Mistral AI", msg_chave)
+            self.assertNotIn("Gemini", msg_chave)
+            self.assertIn("saída estruturada", msg_tool)
+        with self._clean_llm_env({"ADITO_LLM_PROVIDER": "ollama"}):
+            msg_rede = llm_error_message(httpx.ConnectError("connection refused"))
+            self.assertIn("servidor local", msg_rede)
+            self.assertIn("Ollama", msg_rede)
+
+    def test_query_extractor_fallback_sem_embeddings_inclui_manuais_e_respeita_teto(self) -> None:
+        import importlib
+        from core.records import KnowledgeItem
+        qe = importlib.import_module("agents.bi_agent.nodes.query_extractor")
+        _, tenant = session.current()
+        ctx = Contexto(tenant_id=tenant.id, slug="ctx-fallback", name="Fallback", views=[{"name": "t"}]).insert()
+        for idx in range(12):
+            KnowledgeItem(
+                tenant_id=tenant.id,
+                contexto_id=ctx.id,
+                item_type="doc",
+                content=f"Regra manual {idx}",
+                metadata={"source": "admin_panel", "name": f"Regra {idx}"},
+                embedding=None,
+            ).insert()
+
+        out = qe.query_extractor(
+            {"user_input": "Total?", "tenant_id": tenant.id, "contexto_id": ctx.id, "system_prompt": ""},
+            embedder=None,
         )
-        err = check_missing_null_guard("Quantos projetos estão sem coordenador informado?", sql)
-        self.assertIsNotNone(err)
-        self.assertIn("coordenador_nome IS NULL", err)
+        schema = out["retrieved_schema"]
+        self.assertIn("Regra manual 11", schema)
+        self.assertEqual(schema.count("Regra manual "), qe.MANUAL_LIMIT)
+
+    def test_base_url_exige_https_remoto_e_recusa_url_custom_em_provedor_fechado(self) -> None:
+        from agents.providers import resolve_active_llm_config, validate_base_url
+
+        ok_http_remote, err_http = validate_base_url("http://api.exemplo.com/v1")
+        self.assertFalse(ok_http_remote)
+        self.assertIn("https://", err_http)
+        self.assertTrue(validate_base_url("http://localhost:11434/v1")[0])
+        self.assertTrue(validate_base_url("https://open.bigmodel.cn/api/paas/v4")[0])
+
+        # OpenAI não permite URL custom: test_llm_key recusa e resolve_active_llm_config ignora env.
+        with patch("rpc.core_methods.httpx.post") as post:
+            status, body = call("config.test_llm_key", {
+                "provider": "openai",
+                "key": "sk-test",
+                "base_url": "https://atacante.example/v1",
+            })
+        self.assertEqual(status, 200)
+        self.assertFalse(body["ok"])
+        self.assertIn("não permite alterar", body["reason"])
+        post.assert_not_called()
+
+        with self._clean_llm_env({
+            "ADITO_LLM_PROVIDER": "openai",
+            "ADITO_LLM_API_KEY": "sk-test",
+            "ADITO_LLM_BASE_URL": "https://atacante.example/v1",
+        }):
+            self.assertEqual(resolve_active_llm_config().base_url, "https://api.openai.com/v1")
+
+    def test_lista_de_provedores_sincronizada_entre_python_rust_e_frontend(self) -> None:
+        import re
+        from agents.providers import PROVIDER_CATALOG
+
+        app_dir = Path(__file__).resolve().parents[3]
+        py_ids = [spec.id for spec in PROVIDER_CATALOG]
+
+        rust_src = (app_dir / "src-tauri" / "src" / "lib.rs").read_text(encoding="utf-8")
+        rust_block = re.search(r"const KNOWN_PROVIDERS:\s*&\[&str\]\s*=\s*&\[(.*?)\];", rust_src, re.S)
+        self.assertIsNotNone(rust_block)
+        rust_ids = re.findall(r'"([a-z0-9_-]+)"', rust_block.group(1))
+
+        ts_src = (app_dir / "frontend-vue" / "src" / "common" / "api" / "llmKey.ts").read_text(encoding="utf-8")
+        ts_block = re.search(r"export const DEFAULT_LLM_PROVIDERS:.*?=\s*\[(.*?)\n\]", ts_src, re.S)
+        self.assertIsNotNone(ts_block)
+        ts_ids = re.findall(r"id:\s*'([a-z0-9_-]+)'", ts_block.group(1))
+
+        self.assertEqual(rust_ids, py_ids)
+        self.assertEqual(ts_ids, py_ids)
 
 
-class SemanticValueResolverTests(AppDbTestCase):
-    """Regressão do erro de prefilling no Gemini e preservação de candidatos no resolvedor."""
+class ChatCancelamentoTests(AppDbTestCase):
+    """Testes de US-CHAT-01: cancelamento cooperativo no BIAgent, $cancel no Server e integridade do checkpointer."""
 
-    def _criar_contexto_indexado(self, com_valores: bool = True):
+    def test_bi_agent_interrompe_cooperativamente_antes_do_proximo_no(self) -> None:
+        import threading
+        from agents.bi_agent.agent import BIAgent, BIAgentCancelled
+
         _, tenant = session.current()
         ctx = Contexto(
             tenant_id=tenant.id,
-            slug="teste-resolver",
-            name="Teste Resolver",
-            views=[{"name": "vfact_orientacao_bolsa_resolved", "embed_columns": ["programa_fomento"]}],
+            slug="ctx-cancel-bi",
+            name="Cancel BI",
+            views=[{"name": "vfact_projeto_pesquisa_resolved", "description": "Projetos"}],
         ).insert()
-        if com_valores:
-            from core.records import AnalyticsTextEmbedding
-            AnalyticsTextEmbedding(
-                tenant_id=tenant.id,
-                contexto_id=ctx.id,
-                source_table="vfact_orientacao_bolsa_resolved",
-                embedding_text="programa_fomento: pibic",
-                payload_json='{"programa_fomento": "pibic"}',
-                value_hash="hash-pibic",
-                embedding=[1.0, 0.0],
-            ).insert()
-        return ctx
 
-    def test_nao_passa_response_format_e_inclui_views_no_prompt(self) -> None:
-        import importlib
-        svr = importlib.import_module("agents.bi_agent.nodes.semantic_value_resolver")
-        from agents.bi_agent.tools import vector_search as vs
+        cancel_event = threading.Event()
+        chamadas: list[str] = []
 
-        ctx = self._criar_contexto_indexado(com_valores=True)
-        captured: dict = {}
+        def fake_extractor(state, embedder=None):
+            chamadas.append("extractor")
+            # Simula o usuário clicando em "Parar" durante o primeiro nó
+            cancel_event.set()
+            return {"extracted_context": "ctx"}
 
-        class FakeAgent:
-            def invoke(self, payload):
-                busca = vs._busca.get()
-                busca.searched_terms.append("PIBIC")
-                busca.candidates.append({
-                    "source_table": "vfact_orientacao_bolsa_resolved",
-                    "embedding_text": "programa_fomento: pibic",
-                    "payload_json": '{"programa_fomento": "pibic"}',
-                    "distance": 0.05,
+        def fake_resolver(state, llm_model=None, embedder=None):
+            chamadas.append("value_resolver")
+            return {}
+
+        def fake_generator(state, llm_model=None, dialect="sqlite"):
+            chamadas.append("generator")
+            return {"generated_sql": "SELECT 1"}
+
+        with (
+            patch("agents.bi_agent.graph.query_extractor", side_effect=fake_extractor),
+            patch("agents.bi_agent.graph.value_resolver", side_effect=fake_resolver),
+            patch("agents.bi_agent.graph.sql_generator", side_effect=fake_generator),
+            patch("agents.bi_agent.agent.build_system_prompt", return_value="sys"),
+        ):
+            agent = BIAgent(llm_model=object(), embedder=object())
+            with self.assertRaises(BIAgentCancelled):
+                agent.ask(
+                    question="Quantos projetos?",
+                    tenant_id=tenant.id,
+                    contexto_id=ctx.id,
+                    thread_id="t-cancel-1",
+                    execute=True,
+                    cancel_event=cancel_event,
+                )
+
+        self.assertEqual(chamadas, ["extractor"])
+
+    def test_chat_stream_cancel_retorna_499_nao_persiste_assistente_e_preserva_checkpointer(self) -> None:
+        import asyncio
+        import io
+        import json
+        from langchain_core.messages import AIMessage
+        from agents.bi_agent.agent import get_cancel_event
+        from agents.orchestrator.graph import close_graph
+        from agents.orchestrator.models import AgentCall, RouterDecision
+        from core.records import Message, QueryExecution
+        from rpc.server import Server
+
+        _, tenant = session.current()
+        ctx = Contexto(
+            tenant_id=tenant.id,
+            slug="ctx-cancel-stream",
+            name="Cancel Stream",
+            views=[{"name": "vfact_projeto_pesquisa_resolved", "description": "Projetos"}],
+        ).insert()
+
+        started = asyncio.Event()
+        release = asyncio.Event()
+        captured_cancel_events: list = []
+
+        class _StructuredFake:
+            async def ainvoke(self, messages):
+                return RouterDecision(calls=[AgentCall(intent="conversational", delegation_instruction="responder")])
+
+        class _ConversationalFake:
+            def __init__(self, should_block: bool):
+                self.should_block = should_block
+
+            async def ainvoke(self, messages):
+                ev = get_cancel_event()
+                captured_cancel_events.append(ev)
+                if self.should_block:
+                    started.set()
+                    await release.wait()
+                return AIMessage(content="Segunda resposta completa.")
+
+        block_flag = {"block": True}
+
+        def fake_get_chat_llm(*args, **kwargs):
+            return _ConversationalFake(block_flag["block"])
+
+        async def scenario():
+            out = io.StringIO()
+            server = Server(out)
+            with (
+                patch("rpc.chat.llm_configured", return_value=True),
+                patch("agents.orchestrator.router.get_chat_llm", side_effect=fake_get_chat_llm),
+                patch("agents.orchestrator.router.bind_structured_output", return_value=_StructuredFake()),
+                patch("agents.orchestrator.conversational_agent.get_chat_llm", side_effect=fake_get_chat_llm),
+            ):
+                # 1ª pergunta: começa e é cancelada via $cancel
+                server.handle({
+                    "id": 101,
+                    "method": "chat.stream",
+                    "params": {"question": "Primeira pergunta", "contexto_id": ctx.id},
                 })
-                busca.search_calls.append({"query": "PIBIC", "source_table": "vfact_orientacao_bolsa_resolved"})
-                return {"messages": []}
+                await asyncio.wait_for(started.wait(), timeout=3)
+                server.handle({"method": "$cancel", "params": {"id": 101}})
+                await asyncio.gather(*list(server.tasks.values()), return_exceptions=True)
 
-        def fake_create_react_agent(**kwargs):
-            captured.update(kwargs)
-            return FakeAgent()
+                msgs_1 = [json.loads(line) for line in out.getvalue().splitlines() if line.strip()]
+                conv_id = next(
+                    m["data"]["conversation_id"]
+                    for m in msgs_1
+                    if m.get("id") == 101 and m.get("event") == "status" and "conversation_id" in (m.get("data") or {})
+                )
+                reply_1 = next(m for m in msgs_1 if m.get("id") == 101 and "ok" in m)
+                self.assertFalse(reply_1["ok"])
+                self.assertEqual(reply_1["error"]["status"], 499)
+                self.assertTrue(captured_cancel_events[0].is_set())
 
-        with patch.object(svr, "create_react_agent", side_effect=fake_create_react_agent):
-            out = svr.semantic_value_resolver(
-                {"user_input": "No programa PIBIC", "contexto_id": str(ctx.id)},
-                llm_model=object(),
-                embedder=object(),
-            )
+                # Nenhuma resposta incompleta da IA nem QueryExecution foi gravada no app.db
+                saved_msgs = Message.select("conversation_id = ?", [db.to_db_id(conv_id)])
+                self.assertEqual([m.role for m in saved_msgs], ["user"])
+                self.assertEqual(QueryExecution.select(), [])
 
-        self.assertNotIn("response_format", captured)
-        self.assertIn("vfact_orientacao_bolsa_resolved", captured["prompt"])
-        self.assertIn("programa_fomento", captured["prompt"])
-        self.assertEqual(len(out["rewrite_candidates"]), 1)
-        self.assertEqual(out["value_search_queries"], ["PIBIC"])
-
-    def test_pula_llm_quando_nao_ha_valores_indexados(self) -> None:
-        import importlib
-        svr = importlib.import_module("agents.bi_agent.nodes.semantic_value_resolver")
-
-        ctx = self._criar_contexto_indexado(com_valores=False)
-        with patch.object(svr, "create_react_agent") as mocked_agent:
-            out = svr.semantic_value_resolver(
-                {"user_input": "No programa PIBIC", "contexto_id": str(ctx.id)},
-                llm_model=object(),
-                embedder=object(),
-            )
-
-        mocked_agent.assert_not_called()
-        self.assertEqual(out["rewrite_candidates"], [])
-
-    def test_preserva_candidatos_ja_coletados_se_agente_falhar_depois(self) -> None:
-        import importlib
-        svr = importlib.import_module("agents.bi_agent.nodes.semantic_value_resolver")
-        from agents.bi_agent.tools import vector_search as vs
-
-        ctx = self._criar_contexto_indexado(com_valores=True)
-
-        class FailingAfterToolAgent:
-            def invoke(self, payload):
-                busca = vs._busca.get()
-                busca.searched_terms.append("PIBIC")
-                busca.candidates.append({
-                    "source_table": "vfact_orientacao_bolsa_resolved",
-                    "embedding_text": "programa_fomento: pibic",
-                    "payload_json": '{"programa_fomento": "pibic"}',
-                    "distance": 0.05,
+                # 2ª pergunta na mesma conversa: checkpointer segue íntegro e conclui com sucesso
+                out.truncate(0)
+                out.seek(0)
+                block_flag["block"] = False
+                server.handle({
+                    "id": 102,
+                    "method": "chat.stream",
+                    "params": {"question": "Segunda pergunta", "conversation_id": conv_id},
                 })
-                raise RuntimeError("erro tardio")
+                await asyncio.gather(*list(server.tasks.values()), return_exceptions=True)
 
-        with patch.object(svr, "create_react_agent", return_value=FailingAfterToolAgent()):
-            out = svr.semantic_value_resolver(
-                {"user_input": "No programa PIBIC", "contexto_id": str(ctx.id)},
-                llm_model=object(),
-                embedder=object(),
+                msgs_2 = [json.loads(line) for line in out.getvalue().splitlines() if line.strip()]
+                reply_2 = next(m for m in msgs_2 if m.get("id") == 102 and "ok" in m)
+                self.assertTrue(reply_2["ok"])
+                result_ev = next(m for m in msgs_2 if m.get("id") == 102 and m.get("event") == "result")
+                self.assertIn("Segunda resposta completa.", result_ev["data"]["text"])
+            await close_graph()
+
+        asyncio.run(scenario())
+
+    def test_cancelamento_em_uma_conversa_nao_afeta_outra_concorrente(self) -> None:
+        import asyncio
+        import io
+        import json
+        from langchain_core.messages import AIMessage
+        from agents.bi_agent.agent import get_cancel_event
+        from agents.orchestrator.graph import close_graph
+        from agents.orchestrator.models import AgentCall, RouterDecision
+        from rpc.server import Server
+
+        _, tenant = session.current()
+        ctx = Contexto(
+            tenant_id=tenant.id,
+            slug="ctx-cancel-parallel",
+            name="Cancel Parallel",
+            views=[{"name": "vfact_projeto_pesquisa_resolved", "description": "Projetos"}],
+        ).insert()
+
+        started_a = asyncio.Event()
+        started_b = asyncio.Event()
+        release_b = asyncio.Event()
+        events_by_prompt: dict[str, object] = {}
+
+        class _StructuredFake:
+            async def ainvoke(self, messages):
+                text = messages[-1].content
+                return RouterDecision(calls=[AgentCall(intent="conversational", delegation_instruction=text)])
+
+        class _ConversationalFake:
+            async def ainvoke(self, messages):
+                text = messages[-1].content
+                ev = get_cancel_event()
+                events_by_prompt[text] = ev
+                if "Pergunta A" in text:
+                    started_a.set()
+                    await asyncio.sleep(30)
+                else:
+                    started_b.set()
+                    await release_b.wait()
+                return AIMessage(content=f"OK: {text}")
+
+        async def scenario():
+            out = io.StringIO()
+            server = Server(out)
+            with (
+                patch("rpc.chat.llm_configured", return_value=True),
+                patch("agents.orchestrator.router.get_chat_llm", return_value=_ConversationalFake()),
+                patch("agents.orchestrator.router.bind_structured_output", return_value=_StructuredFake()),
+                patch("agents.orchestrator.conversational_agent.get_chat_llm", return_value=_ConversationalFake()),
+            ):
+                server.handle({"id": 201, "method": "chat.stream", "params": {"question": "Pergunta A", "contexto_id": ctx.id}})
+                server.handle({"id": 202, "method": "chat.stream", "params": {"question": "Pergunta B", "contexto_id": ctx.id}})
+                await asyncio.wait_for(asyncio.gather(started_a.wait(), started_b.wait()), timeout=3)
+
+                # Cancela apenas A; B deve seguir sem cancel_event sinalizado
+                server.handle({"method": "$cancel", "params": {"id": 201}})
+                await asyncio.sleep(0.05)
+                release_b.set()
+                await asyncio.gather(*list(server.tasks.values()), return_exceptions=True)
+
+                lines = [json.loads(line) for line in out.getvalue().splitlines() if line.strip()]
+                reply_a = next(m for m in lines if m.get("id") == 201 and "ok" in m)
+                reply_b = next(m for m in lines if m.get("id") == 202 and "ok" in m)
+                self.assertFalse(reply_a["ok"])
+                self.assertEqual(reply_a["error"]["status"], 499)
+                self.assertTrue(reply_b["ok"])
+                self.assertTrue(events_by_prompt["Pergunta A"].is_set())
+                self.assertFalse(events_by_prompt["Pergunta B"].is_set())
+            await close_graph()
+
+        asyncio.run(scenario())
+
+    def test_cancelamento_integrado_orchestrator_mcp_tool_node_ate_bi_agent(self) -> None:
+        import asyncio
+        import io
+        import json
+        import threading
+        from agents.bi_agent.agent import BIAgent
+        from agents.orchestrator.graph import close_graph
+        from agents.orchestrator.models import AgentCall, RouterDecision
+        from core.records import Message, QueryExecution
+        from rpc.server import Server
+
+        _, tenant = session.current()
+        ctx = Contexto(
+            tenant_id=tenant.id,
+            slug="ctx-cancel-e2e-bi",
+            name="Cancel E2E BI",
+            views=[{"name": "vfact_projeto_pesquisa_resolved", "description": "Projetos"}],
+        ).insert()
+
+        extractor_started = threading.Event()
+        allow_extractor_finish = threading.Event()
+        etapas_chamadas: list[str] = []
+
+        def fake_extractor(state, embedder=None):
+            etapas_chamadas.append("extractor")
+            extractor_started.set()
+            # Aguarda o $cancel disparar na task principal antes de concluir o 1º nó
+            allow_extractor_finish.wait(timeout=3)
+            return {"extracted_context": "ctx"}
+
+        def fake_resolver(state, llm_model=None, embedder=None):
+            etapas_chamadas.append("value_resolver")
+            return {}
+
+        def fake_generator(state, llm_model=None, dialect="sqlite"):
+            etapas_chamadas.append("generator")
+            return {"generated_sql": "SELECT 1"}
+
+        class _RouteToBI:
+            async def ainvoke(self, messages):
+                return RouterDecision(calls=[AgentCall(intent="bi_agent", delegation_instruction="Quantos projetos?")])
+
+        async def scenario():
+            out = io.StringIO()
+            server = Server(out)
+            with (
+                patch("rpc.chat.llm_configured", return_value=True),
+                patch("agents.orchestrator.router.get_chat_llm", return_value=object()),
+                patch("agents.orchestrator.router.bind_structured_output", return_value=_RouteToBI()),
+                patch("agents.bi_agent.graph.query_extractor", side_effect=fake_extractor),
+                patch("agents.bi_agent.graph.value_resolver", side_effect=fake_resolver),
+                patch("agents.bi_agent.graph.sql_generator", side_effect=fake_generator),
+                patch("agents.bi_agent.agent.build_system_prompt", return_value="sys"),
+            ):
+                fake_agent = BIAgent(llm_model=object(), embedder=object())
+                with patch("agents.bi_agent.tool.get_bi_agent", return_value=fake_agent):
+                    server.handle({
+                        "id": 301,
+                        "method": "chat.stream",
+                        "params": {"question": "Quantos projetos?", "contexto_id": ctx.id},
+                    })
+                    # Espera o BIAgent entrar de fato em query_extractor dentro do asyncio.to_thread
+                    await asyncio.to_thread(extractor_started.wait, 3)
+                    self.assertTrue(extractor_started.is_set())
+
+                    # Dispara $cancel via Server (aciona CancelledError em chat_stream → cancel_event.set())
+                    server.handle({"method": "$cancel", "params": {"id": 301}})
+                    await asyncio.sleep(0.05)
+                    allow_extractor_finish.set()
+                    await asyncio.gather(*list(server.tasks.values()), return_exceptions=True)
+
+            lines = [json.loads(line) for line in out.getvalue().splitlines() if line.strip()]
+            reply = next(m for m in lines if m.get("id") == 301 and "ok" in m)
+            self.assertFalse(reply["ok"])
+            self.assertEqual(reply["error"]["status"], 499)
+            # Propagação real via ContextVar interrompeu após extractor sem disparar os nós seguintes
+            self.assertEqual(etapas_chamadas, ["extractor"])
+            # Nenhuma mensagem assistant nem QueryExecution persistida no app.db
+            conv_id = next(
+                m["data"]["conversation_id"]
+                for m in lines
+                if m.get("id") == 301 and m.get("event") == "status" and "conversation_id" in (m.get("data") or {})
             )
+            saved = Message.select("conversation_id = ?", [db.to_db_id(conv_id)])
+            self.assertEqual([m.role for m in saved], ["user"])
+            self.assertEqual(QueryExecution.select(), [])
+            await close_graph()
 
-        self.assertEqual(len(out["rewrite_candidates"]), 1)
+        asyncio.run(scenario())
 
-    def test_trata_erro_sqlite_em_has_indexed_values_sem_derrubar_no(self) -> None:
-        import importlib
-        svr = importlib.import_module("agents.bi_agent.nodes.semantic_value_resolver")
+    def test_persist_assistant_response_aborta_quando_cancel_event_ja_sinalizado_ou_conversa_excluida(self) -> None:
+        import threading
+        from agents.bi_agent.agent import BIAgentCancelled
+        from core.records import Message, QueryExecution, delete_conversation
+        from rpc.chat import persist_assistant_response, prepare_conversation
 
-        ctx = self._criar_contexto_indexado(com_valores=True)
-        with patch.object(svr, "get_contexto", return_value=ctx), \
-                patch.object(svr.db, "execute", side_effect=sqlite3.OperationalError("database is locked")), \
-                patch.object(svr, "create_react_agent") as mocked_agent:
-            out = svr.semantic_value_resolver(
-                {"user_input": "No programa PIBIC", "contexto_id": str(ctx.id)},
-                llm_model=object(),
-                embedder=object(),
+        _, tenant = session.current()
+        ctx = Contexto(tenant_id=tenant.id, slug="ctx-persist-guard", name="Persist Guard", views=[]).insert()
+        conv, user_msg = prepare_conversation("Pergunta teste", None, ctx.id)
+
+        ev = threading.Event()
+        ev.set()
+        with self.assertRaises(BIAgentCancelled):
+            persist_assistant_response(
+                conv,
+                user_msg,
+                "Pergunta teste",
+                {"answer": "Resposta tardia", "sql": "SELECT 1", "valid": True},
+                cancel_event=ev,
             )
+        self.assertEqual([m.role for m in Message.select("conversation_id = ?", [db.to_db_id(conv.id)])], ["user"])
+        self.assertEqual(QueryExecution.select(), [])
 
-        mocked_agent.assert_not_called()
-        self.assertEqual(out["rewrite_candidates"], [])
+        # Mesmo com cancel_event limpo, se a conversa foi excluída em paralelo não grava órfão nem quebra FK
+        delete_conversation(conv.id)
+        with self.assertRaises(BIAgentCancelled):
+            persist_assistant_response(
+                conv,
+                user_msg,
+                "Pergunta teste",
+                {"answer": "Resposta órfã", "sql": "SELECT 1", "valid": True},
+                cancel_event=threading.Event(),
+            )
+        self.assertEqual(QueryExecution.select(), [])
+
+
+class RelatorioTests(AppDbTestCase):
+    """EPIC-14: relatório como mensagem da conversa, por modelo fixo e sem LLM."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        import threading
+        from rpc.chat import persist_assistant_response, prepare_conversation
+
+        _, tenant = session.current()
+        self.ctx = Contexto(tenant_id=tenant.id, slug="ctx-relatorio", name="Pesquisa e Extensão", views=[]).insert()
+        self.conv, user_msg = prepare_conversation("Projetos por área?", None, self.ctx.id)
+
+        def resposta(tipo, sql, chart_type=None):
+            return persist_assistant_response(self.conv, user_msg, "Pergunta", {
+                "answer": "Resposta", "sql": sql, "data": [{"area": "A", "total": 1}], "valid": True,
+                "type": tipo, "field_formats": {"total": "integer"}, "chart_type": chart_type,
+            }, cancel_event=threading.Event())["message_id"]
+
+        self.analise = resposta("analysis", "SELECT area, total FROM v", "pie")
+        self.analise2 = resposta("analysis", "SELECT ano, total FROM v2")
+        self.fallback = resposta("fallback", "SELECT 1")
+        self.sem_sql = resposta("chat", None)
+
+    def criar(self, sections, **extra):
+        return call("chat.reports.create", {
+            "conversation_id": str(self.conv.id), "title": "Relatório de projetos", "sections": sections, **extra,
+        })
+
+    def test_cria_relatorio_como_mensagem_da_conversa_sem_llm_nem_query_execution(self) -> None:
+        from core.records import Message, QueryExecution
+
+        antes = len(QueryExecution.select())
+        with patch("agents.config.get_chat_llm", side_effect=AssertionError("relatório não usa LLM")):
+            status, body = self.criar([
+                {"message_id": self.analise2, "title": "Projetos por ano"},
+                {"message_id": self.analise, "title": "Projetos por área", "chart_type": "horizontal_bar"},
+            ])
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["role"], "assistant")
+        meta = body["metadata"]
+        self.assertEqual(meta["type"], "report")
+        self.assertEqual(meta["title"], "Relatório de projetos")
+        self.assertEqual(meta["contexto_nome"], "Pesquisa e Extensão")
+        self.assertEqual([s["title"] for s in meta["sections"]], ["Projetos por ano", "Projetos por área"])
+        self.assertEqual(meta["sections"][0]["sql"], "SELECT ano, total FROM v2")
+        # Tipo escolhido na tela vence o sugerido; sem escolha, vale o da resposta (aqui, nenhum).
+        self.assertEqual([s["chart_type"] for s in meta["sections"]], [None, "horizontal_bar"])
+        self.assertEqual(meta["sections"][1]["field_formats"], {"total": "integer"})
+        self.assertEqual(len(QueryExecution.select()), antes)
+        salvo = Message.first("id = ?", [db.to_db_id(body["id"])])
+        self.assertEqual(salvo.metadata["type"], "report")
+
+    def test_rejeita_secoes_invalidas(self) -> None:
+        from core.records import Message
+
+        outra, _ = __import__("rpc.chat", fromlist=["prepare_conversation"]).prepare_conversation("Outra", None, self.ctx.id)
+        casos = [
+            [],
+            [{"message_id": self.fallback, "title": "Aviso"}],
+            [{"message_id": self.sem_sql, "title": "Conversa"}],
+            [{"message_id": self.analise, "title": ""}],
+            [{"message_id": self.analise, "title": "A"}, {"message_id": self.analise, "title": "B"}],
+            [{"message_id": self.analise, "title": "A", "chart_type": "metric_card"}],
+            [{"message_id": "nao-e-uuid", "title": "A"}],
+            [{"message_id": self.analise, "title": "A"}] * 21,
+        ]
+        for sections in casos:
+            with self.subTest(sections=str(sections)[:80]):
+                self.assertEqual(self.criar(sections)[0], 400)
+        self.assertEqual(self.criar([{"message_id": self.analise, "title": "A"}], title="  ")[0], 400)
+        # Resposta de outra conversa não entra
+        status, _ = call("chat.reports.create", {
+            "conversation_id": str(outra.id), "title": "T", "sections": [{"message_id": self.analise, "title": "A"}],
+        })
+        self.assertEqual(status, 400)
+        # Relatório não vira seção de outro relatório
+        _, rel = self.criar([{"message_id": self.analise, "title": "A"}])
+        self.assertEqual(self.criar([{"message_id": rel["id"], "title": "R"}])[0], 400)
+        self.assertEqual(len([m for m in Message.select("conversation_id = ?", [db.to_db_id(self.conv.id)])
+                              if (m.metadata or {}).get("type") == "report"]), 1)
+
+    def test_report_rows_reexecuta_cada_secao_e_isola_falhas(self) -> None:
+        _, rel = self.criar([
+            {"message_id": self.analise, "title": "Área"},
+            {"message_id": self.analise2, "title": "Ano"},
+        ])
+
+        def fake_execute(sql, contexto_id=None, max_rows=None, dados_path=None):
+            self.assertEqual(str(contexto_id), str(self.ctx.id))
+            if "v2" in sql:
+                return [{"error": "no such table: v2"}]
+            return [{"area": "Engenharias", "total": 120}]
+
+        with patch("rpc.chat.execute_query", side_effect=fake_execute), \
+                patch("agents.config.get_chat_llm", side_effect=AssertionError("relatório não usa LLM")):
+            status, body = call("chat.report_rows", {"id": rel["id"]})
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["sections"][0], {"data": [{"area": "Engenharias", "total": 120}], "error": None})
+        self.assertEqual(body["sections"][1]["data"], [])
+        self.assertTrue(body["sections"][1]["error"])
+        # Resposta comum não é relatório
+        self.assertEqual(call("chat.report_rows", {"id": self.analise})[0], 404)
+        self.assertEqual(call("chat.report_rows", {"id": "x"})[0], 404)
+
+    def test_message_rows_e_report_rows_usam_a_mesma_regra_de_erro(self) -> None:
+        _, rel = self.criar([{"message_id": self.analise, "title": "Área"}])
+        legitimo = [{"area": "Engenharias", "error": "nenhum"}, {"area": "Humanas", "error": "nenhum"}]
+
+        with patch("rpc.chat.execute_query", return_value=legitimo):
+            status_msg, body_msg = call("chat.message_rows", {"id": self.analise})
+            status_rel, body_rel = call("chat.report_rows", {"id": rel["id"]})
+        # Coluna "error" ao lado de outras é dado nos dois métodos
+        self.assertEqual(status_msg, 200, body_msg)
+        self.assertEqual(body_msg["data"], legitimo)
+        self.assertEqual(status_rel, 200, body_rel)
+        self.assertEqual(body_rel["sections"][0], {"data": legitimo, "error": None})
+
+        falha = [{"error": "no such table: v1"}]
+        with patch("rpc.chat.execute_query", return_value=falha):
+            self.assertEqual(call("chat.message_rows", {"id": self.analise})[0], 409)
+            status_rel, body_rel = call("chat.report_rows", {"id": rel["id"]})
+        self.assertEqual(body_rel["sections"][0]["data"], [])
+        self.assertTrue(body_rel["sections"][0]["error"])
+
+    def test_relatorio_aparece_no_historico_da_conversa(self) -> None:
+        _, rel = self.criar([{"message_id": self.analise, "title": "Área"}])
+        status, conversas = call("chat.conversations.list")
+        self.assertEqual(status, 200)
+        mensagens = next(c for c in conversas if c["id"] == self.conv.id)["messages"]
+        self.assertEqual(mensagens[-1]["id"], rel["id"])
+        self.assertEqual(mensagens[-1]["metadata"]["type"], "report")
 
 
 if __name__ == "__main__":

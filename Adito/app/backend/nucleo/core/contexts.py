@@ -10,6 +10,7 @@ Pasta de um contexto:
 import json
 import shutil
 import sqlite3
+import threading
 from pathlib import Path
 
 from . import db
@@ -152,7 +153,7 @@ def validate_contexto(contexto: Contexto, dados_path=None) -> list[str]:
         if not columns:
             errors.append(f"View '{name}' não existe no dados.db.")
             continue
-        for key in ("sensitive_columns", "embed_columns", "local_search_columns"):
+        for key in ("sensitive_columns", "embed_columns", "local_search_columns", "multi_valor_columns"):
             missing = [column for column in view.get(key, []) if column.lower() not in columns]
             if missing:
                 errors.append(f"View '{name}': {key} inexistentes: {', '.join(missing)}.")
@@ -273,10 +274,27 @@ def sync_default_contexts(tenant: Tenant, dados_path=None) -> list[Contexto]:
 ORIGEM_MANUAL = "admin_panel"
 
 
-def index_contexto(contexto: Contexto, embedder, examples: list[dict], dados_path=None) -> dict:
-    """Refaz o RAG do contexto (esquema, regras, exemplos) e o índice de valores. Usa a chave do usuário."""
-    from analytics_index.services import update_text_embeddings
+class IndexacaoCancelada(Exception):
+    """Interrupção cooperativa da carga ou reindexação de contextos solicitada via `$cancel`."""
 
+
+def checar_cancelamento(cancel_event: threading.Event | None) -> None:
+    if cancel_event is not None and cancel_event.is_set():
+        raise IndexacaoCancelada("Operação cancelada pelo usuário.")
+
+
+def index_contexto(
+    contexto: Contexto,
+    examples: list[dict],
+    dados_path=None,
+    cancel_event: threading.Event | None = None,
+) -> dict:
+    """Refaz a Base de conhecimento do contexto (esquema, regras, exemplos) a partir dos arquivos.
+
+    Não gera embeddings: os exemplos são embedados na hora, pelo modelo local (query_extractor), e os
+    valores do banco chegam com vetores prontos no dados.db (analytics_index/valores.py).
+    """
+    checar_cancelamento(cancel_event)
     items = [("ddl", describe_views(contexto, dados_path), {})]
     if contexto.rules:
         items.append(("doc", contexto.rules, {}))
@@ -284,11 +302,9 @@ def index_contexto(contexto: Contexto, embedder, examples: list[dict], dados_pat
         items.append((
             "query_example",
             f"Pergunta: {example['question']}\nSQL: {example['sql']}",
-            {"question": example["question"]},
+            {"question": example["question"], "sql": example["sql"]},
         ))
-
-    # Os embeddings (rede) saem antes da transação para não segurar o app.db travado.
-    rows = [(item_type, content, metadata, embedder.embed_query(content)) for item_type, content, metadata in items]
+    checar_cancelamento(cancel_event)
     with db.transaction():
         # Os itens que o admin pôs à mão (Novo treinamento, promover consulta) não vêm dos arquivos e ficam.
         db.execute(
@@ -296,15 +312,12 @@ def index_contexto(contexto: Contexto, embedder, examples: list[dict], dados_pat
             " AND COALESCE(json_extract(metadata, '$.source'), '') <> ?",
             [to_db_id(contexto.id), ORIGEM_MANUAL],
         )
-        for item_type, content, metadata, embedding in rows:
+        for item_type, content, metadata in items:
             KnowledgeItem(
                 tenant_id=contexto.tenant_id,
                 contexto_id=contexto.id,
                 item_type=item_type,
                 content=content,
                 metadata=metadata,
-                embedding=embedding,
             ).insert()
-
-    values = update_text_embeddings(contexto, embedder)
-    return {"knowledge_items": len(items), "values": values}
+    return {"knowledge_items": len(items)}

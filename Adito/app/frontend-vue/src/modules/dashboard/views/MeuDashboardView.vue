@@ -29,10 +29,13 @@ import {
 import VueApexCharts from 'vue3-apexcharts'
 import type { ApexOptions } from 'apexcharts'
 
+import AppSelect, { type AppSelectOption } from '@/common/components/AppSelect.vue'
 import ConfirmModal from '@/common/components/feedback/ConfirmModal.vue'
+import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
 import { usePersonalDashboard, type Widget } from '@/modules/dashboard/composables/usePersonalDashboard'
 import WidgetTable from '@/modules/dashboard/components/WidgetTable.vue'
 import { chartKeys } from '@/common/utils/chartKeys'
+import { canUsePie } from '@/modules/chat/utils/chartType'
 import { GridLayout, GridItem } from 'grid-layout-plus'
 import { axisKind, formatValue, valueKind } from '@/common/utils/valueFormat'
 
@@ -60,6 +63,32 @@ const MIN_W_TABLE = 6
 const MIN_H_TABLE = 8
 const MIN_W_CHART = 6
 const MIN_H_CHART = 12
+
+const widgetSortOptions: AppSelectOption[] = [
+  { value: 'none', label: 'Original' },
+  { value: 'desc', label: 'Maior p/ Menor' },
+  { value: 'asc', label: 'Menor p/ Maior' },
+]
+
+const widgetLimitOptions: AppSelectOption[] = [
+  { value: 0, label: 'Todas Linhas' },
+  { value: 5, label: 'Top 5' },
+  { value: 10, label: 'Top 10' },
+  { value: 15, label: 'Top 15' },
+]
+
+function widgetSizeOptions(size?: string): AppSelectOption[] {
+  const base: AppSelectOption[] = [
+    { value: 'small', label: 'Pequeno' },
+    { value: 'medium', label: 'Padrao' },
+    { value: 'large', label: 'Largo' },
+    { value: 'full', label: 'Tela Cheia' },
+  ]
+  if (size?.includes?.(':')) {
+    base.push({ value: size, label: 'Tamanho Custom' })
+  }
+  return base
+}
 
 const getMinDimensions = (chartType: string, size?: string) => {
   if (chartType === 'metric_card') return { minW: MIN_W_METRIC, minH: MIN_H_METRIC }
@@ -299,6 +328,16 @@ const onLayoutUpdated = (newLayout: any[]) => {
 }
 
 onMounted(loadDash)
+
+const { dadosReloadSeq } = useAtualizacoes()
+watch(dadosReloadSeq, (seq) => {
+  if (seq <= 0) return
+  if (isEditingLayout.value) {
+    widgets.value.forEach((w: Widget) => refreshWidgetData(w.id))
+  } else {
+    void loadDash()
+  }
+})
 
 // --- Delete Modal ---
 
@@ -761,7 +800,6 @@ const getChartDensitySettings = (widget: Widget, categoryCount: number) => {
   const chartIsWide = dims.w >= 8
   const chartIsTall = dims.h >= 12
   const fontSize = categoryCount > 35 ? '8px' : categoryCount > 20 ? '9px' : '10px'
-  const rotate = categoryCount > 25 ? -60 : categoryCount > 12 ? -50 : -35
   const labelLimit = categoryCount > 35 ? 10 : categoryCount > 20 ? 14 : 20
   const maxHeight = chartIsTall ? 140 : 120
 
@@ -769,7 +807,6 @@ const getChartDensitySettings = (widget: Widget, categoryCount: number) => {
     chartIsWide,
     chartIsTall,
     fontSize,
-    rotate,
     labelLimit,
     maxHeight
   }
@@ -806,7 +843,8 @@ const isChartable = (widgetId: string) => {
 
 const canUsePieChart = (widget: Widget) => {
   if (!isChartable(widget.id)) return false
-  return getChartModel(widget).series.length === 1
+  // Mesma regra do chat: uma série só, sem negativos e com algum valor positivo.
+  return canUsePie(getChartModel(widget).series)
 }
 
 const canSwitchVisualization = (widget: Widget) => {
@@ -913,7 +951,7 @@ const getChartOptions = (widget: Widget): ApexOptions => {
   const isHorizontalBar = chartType === 'horizontal_bar'
   // Eixo em R$ só quando todas as séries são dinheiro; contagens ficam como número.
   const eixoValores = axisKind(model.series.map((serie: DashboardChartSeries) => serie.name))
-  const { chartIsWide, fontSize, rotate, labelLimit, maxHeight } = getChartDensitySettings(widget, categories.length)
+  const { chartIsWide, fontSize, labelLimit, maxHeight } = getChartDensitySettings(widget, categories.length)
 
   // ApexCharts type: area, line, ou bar
   let apexType: string = 'bar'
@@ -971,9 +1009,9 @@ const getChartOptions = (widget: Widget): ApexOptions => {
       },
       labels: {
         show: true,
-        rotate: isHorizontalBar ? 0 : rotate,
-        rotateAlways: !isHorizontalBar,
-        hideOverlappingLabels: false,
+        // Rótulo sempre deitado, como no chat; o que não cabe some e aparece no tooltip.
+        rotate: 0,
+        hideOverlappingLabels: true,
         trim: true,
         maxHeight,
         style: {
@@ -1128,11 +1166,11 @@ const getChartPixelHeight = (item: any): number => {
         </div>
       </div>
 
-      <div class="flex w-full flex-col gap-4 sm:w-auto sm:flex-row">
+      <div class="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
         <button
           v-if="isEditingLayout"
           @click="cancelEdit"
-          class="btn-secondary flex items-center gap-2 border-[#C50707]/30 px-5 py-3.5 text-sm text-[#C50707] hover:border-[#C50707]/60 hover:bg-[#C50707]/8 dark:border-red-400/40 dark:text-red-300 dark:hover:bg-red-500/15"
+          class="btn-secondary flex h-10 items-center justify-center gap-2 whitespace-nowrap border-[#C50707]/30 px-4 text-sm text-[#C50707] hover:border-[#C50707]/60 hover:bg-[#C50707]/8 dark:border-red-400/40 dark:text-red-300 dark:hover:bg-red-500/15"
         >
           <X class="w-4 h-4" />
           <span class="hidden sm:inline">Cancelar</span>
@@ -1141,7 +1179,7 @@ const getChartPixelHeight = (item: any): number => {
         <button
           @click="toggleEditMode"
           :class="[
-            'flex w-full items-center justify-center gap-2.5 rounded-md px-7 py-3.5 text-sm font-medium transition-colors sm:w-auto cursor-pointer',
+            'flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-medium transition-colors sm:w-auto cursor-pointer',
             isEditingLayout
               ? 'border border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-dark)]'
               : 'btn-secondary bg-surface'
@@ -1155,7 +1193,7 @@ const getChartPixelHeight = (item: any): number => {
         <button
           :disabled="isSyncingAll"
           @click="handleSyncAll"
-          class="btn-primary flex w-full items-center justify-center gap-2.5 overflow-hidden px-6 py-3.5 text-sm sm:w-auto sm:justify-start cursor-pointer"
+          class="btn-primary flex h-10 w-full items-center justify-center gap-2 overflow-hidden whitespace-nowrap px-4 text-sm sm:w-auto cursor-pointer"
         >
           <RefreshCw
             class="w-4 h-4"
@@ -1260,7 +1298,7 @@ const getChartPixelHeight = (item: any): number => {
         </div>
 
         <!-- Widget Content -->
-        <div class="relative flex min-h-0 flex-1 flex-col justify-center overflow-hidden bg-surface px-2 py-4 dark:bg-slate-950/20">
+        <div class="relative flex min-h-0 flex-1 flex-col justify-center overflow-hidden bg-surface px-2 py-4">
           <div v-if="!widgetData[item.widget.id]" class="flex items-center justify-center h-full w-full min-h-[150px]">
             <Loader2 class="w-5 h-5 animate-spin text-gray-400" />
           </div>
@@ -1350,35 +1388,32 @@ const getChartPixelHeight = (item: any): number => {
         </div>
 
         <!-- Footer Controls -->
-        <div class="flex shrink-0 flex-col gap-3 border-t border-border-subtle bg-surface/70 p-3 text-xs text-text-secondary dark:border-white/5 dark:bg-slate-900/40">
-          <div class="flex justify-between items-center w-full">
-            <span class="font-medium opacity-60" title="Ultima Execucao">
-              Visto: {{ new Date(item.widget.last_executed_at).toLocaleTimeString('pt-BR') }}
-            </span>
+        <div class="flex shrink-0 flex-col gap-3 border-t border-border-subtle p-3 text-xs text-text-secondary dark:border-white/5">
+          <div class="flex w-full items-center justify-end">
             <div v-if="canSwitchVisualization(item.widget)" class="flex items-center gap-1 rounded-lg bg-surface-elevated/45 p-1 dark:bg-white/5">
               <button
-                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'bar' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:bg-slate-700 dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
+                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'bar' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
                 title="Barras Verticais"
                 @click="handleUpdateType(item.widget.id, 'bar')"
               >
                 <BarChart2 class="w-3.5 h-3.5" />
               </button>
               <button
-                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'horizontal_bar' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:bg-slate-700 dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
+                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'horizontal_bar' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
                 title="Barras Horizontais"
                 @click="handleUpdateType(item.widget.id, 'horizontal_bar')"
               >
                 <BarChartHorizontal class="w-3.5 h-3.5" />
               </button>
               <button
-                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'line' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:bg-slate-700 dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
+                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'line' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
                 title="Linhas"
                 @click="handleUpdateType(item.widget.id, 'line')"
               >
                 <TrendingUp class="w-3.5 h-3.5" />
               </button>
               <button
-                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'area' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:bg-slate-700 dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
+                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'area' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
                 title="Área"
                 @click="handleUpdateType(item.widget.id, 'area')"
               >
@@ -1386,14 +1421,14 @@ const getChartPixelHeight = (item: any): number => {
               </button>
               <button
                 v-if="canUsePieChart(item.widget)"
-                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'pie' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:bg-slate-700 dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
+                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'pie' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
                 title="Pizza"
                 @click="handleUpdateType(item.widget.id, 'pie')"
               >
                 <PieChart class="w-3.5 h-3.5" />
               </button>
               <button
-                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'table' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:bg-slate-700 dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
+                :class="['rounded-md p-1.5 transition-all', item.widget.chart_type === 'table' ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:text-white' : 'text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white']"
                 title="Tabela"
                 @click="handleUpdateType(item.widget.id, 'table')"
               >
@@ -1404,41 +1439,38 @@ const getChartPixelHeight = (item: any): number => {
 
           <div class="flex w-full items-center justify-between gap-2 border-t border-border-subtle pt-1 dark:border-gray-800">
             <div class="flex w-full flex-wrap gap-2">
-              <select
-                :value="item.widget.size || 'medium'"
-                class="rounded-md border border-border-subtle bg-surface px-1.5 py-1 text-gray-600 outline-none transition-colors hover:border-accent/40 dark:border-gray-700 dark:bg-[#1a1a1a] dark:text-gray-300"
-                title="Tamanho do Card"
-                @change="handleUpdateWidget(item.widget.id, { size: ($event.target as HTMLSelectElement).value as Widget['size'] })"
-              >
-                <option value="small">Pequeno</option>
-                <option value="medium">Padrao</option>
-                <option value="large">Largo</option>
-                <option value="full">Tela Cheia</option>
-                <option v-if="item.widget.size?.includes?.(':') " :value="item.widget.size">Tamanho Custom</option>
-              </select>
+              <div class="w-auto min-w-[105px]">
+                <AppSelect
+                  size="xs"
+                  title="Tamanho do Card"
+                  aria-label="Tamanho do Card"
+                  :model-value="item.widget.size || 'medium'"
+                  :options="widgetSizeOptions(item.widget.size)"
+                  @update:model-value="handleUpdateWidget(item.widget.id, { size: String($event) as Widget['size'] })"
+                />
+              </div>
 
               <template v-if="item.widget.chart_type !== 'metric_card' && (item.widget.chart_type === 'table' || isChartable(item.widget.id))">
-                <select
-                  :value="item.widget.sort_order || 'none'"
-                  class="rounded-md border border-border-subtle bg-surface px-1.5 py-1 text-gray-600 outline-none transition-colors hover:border-accent/40 dark:border-gray-700 dark:bg-[#1a1a1a] dark:text-gray-300"
-                  title="Ordenacao dos Dados"
-                  @change="handleUpdateWidget(item.widget.id, { sort_order: ($event.target as HTMLSelectElement).value as Widget['sort_order'] })"
-                >
-                  <option value="none">Original</option>
-                  <option value="desc">Maior p/ Menor</option>
-                  <option value="asc">Menor p/ Maior</option>
-                </select>
-                <select
-                  :value="item.widget.limit_rows || 0"
-                  class="rounded-md border border-border-subtle bg-surface px-1.5 py-1 text-gray-600 outline-none transition-colors hover:border-accent/40 dark:border-gray-700 dark:bg-[#1a1a1a] dark:text-gray-300"
-                  title="Recorte (Top N)"
-                  @change="handleUpdateWidget(item.widget.id, { limit_rows: parseInt(($event.target as HTMLSelectElement).value) })"
-                >
-                  <option :value="0">Todas Linhas</option>
-                  <option :value="5">Top 5</option>
-                  <option :value="10">Top 10</option>
-                  <option :value="15">Top 15</option>
-                </select>
+                <div class="w-auto min-w-[125px]">
+                  <AppSelect
+                    size="xs"
+                    title="Ordenacao dos Dados"
+                    aria-label="Ordenacao dos Dados"
+                    :model-value="item.widget.sort_order || 'none'"
+                    :options="widgetSortOptions"
+                    @update:model-value="handleUpdateWidget(item.widget.id, { sort_order: String($event) as Widget['sort_order'] })"
+                  />
+                </div>
+                <div class="w-auto min-w-[105px]">
+                  <AppSelect
+                    size="xs"
+                    title="Recorte (Top N)"
+                    aria-label="Recorte (Top N)"
+                    :model-value="item.widget.limit_rows || 0"
+                    :options="widgetLimitOptions"
+                    @update:model-value="handleUpdateWidget(item.widget.id, { limit_rows: Number($event) })"
+                  />
+                </div>
               </template>
             </div>
           </div>

@@ -3,6 +3,7 @@ sqlglot
 langchain
 langchain-core
 langchain-google-genai
+langchain-openai
 langchain-community
 langgraph
 langfuse
@@ -12,8 +13,10 @@ sqlalchemy
 pandas
 langgraph-checkpoint-sqlite
 rich
+# Embedding local (ONNX em CPU, sem API): vetores dos valores e das perguntas (analytics_index/modelo_local.py).
+fastembed==0.9.1
 
 # O núcleo fala com o Tauri por stdin/stdout (rpc/server.py): sem servidor HTTP nem Django.
 # O bi_agent roda no mesmo processo (agents/bi_agent/tool.py); sem servidor MCP.
-# httpx: só para validar a chave do Gemini (rpc/core_methods.py).
+# httpx: validação de chave/conexão dos provedores de IA (rpc/core_methods.py).
 httpx

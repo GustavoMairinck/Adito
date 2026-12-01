@@ -51,6 +51,18 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
         self.assertEqual(custom_like("%acoes%", "Ações Comunitárias"), 1)
         self.assertEqual(custom_like("%nao_existe%", "Campus Vitória"), 0)
 
+    def test_custom_like_com_escape(self):
+        # `x LIKE y ESCAPE z` chama like/3: segue sem acento e sem caixa, e o escape vale.
+        self.assertEqual(custom_like("%robotica%", "Robótica educacional 100%", "!"), 1)
+        self.assertEqual(custom_like("%ACAO%", "AÇÃO", "!"), 1)
+        self.assertEqual(custom_like("%100!%%", "Robótica educacional 100%", "!"), 1)
+        self.assertEqual(custom_like("%100!%%", "Robótica educacional 1000", "!"), 0)
+        self.assertEqual(custom_like("%a!_b%", "a_b", "!"), 1)
+        self.assertEqual(custom_like("%a!_b%", "axb", "!"), 0)
+        self.assertEqual(custom_like("%!!%", "sim!", "!"), 1)
+        with self.assertRaises(ValueError):
+            custom_like("%a%", "a", "!!")
+
     def test_authorizer_bloqueia_mutacoes_e_ddl(self):
         conn = connect_dados(path=DADOS_DB_PATH)
         try:
@@ -154,70 +166,200 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
         finally:
             conn.close()
 
-    def test_todas_as_6_views_dinamicas_operam_com_sucesso(self):
-        views_esperadas = [
+    def test_todas_as_8_views_dinamicas_operam_com_sucesso(self):
+        views_obrigatorias = [
             "vfact_extensao_acao_resolved",
             "vfact_extensao_participacao_resolved",
+            "vfact_extensao_equipe_execucao_resolved",
             "vfact_projeto_pesquisa_resolved",
             "vfact_orientacao_bolsa_resolved",
-            "vfact_producao_cientifica_resolved",
             "vfact_grupo_pesquisa_membro_resolved",
+        ]
+        views_lattes = [
+            "vfact_producao_cientifica_resolved",
+            "vfact_pesquisador_curriculo_resolved",
         ]
         conn = connect_dados(path=DADOS_DB_PATH)
         try:
-            for v in views_esperadas:
+            tem_lattes = conn._conn.execute(
+                "SELECT COUNT(*) FROM pessoa_lattes WHERE NULLIF(TRIM(id_lattes), '') IS NOT NULL"
+            ).fetchone()[0] > 0
+            for v in views_obrigatorias + views_lattes:
+                cur_schema = conn.execute(f"SELECT * FROM {v} LIMIT 0")
+                self.assertGreater(len(cur_schema.description or ()), 0, f"View {v} sem colunas!")
                 cur = conn.execute(f"SELECT COUNT(*) AS total FROM {v}")
                 row = cur.fetchone()
                 self.assertIsNotNone(row)
-                self.assertGreater(row[0], 0, f"View {v} está vazia!")
+                if v in views_obrigatorias or tem_lattes:
+                    self.assertGreater(row[0], 0, f"View {v} está vazia!")
+                else:
+                    self.assertGreaterEqual(row[0], 0)
         finally:
             conn.close()
 
     def test_campos_novos_v2_fatos(self):
         conn = connect_dados(path=DADOS_DB_PATH)
         try:
-            # 1. Producao cientifica: qtd_autorias, flag_obra_unica, flag_software_sem_patente, instituicao_vinculo
+            tem_lattes = conn._conn.execute(
+                "SELECT COUNT(*) FROM pessoa_lattes WHERE NULLIF(TRIM(id_lattes), '') IS NOT NULL"
+            ).fetchone()[0] > 0
+
+            # 1. Producao cientifica: id_pessoa_autor, flag_obra_unica, flag_software_sem_patente, instituicao_vinculo
             cur = conn.execute(
-                "SELECT qtd_autorias, flag_obra_unica, flag_software_sem_patente, instituicao_vinculo "
+                "SELECT id_pessoa_autor, flag_obra_unica, flag_software_sem_patente, instituicao_vinculo "
                 "FROM vfact_producao_cientifica_resolved LIMIT 1"
             )
+            col_names = [d[0] for d in (cur.description or ())]
+            for col in ("id_pessoa_autor", "flag_obra_unica", "flag_software_sem_patente", "instituicao_vinculo"):
+                self.assertIn(col, col_names)
             row = cur.fetchone()
-            self.assertIsNotNone(row)
-            self.assertIn("qtd_autorias", row.keys())
-            self.assertIn("flag_obra_unica", row.keys())
-            self.assertIn("flag_software_sem_patente", row.keys())
-            self.assertIn("instituicao_vinculo", row.keys())
+            if tem_lattes:
+                self.assertIsNotNone(row)
 
-            # 2. Orientacao bolsa: duracao_meses_efetiva, investimento_total_estimado, investimento_previsto_original, titulacao_orientador
+            # 2. Orientacao bolsa: id_projeto, id_plano_trabalho, id_pessoa_orientador, id_pessoa_orientado, metricas efetivas
             cur = conn.execute(
-                "SELECT duracao_meses_efetiva, investimento_total_estimado, investimento_previsto_original, titulacao_orientador "
+                "SELECT id_projeto, id_plano_trabalho, id_pessoa_orientador, id_pessoa_orientado, "
+                "duracao_meses_efetiva, investimento_total_estimado, investimento_previsto_original, "
+                "titulacao_orientador, flag_cancelado, flag_relatorio_enviado "
                 "FROM vfact_orientacao_bolsa_resolved LIMIT 1"
             )
             row = cur.fetchone()
             self.assertIsNotNone(row)
-            self.assertIn("duracao_meses_efetiva", row.keys())
-            self.assertIn("investimento_total_estimado", row.keys())
-            self.assertIn("investimento_previsto_original", row.keys())
-            self.assertIn("titulacao_orientador", row.keys())
+            for col in (
+                "id_projeto", "id_plano_trabalho", "id_pessoa_orientador", "id_pessoa_orientado",
+                "duracao_meses_efetiva", "investimento_total_estimado", "investimento_previsto_original",
+                "titulacao_orientador", "flag_cancelado", "flag_relatorio_enviado",
+            ):
+                self.assertIn(col, row.keys())
 
-            # 3. Extensao acao: qtd_atividades_vinculadas, flag_relatorio_aprovado
+            # 3. Extensao acao: id_acao_pai, titulo_acao_pai, id_pessoa_coordenador, qtd_atividades_vinculadas, qtd_equipe_execucao, flag_relatorio_aprovado
             cur = conn.execute(
-                "SELECT qtd_atividades_vinculadas, flag_relatorio_aprovado FROM vfact_extensao_acao_resolved LIMIT 1"
+                "SELECT id_acao_pai, titulo_acao_pai, id_pessoa_coordenador, "
+                "qtd_atividades_vinculadas, qtd_equipe_execucao, flag_relatorio_aprovado "
+                "FROM vfact_extensao_acao_resolved LIMIT 1"
             )
             row = cur.fetchone()
             self.assertIsNotNone(row)
-            self.assertIn("qtd_atividades_vinculadas", row.keys())
-            self.assertIn("flag_relatorio_aprovado", row.keys())
+            for col in (
+                "id_acao_pai", "titulo_acao_pai", "id_pessoa_coordenador",
+                "qtd_atividades_vinculadas", "qtd_equipe_execucao", "flag_relatorio_aprovado",
+            ):
+                self.assertIn(col, row.keys())
 
-            # 4. Projeto pesquisa: duracao_meses_prevista, flag_projeto_completo, parceiros_demandantes
+            # 4. Extensao participacao: id_pessoa_participante, flag_certificado, flag_aprovado
             cur = conn.execute(
-                "SELECT duracao_meses_prevista, flag_projeto_completo, parceiros_demandantes FROM vfact_projeto_pesquisa_resolved LIMIT 1"
+                "SELECT id_pessoa_participante, flag_certificado, flag_aprovado "
+                "FROM vfact_extensao_participacao_resolved LIMIT 1"
             )
             row = cur.fetchone()
             self.assertIsNotNone(row)
-            self.assertIn("duracao_meses_prevista", row.keys())
-            self.assertIn("flag_projeto_completo", row.keys())
-            self.assertIn("parceiros_demandantes", row.keys())
+            for col in ("id_pessoa_participante", "flag_certificado", "flag_aprovado"):
+                self.assertIn(col, row.keys())
+
+            # 5. Projeto pesquisa: flag_sigilo, id_pessoa_coordenador, grupos_pesquisa, grupos_externos, equipes
+            cur = conn.execute(
+                "SELECT duracao_meses_prevista, flag_projeto_completo, flag_sigilo, id_pessoa_coordenador, "
+                "parceiros_demandantes, grupos_pesquisa, grupos_externos, "
+                "qtd_pesquisadores_equipe, qtd_estudantes_equipe "
+                "FROM vfact_projeto_pesquisa_resolved LIMIT 1"
+            )
+            row = cur.fetchone()
+            self.assertIsNotNone(row)
+            for col in (
+                "duracao_meses_prevista", "flag_projeto_completo", "flag_sigilo", "id_pessoa_coordenador",
+                "parceiros_demandantes", "grupos_pesquisa", "grupos_externos",
+                "qtd_pesquisadores_equipe", "qtd_estudantes_equipe",
+            ):
+                self.assertIn(col, row.keys())
+
+            # 6. Grupo pesquisa membro: id_pessoa_membro, linhas_pesquisa, instituicoes_parceiras, data_situacao, data_ultimo_envio, status_participacao, flag_ativo
+            cur = conn.execute(
+                "SELECT id_pessoa_membro, linhas_pesquisa, instituicoes_parceiras, "
+                "data_situacao, data_ultimo_envio, status_participacao, flag_ativo "
+                "FROM vfact_grupo_pesquisa_membro_resolved LIMIT 1"
+            )
+            row = cur.fetchone()
+            self.assertIsNotNone(row)
+            for col in (
+                "id_pessoa_membro", "linhas_pesquisa", "instituicoes_parceiras",
+                "data_situacao", "data_ultimo_envio", "status_participacao", "flag_ativo",
+            ):
+                self.assertIn(col, row.keys())
+
+            # 7. Novas views Issue #139 (EPIC-21): equipe de execucao e curriculo de pesquisador
+            cur = conn.execute(
+                "SELECT id_membro_equipe, id_acao, titulo_acao, id_atividade, nome_atividade, "
+                "tipo_atividade, tipo_acao, campus, grande_area, id_pessoa_membro, nome_membro, "
+                "vinculo, papel_membro, data_inicio, data_fim, ano_inicio "
+                "FROM vfact_extensao_equipe_execucao_resolved LIMIT 1"
+            )
+            row = cur.fetchone()
+            self.assertIsNotNone(row)
+            self.assertEqual(len(row.keys()), 16)
+
+            cur = conn.execute(
+                "SELECT id_pessoa_pesquisador, nome_pesquisador, id_lattes, campus, "
+                "instituicao_vinculo, titulacao, flag_bolsista_produtividade, bolsa_produtividade, "
+                "data_atualizacao_cv, grandes_areas, areas_atuacao, linhas_pesquisa, idiomas, "
+                "formacoes_academicas "
+                "FROM vfact_pesquisador_curriculo_resolved LIMIT 1"
+            )
+            curriculo_cols = [d[0] for d in (cur.description or ())]
+            self.assertEqual(len(curriculo_cols), 14)
+            row = cur.fetchone()
+            if tem_lattes:
+                self.assertIsNotNone(row)
+
+            # 8. Consistencia campus/instituicao_vinculo e formacoes limpas (Issue #139)
+            for view_lattes in ("vfact_producao_cientifica_resolved", "vfact_pesquisador_curriculo_resolved"):
+                ifes_externo = conn.execute(
+                    f"SELECT COUNT(*) FROM {view_lattes} "
+                    "WHERE campus = 'Externo / Não Vinculado' "
+                    "AND (LOWER(instituicao_vinculo) LIKE '%instituto federal%esp%rito santo%' "
+                    "     OR LOWER(instituicao_vinculo) LIKE '%instituto federal%do es%')"
+                ).fetchone()[0]
+                self.assertEqual(ifes_externo, 0, f"{view_lattes}: Ifes raiz classificado como Externo")
+
+                campus_sem_ifes = conn.execute(
+                    f"SELECT COUNT(*) FROM {view_lattes} "
+                    "WHERE campus = 'Serra' "
+                    "AND instituicao_vinculo <> 'Instituto Federal do Espírito Santo'"
+                ).fetchone()[0]
+                self.assertEqual(
+                    campus_sem_ifes, 0, f"{view_lattes}: campus Serra deve subir para instituicao_vinculo Ifes"
+                )
+
+            ruido_carga = conn.execute(
+                "SELECT COUNT(*) FROM vfact_pesquisador_curriculo_resolved "
+                "WHERE LOWER(formacoes_academicas) LIKE '%(carga hor%'"
+            ).fetchone()[0]
+            self.assertEqual(ruido_carga, 0)
+
+            # 9. Colunas redundantes removidas nao devem existir nas 8 views
+            removidas = {
+                "vfact_extensao_acao_resolved": ("relatorio_aprovado", "qtd_acoes", "area_conhecimento"),
+                "vfact_extensao_participacao_resolved": ("certificado_emitido", "qtd_participacoes"),
+                "vfact_extensao_equipe_execucao_resolved": ("area_conhecimento", "flag_coordenador", "duracao_dias"),
+                "vfact_projeto_pesquisa_resolved": ("sigilo", "qtd_projetos", "id_grupo_pesquisa"),
+                "vfact_orientacao_bolsa_resolved": ("cancelado", "relatorio_enviado", "qtd_orientacoes"),
+                "vfact_producao_cientifica_resolved": ("qtd_autorias", "id_pessoa_lattes"),
+                "vfact_pesquisador_curriculo_resolved": (
+                    "texto_resumo", "url_lattes", "nome_citacoes", "ano_atualizacao_cv",
+                    "instituicoes_atuacao_atual", "subareas_atuacao", "qtd_premios_titulos",
+                ),
+                "vfact_grupo_pesquisa_membro_resolved": ("qtd_membros",),
+            }
+            for view, cols in removidas.items():
+                presentes = {r["name"] for r in conn.execute(f'PRAGMA table_info("{view}")').fetchall()}
+                for col in cols:
+                    self.assertNotIn(col, presentes, f"{view}.{col} deveria ter sido removida")
+
+            # 10. Coerencia de cancelamento: flag_cancelado = 0 deve zerar nome_cancelador e data_cancelado
+            incoerentes = conn.execute(
+                "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved "
+                "WHERE flag_cancelado = 0 AND (nome_cancelador IS NOT NULL OR data_cancelado IS NOT NULL)"
+            ).fetchone()[0]
+            self.assertEqual(incoerentes, 0)
         finally:
             conn.close()
 
@@ -265,6 +407,8 @@ class DashboardRpcSQLiteTests(unittest.TestCase):
         self.assertIn("ano_vigente", res)
         self.assertGreater(len(res["por_ano"]), 0)
         self.assertGreater(len(res["areas_disponiveis"]), 0)
+        for campo in ("areas_disponiveis", "modalidades_disponiveis", "statuses_disponiveis"):
+            self.assertNotIn("Não Informado", res[campo])
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ from .state import MultiAgentState
 from .router import orchestrator_node
 from .conversational_agent import conversational_node
 from .guard import GUARD_INTENTS, INTENT_BLOCKED, INTENT_OUT_OF_SCOPE, guard_node
+from agents.bi_agent.agent import BIAgentCancelled
 from agents.config import checkpoint_db_path
 
 mcp_tools = []
@@ -71,6 +72,12 @@ async def mcp_tool_node(state: MultiAgentState):
                     "contexto_id": state.get("contexto_id", ""),
                     "thread_id":      state.get("thread_id", "default_session"),
                 }
+                if "pergunta_original" in (t.args or {}):
+                    # A pergunta como o usuário escreveu: a instrução do roteador pode ter acrescentado filtros.
+                    invoke_args["pergunta_original"] = state.get("user_input", "")
+                if "sql_anterior" in (t.args or {}):
+                    # SQL da resposta anterior: "desses" passa a partir do mesmo conjunto, com os mesmos filtros.
+                    invoke_args["sql_anterior"] = state.get("sql_anterior") or ""
                 result = await t.ainvoke(invoke_args)
 
                 content_str = ""
@@ -121,6 +128,8 @@ async def mcp_tool_node(state: MultiAgentState):
 
                 return {"messages": [AIMessage(content=f"[{tool_name}]:\n{content_str}")]}
 
+            except (asyncio.CancelledError, BIAgentCancelled):
+                raise
             except Exception as e:
                 print(f"[MCP ← {tool_name}] ERRO: {e}")
                 return {"messages": [AIMessage(content=f"Erro na ferramenta {tool_name}: {str(e)}")]}
@@ -166,7 +175,8 @@ def route_from_orchestrator(state: MultiAgentState):
             por_ferramenta.setdefault(c.get("intent"), []).append(c.get("delegation_instruction") or "")
         return [
             Send("mcp_tool_node", {**base, "tool_name": nome,
-                                   "delegation_instruction": merge_instructions(instrucoes)})
+                                   "delegation_instruction": merge_instructions(instrucoes),
+                                   "sql_anterior": state.get("sql_used") or ""})
             for nome, instrucoes in por_ferramenta.items()
         ]
     if INTENT_OUT_OF_SCOPE in intents:

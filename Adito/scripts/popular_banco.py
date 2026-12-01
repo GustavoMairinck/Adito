@@ -2,8 +2,8 @@
 """Popula o banco de dados acadêmicos SQLite (`dados.db`) com o que o ETL do Adito já extraiu.
 
 Lê a pasta do ETL (`brutos/` de cada fonte + `trabalho/pessoas.json` do
-cruzamento), recria o schema SQLite nativo (DDLs 00 a 04), insere todas as 42
-tabelas base em uma única transação atômica e compila as 6 views analíticas
+cruzamento), recria o schema SQLite nativo (DDLs 00 a 04), insere as 82
+tabelas base em 3FN em uma única transação atômica e compila as 8 views analíticas
 (100% OLTP, zero duplicação em disco).
 
 Não depende de Docker, PostgreSQL ou DuckDB.
@@ -614,17 +614,52 @@ class Carga:
             fin = None if forma(o.get("AgFinanciadora")) in ("", "voluntario") else \
                 self.org(o.get("AgFinanciadora"), "AgenciaFinanciamento")
             nome_canc, data_canc = self.cancelamento(o.get("CanceladoPor"))
-            self.novo("orientacao", id_origem=inteiro(o.get("Id")), ano=ano(o.get("Ano")),
-                       valor_bolsa=dinheiro(o.get("Valor")), data_inicio=data(o.get("Inicio")),
-                       data_fim=data(o.get("Fim")), cancelado=booleano(o.get("Cancelado")),
-                       nome_cancelador=nome_canc, data_cancelado=data_canc,
-                       relatorio_enviado=None if not texto(o.get("AvaliacaoRelatorio")) else
-                       forma(o.get("AvaliacaoRelatorio")) != "nao enviado",
-                       modalidade=self.enum("tipo_modalidade", o.get("Modalidade")),
-                       gerenciamento=self.enum("tipo_gerenciamento", o.get("Gerenciamento")),
-                       id_programa=self.dominio("programa", o.get("Programa")), id_plano_trabalho=plano,
-                       id_orientador=orientador, id_orientado=orientado,
-                       id_campus=self.campus(o.get("CampusExecucao")), id_financiador=fin)
+            id_orig = inteiro(o.get("Id"))
+            dados_orient = {
+                "id_origem": id_orig,
+                "ano": ano(o.get("Ano")),
+                "valor_bolsa": dinheiro(o.get("Valor")),
+                "data_inicio": data(o.get("Inicio")),
+                "data_fim": data(o.get("Fim")),
+                "cancelado": booleano(o.get("Cancelado")),
+                "nome_cancelador": nome_canc,
+                "data_cancelado": data_canc,
+                "relatorio_enviado": None if not texto(o.get("AvaliacaoRelatorio")) else
+                forma(o.get("AvaliacaoRelatorio")) != "nao enviado",
+                "modalidade": self.enum("tipo_modalidade", o.get("Modalidade")),
+                "gerenciamento": self.enum("tipo_gerenciamento", o.get("Gerenciamento")),
+                "id_programa": self.dominio("programa", o.get("Programa")),
+                "id_plano_trabalho": plano,
+                "id_orientador": orientador,
+                "id_orientado": orientado,
+                "id_campus": self.campus(o.get("CampusExecucao")),
+                "id_financiador": fin,
+            }
+            if id_orig is not None:
+                k_orient = ("orientacao_id_origem", id_orig)
+                if k_orient not in self.cache:
+                    self.cache[k_orient] = self.novo("orientacao", **dados_orient)
+                else:
+                    # Mesma orientação presente em dois arquivos anuais (ex.: 2025.json e 2026.json):
+                    # consolida em 1 linha preservando o estado mais recente. Campos de situação
+                    # mutável sobrescrevem mesmo quando None (ex.: descancelamento ou mudança de
+                    # bolsista para voluntário); campos estruturais mantêm o valor já preenchido.
+                    campos_estado_mutavel = {
+                        "cancelado",
+                        "nome_cancelador",
+                        "data_cancelado",
+                        "modalidade",
+                        "id_financiador",
+                        "valor_bolsa",
+                        "relatorio_enviado",
+                    }
+                    atual = self.linhas["orientacao"][self.cache[k_orient]]
+                    for campo, valor in dados_orient.items():
+                        if campo in campos_estado_mutavel or valor is not None:
+                            atual[campo] = valor
+                    self.avisos["orientações duplicadas entre arquivos anuais consolidadas por id_origem"] += 1
+            else:
+                self.novo("orientacao", **dados_orient)
         self.avisos["projetos SigPesq mínimos criados para orientações (só título)"] += minimos
 
     # ================================================================ Lattes
@@ -1093,11 +1128,20 @@ def inicializar_banco_sqlite(banco_path: Path) -> sqlite3.Connection:
 
 
 def validar_sanidade_banco(conn: sqlite3.Connection) -> dict[str, Any]:
-    """Executa as validações estruturais pós-carga e checagens das 6 fatos (P1 a P12)."""
+    """Executa as validações estruturais pós-carga e checagens das 8 fatos (P1 a P12 + Issue #139)."""
     # 1. Integridade de chaves estrangeiras
     fk_erros = list(conn.execute("PRAGMA foreign_key_check;"))
     if fk_erros:
         raise RuntimeError(f"Violação de chaves estrangeiras pós-carga: {fk_erros}")
+
+    # 1b. Unicidade de orientacao por id_origem (evita duplicação entre arquivos anuais SigPesq)
+    dup_orient = conn.execute(
+        "SELECT COUNT(*) FROM ("
+        "SELECT id_origem FROM orientacao WHERE id_origem IS NOT NULL GROUP BY id_origem HAVING COUNT(*) > 1"
+        ");"
+    ).fetchone()[0]
+    if dup_orient > 0:
+        raise AssertionError(f"orientacao: {dup_orient} id_origem duplicado(s) encontrado(s)")
 
     # 2. Validações das views analíticas
     res_lider = conn.execute("SELECT SUM(flag_lider) FROM vfact_grupo_pesquisa_membro_resolved;").fetchone()[0] or 0
@@ -1120,20 +1164,60 @@ def validar_sanidade_banco(conn: sqlite3.Connection) -> dict[str, Any]:
             f"vfact_producao_cientifica_resolved: SUM(flag_obra_unica) ({sum_obra_unica}) != COUNT(DISTINCT id_producao) ({count_dist_prod})"
         )
 
-    # Campus IFES limpo de fomento/externos (P1)
-    fapes_ufes_campus = conn.execute(
-        "SELECT COUNT(*) FROM vfact_producao_cientifica_resolved WHERE campus IN ('FAPES', 'UFES');"
-    ).fetchone()[0]
-    if fapes_ufes_campus > 0:
-        raise AssertionError(f"vfact_producao_cientifica_resolved: {fapes_ufes_campus} ocorrências indevidas de FAPES/UFES na coluna campus")
+    # Campus IFES limpo de fomento/externos e sem Ifes raiz como Externo (P1 + Issue #139)
+    for view_lattes in ("vfact_producao_cientifica_resolved", "vfact_pesquisador_curriculo_resolved"):
+        fapes_ufes_campus = conn.execute(
+            f"SELECT COUNT(*) FROM {view_lattes} WHERE campus IN ('FAPES', 'UFES');"
+        ).fetchone()[0]
+        if fapes_ufes_campus > 0:
+            raise AssertionError(f"{view_lattes}: {fapes_ufes_campus} ocorrências indevidas de FAPES/UFES na coluna campus")
 
-    # Contagens das 6 views
+        ifes_como_externo = conn.execute(
+            f"SELECT COUNT(*) FROM {view_lattes} "
+            "WHERE campus = 'Externo / Não Vinculado' "
+            "AND (LOWER(instituicao_vinculo) LIKE '%instituto federal%esp%rito santo%' "
+            "     OR LOWER(instituicao_vinculo) LIKE '%instituto federal%do es%');"
+        ).fetchone()[0]
+        if ifes_como_externo > 0:
+            raise AssertionError(
+                f"{view_lattes}: {ifes_como_externo} registro(s) do Ifes classificados indevidamente como 'Externo / Não Vinculado'"
+            )
+
+    # Zero fan-out em equipe de execucao e curriculo de pesquisador
+    qtd_eq_base = conn.execute("SELECT COUNT(*) FROM membro_equipe_execucao_src;").fetchone()[0]
+    qtd_eq_view = conn.execute("SELECT COUNT(*) FROM vfact_extensao_equipe_execucao_resolved;").fetchone()[0]
+    if qtd_eq_view != qtd_eq_base:
+        raise AssertionError(
+            f"vfact_extensao_equipe_execucao_resolved: fan-out detectado ({qtd_eq_view} != {qtd_eq_base})"
+        )
+
+    qtd_cv_base = conn.execute(
+        "SELECT COUNT(*) FROM pessoa_lattes WHERE NULLIF(TRIM(id_lattes), '') IS NOT NULL;"
+    ).fetchone()[0]
+    qtd_cv_view = conn.execute("SELECT COUNT(*) FROM vfact_pesquisador_curriculo_resolved;").fetchone()[0]
+    if qtd_cv_view != qtd_cv_base:
+        raise AssertionError(
+            f"vfact_pesquisador_curriculo_resolved: fan-out detectado ({qtd_cv_view} != {qtd_cv_base})"
+        )
+
+    ruido_formacao = conn.execute(
+        "SELECT COUNT(*) FROM vfact_pesquisador_curriculo_resolved "
+        "WHERE LOWER(formacoes_academicas) LIKE '%(carga hor%';"
+    ).fetchone()[0]
+    if ruido_formacao > 0:
+        raise AssertionError(
+            f"vfact_pesquisador_curriculo_resolved: {ruido_formacao} registro(s) com ruído '(Carga Horária: ...)' em formacoes_academicas"
+        )
+
+    # Contagens das 8 views
     views = [
         "vfact_extensao_acao_resolved",
         "vfact_extensao_participacao_resolved",
+        "vfact_extensao_equipe_execucao_resolved",
         "vfact_projeto_pesquisa_resolved",
         "vfact_orientacao_bolsa_resolved",
         "vfact_producao_cientifica_resolved",
+        "vfact_pesquisador_curriculo_resolved",
         "vfact_grupo_pesquisa_membro_resolved"
     ]
     contagens_views = {}
@@ -1221,7 +1305,7 @@ def main(argv: Iterable[str] | None = None) -> int:
     tamanho_mb = banco_path.stat().st_size / (1024 * 1024)
     print(f"\n✅ Carga concluída com sucesso em {tempo_total:.2f}s!")
     print(f"📦 Tamanho final de {banco_path.name}: {tamanho_mb:.2f} MB")
-    print("\n📊 Linhas acessíveis pelas 6 Views Analíticas (OLTP):")
+    print("\n📊 Linhas acessíveis pelas 8 Views Analíticas (OLTP):")
     for v, qtd in validacao["views"].items():
         print(f"  {v:45s} {qtd:7d}")
 

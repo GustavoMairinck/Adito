@@ -17,8 +17,90 @@
    "role": "admin",
    "avatar": "",
    "tenant": "padrao",
-   "llm_configured": true
+   "llm_configured": true,
+   "llm_provider": "gemini",
+   "llm_provider_label": "Gemini",
+   "llm_model": "gemini-3.5-flash-lite",
+   "llm_is_local": false
   }
+ },
+ {
+  "nome": "llm_providers",
+  "status": "2xx",
+  "body": [
+   {
+    "id": "gemini",
+    "label": "Gemini",
+    "protocol": "gemini",
+    "base_url": "https://generativelanguage.googleapis.com/v1beta",
+    "default_model": "gemini-3.5-flash-lite",
+    "requires_key": true,
+    "allow_custom_base_url": false
+   },
+   {
+    "id": "openai",
+    "label": "OpenAI",
+    "protocol": "openai_compatible",
+    "base_url": "https://api.openai.com/v1",
+    "default_model": "gpt-4o-mini",
+    "requires_key": true,
+    "allow_custom_base_url": false
+   },
+   {
+    "id": "openrouter",
+    "label": "OpenRouter",
+    "protocol": "openai_compatible",
+    "base_url": "https://openrouter.ai/api/v1",
+    "default_model": "google/gemini-2.5-flash",
+    "requires_key": true,
+    "allow_custom_base_url": false
+   },
+   {
+    "id": "mistral",
+    "label": "Mistral AI",
+    "protocol": "openai_compatible",
+    "base_url": "https://api.mistral.ai/v1",
+    "default_model": "ministral-8b-latest",
+    "requires_key": true,
+    "allow_custom_base_url": false
+   },
+   {
+    "id": "zai",
+    "label": "Z.AI (GLM)",
+    "protocol": "openai_compatible",
+    "base_url": "https://api.z.ai/api/paas/v4",
+    "default_model": "glm-4.5-flash",
+    "requires_key": true,
+    "allow_custom_base_url": true
+   },
+   {
+    "id": "together",
+    "label": "Together AI",
+    "protocol": "openai_compatible",
+    "base_url": "https://api.together.xyz/v1",
+    "default_model": "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+    "requires_key": true,
+    "allow_custom_base_url": false
+   },
+   {
+    "id": "fireworks",
+    "label": "Fireworks AI",
+    "protocol": "openai_compatible",
+    "base_url": "https://api.fireworks.ai/inference/v1",
+    "default_model": "accounts/fireworks/models/llama-v3p3-70b-instruct",
+    "requires_key": true,
+    "allow_custom_base_url": false
+   },
+   {
+    "id": "ollama",
+    "label": "Ollama (Local)",
+    "protocol": "openai_compatible",
+    "base_url": "http://localhost:11434/v1",
+    "default_model": "qwen2.5:7b",
+    "requires_key": false,
+    "allow_custom_base_url": true
+   }
+  ]
  },
  {
   "nome": "contextos",
@@ -41,6 +123,1380 @@
     ]
    }
   ]
+ },
+ {
+  "nome": "explorer.tables",
+  "status": "2xx",
+  "body": {
+   "tables": [
+    {
+     "name": "vfact_orientacao_bolsa_resolved",
+     "label": "vfact_orientacao_bolsa_resolved",
+     "description": "Uma linha por orientação.",
+     "kind": "fact",
+     "columns": [
+      {
+       "name": "id_orientacao",
+       "type": "INTEGER"
+      },
+      {
+       "name": "ano",
+       "type": "INTEGER"
+      },
+      {
+       "name": "grande_area",
+       "type": "TEXT"
+      },
+      {
+       "name": "programa_fomento",
+       "type": "TEXT"
+      },
+      {
+       "name": "modalidade",
+       "type": "TEXT"
+      },
+      {
+       "name": "titulo_projeto",
+       "type": "TEXT"
+      },
+      {
+       "name": "titulo_edital",
+       "type": "TEXT"
+      },
+      {
+       "name": "investimento_total_estimado",
+       "type": "REAL"
+      },
+      {
+       "name": "nome_orientador",
+       "type": "TEXT"
+      },
+      {
+       "name": "agencia_financiadora",
+       "type": "TEXT"
+      },
+      {
+       "name": "data_inicio",
+       "type": "TEXT"
+      }
+     ],
+     "available": true
+    },
+    {
+     "name": "dim_area",
+     "label": "Áreas",
+     "description": "Áreas.",
+     "kind": "dimension",
+     "columns": [
+      {
+       "name": "nome",
+       "type": "TEXT"
+      }
+     ],
+     "available": true
+    }
+   ]
+  }
+ },
+ {
+  "nome": "explorer.tables sem contexto",
+  "status": 400,
+  "body": {
+   "contexto_id": [
+    "This field is required."
+   ]
+  }
+ },
+ {
+  "nome": "explorer.rows padrão",
+  "status": "2xx",
+  "body": {
+   "rows": [
+    {
+     "id_orientacao": 1,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 01",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 237.5,
+     "nome_orientador": "Pessoa B",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-02-01"
+    },
+    {
+     "id_orientacao": 2,
+     "ano": 2026,
+     "grande_area": "Saúde",
+     "programa_fomento": "Voluntário",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 02",
+     "titulo_edital": "Edital 2",
+     "investimento_total_estimado": 374.5,
+     "nome_orientador": "Pessoa C",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-03-01"
+    },
+    {
+     "id_orientacao": 3,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 03",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 511.5,
+     "nome_orientador": "Pessoa D",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-04-01"
+    },
+    {
+     "id_orientacao": 4,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 04",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 648.5,
+     "nome_orientador": "Pessoa E",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-05-01"
+    },
+    {
+     "id_orientacao": 5,
+     "ano": 2026,
+     "grande_area": "Saúde",
+     "programa_fomento": "Voluntário",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 05",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 785.5,
+     "nome_orientador": "Pessoa F",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-06-01"
+    },
+    {
+     "id_orientacao": 6,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 06",
+     "titulo_edital": "Edital 2",
+     "investimento_total_estimado": 922.5,
+     "nome_orientador": "Pessoa G",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-07-01"
+    },
+    {
+     "id_orientacao": 7,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 07",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 159.5,
+     "nome_orientador": "Pessoa A",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-08-01"
+    },
+    {
+     "id_orientacao": 8,
+     "ano": 2026,
+     "grande_area": "Saúde",
+     "programa_fomento": "Voluntário",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 08",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 296.5,
+     "nome_orientador": "Pessoa B",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-09-01"
+    },
+    {
+     "id_orientacao": 9,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 09",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 433.5,
+     "nome_orientador": "Pessoa C",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-10-01"
+    },
+    {
+     "id_orientacao": 10,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 10",
+     "titulo_edital": "Edital 2",
+     "investimento_total_estimado": 570.5,
+     "nome_orientador": "Pessoa D",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-11-01"
+    },
+    {
+     "id_orientacao": 11,
+     "ano": 2026,
+     "grande_area": "Saúde",
+     "programa_fomento": "Voluntário",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 11",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 707.5,
+     "nome_orientador": "Pessoa E",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-12-01"
+    },
+    {
+     "id_orientacao": 12,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 00",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 844.5,
+     "nome_orientador": "Pessoa F",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-01-01"
+    },
+    {
+     "id_orientacao": 13,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 01",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 981.5,
+     "nome_orientador": "Pessoa G",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-02-01"
+    },
+    {
+     "id_orientacao": 14,
+     "ano": 2026,
+     "grande_area": "Saúde",
+     "programa_fomento": "Voluntário",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 02",
+     "titulo_edital": "Edital 2",
+     "investimento_total_estimado": 218.5,
+     "nome_orientador": "Pessoa A",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-03-01"
+    },
+    {
+     "id_orientacao": 15,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 03",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 355.5,
+     "nome_orientador": "Pessoa B",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-04-01"
+    },
+    {
+     "id_orientacao": 16,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 04",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 492.5,
+     "nome_orientador": "Pessoa C",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-05-01"
+    },
+    {
+     "id_orientacao": 17,
+     "ano": 2026,
+     "grande_area": "Saúde",
+     "programa_fomento": "Voluntário",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 05",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 629.5,
+     "nome_orientador": "Pessoa D",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-06-01"
+    },
+    {
+     "id_orientacao": 18,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 06",
+     "titulo_edital": "Edital 2",
+     "investimento_total_estimado": 766.5,
+     "nome_orientador": "Pessoa E",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-07-01"
+    },
+    {
+     "id_orientacao": 19,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 07",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 903.5,
+     "nome_orientador": "Pessoa F",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-08-01"
+    },
+    {
+     "id_orientacao": 20,
+     "ano": 2026,
+     "grande_area": "Saúde",
+     "programa_fomento": "Voluntário",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 08",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 140.5,
+     "nome_orientador": "Pessoa G",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-09-01"
+    },
+    {
+     "id_orientacao": 21,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 09",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 277.5,
+     "nome_orientador": "Pessoa A",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-10-01"
+    },
+    {
+     "id_orientacao": 22,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 10",
+     "titulo_edital": "Edital 2",
+     "investimento_total_estimado": 414.5,
+     "nome_orientador": "Pessoa B",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-11-01"
+    },
+    {
+     "id_orientacao": 23,
+     "ano": 2026,
+     "grande_area": "Saúde",
+     "programa_fomento": "Voluntário",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 11",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 551.5,
+     "nome_orientador": "Pessoa C",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-12-01"
+    },
+    {
+     "id_orientacao": 24,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 00",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 688.5,
+     "nome_orientador": "Pessoa D",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-01-01"
+    },
+    {
+     "id_orientacao": 25,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 01",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 825.5,
+     "nome_orientador": "Pessoa E",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-02-01"
+    }
+   ],
+   "total": 40,
+   "page": 1,
+   "page_size": 25,
+   "distribution": []
+  }
+ },
+ {
+  "nome": "explorer.rows busca",
+  "status": "2xx",
+  "body": {
+   "rows": [
+    {
+     "id_orientacao": 1,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 01",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 237.5,
+     "nome_orientador": "Pessoa B",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-02-01"
+    },
+    {
+     "id_orientacao": 2,
+     "ano": 2026,
+     "grande_area": "Saúde",
+     "programa_fomento": "Voluntário",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 02",
+     "titulo_edital": "Edital 2",
+     "investimento_total_estimado": 374.5,
+     "nome_orientador": "Pessoa C",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-03-01"
+    },
+    {
+     "id_orientacao": 3,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 03",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 511.5,
+     "nome_orientador": "Pessoa D",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-04-01"
+    },
+    {
+     "id_orientacao": 4,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 04",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 648.5,
+     "nome_orientador": "Pessoa E",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-05-01"
+    },
+    {
+     "id_orientacao": 5,
+     "ano": 2026,
+     "grande_area": "Saúde",
+     "programa_fomento": "Voluntário",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 05",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 785.5,
+     "nome_orientador": "Pessoa F",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-06-01"
+    },
+    {
+     "id_orientacao": 6,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 06",
+     "titulo_edital": "Edital 2",
+     "investimento_total_estimado": 922.5,
+     "nome_orientador": "Pessoa G",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-07-01"
+    },
+    {
+     "id_orientacao": 7,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 07",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 159.5,
+     "nome_orientador": "Pessoa A",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-08-01"
+    },
+    {
+     "id_orientacao": 8,
+     "ano": 2026,
+     "grande_area": "Saúde",
+     "programa_fomento": "Voluntário",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 08",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 296.5,
+     "nome_orientador": "Pessoa B",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-09-01"
+    },
+    {
+     "id_orientacao": 9,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 09",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 433.5,
+     "nome_orientador": "Pessoa C",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-10-01"
+    },
+    {
+     "id_orientacao": 12,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 00",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 844.5,
+     "nome_orientador": "Pessoa F",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-01-01"
+    },
+    {
+     "id_orientacao": 13,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 01",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 981.5,
+     "nome_orientador": "Pessoa G",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-02-01"
+    },
+    {
+     "id_orientacao": 14,
+     "ano": 2026,
+     "grande_area": "Saúde",
+     "programa_fomento": "Voluntário",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 02",
+     "titulo_edital": "Edital 2",
+     "investimento_total_estimado": 218.5,
+     "nome_orientador": "Pessoa A",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-03-01"
+    },
+    {
+     "id_orientacao": 15,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 03",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 355.5,
+     "nome_orientador": "Pessoa B",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-04-01"
+    },
+    {
+     "id_orientacao": 16,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 04",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 492.5,
+     "nome_orientador": "Pessoa C",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-05-01"
+    },
+    {
+     "id_orientacao": 17,
+     "ano": 2026,
+     "grande_area": "Saúde",
+     "programa_fomento": "Voluntário",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 05",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 629.5,
+     "nome_orientador": "Pessoa D",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-06-01"
+    },
+    {
+     "id_orientacao": 18,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 06",
+     "titulo_edital": "Edital 2",
+     "investimento_total_estimado": 766.5,
+     "nome_orientador": "Pessoa E",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-07-01"
+    },
+    {
+     "id_orientacao": 19,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 07",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 903.5,
+     "nome_orientador": "Pessoa F",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-08-01"
+    },
+    {
+     "id_orientacao": 20,
+     "ano": 2026,
+     "grande_area": "Saúde",
+     "programa_fomento": "Voluntário",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 08",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 140.5,
+     "nome_orientador": "Pessoa G",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-09-01"
+    },
+    {
+     "id_orientacao": 21,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 09",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 277.5,
+     "nome_orientador": "Pessoa A",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-10-01"
+    },
+    {
+     "id_orientacao": 24,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 00",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 688.5,
+     "nome_orientador": "Pessoa D",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-01-01"
+    },
+    {
+     "id_orientacao": 25,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 01",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 825.5,
+     "nome_orientador": "Pessoa E",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-02-01"
+    },
+    {
+     "id_orientacao": 26,
+     "ano": 2026,
+     "grande_area": "Saúde",
+     "programa_fomento": "Voluntário",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 02",
+     "titulo_edital": "Edital 2",
+     "investimento_total_estimado": 962.5,
+     "nome_orientador": "Pessoa F",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-03-01"
+    },
+    {
+     "id_orientacao": 27,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 03",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 199.5,
+     "nome_orientador": "Pessoa G",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-04-01"
+    },
+    {
+     "id_orientacao": 28,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 04",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 336.5,
+     "nome_orientador": "Pessoa A",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-05-01"
+    },
+    {
+     "id_orientacao": 29,
+     "ano": 2026,
+     "grande_area": "Saúde",
+     "programa_fomento": "Voluntário",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 05",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 473.5,
+     "nome_orientador": "Pessoa B",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-06-01"
+    },
+    {
+     "id_orientacao": 30,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 06",
+     "titulo_edital": "Edital 2",
+     "investimento_total_estimado": 610.5,
+     "nome_orientador": "Pessoa C",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-07-01"
+    },
+    {
+     "id_orientacao": 31,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 07",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 747.5,
+     "nome_orientador": "Pessoa D",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-08-01"
+    },
+    {
+     "id_orientacao": 32,
+     "ano": 2026,
+     "grande_area": "Saúde",
+     "programa_fomento": "Voluntário",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 08",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 884.5,
+     "nome_orientador": "Pessoa E",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-09-01"
+    },
+    {
+     "id_orientacao": 33,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 09",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 121.5,
+     "nome_orientador": "Pessoa F",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-10-01"
+    },
+    {
+     "id_orientacao": 36,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 00",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 532.5,
+     "nome_orientador": "Pessoa B",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-01-01"
+    },
+    {
+     "id_orientacao": 37,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 01",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 669.5,
+     "nome_orientador": "Pessoa C",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-02-01"
+    },
+    {
+     "id_orientacao": 38,
+     "ano": 2026,
+     "grande_area": "Saúde",
+     "programa_fomento": "Voluntário",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 02",
+     "titulo_edital": "Edital 2",
+     "investimento_total_estimado": 806.5,
+     "nome_orientador": "Pessoa D",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-03-01"
+    },
+    {
+     "id_orientacao": 39,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 03",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 943.5,
+     "nome_orientador": "Pessoa E",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-04-01"
+    },
+    {
+     "id_orientacao": 40,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 04",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 180.5,
+     "nome_orientador": "Pessoa F",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-05-01"
+    }
+   ],
+   "total": 34,
+   "page": 1,
+   "page_size": 50,
+   "distribution": []
+  }
+ },
+ {
+  "nome": "explorer.rows ordenado",
+  "status": "2xx",
+  "body": {
+   "rows": [
+    {
+     "id_orientacao": 37,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 01",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 669.5,
+     "nome_orientador": "Pessoa C",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-02-01"
+    },
+    {
+     "id_orientacao": 40,
+     "ano": 2025,
+     "grande_area": "Humanas",
+     "programa_fomento": "PIBITI",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 04",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 180.5,
+     "nome_orientador": "Pessoa F",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-05-01"
+    },
+    {
+     "id_orientacao": 3,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 03",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 511.5,
+     "nome_orientador": "Pessoa D",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-04-01"
+    },
+    {
+     "id_orientacao": 6,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 06",
+     "titulo_edital": "Edital 2",
+     "investimento_total_estimado": 922.5,
+     "nome_orientador": "Pessoa G",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-07-01"
+    },
+    {
+     "id_orientacao": 9,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 09",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 433.5,
+     "nome_orientador": "Pessoa C",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-10-01"
+    },
+    {
+     "id_orientacao": 12,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 00",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 844.5,
+     "nome_orientador": "Pessoa F",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-01-01"
+    },
+    {
+     "id_orientacao": 15,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 03",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 355.5,
+     "nome_orientador": "Pessoa B",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-04-01"
+    },
+    {
+     "id_orientacao": 18,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 06",
+     "titulo_edital": "Edital 2",
+     "investimento_total_estimado": 766.5,
+     "nome_orientador": "Pessoa E",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-07-01"
+    },
+    {
+     "id_orientacao": 21,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 09",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 277.5,
+     "nome_orientador": "Pessoa A",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-10-01"
+    },
+    {
+     "id_orientacao": 24,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 00",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 688.5,
+     "nome_orientador": "Pessoa D",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-01-01"
+    },
+    {
+     "id_orientacao": 27,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 03",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 199.5,
+     "nome_orientador": "Pessoa G",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-04-01"
+    },
+    {
+     "id_orientacao": 30,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 06",
+     "titulo_edital": "Edital 2",
+     "investimento_total_estimado": 610.5,
+     "nome_orientador": "Pessoa C",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-07-01"
+    },
+    {
+     "id_orientacao": 33,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 09",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 121.5,
+     "nome_orientador": "Pessoa F",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-10-01"
+    },
+    {
+     "id_orientacao": 36,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 00",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 532.5,
+     "nome_orientador": "Pessoa B",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-01-01"
+    },
+    {
+     "id_orientacao": 39,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 03",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 943.5,
+     "nome_orientador": "Pessoa E",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-04-01"
+    }
+   ],
+   "total": 40,
+   "page": 2,
+   "page_size": 25,
+   "distribution": []
+  }
+ },
+ {
+  "nome": "explorer.rows filtro+grupo",
+  "status": "2xx",
+  "body": {
+   "rows": [
+    {
+     "id_orientacao": 3,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 03",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 511.5,
+     "nome_orientador": "Pessoa D",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-04-01"
+    },
+    {
+     "id_orientacao": 6,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 06",
+     "titulo_edital": "Edital 2",
+     "investimento_total_estimado": 922.5,
+     "nome_orientador": "Pessoa G",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-07-01"
+    },
+    {
+     "id_orientacao": 9,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 09",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 433.5,
+     "nome_orientador": "Pessoa C",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-10-01"
+    },
+    {
+     "id_orientacao": 12,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 00",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 844.5,
+     "nome_orientador": "Pessoa F",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-01-01"
+    },
+    {
+     "id_orientacao": 15,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 03",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 355.5,
+     "nome_orientador": "Pessoa B",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-04-01"
+    },
+    {
+     "id_orientacao": 18,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 06",
+     "titulo_edital": "Edital 2",
+     "investimento_total_estimado": 766.5,
+     "nome_orientador": "Pessoa E",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-07-01"
+    },
+    {
+     "id_orientacao": 21,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 09",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 277.5,
+     "nome_orientador": "Pessoa A",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-10-01"
+    },
+    {
+     "id_orientacao": 24,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 00",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 688.5,
+     "nome_orientador": "Pessoa D",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-01-01"
+    },
+    {
+     "id_orientacao": 27,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 03",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 199.5,
+     "nome_orientador": "Pessoa G",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-04-01"
+    },
+    {
+     "id_orientacao": 30,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 06",
+     "titulo_edital": "Edital 2",
+     "investimento_total_estimado": 610.5,
+     "nome_orientador": "Pessoa C",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-07-01"
+    },
+    {
+     "id_orientacao": 33,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 09",
+     "titulo_edital": "Edital 1",
+     "investimento_total_estimado": 121.5,
+     "nome_orientador": "Pessoa F",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-10-01"
+    },
+    {
+     "id_orientacao": 36,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 0",
+     "titulo_projeto": "Projeto 00",
+     "titulo_edital": "Edital 0",
+     "investimento_total_estimado": 532.5,
+     "nome_orientador": "Pessoa B",
+     "agencia_financiadora": "Agência 0",
+     "data_inicio": "2024-01-01"
+    },
+    {
+     "id_orientacao": 39,
+     "ano": 2024,
+     "grande_area": "Exatas",
+     "programa_fomento": "PIBIC",
+     "modalidade": "Modalidade 1",
+     "titulo_projeto": "Projeto 03",
+     "titulo_edital": "Edital 3",
+     "investimento_total_estimado": 943.5,
+     "nome_orientador": "Pessoa E",
+     "agencia_financiadora": "Agência 1",
+     "data_inicio": "2024-04-01"
+    }
+   ],
+   "total": 13,
+   "page": 1,
+   "page_size": 25,
+   "distribution": [
+    {
+     "value": "PIBIC",
+     "count": 13
+    }
+   ]
+  }
+ },
+ {
+  "nome": "explorer.rows coluna sensível",
+  "status": 400,
+  "body": {
+   "sort": "Selecione uma coluna disponível."
+  }
+ },
+ {
+  "nome": "explorer.rows tabela inexistente",
+  "status": 404,
+  "body": {
+   "detail": "Tabela indisponível neste contexto."
+  }
+ },
+ {
+  "nome": "explorer.rows página inválida",
+  "status": 400,
+  "body": {
+   "page": [
+    "Ensure this value is greater than or equal to 1."
+   ]
+  }
+ },
+ {
+  "nome": "explorer.rows dim",
+  "status": "2xx",
+  "body": {
+   "rows": [
+    {
+     "nome": "Exatas"
+    },
+    {
+     "nome": "Humanas"
+    },
+    {
+     "nome": "Saúde"
+    }
+   ],
+   "total": 3,
+   "page": 1,
+   "page_size": 25,
+   "distribution": []
+  }
+ },
+ {
+  "nome": "explorer.sql",
+  "status": "2xx",
+  "body": {
+   "columns": [
+    "grande_area",
+    "total"
+   ],
+   "rows": [
+    {
+     "grande_area": "Exatas",
+     "total": 13
+    },
+    {
+     "grande_area": "Humanas",
+     "total": 14
+    },
+    {
+     "grande_area": "Saúde",
+     "total": 13
+    }
+   ],
+   "truncated": false,
+   "sql": "SELECT grande_area, COUNT(*) AS total FROM vfact_orientacao_bolsa_resolved GROUP BY grande_area ORDER BY grande_area"
+  }
+ },
+ {
+  "nome": "explorer.sql escrita",
+  "status": 400,
+  "body": {
+   "detail": "A consulta deve ser somente SELECT."
+  }
+ },
+ {
+  "nome": "explorer.sql SELECT *",
+  "status": 400,
+  "body": {
+   "detail": "SELECT * não é permitido para proteger colunas sensíveis (LGPD). Liste as colunas explicitamente."
+  }
+ },
+ {
+  "nome": "explorer.sql coluna sensível",
+  "status": 400,
+  "body": {
+   "detail": "Coluna sensível não permitida (LGPD): cpf_orientador."
+  }
+ },
+ {
+  "nome": "explorer.sql EXPLAIN",
+  "status": 400,
+  "body": {
+   "detail": "A aba SQL aceita somente SELECT; EXPLAIN não é permitido."
+  }
+ },
+ {
+  "nome": "explorer.sql sem contexto",
+  "status": 400,
+  "body": {
+   "contexto_id": [
+    "This field is required."
+   ]
+  }
  },
  {
   "nome": "kpis",
@@ -412,6 +1868,37 @@
     }
    },
    {
+    "event": "step_start",
+    "data": {
+     "step_id": "routing",
+     "title": "Orquestrador",
+     "subtitle": "Interpretando a solicitação e definindo a estratégia de busca.",
+     "header_status": "Analisando contexto..."
+    }
+   },
+   {
+    "event": "step_detail",
+    "data": {
+     "step_id": "routing",
+     "detail": "Encaminhando para o agente de dados na base do IFES."
+    }
+   },
+   {
+    "event": "step_complete",
+    "data": {
+     "step_id": "routing"
+    }
+   },
+   {
+    "event": "step_start",
+    "data": {
+     "step_id": "query",
+     "title": "Agente de dados",
+     "subtitle": "Buscando dados na base do IFES e aplicando regras de verificação.",
+     "header_status": "Consultando base..."
+    }
+   },
+   {
     "event": "status",
     "data": {
      "status": "processing",
@@ -431,6 +1918,37 @@
      "status": "processing",
      "step": "mcp_tool_node",
      "message": "Consultando dados..."
+    }
+   },
+   {
+    "event": "step_code",
+    "data": {
+     "step_id": "query",
+     "language": "sql",
+     "code": "SELECT ano, SUM(investimento_total_estimado) AS total FROM vfact_orientacao_bolsa_resolved GROUP BY ano ORDER BY ano"
+    }
+   },
+   {
+    "event": "step_complete",
+    "data": {
+     "step_id": "query",
+     "detail": "1 registro encontrado."
+    }
+   },
+   {
+    "event": "step_start",
+    "data": {
+     "step_id": "synthesis",
+     "title": "Adito",
+     "subtitle": "Consolidando os resultados encontrados.",
+     "header_status": "Estruturando resposta..."
+    }
+   },
+   {
+    "event": "step_complete",
+    "data": {
+     "step_id": "synthesis",
+     "detail": "Resposta concluída."
     }
    },
    {
@@ -459,7 +1977,47 @@
      "rewrite": {},
      "field_formats": {
       "total": "currency"
-     }
+     },
+     "trace": {
+      "steps": [
+       {
+        "id": "routing",
+        "title": "Orquestrador",
+        "subtitle": "Interpretando a solicitação e definindo a estratégia de busca.",
+        "status": "done",
+        "details": [
+         "Encaminhando para o agente de dados na base do IFES."
+        ],
+        "header_status": "Analisando contexto..."
+       },
+       {
+        "id": "query",
+        "title": "Agente de dados",
+        "subtitle": "Buscando dados na base do IFES e aplicando regras de verificação.",
+        "status": "done",
+        "details": [
+         "1 registro encontrado."
+        ],
+        "code": "SELECT ano, SUM(investimento_total_estimado) AS total FROM vfact_orientacao_bolsa_resolved GROUP BY ano ORDER BY ano",
+        "language": "sql",
+        "header_status": "Consultando base..."
+       },
+       {
+        "id": "synthesis",
+        "title": "Adito",
+        "subtitle": "Consolidando os resultados encontrados.",
+        "status": "done",
+        "details": [
+         "Resposta concluída."
+        ],
+        "header_status": "Estruturando resposta..."
+       }
+      ],
+      "duration_ms": "<volátil>",
+      "compact": false
+     },
+     "chart_type": null,
+     "chart_source": null
     }
    }
   ]
@@ -476,6 +2034,37 @@
      "message": "Roteando pergunta...",
      "conversation_id": "<id6>",
      "user_message_id": "<id9>"
+    }
+   },
+   {
+    "event": "step_start",
+    "data": {
+     "step_id": "routing",
+     "title": "Orquestrador",
+     "subtitle": "Interpretando a solicitação e definindo a estratégia de busca.",
+     "header_status": "Analisando contexto..."
+    }
+   },
+   {
+    "event": "step_detail",
+    "data": {
+     "step_id": "routing",
+     "detail": "Encaminhando para o agente de dados na base do IFES."
+    }
+   },
+   {
+    "event": "step_complete",
+    "data": {
+     "step_id": "routing"
+    }
+   },
+   {
+    "event": "step_start",
+    "data": {
+     "step_id": "query",
+     "title": "Agente de dados",
+     "subtitle": "Buscando dados na base do IFES e aplicando regras de verificação.",
+     "header_status": "Consultando base..."
     }
    },
    {
@@ -498,6 +2087,37 @@
      "status": "processing",
      "step": "mcp_tool_node",
      "message": "Consultando dados..."
+    }
+   },
+   {
+    "event": "step_code",
+    "data": {
+     "step_id": "query",
+     "language": "sql",
+     "code": "SELECT coluna_inexistente FROM vfact_orientacao_bolsa_resolved"
+    }
+   },
+   {
+    "event": "step_complete",
+    "data": {
+     "step_id": "query",
+     "detail": "Nenhum registro encontrado."
+    }
+   },
+   {
+    "event": "step_start",
+    "data": {
+     "step_id": "synthesis",
+     "title": "Adito",
+     "subtitle": "Consolidando os resultados encontrados.",
+     "header_status": "Estruturando resposta..."
+    }
+   },
+   {
+    "event": "step_complete",
+    "data": {
+     "step_id": "synthesis",
+     "detail": "Resposta concluída."
     }
    },
    {
@@ -520,7 +2140,47 @@
      "rewrite": {},
      "field_formats": {
       "total": "currency"
-     }
+     },
+     "trace": {
+      "steps": [
+       {
+        "id": "routing",
+        "title": "Orquestrador",
+        "subtitle": "Interpretando a solicitação e definindo a estratégia de busca.",
+        "status": "done",
+        "details": [
+         "Encaminhando para o agente de dados na base do IFES."
+        ],
+        "header_status": "Analisando contexto..."
+       },
+       {
+        "id": "query",
+        "title": "Agente de dados",
+        "subtitle": "Buscando dados na base do IFES e aplicando regras de verificação.",
+        "status": "done",
+        "details": [
+         "Nenhum registro encontrado."
+        ],
+        "code": "SELECT coluna_inexistente FROM vfact_orientacao_bolsa_resolved",
+        "language": "sql",
+        "header_status": "Consultando base..."
+       },
+       {
+        "id": "synthesis",
+        "title": "Adito",
+        "subtitle": "Consolidando os resultados encontrados.",
+        "status": "done",
+        "details": [
+         "Resposta concluída."
+        ],
+        "header_status": "Estruturando resposta..."
+       }
+      ],
+      "duration_ms": "<volátil>",
+      "compact": false
+     },
+     "chart_type": null,
+     "chart_source": null
     }
    }
   ]
@@ -537,6 +2197,37 @@
      "message": "Roteando pergunta...",
      "conversation_id": "<id11>",
      "user_message_id": "<id12>"
+    }
+   },
+   {
+    "event": "step_start",
+    "data": {
+     "step_id": "routing",
+     "title": "Orquestrador",
+     "subtitle": "Interpretando a solicitação e definindo a estratégia de busca.",
+     "header_status": "Analisando contexto..."
+    }
+   },
+   {
+    "event": "step_detail",
+    "data": {
+     "step_id": "routing",
+     "detail": "Encaminhando para o agente de dados na base do IFES."
+    }
+   },
+   {
+    "event": "step_complete",
+    "data": {
+     "step_id": "routing"
+    }
+   },
+   {
+    "event": "step_start",
+    "data": {
+     "step_id": "query",
+     "title": "Agente de dados",
+     "subtitle": "Buscando dados na base do IFES e aplicando regras de verificação.",
+     "header_status": "Consultando base..."
     }
    },
    {
@@ -559,6 +2250,37 @@
      "status": "processing",
      "step": "mcp_tool_node",
      "message": "Consultando dados..."
+    }
+   },
+   {
+    "event": "step_code",
+    "data": {
+     "step_id": "query",
+     "language": "sql",
+     "code": "SELECT ano, SUM(investimento_total_estimado) AS total FROM vfact_orientacao_bolsa_resolved GROUP BY ano ORDER BY ano"
+    }
+   },
+   {
+    "event": "step_complete",
+    "data": {
+     "step_id": "query",
+     "detail": "1 registro encontrado."
+    }
+   },
+   {
+    "event": "step_start",
+    "data": {
+     "step_id": "synthesis",
+     "title": "Adito",
+     "subtitle": "Consolidando os resultados encontrados.",
+     "header_status": "Estruturando resposta..."
+    }
+   },
+   {
+    "event": "step_complete",
+    "data": {
+     "step_id": "synthesis",
+     "detail": "Resposta concluída."
     }
    },
    {
@@ -587,7 +2309,47 @@
      "rewrite": {},
      "field_formats": {
       "total": "currency"
-     }
+     },
+     "trace": {
+      "steps": [
+       {
+        "id": "routing",
+        "title": "Orquestrador",
+        "subtitle": "Interpretando a solicitação e definindo a estratégia de busca.",
+        "status": "done",
+        "details": [
+         "Encaminhando para o agente de dados na base do IFES."
+        ],
+        "header_status": "Analisando contexto..."
+       },
+       {
+        "id": "query",
+        "title": "Agente de dados",
+        "subtitle": "Buscando dados na base do IFES e aplicando regras de verificação.",
+        "status": "done",
+        "details": [
+         "1 registro encontrado."
+        ],
+        "code": "SELECT ano, SUM(investimento_total_estimado) AS total FROM vfact_orientacao_bolsa_resolved GROUP BY ano ORDER BY ano",
+        "language": "sql",
+        "header_status": "Consultando base..."
+       },
+       {
+        "id": "synthesis",
+        "title": "Adito",
+        "subtitle": "Consolidando os resultados encontrados.",
+        "status": "done",
+        "details": [
+         "Resposta concluída."
+        ],
+        "header_status": "Estruturando resposta..."
+       }
+      ],
+      "duration_ms": "<volátil>",
+      "compact": false
+     },
+     "chart_type": null,
+     "chart_source": null
     }
    }
   ]
@@ -639,7 +2401,11 @@
    "role": "admin",
    "avatar": "",
    "tenant": "padrao",
-   "llm_configured": false
+   "llm_configured": false,
+   "llm_provider": "gemini",
+   "llm_provider_label": "Gemini",
+   "llm_model": "gemini-3.5-flash-lite",
+   "llm_is_local": false
   }
  },
  {
@@ -649,6 +2415,7 @@
    {
     "id": "<id11>",
     "title": "Oi",
+    "is_pinned": false,
     "contexto": "<id2>",
     "created_at": "<data>",
     "updated_at": "<data>",
@@ -680,7 +2447,47 @@
        "rewrite": {},
        "field_formats": {
         "total": "currency"
-       }
+       },
+       "trace": {
+        "steps": [
+         {
+          "id": "routing",
+          "title": "Orquestrador",
+          "subtitle": "Interpretando a solicitação e definindo a estratégia de busca.",
+          "status": "done",
+          "details": [
+           "Encaminhando para o agente de dados na base do IFES."
+          ],
+          "header_status": "Analisando contexto..."
+         },
+         {
+          "id": "query",
+          "title": "Agente de dados",
+          "subtitle": "Buscando dados na base do IFES e aplicando regras de verificação.",
+          "status": "done",
+          "details": [
+           "1 registro encontrado."
+          ],
+          "code": "SELECT ano, SUM(investimento_total_estimado) AS total FROM vfact_orientacao_bolsa_resolved GROUP BY ano ORDER BY ano",
+          "language": "sql",
+          "header_status": "Consultando base..."
+         },
+         {
+          "id": "synthesis",
+          "title": "Adito",
+          "subtitle": "Consolidando os resultados encontrados.",
+          "status": "done",
+          "details": [
+           "Resposta concluída."
+          ],
+          "header_status": "Estruturando resposta..."
+         }
+        ],
+        "duration_ms": "<volátil>",
+        "compact": false
+       },
+       "chart_type": null,
+       "chart_source": null
       },
       "created_at": "<data>"
      }
@@ -689,6 +2496,7 @@
    {
     "id": "<id6>",
     "title": "Total por ano?",
+    "is_pinned": false,
     "contexto": "<id2>",
     "created_at": "<data>",
     "updated_at": "<data>",
@@ -720,7 +2528,47 @@
        "rewrite": {},
        "field_formats": {
         "total": "currency"
-       }
+       },
+       "trace": {
+        "steps": [
+         {
+          "id": "routing",
+          "title": "Orquestrador",
+          "subtitle": "Interpretando a solicitação e definindo a estratégia de busca.",
+          "status": "done",
+          "details": [
+           "Encaminhando para o agente de dados na base do IFES."
+          ],
+          "header_status": "Analisando contexto..."
+         },
+         {
+          "id": "query",
+          "title": "Agente de dados",
+          "subtitle": "Buscando dados na base do IFES e aplicando regras de verificação.",
+          "status": "done",
+          "details": [
+           "1 registro encontrado."
+          ],
+          "code": "SELECT ano, SUM(investimento_total_estimado) AS total FROM vfact_orientacao_bolsa_resolved GROUP BY ano ORDER BY ano",
+          "language": "sql",
+          "header_status": "Consultando base..."
+         },
+         {
+          "id": "synthesis",
+          "title": "Adito",
+          "subtitle": "Consolidando os resultados encontrados.",
+          "status": "done",
+          "details": [
+           "Resposta concluída."
+          ],
+          "header_status": "Estruturando resposta..."
+         }
+        ],
+        "duration_ms": "<volátil>",
+        "compact": false
+       },
+       "chart_type": null,
+       "chart_source": null
       },
       "created_at": "<data>"
      },
@@ -749,7 +2597,47 @@
        "rewrite": {},
        "field_formats": {
         "total": "currency"
-       }
+       },
+       "trace": {
+        "steps": [
+         {
+          "id": "routing",
+          "title": "Orquestrador",
+          "subtitle": "Interpretando a solicitação e definindo a estratégia de busca.",
+          "status": "done",
+          "details": [
+           "Encaminhando para o agente de dados na base do IFES."
+          ],
+          "header_status": "Analisando contexto..."
+         },
+         {
+          "id": "query",
+          "title": "Agente de dados",
+          "subtitle": "Buscando dados na base do IFES e aplicando regras de verificação.",
+          "status": "done",
+          "details": [
+           "Nenhum registro encontrado."
+          ],
+          "code": "SELECT coluna_inexistente FROM vfact_orientacao_bolsa_resolved",
+          "language": "sql",
+          "header_status": "Consultando base..."
+         },
+         {
+          "id": "synthesis",
+          "title": "Adito",
+          "subtitle": "Consolidando os resultados encontrados.",
+          "status": "done",
+          "details": [
+           "Resposta concluída."
+          ],
+          "header_status": "Estruturando resposta..."
+         }
+        ],
+        "duration_ms": "<volátil>",
+        "compact": false
+       },
+       "chart_type": null,
+       "chart_source": null
       },
       "created_at": "<data>"
      }
@@ -813,11 +2701,91 @@
   }
  },
  {
+  "nome": "reports.create",
+  "status": "2xx",
+  "body": {
+   "id": "<id14>",
+   "role": "assistant",
+   "content": "Relatório do contrato",
+   "metadata": {
+    "type": "report",
+    "title": "Relatório do contrato",
+    "contexto_nome": "Contrato",
+    "sections": [
+     {
+      "source_message_id": "<id8>",
+      "title": "Seção 1",
+      "sql": "SELECT ano, SUM(investimento_total_estimado) AS total FROM vfact_orientacao_bolsa_resolved GROUP BY ano ORDER BY ano",
+      "field_formats": {
+       "total": "currency"
+      },
+      "chart_type": null
+     },
+     {
+      "source_message_id": "<id10>",
+      "title": "Seção 2",
+      "sql": "SELECT coluna_inexistente FROM vfact_orientacao_bolsa_resolved",
+      "field_formats": {
+       "total": "currency"
+      },
+      "chart_type": null
+     }
+    ]
+   },
+   "created_at": "<data>"
+  }
+ },
+ {
+  "nome": "reports.create sem seções",
+  "status": 400,
+  "body": {
+   "sections": [
+    "Escolha ao menos uma resposta para o relatório."
+   ]
+  }
+ },
+ {
+  "nome": "report_rows",
+  "status": "2xx",
+  "body": {
+   "sections": [
+    {
+     "data": [
+      {
+       "ano": 2024,
+       "total": 7207.5
+      },
+      {
+       "ano": 2025,
+       "total": 7426.0
+      },
+      {
+       "ano": 2026,
+       "total": 7226.5
+      }
+     ],
+     "error": null
+    },
+    {
+     "data": [],
+     "error": "os dados mudaram desde a pergunta"
+    }
+   ]
+  }
+ },
+ {
+  "nome": "report_rows de resposta comum",
+  "status": 404,
+  "body": {
+   "detail": "No Report matches the given query."
+  }
+ },
+ {
   "nome": "query_executions",
   "status": "2xx",
   "body": [
    {
-    "id": "<id14>",
+    "id": "<id15>",
     "user": "local",
     "question_original": "Oi",
     "generated_sql": "SELECT ano, SUM(investimento_total_estimado) AS total FROM vfact_orientacao_bolsa_resolved GROUP BY ano ORDER BY ano",
@@ -825,12 +2793,12 @@
     "error_message": null,
     "execution_time_ms": null,
     "created_at": "<data>",
-    "tenant": "<id15>",
+    "tenant": "<id16>",
     "contexto": "<id2>",
     "message": "<id13>"
    },
    {
-    "id": "<id16>",
+    "id": "<id17>",
     "user": "local",
     "question_original": "E por área?",
     "generated_sql": "SELECT coluna_inexistente FROM vfact_orientacao_bolsa_resolved",
@@ -838,12 +2806,12 @@
     "error_message": null,
     "execution_time_ms": null,
     "created_at": "<data>",
-    "tenant": "<id15>",
+    "tenant": "<id16>",
     "contexto": "<id2>",
     "message": "<id10>"
    },
    {
-    "id": "<id17>",
+    "id": "<id18>",
     "user": "local",
     "question_original": "Total por ano?",
     "generated_sql": "SELECT ano, SUM(investimento_total_estimado) AS total FROM vfact_orientacao_bolsa_resolved GROUP BY ano ORDER BY ano",
@@ -851,7 +2819,7 @@
     "error_message": null,
     "execution_time_ms": null,
     "created_at": "<data>",
-    "tenant": "<id15>",
+    "tenant": "<id16>",
     "contexto": "<id2>",
     "message": "<id8>"
    }
@@ -861,6 +2829,29 @@
   "nome": "query_executions inválidas",
   "status": "2xx",
   "body": []
+ },
+ {
+  "nome": "conversations.update",
+  "status": "2xx",
+  "body": {
+   "id": "<id6>",
+   "title": "Conversa renomeada",
+   "is_pinned": true,
+   "contexto": "<id2>",
+   "created_at": "<data>",
+   "updated_at": "<data>",
+   "createdAt": "<data>",
+   "updatedAt": "<data>"
+  }
+ },
+ {
+  "nome": "conversations.update título vazio",
+  "status": 400,
+  "body": {
+   "title": [
+    "This field may not be blank."
+   ]
+  }
  },
  {
   "nome": "conversations.delete",
@@ -874,6 +2865,7 @@
    {
     "id": "<id11>",
     "title": "Oi",
+    "is_pinned": false,
     "contexto": "<id2>",
     "created_at": "<data>",
     "updated_at": "<data>",
@@ -905,7 +2897,47 @@
        "rewrite": {},
        "field_formats": {
         "total": "currency"
-       }
+       },
+       "trace": {
+        "steps": [
+         {
+          "id": "routing",
+          "title": "Orquestrador",
+          "subtitle": "Interpretando a solicitação e definindo a estratégia de busca.",
+          "status": "done",
+          "details": [
+           "Encaminhando para o agente de dados na base do IFES."
+          ],
+          "header_status": "Analisando contexto..."
+         },
+         {
+          "id": "query",
+          "title": "Agente de dados",
+          "subtitle": "Buscando dados na base do IFES e aplicando regras de verificação.",
+          "status": "done",
+          "details": [
+           "1 registro encontrado."
+          ],
+          "code": "SELECT ano, SUM(investimento_total_estimado) AS total FROM vfact_orientacao_bolsa_resolved GROUP BY ano ORDER BY ano",
+          "language": "sql",
+          "header_status": "Consultando base..."
+         },
+         {
+          "id": "synthesis",
+          "title": "Adito",
+          "subtitle": "Consolidando os resultados encontrados.",
+          "status": "done",
+          "details": [
+           "Resposta concluída."
+          ],
+          "header_status": "Estruturando resposta..."
+         }
+        ],
+        "duration_ms": "<volátil>",
+        "compact": false
+       },
+       "chart_type": null,
+       "chart_source": null
       },
       "created_at": "<data>"
      }
@@ -918,7 +2950,7 @@
   "status": "2xx",
   "body": [
    {
-    "id": "<id14>",
+    "id": "<id15>",
     "user": "local",
     "question_original": "Oi",
     "generated_sql": "SELECT ano, SUM(investimento_total_estimado) AS total FROM vfact_orientacao_bolsa_resolved GROUP BY ano ORDER BY ano",
@@ -926,12 +2958,12 @@
     "error_message": null,
     "execution_time_ms": null,
     "created_at": "<data>",
-    "tenant": "<id15>",
+    "tenant": "<id16>",
     "contexto": "<id2>",
     "message": "<id13>"
    },
    {
-    "id": "<id16>",
+    "id": "<id17>",
     "user": "local",
     "question_original": "E por área?",
     "generated_sql": "SELECT coluna_inexistente FROM vfact_orientacao_bolsa_resolved",
@@ -939,12 +2971,12 @@
     "error_message": null,
     "execution_time_ms": null,
     "created_at": "<data>",
-    "tenant": "<id15>",
+    "tenant": "<id16>",
     "contexto": "<id2>",
     "message": null
    },
    {
-    "id": "<id17>",
+    "id": "<id18>",
     "user": "local",
     "question_original": "Total por ano?",
     "generated_sql": "SELECT ano, SUM(investimento_total_estimado) AS total FROM vfact_orientacao_bolsa_resolved GROUP BY ano ORDER BY ano",
@@ -952,7 +2984,7 @@
     "error_message": null,
     "execution_time_ms": null,
     "created_at": "<data>",
-    "tenant": "<id15>",
+    "tenant": "<id16>",
     "contexto": "<id2>",
     "message": null
    }
@@ -985,292 +3017,16 @@
     }
    ],
    "systemStats": {
-    "version": "0.1.0",
-    "uptime": "<volátil>",
-    "vectorRows": 0,
-    "trainedDdl": 0,
-    "trainedDoc": 0,
-    "trainedExamples": 0,
-    "lastTraining": null
+    "version": "0.1.1"
+   },
+   "embeddings": {
+    "modelo": "e5-small-int8",
+    "modelo_pronto": false,
+    "modelo_erro": null,
+    "valores_disponiveis": false,
+    "valores": 0,
+    "motivo": "O dados.db não traz os vetores de busca (publicado sem embeddings)."
    }
-  }
- },
- {
-  "nome": "trainings.create",
-  "status": "2xx",
-  "body": {
-   "id": "<id18>",
-   "type": "sql",
-   "name": "Quantas orientações?",
-   "question": "Quantas orientações?",
-   "content": "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved",
-   "metadata": {
-    "name": "Quantas orientações?",
-    "source": "admin_panel",
-    "question": "Quantas orientações?",
-    "sql": "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved"
-   },
-   "contexto": null,
-   "contexto_slug": null,
-   "contexto_nome": null,
-   "origem": "manual",
-   "indexado": true,
-   "created_at": "<data>",
-   "updated_at": "<data>"
-  }
- },
- {
-  "nome": "trainings.create sem pergunta",
-  "status": 400,
-  "body": {
-   "question": [
-    "Pergunta é obrigatória para training SQL."
-   ]
-  }
- },
- {
-  "nome": "system_status depois",
-  "status": "2xx",
-  "body": {
-   "services": [
-    {
-     "name": "app.db",
-     "status": "online",
-     "latency_ms": "<volátil>",
-     "url": "<volátil>"
-    },
-    {
-     "name": "dados.db",
-     "status": "online",
-     "latency_ms": "<volátil>",
-     "url": "<volátil>"
-    }
-   ],
-   "systemStats": {
-    "version": "0.1.0",
-    "uptime": "<volátil>",
-    "vectorRows": 1,
-    "trainedDdl": 0,
-    "trainedDoc": 0,
-    "trainedExamples": 1,
-    "lastTraining": "<data>"
-   }
-  }
- },
- {
-  "nome": "trainings.list",
-  "status": "2xx",
-  "body": [
-   {
-    "id": "<id18>",
-    "type": "sql",
-    "name": "Quantas orientações?",
-    "question": "Quantas orientações?",
-    "content": "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved",
-    "metadata": {
-     "name": "Quantas orientações?",
-     "source": "admin_panel",
-     "question": "Quantas orientações?",
-     "sql": "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved"
-    },
-    "contexto": null,
-    "contexto_slug": null,
-    "contexto_nome": null,
-    "origem": "manual",
-    "indexado": true,
-    "created_at": "<data>",
-    "updated_at": "<data>"
-   }
-  ]
- },
- {
-  "nome": "trainings.create com contexto",
-  "status": "2xx",
-  "body": {
-   "id": "<id19>",
-   "type": "documentation",
-   "name": "Bolsista é aluno com bolsa.",
-   "question": "",
-   "content": "Bolsista é aluno com bolsa.",
-   "metadata": {
-    "name": "Bolsista é aluno com bolsa.",
-    "source": "admin_panel"
-   },
-   "contexto": "<id2>",
-   "contexto_slug": "ctx-contrato",
-   "contexto_nome": "Contrato",
-   "origem": "manual",
-   "indexado": true,
-   "created_at": "<data>",
-   "updated_at": "<data>"
-  }
- },
- {
-  "nome": "trainings.create contexto inexistente",
-  "status": 400,
-  "body": {
-   "contexto": [
-    "Contexto não encontrado."
-   ]
-  }
- },
- {
-  "nome": "trainings.retrain",
-  "status": "2xx",
-  "body": {
-   "contextos": [
-    {
-     "contexto": "<id2>",
-     "slug": "ctx-contrato",
-     "nome": "Contrato",
-     "indexado": true,
-     "erros": [],
-     "rag_itens": 3,
-     "manuais_mantidos": 1
-    }
-   ]
-  }
- },
- {
-  "nome": "trainings.list depois do retrain",
-  "status": "2xx",
-  "body": [
-   {
-    "id": "<id20>",
-    "type": "sql",
-    "name": "Investimento por ano?",
-    "question": "Investimento por ano?",
-    "content": "SELECT ano, SUM(investimento_total_estimado) FROM vfact_orientacao_bolsa_resolved GROUP BY ano",
-    "metadata": {
-     "question": "Investimento por ano?"
-    },
-    "contexto": "<id2>",
-    "contexto_slug": "ctx-contrato",
-    "contexto_nome": "Contrato",
-    "origem": "contexto",
-    "indexado": true,
-    "created_at": "<data>",
-    "updated_at": "<data>"
-   },
-   {
-    "id": "<id21>",
-    "type": "documentation",
-    "name": "Regras do contexto — Contrato",
-    "question": "",
-    "content": "Investimento: SUM(investimento_total_estimado)\n",
-    "metadata": {},
-    "contexto": "<id2>",
-    "contexto_slug": "ctx-contrato",
-    "contexto_nome": "Contrato",
-    "origem": "contexto",
-    "indexado": true,
-    "created_at": "<data>",
-    "updated_at": "<data>"
-   },
-   {
-    "id": "<id22>",
-    "type": "ddl",
-    "name": "Esquema das views — Contrato",
-    "question": "",
-    "content": "- vfact_orientacao_bolsa_resolved(id_orientacao INTEGER, ano INTEGER, grande_area TEXT, programa_fomento TEXT, modalidade TEXT, titulo_projeto TEXT, titulo_edital TEXT, investimento_total_estimado REAL, nome_orientador TEXT, agencia_financiadora TEXT, data_inicio TEXT)\n  Uma linha por orientação.\n- dim_area(nome TEXT)\n  Áreas.",
-    "metadata": {},
-    "contexto": "<id2>",
-    "contexto_slug": "ctx-contrato",
-    "contexto_nome": "Contrato",
-    "origem": "contexto",
-    "indexado": true,
-    "created_at": "<data>",
-    "updated_at": "<data>"
-   },
-   {
-    "id": "<id19>",
-    "type": "documentation",
-    "name": "Bolsista é aluno com bolsa.",
-    "question": "",
-    "content": "Bolsista é aluno com bolsa.",
-    "metadata": {
-     "name": "Bolsista é aluno com bolsa.",
-     "source": "admin_panel"
-    },
-    "contexto": "<id2>",
-    "contexto_slug": "ctx-contrato",
-    "contexto_nome": "Contrato",
-    "origem": "manual",
-    "indexado": true,
-    "created_at": "<data>",
-    "updated_at": "<data>"
-   },
-   {
-    "id": "<id18>",
-    "type": "sql",
-    "name": "Quantas orientações?",
-    "question": "Quantas orientações?",
-    "content": "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved",
-    "metadata": {
-     "name": "Quantas orientações?",
-     "source": "admin_panel",
-     "question": "Quantas orientações?",
-     "sql": "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved"
-    },
-    "contexto": null,
-    "contexto_slug": null,
-    "contexto_nome": null,
-    "origem": "manual",
-    "indexado": true,
-    "created_at": "<data>",
-    "updated_at": "<data>"
-   }
-  ]
- },
- {
-  "nome": "trainings.delete",
-  "status": "2xx",
-  "body": {
-   "id": "<id19>",
-   "deleted": true
-  }
- },
- {
-  "nome": "trainings.delete inexistente",
-  "status": 404,
-  "body": {
-   "detail": "No KnowledgeItem matches the given query."
-  }
- },
- {
-  "nome": "system_status depois do retrain",
-  "status": "2xx",
-  "body": {
-   "services": [
-    {
-     "name": "app.db",
-     "status": "online",
-     "latency_ms": "<volátil>",
-     "url": "<volátil>"
-    },
-    {
-     "name": "dados.db",
-     "status": "online",
-     "latency_ms": "<volátil>",
-     "url": "<volátil>"
-    }
-   ],
-   "systemStats": {
-    "version": "0.1.0",
-    "uptime": "<volátil>",
-    "vectorRows": 4,
-    "trainedDdl": 1,
-    "trainedDoc": 1,
-    "trainedExamples": 2,
-    "lastTraining": "<data>"
-   }
-  }
- },
- {
-  "nome": "trainings.retrain sem chave",
-  "status": 400,
-  "body": {
-   "detail": "Configure a chave do Gemini em Configurações para refazer o índice."
   }
  },
  {
@@ -1286,7 +3042,9 @@
      "nome": "Contrato",
      "ativo": true,
      "erros": [],
-     "indexado": false
+     "indexado": true,
+     "rag_itens": 3,
+     "valores": 0
     },
     {
      "pasta": "pesquisa-extensao-ifes",
@@ -1296,10 +3054,12 @@
      "erros": [
       "View 'vfact_extensao_acao_resolved' não existe no dados.db.",
       "View 'vfact_extensao_participacao_resolved' não existe no dados.db.",
+      "View 'vfact_extensao_equipe_execucao_resolved' não existe no dados.db.",
       "View 'vfact_projeto_pesquisa_resolved' não existe no dados.db.",
       "View 'vfact_orientacao_bolsa_resolved': embed_columns inexistentes: titulo_plano_trabalho, campus.",
       "View 'vfact_orientacao_bolsa_resolved': local_search_columns inexistentes: nome_orientado.",
       "View 'vfact_producao_cientifica_resolved' não existe no dados.db.",
+      "View 'vfact_pesquisador_curriculo_resolved' não existe no dados.db.",
       "View 'vfact_grupo_pesquisa_membro_resolved' não existe no dados.db."
      ],
      "indexado": false
