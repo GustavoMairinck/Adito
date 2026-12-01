@@ -13,6 +13,7 @@ import atexit
 import os
 import re
 import sqlite3
+import statistics
 import sys
 import threading
 import time
@@ -155,6 +156,31 @@ def transpile_sql(sql: str) -> str:
         return transpiled
     except Exception:
         return sql
+
+
+class _Numbers:
+    """Agregado com os valores numéricos do grupo; texto e nulo ficam de fora, como no SUM."""
+
+    def __init__(self) -> None:
+        self.values: list[float] = []
+
+    def step(self, value: Any) -> None:
+        try:
+            self.values.append(float(value))
+        except (TypeError, ValueError):
+            pass
+
+
+class _Median(_Numbers):
+    def finalize(self) -> float | None:
+        return statistics.median(self.values) if self.values else None
+
+
+class _Stddev(_Numbers):
+    """Desvio padrão amostral (como o DESVPAD.A do Excel e o STDEV.S do Power BI)."""
+
+    def finalize(self) -> float | None:
+        return statistics.stdev(self.values) if len(self.values) > 1 else None
 
 
 # ── Autorizador de Segurança em Nível de Driver SQLite ──────────────────────
@@ -350,6 +376,9 @@ def connect_dados(
     conn.execute("PRAGMA query_only = ON;")
     conn.create_function("like", 2, custom_like)
     conn.create_function("like", 3, custom_like)
+    # O SQLite não tem mediana nem desvio padrão; o construtor de gráficos do Explorar usa os dois.
+    conn.create_aggregate("median", 1, _Median)
+    conn.create_aggregate("stddev", 1, _Stddev)
     conn.set_authorizer(_authorizer)
 
     return DadosConnection(raw_conn=conn, policy=policy)

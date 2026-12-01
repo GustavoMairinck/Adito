@@ -17,9 +17,12 @@ const props = withDefaults(defineProps<{
   rowLimit?: number | 'all'
   /** Página de impressão: tema claro, sem animação, sem o aviso de "Outros". */
   print?: boolean
+  /** Barras empilhadas (construtor de gráficos do Explorar, com mais de uma série). */
+  stacked?: boolean
 }>(), {
   rowLimit: 10,
-  print: false
+  print: false,
+  stacked: false
 })
 
 const darkClass = ref(false)
@@ -210,6 +213,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
   const baseChart = {
     type: apexChartType(props.type),
     toolbar: { show: false },
+    stacked: props.stacked,
     background: 'transparent',
     animations: {
       enabled: !props.print,
