@@ -540,8 +540,7 @@
    ],
    "total": 40,
    "page": 1,
-   "page_size": 25,
-   "distribution": []
+   "page_size": 25
   }
  },
  {
@@ -994,8 +993,7 @@
    ],
    "total": 34,
    "page": 1,
-   "page_size": 50,
-   "distribution": []
+   "page_size": 50
   }
  },
  {
@@ -1201,12 +1199,11 @@
    ],
    "total": 40,
    "page": 2,
-   "page_size": 25,
-   "distribution": []
+   "page_size": 25
   }
  },
  {
-  "nome": "explorer.rows filtro+grupo",
+  "nome": "explorer.rows filtro",
   "status": "2xx",
   "body": {
    "rows": [
@@ -1382,13 +1379,7 @@
    ],
    "total": 13,
    "page": 1,
-   "page_size": 25,
-   "distribution": [
-    {
-     "value": "PIBIC",
-     "count": 13
-    }
-   ]
+   "page_size": 25
   }
  },
  {
@@ -1431,8 +1422,32 @@
    ],
    "total": 3,
    "page": 1,
-   "page_size": 25,
-   "distribution": []
+   "page_size": 25
+  }
+ },
+ {
+  "nome": "explorer.chart",
+  "status": "2xx",
+  "body": {
+   "columns": [
+    "programa_fomento",
+    "2024"
+   ],
+   "rows": [
+    {
+     "programa_fomento": "PIBIC",
+     "2024": 7207.5
+    }
+   ],
+   "truncated": false,
+   "sql": "SELECT COALESCE(x, 'Sem valor') AS \"programa_fomento\", MAX(CASE WHEN l = 2024 THEN v END) AS \"2024\" FROM (SELECT 0 AS m, b.\"programa_fomento\" AS x, b.\"ano\" AS l, SUM(b.\"investimento_total_estimado\") AS v FROM \"vfact_orientacao_bolsa_resolved\" AS b WHERE b.\"grande_area\" LIKE '%exatas%' ESCAPE '!' GROUP BY x, l) GROUP BY x ORDER BY 2 DESC, 1"
+  }
+ },
+ {
+  "nome": "explorer.chart coluna sensível",
+  "status": 400,
+  "body": {
+   "detail": "Coluna \"cpf_orientador\" indisponível."
   }
  },
  {

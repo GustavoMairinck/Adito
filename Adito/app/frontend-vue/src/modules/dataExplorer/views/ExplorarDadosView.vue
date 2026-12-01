@@ -3,13 +3,12 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { AlertCircle, BarChart2, Check, ChevronLeft, ChevronRight, Code2, Database, Loader2, Pencil, Plus, RefreshCw, Search, Table2, X } from 'lucide-vue-next'
 import { CoreError, call } from '@/common/api/core'
 import { useContextos } from '@/common/composables/useContextos'
-import { isIdKey, isTimeKey } from '@/common/utils/chartKeys'
-import ChatResultChart from '@/modules/chat/components/ChatResultChart.vue'
-import { CHAT_CHART_TYPES, type ChatChartType } from '@/modules/chat/utils/chartType'
+import ChartBuilder from '../components/ChartBuilder.vue'
 import DataTable from '../components/DataTable.vue'
 import ExplorerSelect from '../components/ExplorerSelect.vue'
 import SqlConsole from '../components/SqlConsole.vue'
 import type { DataRelation, ExplorerResult } from '../types'
+import { viewLabel } from '../utils/friendlyNames'
 
 const { contextos, selectedId, loadContextos, select } = useContextos()
 const ready = ref(false)
@@ -25,8 +24,6 @@ const direction = ref<'asc' | 'desc'>('asc')
 const page = ref(1)
 const pageSize = ref('25')
 const mode = ref<'table' | 'chart'>('table')
-const groupBy = ref('')
-const groupChartType = ref<ChatChartType>('bar')
 const shownColumns = ref<string[]>([])
 const result = ref<ExplorerResult | null>(null)
 // Abas como num navegador: a da tabela é fixa; as de SQL abrem e fecham.
@@ -43,18 +40,7 @@ let disposed = false
 let pageSyncedFromServer = false
 
 const kindLabels = { fact: 'Fato', dimension: 'Dimensão', entity: 'Entidade' }
-// Nomes para quem não lê o nome técnico da view; sem entrada aqui, vale o `label` do núcleo.
-const friendlyNames: Record<string, string> = {
-  vfact_extensao_acao_resolved: 'Ações de Extensão',
-  vfact_extensao_participacao_resolved: 'Participações em Extensão',
-  vfact_extensao_equipe_execucao_resolved: 'Equipe de Execução da Extensão',
-  vfact_projeto_pesquisa_resolved: 'Projetos de Pesquisa',
-  vfact_orientacao_bolsa_resolved: 'Bolsas e Orientações',
-  vfact_producao_cientifica_resolved: 'Produção Científica',
-  vfact_pesquisador_curriculo_resolved: 'Currículo de Pesquisadores',
-  vfact_grupo_pesquisa_membro_resolved: 'Grupos de Pesquisa'
-}
-const tableLabel = (table: DataRelation) => friendlyNames[table.name] ?? table.label ?? table.name
+const tableLabel = (table: DataRelation) => viewLabel(table.name, table.label)
 const currentTable = computed(() => catalog.value.find(table => table.name === tableName.value))
 const visibleColumns = computed(() => currentTable.value?.columns.filter(column => shownColumns.value.includes(column.name)) ?? [])
 const pages = computed(() => Math.max(1, Math.ceil((result.value?.total ?? 0) / Number(pageSize.value))))
@@ -67,22 +53,7 @@ const tableOptions = computed(() => catalog.value.map(table => ({
   description: table.available ? `${kindLabels[table.kind]} · ${table.columns.length} colunas` : 'Indisponível',
   disabled: !table.available
 })))
-// Agrupar por identificador ou link dá uma barra por registro, sem nada a comparar.
-const groupColumns = computed(() => currentTable.value?.columns.filter(column => !isIdKey(column.name) && !/url|link/i.test(column.name)) ?? [])
-const groupOptions = computed(() => groupColumns.value.map(column => ({ value: column.name, label: column.name })))
 const pageSizeOptions = ['25', '50', '100'].map(value => ({ value, label: value }))
-const chartTypeOptions = CHAT_CHART_TYPES.map(type => ({ value: type.value, label: type.label }))
-const groupChart = computed(() => {
-  if (!result.value?.distribution.length) return null
-  // Tempo fica em ordem cronológica; categorias seguem do maior para o menor.
-  const items = isTimeKey(groupBy.value)
-    ? [...result.value.distribution].sort((a, b) => String(a.value).localeCompare(String(b.value), 'pt-BR', { numeric: true }))
-    : result.value.distribution
-  return {
-    categories: items.map(item => String(item.value ?? 'Sem valor')),
-    series: [{ name: 'Registros', data: items.map(item => item.count) }]
-  }
-})
 const tabClass = (active: boolean) => [
   'group flex shrink-0 items-center gap-2 rounded-t-lg border border-b-0 px-3.5 py-2 text-sm transition-colors',
   active
@@ -173,8 +144,7 @@ async function fetchRows() {
   try {
     const data = await call<ExplorerResult>('explorer.rows', {
       contexto_id: selectedId.value, table: tableName.value, search: search.value,
-      sort: sort.value, direction: direction.value, page: page.value, page_size: Number(pageSize.value),
-      group_by: mode.value === 'chart' ? groupBy.value : ''
+      sort: sort.value, direction: direction.value, page: page.value, page_size: Number(pageSize.value)
     }, { signal: controller.signal })
     if (!controller.signal.aborted) {
       result.value = data
@@ -216,17 +186,11 @@ watch(currentTable, table => {
   search.value = ''
   sort.value = table?.columns[0]?.name ?? ''
   direction.value = 'asc'
-  // Começa por uma coluna que agrupa de verdade: tempo; senão, texto que não seja título, nome ou descrição.
-  groupBy.value = groupColumns.value.find(column => isTimeKey(column.name))?.name
-    ?? groupColumns.value.find(column => /TEXT|CHAR/i.test(column.type) && !/titulo|nome|descri|resumo|processo/i.test(column.name))?.name
-    ?? groupColumns.value[0]?.name ?? ''
   shownColumns.value = table?.columns.map(column => column.name) ?? []
   page.value = 1
 })
-watch(mode, () => { result.value = null })
-watch(groupBy, column => { groupChartType.value = isTimeKey(column) ? 'line' : 'horizontal_bar' })
 watch([search, sort, direction, pageSize], () => { page.value = 1 })
-watch([tableName, search, sort, direction, page, pageSize, mode, groupBy], (now, before) => {
+watch([tableName, search, sort, direction, page, pageSize], (now, before) => {
   if (pageSyncedFromServer) {
     pageSyncedFromServer = false
     return
@@ -268,7 +232,7 @@ onBeforeUnmount(() => {
               @update:model-value="select($event || null)"
             />
           </div>
-          <div v-if="catalog.length" class="min-w-0 flex-1 sm:w-72">
+          <div v-if="catalog.length && (mode === 'table' || activeTab !== 'table')" class="min-w-0 flex-1 sm:w-72">
             <label id="explorer-table-label" class="eyebrow mb-1.5 block px-0.5">Tabela</label>
             <ExplorerSelect
               id="explorer-table"
@@ -332,8 +296,8 @@ onBeforeUnmount(() => {
             :class="tabClass(activeTab === 'table')"
             @click="activeTab = 'table'"
           >
-            <Table2 :size="15" aria-hidden="true" />
-            {{ currentTable ? tableLabel(currentTable) : 'Tabela' }}
+            <component :is="mode === 'chart' ? BarChart2 : Table2" :size="15" aria-hidden="true" />
+            {{ mode === 'chart' ? 'Gráfico' : currentTable ? tableLabel(currentTable) : 'Tabela' }}
           </button>
           <div v-for="tab in sqlTabs" :key="tab.id" role="presentation" :class="tabClass(activeTab === tab.id)">
             <input
@@ -389,6 +353,24 @@ onBeforeUnmount(() => {
             <Plus :size="14" aria-hidden="true" />
             Nova consulta SQL
           </button>
+          <div v-if="activeTab === 'table'" class="mb-1 ml-auto flex shrink-0 gap-1 rounded-lg bg-surface-elevated p-1" role="group" aria-label="Visualização dos dados">
+            <button
+              :aria-pressed="mode === 'table'"
+              :class="['flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors', mode === 'table' ? 'bg-surface text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary']"
+              @click="mode = 'table'"
+            >
+              <Table2 :size="15" aria-hidden="true" />
+              Tabela
+            </button>
+            <button
+              :aria-pressed="mode === 'chart'"
+              :class="['flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors', mode === 'chart' ? 'bg-surface text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary']"
+              @click="mode = 'chart'"
+            >
+              <BarChart2 :size="15" aria-hidden="true" />
+              Gráfico
+            </button>
+          </div>
         </div>
 
         <div
@@ -412,114 +394,79 @@ onBeforeUnmount(() => {
           id="panel-table"
           role="tabpanel"
           aria-labelledby="tab-table"
-          class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]"
         >
-          <aside class="space-y-5 rounded-xl border border-border-subtle bg-surface p-4 shadow-card lg:sticky lg:top-4" aria-label="Busca e colunas">
-            <div>
-              <label for="explorer-search" class="eyebrow mb-1.5 block px-0.5">Buscar nos registros</label>
-              <div class="relative">
-                <Search :size="16" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" aria-hidden="true" />
-                <input
-                  id="explorer-search"
-                  v-model="search"
-                  type="search"
-                  maxlength="200"
-                  placeholder="Digite um termo…"
-                  class="min-h-[42px] w-full rounded-lg border border-border-subtle bg-surface py-2 pl-9 pr-3 text-sm text-text-primary shadow-card placeholder:text-text-muted transition-colors hover:border-[var(--brand-primary)]/50 focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 dark:hover:border-[#68d388]/50 dark:focus:border-[#68d388]"
-                />
-              </div>
-              <p class="mt-1.5 px-0.5 text-[11px] text-text-muted">Procura o termo em todas as colunas.</p>
-            </div>
-            <fieldset>
-              <legend class="eyebrow mb-2 flex w-full items-center justify-between px-0.5">
-                Colunas visíveis
-                <span class="font-normal normal-case tracking-normal">{{ shownColumns.length }}/{{ currentTable.columns.length }}</span>
-              </legend>
-              <div class="max-h-[50vh] space-y-0.5 overflow-y-auto pr-1">
-                <label
-                  v-for="column in currentTable.columns"
-                  :key="column.name"
-                  class="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-[var(--conv-hover)]"
-                >
+          <ChartBuilder
+            v-show="mode === 'chart'"
+            :contexto-id="selectedId"
+            :tables="catalog.filter(table => table.available)"
+          />
+          <div v-show="mode === 'table'" class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
+            <aside class="space-y-5 rounded-xl border border-border-subtle bg-surface p-4 shadow-card lg:sticky lg:top-4" aria-label="Busca e colunas">
+              <div>
+                <label for="explorer-search" class="eyebrow mb-1.5 block px-0.5">Buscar nos registros</label>
+                <div class="relative">
+                  <Search :size="16" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" aria-hidden="true" />
                   <input
-                    type="checkbox"
-                    class="peer sr-only"
-                    :checked="shownColumns.includes(column.name)"
-                    :disabled="shownColumns.length === 1 && shownColumns.includes(column.name)"
-                    @change="toggleColumn(column.name)"
+                    id="explorer-search"
+                    v-model="search"
+                    type="search"
+                    maxlength="200"
+                    placeholder="Digite um termo…"
+                    class="min-h-[42px] w-full rounded-lg border border-border-subtle bg-surface py-2 pl-9 pr-3 text-sm text-text-primary shadow-card placeholder:text-text-muted transition-colors hover:border-[var(--brand-primary)]/50 focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 dark:hover:border-[#68d388]/50 dark:focus:border-[#68d388]"
                   />
-                  <span
-                    class="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border border-border-subtle bg-surface-elevated transition-colors peer-checked:border-[var(--brand-primary)] peer-checked:bg-[var(--brand-primary)] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--brand-primary)]/40 peer-disabled:opacity-60"
-                    aria-hidden="true"
-                  >
-                    <Check v-if="shownColumns.includes(column.name)" :size="13" :stroke-width="3" class="text-white" />
-                  </span>
-                  <span :class="['truncate', shownColumns.includes(column.name) ? 'text-text-primary' : 'text-text-muted']" :title="column.name">{{ column.name }}</span>
-                </label>
-              </div>
-            </fieldset>
-          </aside>
-
-          <section class="min-w-0 overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-sm" aria-label="Consulta da tabela">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle p-4">
-              <p class="flex items-center gap-2 text-sm text-text-secondary" role="status" aria-live="polite">
-                <Loader2 v-if="loading" :size="14" class="animate-spin" aria-hidden="true" />
-                {{ result ? `${result.total.toLocaleString('pt-BR')} registros encontrados` : 'Consultando registros…' }}
-              </p>
-              <div class="flex flex-wrap items-center gap-2">
-                <template v-if="mode === 'chart'">
-                  <label id="explorer-group-label" class="text-xs text-text-secondary">Agrupar por</label>
-                  <ExplorerSelect
-                    id="explorer-group"
-                    v-model="groupBy"
-                    labelled-by="explorer-group-label"
-                    :options="groupOptions"
-                    size="sm"
-                    class="w-48"
-                  />
-                  <ExplorerSelect
-                    id="explorer-group-chart"
-                    :model-value="groupChartType"
-                    :options="chartTypeOptions"
-                    size="sm"
-                    class="w-44"
-                    @update:model-value="groupChartType = $event as ChatChartType"
-                  />
-                </template>
-                <div class="flex gap-1 rounded-lg bg-surface-elevated p-1" role="group" aria-label="Visualização dos dados">
-                  <button
-                    :aria-pressed="mode === 'table'"
-                    :class="['flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors', mode === 'table' ? 'bg-surface text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary']"
-                    @click="mode = 'table'"
-                  >
-                    <Table2 :size="15" aria-hidden="true" />
-                    Tabela
-                  </button>
-                  <button
-                    :aria-pressed="mode === 'chart'"
-                    :class="['flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors', mode === 'chart' ? 'bg-surface text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary']"
-                    @click="mode = 'chart'"
-                  >
-                    <BarChart2 :size="15" aria-hidden="true" />
-                    Gráfico
-                  </button>
                 </div>
+                <p class="mt-1.5 px-0.5 text-[11px] text-text-muted">Procura o termo em todas as colunas.</p>
               </div>
-            </div>
-            <div v-if="rowsError" role="alert" class="p-6 text-sm text-error">
-              <p>
-                {{ rowsError }}
-              </p>
-              <button class="btn-secondary mt-3" @click="scheduleRows()">
-                Tentar novamente
-              </button>
-            </div>
-            <div v-else-if="loading && !result" class="flex min-h-56 items-center justify-center gap-2 text-sm text-text-muted" role="status">
-              <Loader2 :size="20" class="animate-spin" aria-hidden="true" />
-              Carregando dados…
-            </div>
-            <div v-else-if="result" :aria-busy="loading" :class="['transition-opacity', loading ? 'opacity-60' : '']">
-              <template v-if="mode === 'table'">
+              <fieldset>
+                <legend class="eyebrow mb-2 flex w-full items-center justify-between px-0.5">
+                  Colunas visíveis
+                  <span class="font-normal normal-case tracking-normal">{{ shownColumns.length }}/{{ currentTable.columns.length }}</span>
+                </legend>
+                <div class="max-h-[50vh] space-y-0.5 overflow-y-auto pr-1">
+                  <label
+                    v-for="column in currentTable.columns"
+                    :key="column.name"
+                    class="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-[var(--conv-hover)]"
+                  >
+                    <input
+                      type="checkbox"
+                      class="peer sr-only"
+                      :checked="shownColumns.includes(column.name)"
+                      :disabled="shownColumns.length === 1 && shownColumns.includes(column.name)"
+                      @change="toggleColumn(column.name)"
+                    />
+                    <span
+                      class="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border border-border-subtle bg-surface-elevated transition-colors peer-checked:border-[var(--brand-primary)] peer-checked:bg-[var(--brand-primary)] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--brand-primary)]/40 peer-disabled:opacity-60"
+                      aria-hidden="true"
+                    >
+                      <Check v-if="shownColumns.includes(column.name)" :size="13" :stroke-width="3" class="text-white" />
+                    </span>
+                    <span :class="['truncate', shownColumns.includes(column.name) ? 'text-text-primary' : 'text-text-muted']" :title="column.name">{{ column.name }}</span>
+                  </label>
+                </div>
+              </fieldset>
+            </aside>
+
+            <section class="min-w-0 overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-sm" aria-label="Consulta da tabela">
+              <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle p-4">
+                <p class="flex items-center gap-2 text-sm text-text-secondary" role="status" aria-live="polite">
+                  <Loader2 v-if="loading" :size="14" class="animate-spin" aria-hidden="true" />
+                  {{ result ? `${result.total.toLocaleString('pt-BR')} registros encontrados` : 'Consultando registros…' }}
+                </p>
+              </div>
+              <div v-if="rowsError" role="alert" class="p-6 text-sm text-error">
+                <p>
+                  {{ rowsError }}
+                </p>
+                <button class="btn-secondary mt-3" @click="scheduleRows()">
+                  Tentar novamente
+                </button>
+              </div>
+              <div v-else-if="loading && !result" class="flex min-h-56 items-center justify-center gap-2 text-sm text-text-muted" role="status">
+                <Loader2 :size="20" class="animate-spin" aria-hidden="true" />
+                Carregando dados…
+              </div>
+              <div v-else-if="result" :aria-busy="loading" :class="['transition-opacity', loading ? 'opacity-60' : '']">
                 <DataTable
                   :rows="result.rows"
                   :columns="visibleColumns"
@@ -569,17 +516,9 @@ onBeforeUnmount(() => {
                     </button>
                   </div>
                 </div>
-              </template>
-              <div v-else class="p-4">
-                <p class="mb-3 text-xs text-text-muted">
-                  Os 12 valores mais frequentes de <strong class="font-medium text-text-secondary">{{ groupBy }}</strong>
-                  entre os {{ result.total.toLocaleString('pt-BR') }} registros{{ search ? ' da busca' : '' }}.
-                </p>
-                <ChatResultChart v-if="groupChart" :chart="groupChart" :type="groupChartType" row-limit="all" />
-                <p v-else class="py-12 text-center text-sm text-text-muted">Nenhum registro para este agrupamento.</p>
               </div>
-            </div>
-          </section>
+            </section>
+          </div>
         </div>
         <div
           v-else

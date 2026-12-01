@@ -19,5 +19,4 @@ export interface ExplorerResult {
   total: number
   page: number
   page_size: number
-  distribution: Array<{ value: DataValue; count: number }>
 }

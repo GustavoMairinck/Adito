@@ -30,11 +30,51 @@ test.describe('Explorar dados', () => {
     await page.getByPlaceholder('Digite um termo…').fill('')
     await expect(consulta.getByText('1 – 25 de 33')).toBeVisible()
 
-    // Gráfico: conta os registros por valor da coluna escolhida
-    await consulta.getByRole('button', { name: /Gráfico/ }).click()
-    await page.locator('#explorer-group').click()
-    await page.getByRole('option', { name: 'grande_area' }).click()
-    await expect(consulta.getByText(/valores mais frequentes de grande_area/)).toBeVisible()
+    expect(getErrors()).toEqual([])
+  })
+
+  test('monta gráfico com pastas, clique, arrasto, cor por coluna e fixa no painel', async ({ page }) => {
+    const getErrors = trackPageErrors(page)
+    await installTauriMock(page)
+    await page.goto('/#/explorar')
+
+    await page.getByRole('button', { name: 'Gráfico', exact: true }).click()
+    // O seletor de tabela do topo é do modo Tabela; no Gráfico, as tabelas viram pastas.
+    await expect(page.locator('#explorer-table')).toHaveCount(0)
+    const arvore = page.getByRole('complementary', { name: 'Tabelas e colunas' })
+    const grafico = page.getByRole('region', { name: 'Gráfico montado' })
+    await expect(grafico.getByText('Escolha o que contar ou somar')).toBeVisible()
+
+    // A primeira pasta começa aberta e fecha no clique; a quantidade vai para "Contar/Somar" com um clique.
+    await arvore.getByRole('button', { name: 'Bolsas e Orientações', exact: true }).click()
+    await expect(arvore.getByRole('button', { name: 'Quantidade de bolsas e orientações', exact: true })).toHaveCount(0)
+    await arvore.getByRole('button', { name: 'Projetos de Pesquisa', exact: true }).click()
+    await arvore.getByRole('button', { name: 'Quantidade de projetos', exact: true }).click()
+    await expect(grafico.getByText('Quantidade de projetos', { exact: true })).toBeVisible()
+
+    // Clique na coluna abre as áreas; "Separar por cor" só depois de agrupar.
+    await arvore.getByRole('button', { name: 'Grande área', exact: true }).click()
+    const menu = arvore.getByRole('group', { name: 'Usar Grande área em' })
+    await expect(menu.getByRole('button', { name: 'Separar por cor' })).toBeDisabled()
+    await menu.getByRole('button', { name: 'Agrupar por' }).click()
+    await expect(grafico.getByText('4 grupos')).toBeVisible()
+
+    // Arrastar a coluna para "Separar por cor" divide cada barra por ano.
+    await arvore.getByRole('button', { name: 'Ano', exact: true }).dragTo(page.getByRole('group', { name: 'Separar por cor' }))
+    await expect(page.getByRole('group', { name: 'Separar por cor' }).getByText('Ano')).toBeVisible()
+    await page.locator('#builder-kind').click()
+    await page.getByRole('option', { name: 'Barras verticais empilhadas' }).click()
+    await page.locator('#builder-kind').click()
+    await page.getByRole('option', { name: 'Matriz' }).click()
+    await expect(grafico.getByRole('columnheader', { name: '2023' })).toBeVisible()
+
+    await grafico.getByRole('button', { name: 'Fixar no painel' }).click()
+    await page.getByRole('button', { name: 'Salvar no Painel' }).click()
+    await expect(grafico.getByRole('button', { name: 'Fixado no painel' })).toBeVisible()
+
+    // Voltar para a tabela mantém a tabela como estava.
+    await page.getByRole('button', { name: 'Tabela', exact: true }).click()
+    await expect(page.getByRole('region', { name: 'Consulta da tabela' })).toBeVisible()
 
     expect(getErrors()).toEqual([])
   })
