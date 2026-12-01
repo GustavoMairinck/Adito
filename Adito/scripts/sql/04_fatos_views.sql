@@ -1,9 +1,13 @@
 -- ============================================================================
--- 04_fatos_views.sql: Definicao das 6 Fatos como Views Dinamicas (SQLite)
+-- 04_fatos_views.sql: Definicao das 8 Fatos como Views Dinamicas (SQLite)
 -- Single Source of Truth / 100% OLTP / Sem duplicacao em disco
 -- Refatoracao Issue #138 (US-SQLITE-05): limpeza de colunas redundantes,
 -- padronizacao flag_*, IDs estruturais e id_pessoa_<papel>, novos atributos
 -- e politica unica de valores ausentes ('Não Informado' / rotulos / NULL real)
+-- Expansao Issue #139 (EPIC-21 / US-SQLITE-06): novas views
+-- vfact_extensao_equipe_execucao_resolved (16 cols) e
+-- vfact_pesquisador_curriculo_resolved (14 cols), correcao unificada de
+-- campus/instituicao_vinculo no Lattes e remocao de area_conhecimento em SRC
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
@@ -26,7 +30,6 @@ SELECT
     COALESCE(ta.nome, 'Não Informado') AS tipo_acao,
     COALESCE(nat.nome, 'Não Informado') AS natureza,
     COALESCE(ga.nome, 'Não Informado') AS grande_area,
-    COALESCE(ac.nome, 'Não Informado') AS area_conhecimento,
     a.id_coordenador AS id_pessoa_coordenador,
     COALESCE(p_coord.nome, 'Não Informado') AS coordenador_nome,
     COALESCE(camp_stat.campi, 'Não Informado') AS campus,
@@ -355,10 +358,22 @@ SELECT
     COALESCE(NULLIF(TRIM(plat.id_lattes), ''), 'Não Informado') AS id_lattes_autor,
     CASE
         WHEN org_vinc.id IS NOT NULL AND org_vinc.id_organizacao_pai IS NOT NULL
+             AND (
+                 LOWER(COALESCE(org_pai.nome, '')) LIKE '%instituto federal%esp%rito santo%'
+                 OR LOWER(COALESCE(org_pai.nome, '')) LIKE '%instituto federal%do es%'
+             )
             THEN org_vinc.nome
+        WHEN org_vinc.id IS NULL
+             OR LOWER(org_vinc.nome) LIKE '%instituto federal%esp%rito santo%'
+             OR LOWER(org_vinc.nome) LIKE '%instituto federal%do es%'
+             OR (
+                 LOWER(TRIM(org_vinc.nome)) LIKE 'instituto federal de educa%'
+                 AND LOWER(TRIM(org_vinc.nome)) LIKE '%tecnologia'
+             )
+            THEN 'Não Informado'
         ELSE 'Externo / Não Vinculado'
     END AS campus,
-    COALESCE(org_vinc.nome, 'Não Informado') AS instituicao_vinculo,
+    COALESCE(org_pai.nome, org_vinc.nome, 'Não Informado') AS instituicao_vinculo,
     CASE WHEN tart.nome = 'ARTIGO_PERIODICO' THEN 1 ELSE 0 END AS flag_artigo_periodico,
     CASE WHEN pat.id IS NOT NULL THEN 1 ELSE 0 END AS flag_patente_software,
     CASE WHEN ctec.nome = 'SOFTWARE_SEM_PATENTE' THEN 1 ELSE 0 END AS flag_software_sem_patente,
@@ -380,7 +395,8 @@ LEFT JOIN categoria_producao_tecnica ctec ON tec.id_categoria = ctec.id
 INNER JOIN pessoa_lattes plat ON ap.id_pessoa_lattes = plat.id
 INNER JOIN pessoa p ON plat.id = p.id
 LEFT JOIN pesquisador pesq ON p.id = pesq.id
-LEFT JOIN organizacao org_vinc ON pesq.id_organizacao = org_vinc.id;
+LEFT JOIN organizacao org_vinc ON pesq.id_organizacao = org_vinc.id
+LEFT JOIN organizacao org_pai ON org_vinc.id_organizacao_pai = org_pai.id;
 
 -- ----------------------------------------------------------------------------
 -- 6. vfact_grupo_pesquisa_membro_resolved
@@ -455,3 +471,172 @@ LEFT JOIN (
     ) p_dist
     GROUP BY id_grupo_pesquisa_cnpq
 ) parc_grp_stat ON gpc.id = parc_grp_stat.id_grupo_pesquisa_cnpq;
+
+-- ----------------------------------------------------------------------------
+-- 7. vfact_extensao_equipe_execucao_resolved
+-- ----------------------------------------------------------------------------
+DROP VIEW IF EXISTS vfact_extensao_equipe_execucao_resolved;
+CREATE VIEW vfact_extensao_equipe_execucao_resolved AS
+SELECT
+    me.id AS id_membro_equipe,
+    a.id AS id_acao,
+    i.nome AS titulo_acao,
+    atv.id AS id_atividade,
+    COALESCE(NULLIF(TRIM(atv.nome), ''), 'Não Informado') AS nome_atividade,
+    COALESCE(tatv.nome, 'Não Informado') AS tipo_atividade,
+    COALESCE(ta.nome, 'Não Informado') AS tipo_acao,
+    COALESCE(camp_stat.campi, 'Não Informado') AS campus,
+    COALESCE(ga.nome, 'Não Informado') AS grande_area,
+    me.id_pessoa AS id_pessoa_membro,
+    COALESCE(p.nome, 'Não Informado') AS nome_membro,
+    COALESCE(v.nome, 'Não Informado') AS vinculo,
+    COALESCE(pap.nome, 'Não Informado') AS papel_membro,
+    mg.data_inicio,
+    mg.data_fim,
+    CAST(strftime('%Y', mg.data_inicio) AS INTEGER) AS ano_inicio
+FROM membro_equipe_execucao_src me
+INNER JOIN membro_grupo mg ON me.id = mg.id
+INNER JOIN atividade atv ON me.id_atividade = atv.id
+INNER JOIN acao a ON atv.id_acao = a.id
+INNER JOIN iniciativa i ON a.id = i.id
+LEFT JOIN tipo_atividade tatv ON atv.id_tipo_atividade = tatv.id
+LEFT JOIN tipo_acao ta ON a.id_tipo_acao = ta.id
+LEFT JOIN pessoa p ON me.id_pessoa = p.id
+LEFT JOIN vinculo v ON me.id_vinculo = v.id
+LEFT JOIN papel pap ON mg.id_papel = pap.id
+LEFT JOIN area_conhecimento ac ON a.id_area_conhecimento = ac.id
+LEFT JOIN grande_area ga ON ac.id_grande_area = ga.id
+LEFT JOIN (
+    SELECT id_acao, GROUP_CONCAT(nome_campus, '; ') AS campi
+    FROM (
+        SELECT DISTINCT acamp.id_acao, org_c.nome AS nome_campus
+        FROM acao_campus acamp
+        INNER JOIN organizacao org_c ON acamp.id_organizacao = org_c.id
+        ORDER BY acamp.id_acao, org_c.nome
+    ) c_dist
+    GROUP BY id_acao
+) camp_stat ON a.id = camp_stat.id_acao;
+
+-- ----------------------------------------------------------------------------
+-- 8. vfact_pesquisador_curriculo_resolved
+-- ----------------------------------------------------------------------------
+DROP VIEW IF EXISTS vfact_pesquisador_curriculo_resolved;
+CREATE VIEW vfact_pesquisador_curriculo_resolved AS
+SELECT
+    pl.id AS id_pessoa_pesquisador,
+    COALESCE(p.nome, 'Não Informado') AS nome_pesquisador,
+    COALESCE(NULLIF(TRIM(pl.id_lattes), ''), 'Não Informado') AS id_lattes,
+    CASE
+        WHEN org_vinc.id IS NOT NULL AND org_vinc.id_organizacao_pai IS NOT NULL
+             AND (
+                 LOWER(COALESCE(org_pai.nome, '')) LIKE '%instituto federal%esp%rito santo%'
+                 OR LOWER(COALESCE(org_pai.nome, '')) LIKE '%instituto federal%do es%'
+             )
+            THEN org_vinc.nome
+        WHEN org_vinc.id IS NULL
+             OR LOWER(org_vinc.nome) LIKE '%instituto federal%esp%rito santo%'
+             OR LOWER(org_vinc.nome) LIKE '%instituto federal%do es%'
+             OR (
+                 LOWER(TRIM(org_vinc.nome)) LIKE 'instituto federal de educa%'
+                 AND LOWER(TRIM(org_vinc.nome)) LIKE '%tecnologia'
+             )
+            THEN 'Não Informado'
+        ELSE 'Externo / Não Vinculado'
+    END AS campus,
+    COALESCE(org_pai.nome, org_vinc.nome, 'Não Informado') AS instituicao_vinculo,
+    COALESCE(tit.nome, 'Não Informado') AS titulacao,
+    CASE
+        WHEN NULLIF(TRIM(pl.bolsa_produtividade), '') IS NOT NULL THEN 1
+        ELSE 0
+    END AS flag_bolsista_produtividade,
+    COALESCE(NULLIF(TRIM(pl.bolsa_produtividade), ''), 'Sem Bolsa de Produtividade') AS bolsa_produtividade,
+    NULLIF(TRIM(pl.data_atualizacao_cv), '') AS data_atualizacao_cv,
+    COALESCE(ga_stat.grandes_areas, 'Não Informado') AS grandes_areas,
+    COALESCE(ar_stat.areas_atuacao, 'Não Informado') AS areas_atuacao,
+    COALESCE(lin_stat.linhas_pesquisa, 'Sem Linha de Pesquisa Informada') AS linhas_pesquisa,
+    COALESCE(id_stat.idiomas, 'Não Informado') AS idiomas,
+    COALESCE(form_stat.formacoes_academicas, 'Não Informado') AS formacoes_academicas
+FROM pessoa_lattes pl
+INNER JOIN pessoa p ON pl.id = p.id
+LEFT JOIN pesquisador pesq ON pl.id = pesq.id
+LEFT JOIN titulacao tit ON pesq.id_titulacao = tit.id
+LEFT JOIN organizacao org_vinc ON pesq.id_organizacao = org_vinc.id
+LEFT JOIN organizacao org_pai ON org_vinc.id_organizacao_pai = org_pai.id
+LEFT JOIN (
+    SELECT id_pessoa_lattes, GROUP_CONCAT(nome_ga, '; ') AS grandes_areas
+    FROM (
+        SELECT DISTINCT aa.id_pessoa_lattes, ga.nome AS nome_ga
+        FROM area_atuacao aa
+        INNER JOIN grande_area ga ON aa.id_grande_area = ga.id
+        WHERE NULLIF(TRIM(ga.nome), '') IS NOT NULL
+        ORDER BY aa.id_pessoa_lattes, ga.nome
+    ) ga_dist
+    GROUP BY id_pessoa_lattes
+) ga_stat ON pl.id = ga_stat.id_pessoa_lattes
+LEFT JOIN (
+    SELECT id_pessoa_lattes, GROUP_CONCAT(nome_area, '; ') AS areas_atuacao
+    FROM (
+        SELECT DISTINCT aa.id_pessoa_lattes, TRIM(aa.area) AS nome_area
+        FROM area_atuacao aa
+        WHERE NULLIF(TRIM(aa.area), '') IS NOT NULL
+        ORDER BY aa.id_pessoa_lattes, TRIM(aa.area)
+    ) ar_dist
+    GROUP BY id_pessoa_lattes
+) ar_stat ON pl.id = ar_stat.id_pessoa_lattes
+LEFT JOIN (
+    SELECT id_pessoa_lattes, GROUP_CONCAT(descricao_linha, '; ') AS linhas_pesquisa
+    FROM (
+        SELECT DISTINCT plp.id_pessoa_lattes, TRIM(lp.descricao) AS descricao_linha
+        FROM pesquisador_linha_pesquisa plp
+        INNER JOIN linha_pesquisa lp ON plp.id_linha_pesquisa = lp.id
+        WHERE NULLIF(TRIM(lp.descricao), '') IS NOT NULL
+        ORDER BY plp.id_pessoa_lattes, TRIM(lp.descricao)
+    ) l_dist
+    GROUP BY id_pessoa_lattes
+) lin_stat ON pl.id = lin_stat.id_pessoa_lattes
+LEFT JOIN (
+    SELECT id_pessoa_lattes, GROUP_CONCAT(nome_idioma, '; ') AS idiomas
+    FROM (
+        SELECT DISTINCT pi.id_pessoa_lattes, TRIM(idi.nome_idioma) AS nome_idioma
+        FROM proficiencia_idioma pi
+        INNER JOIN idioma idi ON pi.id_idioma = idi.id
+        WHERE NULLIF(TRIM(idi.nome_idioma), '') IS NOT NULL
+        ORDER BY pi.id_pessoa_lattes, TRIM(idi.nome_idioma)
+    ) i_dist
+    GROUP BY id_pessoa_lattes
+) id_stat ON pl.id = id_stat.id_pessoa_lattes
+LEFT JOIN (
+    SELECT id_pessoa_lattes, GROUP_CONCAT(rotulo_formacao, '; ') AS formacoes_academicas
+    FROM (
+        SELECT DISTINCT
+            fa.id_pessoa_lattes,
+            CASE
+                WHEN NULLIF(TRIM(c.nome), '') IS NOT NULL
+                     AND NULLIF(TRIM(org_inst.nome), '') IS NOT NULL
+                     AND LENGTH(TRIM(org_inst.nome)) >= 3
+                     AND LOWER(TRIM(org_inst.nome)) NOT LIKE '(carga hor%'
+                    THEN COALESCE(tf.nome, 'FORMACAO') || ': ' || TRIM(c.nome) || ' (' || TRIM(org_inst.nome) || ')'
+                WHEN NULLIF(TRIM(c.nome), '') IS NOT NULL
+                    THEN COALESCE(tf.nome, 'FORMACAO') || ': ' || TRIM(c.nome)
+                WHEN NULLIF(TRIM(org_inst.nome), '') IS NOT NULL
+                     AND LENGTH(TRIM(org_inst.nome)) >= 3
+                     AND LOWER(TRIM(org_inst.nome)) NOT LIKE '(carga hor%'
+                    THEN tf.nome || ' (' || TRIM(org_inst.nome) || ')'
+                ELSE tf.nome
+            END AS rotulo_formacao
+        FROM formacao_academica fa
+        LEFT JOIN tipo_formacao tf ON fa.id_tipo_formacao = tf.id
+        LEFT JOIN curso c ON fa.id_curso = c.id
+        LEFT JOIN organizacao org_inst ON fa.id_instituicao = org_inst.id
+        WHERE (NULLIF(TRIM(c.nome), '') IS NOT NULL OR tf.nome = 'POS_DOUTORADO')
+          AND COALESCE(tf.nome, '') NOT IN (
+              'ENSINO_MEDIO',
+              'ENSINO_MEDIO_2O_GRAU',
+              'GRADUACAO_INTERROMPIDA',
+              'MESTRADO_INTERROMPIDO'
+          )
+        ORDER BY fa.id_pessoa_lattes, rotulo_formacao
+    ) f_dist
+    GROUP BY id_pessoa_lattes
+) form_stat ON pl.id = form_stat.id_pessoa_lattes
+WHERE NULLIF(TRIM(pl.id_lattes), '') IS NOT NULL;

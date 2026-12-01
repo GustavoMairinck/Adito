@@ -46,18 +46,31 @@ def test_popular_banco_sqlite_execution(tmp_path):
     for pii_table in ("email", "fax", "telefone"):
         assert pii_table not in tables, f"Tabela PII '{pii_table}' não deve existir em dados.db"
 
-    # 2. As 6 views analíticas dinâmicas
-    views = [
+    # 2. As 8 views analíticas dinâmicas (tolerando 0 linhas nas 2 views Lattes se a carga não tiver Lattes)
+    views_obrigatorias = [
         "vfact_extensao_acao_resolved",
         "vfact_extensao_participacao_resolved",
+        "vfact_extensao_equipe_execucao_resolved",
         "vfact_grupo_pesquisa_membro_resolved",
         "vfact_orientacao_bolsa_resolved",
-        "vfact_producao_cientifica_resolved",
-        "vfact_projeto_pesquisa_resolved"
+        "vfact_projeto_pesquisa_resolved",
     ]
-    for v in views:
+    views_lattes = [
+        "vfact_producao_cientifica_resolved",
+        "vfact_pesquisador_curriculo_resolved",
+    ]
+    tem_lattes = conn.execute(
+        "SELECT COUNT(*) FROM pessoa_lattes WHERE NULLIF(TRIM(id_lattes), '') IS NOT NULL;"
+    ).fetchone()[0] > 0
+    for v in views_obrigatorias:
         qtd = conn.execute(f"SELECT COUNT(*) FROM {v};").fetchone()[0]
         assert qtd > 0, f"View {v} está vazia!"
+    for v in views_lattes:
+        qtd = conn.execute(f"SELECT COUNT(*) FROM {v};").fetchone()[0]
+        if tem_lattes:
+            assert qtd > 0, f"View {v} está vazia apesar de haver dados Lattes!"
+        else:
+            assert qtd >= 0
 
     # 3. Validações de sanidade de regras P1 a P12
     # P1: Nenhuma ocorrência de FAPES ou UFES na coluna campus de produção científica
@@ -76,11 +89,11 @@ def test_popular_banco_sqlite_execution(tmp_path):
     ).fetchone()[0]
     assert neg_dias == 0, f"P3 violado: {neg_dias} registros com dias negativos"
 
-    # Obra única
+    # Obra única (tolera 0 linhas quando carga local não possui Lattes)
     row_prod = conn.execute(
         "SELECT SUM(flag_obra_unica), COUNT(DISTINCT id_producao) FROM vfact_producao_cientifica_resolved;"
     ).fetchone()
-    assert row_prod[0] == row_prod[1], f"P4 violado: flag_obra_unica ({row_prod[0]}) != distinct id_producao ({row_prod[1]})"
+    assert (row_prod[0] or 0) == (row_prod[1] or 0), f"P4 violado: flag_obra_unica ({row_prod[0]}) != distinct id_producao ({row_prod[1]})"
 
     # Unicidade de orientacao por id_origem
     dup_orient = conn.execute(
@@ -320,4 +333,83 @@ def test_makefile_db_dispara_cruzar_quando_brutos_mais_novo():
     makefile_path = Path(__file__).resolve().parents[3] / "Makefile"
     text = makefile_path.read_text(encoding="utf-8")
     assert '-newer "$(ETL_DIR)/trabalho/pessoas.json"' in text
+
+
+def test_curriculo_preserva_pos_doutorado_e_separa_outros_ifs_do_ifes(tmp_path):
+    """Valida POS_DOUTORADO sem curso, filtro por id_lattes (sem url_lattes) e outros IFs como externos."""
+    import importlib.util
+
+    repo_root = Path(__file__).resolve().parents[2]
+    script_path = repo_root / "scripts" / "popular_banco.py"
+    spec = importlib.util.spec_from_file_location("popular_banco_mod_cv", script_path)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+
+    db_path = tmp_path / "curriculo_edge.db"
+    conn = mod.inicializar_banco_sqlite(db_path)
+    try:
+        conn.executescript(
+            """
+            INSERT INTO organizacao (id, nome, id_organizacao_pai) VALUES
+                (1, 'Instituto Federal do Espírito Santo', NULL),
+                (2, 'Serra', 1),
+                (3, 'Instituto Federal Fluminense', NULL),
+                (4, 'Campus Campos Centro', 3),
+                (5, 'Universidade Federal do Espírito Santo', NULL),
+                (6, '(Carga Horária: 360h)', NULL),
+                (7, 'D', NULL);
+            INSERT INTO instituicao_lattes (id) VALUES (5), (6), (7);
+            INSERT INTO titulacao (id, nome) VALUES (1, 'Pós-Doutorado'), (2, 'Doutorado');
+            INSERT INTO curso (id, nome) VALUES (1, 'Engenharia Elétrica'), (2, 'Redes de Computadores');
+            INSERT INTO pessoa (id, nome) VALUES
+                (10, 'Pesquisador Campus Serra'),
+                (11, 'Pesquisador Ifes Raiz'),
+                (12, 'Pesquisador Outro IF Raiz'),
+                (13, 'Pesquisador Outro IF Campus'),
+                (14, 'Coautor Sem Lattes');
+            INSERT INTO pesquisador (id, id_titulacao, id_organizacao) VALUES
+                (10, 1, 2),
+                (11, 2, 1),
+                (12, 2, 3),
+                (13, 2, 4);
+            -- url_lattes propositalmente NULL no id=10 para garantir que o filtro depende de id_lattes
+            INSERT INTO pessoa_lattes (id, id_lattes, url_lattes, data_atualizacao_cv) VALUES
+                (10, '1111111111111111', NULL, '2026-10-01'),
+                (11, '2222222222222222', 'http://lattes.cnpq.br/2222222222222222', '2026-10-02'),
+                (12, '3333333333333333', 'http://lattes.cnpq.br/3333333333333333', '2026-10-03'),
+                (13, '4444444444444444', 'http://lattes.cnpq.br/4444444444444444', '2026-10-04'),
+                (14, NULL, NULL, NULL);
+            INSERT INTO formacao_academica (id_tipo_formacao, id_pessoa_lattes, id_instituicao, id_curso) VALUES
+                ((SELECT id FROM tipo_formacao WHERE nome = 'POS_DOUTORADO'), 10, 5, NULL),
+                ((SELECT id FROM tipo_formacao WHERE nome = 'DOUTORADO'), 10, 5, 1),
+                ((SELECT id FROM tipo_formacao WHERE nome = 'ESPECIALIZACAO'), 10, 6, 2),
+                ((SELECT id FROM tipo_formacao WHERE nome = 'ENSINO_MEDIO'), 10, 5, NULL),
+                ((SELECT id FROM tipo_formacao WHERE nome = 'GRADUACAO_INTERROMPIDA'), 10, 7, 1);
+            """
+        )
+        rows = {
+            r[0]: r[1:]
+            for r in conn.execute(
+                "SELECT id_pessoa_pesquisador, campus, instituicao_vinculo, formacoes_academicas "
+                "FROM vfact_pesquisador_curriculo_resolved ORDER BY id_pessoa_pesquisador"
+            ).fetchall()
+        }
+        assert set(rows.keys()) == {10, 11, 12, 13}
+        # 10: Campus Serra sobe para Ifes; POS_DOUTORADO sem curso preservado; ruido carga horaria omitido;
+        # ENSINO_MEDIO e GRADUACAO_INTERROMPIDA excluidos; ordenacao deterministica
+        assert rows[10][0] == "Serra"
+        assert rows[10][1] == "Instituto Federal do Espírito Santo"
+        assert rows[10][2] == (
+            "DOUTORADO: Engenharia Elétrica (Universidade Federal do Espírito Santo); "
+            "ESPECIALIZACAO: Redes de Computadores; "
+            "POS_DOUTORADO (Universidade Federal do Espírito Santo)"
+        )
+        # 11: Ifes raiz -> campus 'Não Informado'
+        assert rows[11][:2] == ("Não Informado", "Instituto Federal do Espírito Santo")
+        # 12 e 13: outro IF do país (raiz e unidade filha) -> 'Externo / Não Vinculado'
+        assert rows[12][:2] == ("Externo / Não Vinculado", "Instituto Federal Fluminense")
+        assert rows[13][:2] == ("Externo / Não Vinculado", "Instituto Federal Fluminense")
+    finally:
+        conn.close()
 

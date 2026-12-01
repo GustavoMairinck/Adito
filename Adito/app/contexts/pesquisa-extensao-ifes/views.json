@@ -2,18 +2,17 @@
   "contexto": "pesquisa-extensao-ifes",
   "ativo": true,
   "nome": "Pesquisa, Extensão e Produção Científica (Ifes)",
-  "descricao": "Dados analíticos unificados do Ifes abrangendo Ações e Participações de Extensão (SRC), Projetos e Bolsas de Pesquisa (SigPesq), Produção Científica e Intelectual (Lattes) e Grupos de Pesquisa (CNPq DGP).",
+  "descricao": "Dados analíticos unificados do Ifes abrangendo Ações, Participações e Equipe de Execução de Extensão (SRC), Projetos e Bolsas de Pesquisa (SigPesq), Produção Científica e Currículo de Pesquisadores (Lattes) e Grupos de Pesquisa (CNPq DGP).",
   "views": [
     {
       "name": "vfact_extensao_acao_resolved",
-      "description": "Uma linha por Ação de Extensão ou Ensino no SRC (id_acao), com id_acao_pai, titulo_acao_pai, campus, id_pessoa_coordenador, coordenador_nome, tipo_acao, natureza, grande_area, area_conhecimento, orgao_fomento, flag_relatorio_aprovado, qtd_atividades_vinculadas e qtd_equipe_execucao.",
+      "description": "Uma linha por Ação de Extensão ou Ensino no SRC (id_acao), com id_acao_pai, titulo_acao_pai, campus, id_pessoa_coordenador, coordenador_nome, tipo_acao, natureza, grande_area, orgao_fomento, flag_relatorio_aprovado, qtd_atividades_vinculadas e qtd_equipe_execucao.",
       "sensitive_columns": [],
       "embed_columns": [
         "titulo_acao",
         "campus",
         "tipo_acao",
         "grande_area",
-        "area_conhecimento",
         "orgao_fomento"
       ],
       "multi_valor_columns": [
@@ -38,6 +37,26 @@
       ],
       "local_search_columns": [
         "nome_participante"
+      ]
+    },
+    {
+      "name": "vfact_extensao_equipe_execucao_resolved",
+      "description": "Uma linha por vínculo de pessoa atuando na equipe de execução de uma atividade de extensão no SRC (id_membro_equipe), com id_acao, titulo_acao, id_atividade, nome_atividade, tipo_atividade, tipo_acao, campus, grande_area, id_pessoa_membro, nome_membro, vinculo (Aluno/Servidor/Convidado), papel_membro, data_inicio, data_fim e ano_inicio.",
+      "sensitive_columns": [],
+      "embed_columns": [
+        "titulo_acao",
+        "nome_atividade",
+        "tipo_atividade",
+        "campus",
+        "vinculo",
+        "papel_membro"
+      ],
+      "multi_valor_columns": [
+        "campus"
+      ],
+      "local_search_columns": [
+        "nome_membro",
+        "titulo_acao"
       ]
     },
     {
@@ -81,7 +100,7 @@
     },
     {
       "name": "vfact_producao_cientifica_resolved",
-      "description": "Uma linha por autoria de produção científica/intelectual no Lattes (id_producao + id_pessoa_autor), com titulo_producao, ano, tipo_macro_producao, subtipo_producao, veiculo_publicacao, doi, issn_isbn, natureza_artigo, nome_autor, id_lattes_autor, campus (Ifes ou Externo / Não Vinculado), instituicao_vinculo, flag_artigo_periodico, flag_patente_software, flag_software_sem_patente e flag_obra_unica.",
+      "description": "Uma linha por autoria de produção científica/intelectual no Lattes (id_producao + id_pessoa_autor), com titulo_producao, ano, tipo_macro_producao, subtipo_producao, veiculo_publicacao, doi, issn_isbn, natureza_artigo, nome_autor, id_lattes_autor, campus (campus do Ifes, 'Não Informado' quando Ifes sem campus/sem vínculo ou 'Externo / Não Vinculado' para instituições externas), instituicao_vinculo, flag_artigo_periodico, flag_patente_software, flag_software_sem_patente e flag_obra_unica.",
       "sensitive_columns": [],
       "embed_columns": [
         "titulo_producao",
@@ -96,6 +115,34 @@
         "titulo_producao",
         "veiculo_publicacao",
         "instituicao_vinculo"
+      ]
+    },
+    {
+      "name": "vfact_pesquisador_curriculo_resolved",
+      "description": "Uma linha por pesquisador com currículo Lattes baixado (id_pessoa_pesquisador), com nome_pesquisador, id_lattes, campus (campus do Ifes, 'Não Informado' quando Ifes sem campus/sem vínculo ou 'Externo / Não Vinculado' para instituições externas), instituicao_vinculo, titulacao, flag_bolsista_produtividade, bolsa_produtividade, data_atualizacao_cv, grandes_areas, areas_atuacao, linhas_pesquisa, idiomas e formacoes_academicas (separadas por '; ').",
+      "sensitive_columns": [],
+      "embed_columns": [
+        "campus",
+        "instituicao_vinculo",
+        "titulacao",
+        "bolsa_produtividade",
+        "grandes_areas",
+        "areas_atuacao",
+        "linhas_pesquisa",
+        "idiomas",
+        "formacoes_academicas"
+      ],
+      "multi_valor_columns": [
+        "grandes_areas",
+        "areas_atuacao",
+        "linhas_pesquisa",
+        "idiomas",
+        "formacoes_academicas"
+      ],
+      "local_search_columns": [
+        "nome_pesquisador",
+        "areas_atuacao",
+        "linhas_pesquisa"
       ]
     },
     {

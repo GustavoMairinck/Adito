@@ -56,6 +56,10 @@ Criação de componente reutilizável (`AppSelect.vue`) no padrão visual de cor
 Redesenho da tela Explorar dados: tabela escolhida no topo, busca e colunas visíveis na lateral, cabeçalho e primeira coluna fixos e paginação sem piscar; abas de consulta SQL só com `SELECT` e sem IA (`explorer.sql`, até 1.000 linhas) com tabela, gráfico, valor único e fixar no painel; modo Gráfico mantido; nomes amigáveis das tabelas só no front; gráficos sem ID como métrica e com barras horizontais para categorias, também no chat, no Meu painel e no `dashboard_agent`. Origem: issue #134 e revisão de 2026-11-29.
 - **Stories**: US-EXPL-01.
 
+### EPIC-21: Novas Views Analíticas e Ajustes de Consistência no `dados.db` (Issue #139)
+Expansão da camada analítica do `dados.db` de 6 para 8 views (171 colunas líquidas, cobertura de 58/82 tabelas 3FN) com criação de `vfact_extensao_equipe_execucao_resolved` (16 colunas) e `vfact_pesquisador_curriculo_resolved` (14 colunas, `id_lattes` puro e `formacoes_academicas` limpa sem ruído de carga horária), correção unificada de `campus`/`instituicao_vinculo` em `vfact_producao_cientifica_resolved`, remoção da coluna redundante `area_conhecimento` em `vfact_extensao_acao_resolved`, atualização do ETL (`popular_banco.py`), contexto mínimo consistente (`views.json`, `rules.md` com URL dinâmica do Lattes, `examples.json`), embeddings locais (`multi_valor_columns`), nomes amigáveis no *Explorar Dados* e testes automatizados (mantendo `FORMATO = 2`). Origem: `Adito/docs/discovery/novas-views-analiticas.md` e `Adito/docs/requirements/novas-views-analiticas.md`. *(EPIC-20 reservado para iniciativa paralela da equipe.)*
+- **Stories**: US-SQLITE-06 e US-SQLITE-07.
+
 ---
 
 ## User Stories Priorizadas
@@ -250,3 +254,16 @@ Redesenho da tela Explorar dados: tabela escolhida no topo, busca e colunas vis�
 | [US-EXPL-01](stories/US-EXPL-01_explorar-dados-abas-sql.md) | Explorar dados redesenhado, com abas de consulta SQL | EPIC-19 | 8 | 🔴 Alta | — | Issue #134 | 👀 Em revisão (PR #144) |
 
 > Total EPIC-19: 8 pts (Nível ScrumAIDev 1, branch `feat/explorar-dados-sql` no fork).
+
+---
+
+### 🗂️ EPIC-21 — Novas Views Analíticas e Ajustes de Consistência no `dados.db` (Issue #139)
+
+| ID | Título | Epic | Estimativa (pts) | Prioridade | Depende de | Requisitos | Status |
+|----|--------|------|------------------|------------|------------|------------|--------|
+| [US-SQLITE-06](stories/US-SQLITE-06_novas-views-equipe-curriculo-e-ajustes-consistencia.md) | Criação das views de Equipe de Execução e Currículo de Pesquisador, ajustes em views existentes e validação no ETL | EPIC-21 | 5 | 🔴 Alta (slice 1) | — | FR01–FR04, FR07, BR01–BR05, NFR01, NFR03, NFR04 | 🔍 Review |
+| [US-SQLITE-07](stories/US-SQLITE-07_contexto-ia-embeddings-explorar-dados-oito-views.md) | Integração das 8 views no contexto de IA, embeddings locais, Explorar Dados e validação ponta a ponta | EPIC-21 | 3 | 🔴 Alta (slice 2) | US-SQLITE-06 | FR05, FR06, FR08, BR06, NFR01–NFR04, A01–A03 | 🔍 Review |
+
+> Total EPIC-21: 8 pts (Nível ScrumAIDev 2, branch `feat/139-novas-views-analiticas`, Discovery: `Adito/docs/discovery/novas-views-analiticas.md`, Requirements: `Adito/docs/requirements/novas-views-analiticas.md`). *(EPIC-20 reservado para iniciativa paralela da equipe.)*  
+> - **Vertical Slice 1 (5 pts):** `US-SQLITE-06` (`04_fatos_views.sql` com 8 views / 171 colunas líquidas, `popular_banco.py` / `validar_sanidade_banco`, `especificacao_resolucoes_fatos_v2.md` e `test_datastore_sqlite.py`).  
+> - **Vertical Slice 2 (3 pts):** `US-SQLITE-07` (`views.json` com `multi_valor_columns`, `rules.md` mínimo consistente + URL dinâmica Lattes, `examples.json` com top-16 cobrindo as 8 views, embeddings locais na cópia `Adito/app/data/dados.db`, `friendlyNames` em `ExplorarDadosView.vue` e suíte completa de testes).
