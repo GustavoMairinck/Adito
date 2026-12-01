@@ -49,7 +49,11 @@ test.describe('Explorar dados', () => {
     await grafico.getByRole('button', { name: 'Projetos por campus e natureza' }).click()
     await expect(frase).toHaveText('Quantidade de projetos por campus, dividido por natureza projeto')
     await expect(grafico.getByText('2 grupos')).toBeVisible()
+    // Remover a medida mantém o resto; "Limpar tudo" volta à tela vazia.
     await page.getByRole('button', { name: 'Remover Quantidade de projetos' }).click()
+    await expect(page.getByRole('group', { name: 'Uma barra para cada…' }).locator('span', { hasText: /^Campus/ })).toBeVisible()
+    await page.getByRole('button', { name: 'Limpar tudo' }).click()
+    await expect(page.getByRole('group', { name: 'Uma barra para cada…' }).locator('span', { hasText: /^Campus/ })).toHaveCount(0)
     await expect(grafico.getByRole('button', { name: 'Projetos por campus e natureza' })).toBeVisible()
 
     // Passo 1 por botão; passo 2 pelo menu da coluna na pasta (a primeira pasta começa aberta).

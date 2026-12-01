@@ -181,10 +181,14 @@ function onDrop(area: Area) {
 
 function removeValue(index: number) {
   values.value = values.value.filter((_, item) => item !== index)
-  if (!values.value.length) {
-    x.value = null
-    legend.value = null
-  }
+}
+
+function clearAll() {
+  x.value = null
+  legend.value = null
+  values.value = []
+  filters.value = []
+  chosenKind.value = ''
 }
 
 function toggleFolder(name: string) {
@@ -543,13 +547,25 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
     </section>
 
     <aside class="space-y-3 rounded-xl border border-border-subtle bg-surface p-4 shadow-card xl:sticky xl:top-4" aria-label="Montagem do gráfico">
+      <div class="flex items-center justify-between gap-2">
+        <p class="eyebrow">Montagem do gráfico</p>
+        <button
+          v-if="values.length || x || filters.length"
+          type="button"
+          class="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-text-secondary transition-colors hover:bg-[var(--conv-hover)] hover:text-text-primary"
+          @click="clearAll"
+        >
+          <X :size="13" aria-hidden="true" />
+          Limpar tudo
+        </button>
+      </div>
       <div
         v-for="(step, index) in STEPS"
         :id="`builder-step-${step.id}`"
         :key="step.id"
         :class="[
           'rounded-lg border p-2.5 transition-colors',
-          dropTarget === step.id || highlighted === step.id ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/5' : 'border-dashed border-border-subtle',
+          dropTarget === step.id || highlighted === step.id ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/5' : 'border-border-subtle',
           step.id !== 'values' && !values.length ? 'opacity-50' : ''
         ]"
         role="group"
