@@ -877,7 +877,6 @@ const getProcessedData = (widget: Widget) => {
 // --- Tooltip Builder ---
 
 const buildChartTooltip = (
-  _dimensionLabel: string,
   label: string,
   rows: Array<{ name: string; value: number; color: string }>
 ) => {
@@ -953,7 +952,7 @@ const getChartOptions = (widget: Widget): ApexOptions => {
           const label = w.globals.labels[seriesIndex]
           const val = series[seriesIndex]
           const sliceColor = w.globals.colors[seriesIndex]
-          return buildChartTooltip(model.dimensionLabel, label, [{ name: model.series[0]?.name || 'Total', value: val, color: sliceColor }])
+          return buildChartTooltip(label, [{ name: model.series[0]?.name || 'Total', value: val, color: sliceColor }])
         }
       },
       stroke: { width: 2 },
@@ -1074,7 +1073,7 @@ const getChartOptions = (widget: Widget): ApexOptions => {
           value: series[index]?.[dataPointIndex] ?? 0,
           color: seriesColors[index % seriesColors.length]
         }))
-        return buildChartTooltip(model.dimensionLabel, label, rows)
+        return buildChartTooltip(label, rows)
       }
     },
     stroke: {
@@ -1104,6 +1103,7 @@ const getChartOptions = (widget: Widget): ApexOptions => {
       position: 'top',
       horizontalAlign: 'left',
       fontSize: '12px',
+      formatter: (seriesName: string) => formatSeriesLabel(seriesName),
       labels: {
         colors: isDark.value ? '#9baabf' : '#4a5568'
       }
@@ -1260,8 +1260,9 @@ const getChartPixelHeight = (item: any): number => {
         :i="item.i"
         :min-w="item.minW"
         :min-h="item.minH"
-        class="premium-card relative flex flex-col overflow-hidden"
+        class="premium-card relative flex flex-col"
         :class="[
+          item.widget.chart_type === 'table' || item.widget.chart_type === 'metric_card' ? 'overflow-hidden' : 'overflow-visible hover:z-20',
           syncingWidgetIds.includes(item.widget.id) ? 'ring-1 ring-accent/25 shadow-elevated' : ''
         ]"
       >
@@ -1318,7 +1319,12 @@ const getChartPixelHeight = (item: any): number => {
         </div>
 
         <!-- Widget Content -->
-        <div class="relative flex min-h-0 flex-1 flex-col justify-center overflow-hidden bg-surface px-2 py-4">
+        <div
+          :class="[
+            'relative flex min-h-0 flex-1 flex-col justify-center bg-surface px-2 py-4',
+            item.widget.chart_type === 'table' || item.widget.chart_type === 'metric_card' ? 'overflow-hidden' : 'overflow-visible',
+          ]"
+        >
           <div v-if="!widgetData[item.widget.id]" class="flex items-center justify-center h-full w-full min-h-[150px]">
             <Loader2 class="w-5 h-5 animate-spin text-gray-400" />
           </div>
@@ -1396,14 +1402,16 @@ const getChartPixelHeight = (item: any): number => {
               </button>
             </div>
 
-            <VueApexCharts
-              :key="`${item.widget.id}-${item.widget.chart_type}-${item.widget.limit_rows}-${item.widget.sort_order}-${isDark ? 'dark' : 'light'}-${item.w}-${item.h}`"
-              width="100%"
-              :height="getChartPixelHeight(item)"
-              :options="getChartOptions(item.widget)"
-              :series="getChartSeries(item.widget)"
-              class="w-full"
-            />
+            <div role="img" :aria-label="`Gráfico: ${item.widget.title}`" class="w-full">
+              <VueApexCharts
+                :key="`${item.widget.id}-${item.widget.chart_type}-${item.widget.limit_rows}-${item.widget.sort_order}-${isDark ? 'dark' : 'light'}-${item.w}-${item.h}`"
+                width="100%"
+                :height="getChartPixelHeight(item)"
+                :options="getChartOptions(item.widget)"
+                :series="getChartSeries(item.widget)"
+                class="w-full"
+              />
+            </div>
           </div>
         </div>
 

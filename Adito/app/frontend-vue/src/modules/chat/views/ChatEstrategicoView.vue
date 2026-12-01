@@ -12,6 +12,7 @@ import ChatReportForm, { type ReportOption } from '@/modules/chat/components/Cha
 import { isReportEligible, questionFor } from '@/modules/chat/utils/report'
 import type { ChatChartType } from '@/modules/chat/utils/chartType'
 import DashboardPinDialog from '@/modules/dashboard/components/DashboardPinDialog.vue'
+import ContextoSelector from '@/modules/chat/components/ContextoSelector.vue'
 import { useContextos } from '@/common/composables/useContextos'
 import { useAuth } from '@/modules/auth/composables/useAuth'
 import { useChatApi } from '@/modules/chat/composables/useChatApi'
@@ -46,9 +47,15 @@ const {
   checkHealth,
   isConversationLoading,
 } = useChatApi()
-const { selectedId: selectedContextoId, loadContextos } = useContextos()
+const { contextos, loaded: contextosLoaded, selectedId: selectedContextoId, loadContextos } = useContextos()
 
 const isCurrentConvLoading = computed(() => isConversationLoading(currentConvId.value))
+const isNewConversation = computed(() => !!currentConvId.value?.startsWith('local-'))
+// Oculta a faixa no cenário padrão de 1 contexto e em conversas existentes;
+// mantém visível apenas quando o usuário precisa agir (0 contextos ou 2+ contextos em conversa nova).
+const showContextoSelector = computed(() =>
+  isNewConversation.value && contextosLoaded.value && contextos.value.length !== 1
+)
 
 // Sem chave do Gemini o app abre, mas o chat fica desativado com o motivo à vista.
 const { user } = useAuth()
@@ -583,6 +590,11 @@ const handleExport = async ({ message, format }: { message: ChatMessage; format:
             O chat está desativado: falta {{ user?.llm_is_local ? `configurar ${user?.llm_provider_label || 'o provedor local'}` : `a chave do ${user?.llm_provider_label || 'Gemini'}` }}. Clique para configurar.
           </RouterLink>
         </div>
+        <ContextoSelector
+          v-if="showContextoSelector"
+          :is-new-conversation="isNewConversation"
+          :conversation-contexto-id="currentConversation?.contextoId"
+        />
         <ChatInputArea
           v-model="input"
           :loading="isCurrentConvLoading"

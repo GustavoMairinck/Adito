@@ -930,12 +930,6 @@ onBeforeUnmount(() => {
 </style>
 
 <style scoped>
-:deep(.apexcharts-tooltip) {
-  border: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-
 .custom-scrollbar::-webkit-scrollbar {
   width: 5px;
   height: 5px;
