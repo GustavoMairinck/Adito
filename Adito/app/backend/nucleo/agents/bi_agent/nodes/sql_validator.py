@@ -60,6 +60,31 @@ _LEGACY_MISSING_MARKERS: frozenset[str] = frozenset({
     "sem informacao",
 })
 
+_SINGLE_CAMPUS_VIEWS: frozenset[str] = frozenset({
+    "vfact_extensao_participacao_resolved",
+    "vfact_projeto_pesquisa_resolved",
+    "vfact_orientacao_bolsa_resolved",
+    "vfact_producao_cientifica_resolved",
+    "vfact_pesquisador_curriculo_resolved",
+    "vfact_grupo_pesquisa_membro_resolved",
+})
+
+_EXPLICIT_TIPO_PROJETO_RE = re.compile(
+    r"\b(?:(?:do\s+)?tipo\s+(?:de\s+acao\s+)?projeto|tipo\s+de\s+acao|"
+    r"(?:somente|apenas|so)\s+(?:os\s+)?(?:do\s+tipo\s+)?projetos?)\b"
+)
+_PROJETO_PESQUISA_RE = re.compile(r"\bprojetos?\s+de\s+pesquisa\b|\bpesquisa\s+(?:aplicada|basica)\b")
+_EXPLICIT_ID_REQUEST_RE = re.compile(
+    r"\b(?:ids?|identificador\w*|codigo\w*|processo\w*|doi|issn|isbn|lattes|links?|urls?|"
+    r"numero\s+do\s+processo)\b"
+)
+_HIDDEN_ID_EXACT: frozenset[str] = frozenset({"processo", "doi", "issn_isbn"})
+_NON_TEXT_COL_RE = re.compile(
+    r"^(?:id|data|ano|mes|qtd|total|valor|investimento|duracao|tempo|carga|flag|media|percentual|taxa)(?:_|$)"
+    r"|_(?:id|data|ano|mes|dias|meses|pct|rs)$",
+    re.IGNORECASE,
+)
+
 
 def _norm_text(value: str) -> str:
     decomposed = unicodedata.normalize("NFKD", value or "")
@@ -226,6 +251,204 @@ def check_valores_inexistentes(sql: str, catalogo: dict, views: set[str], dialec
     )
 
 
+def _direct_tables(select_node: exp.Select, cte_names: set[str]) -> set[str]:
+    """Tabelas reais referenciadas diretamente no FROM/JOIN de um SELECT (sem descer em subqueries)."""
+    found: set[str] = set()
+    from_clause = select_node.args.get("from_") or select_node.args.get("from")
+    if from_clause is not None and isinstance(from_clause.this, exp.Table):
+        name = (from_clause.this.name or "").lower()
+        if name and name not in cte_names:
+            found.add(name)
+    for join in select_node.args.get("joins") or []:
+        if isinstance(join.this, exp.Table):
+            name = (join.this.name or "").lower()
+            if name and name not in cte_names:
+                found.add(name)
+    return found
+
+
+def _direct_where_predicates(select_node: exp.Select):
+    """Itera nós EQ/Like/ILike/In do WHERE direto de um SELECT sem descer em subqueries."""
+    where = select_node.args.get("where")
+    if where is None:
+        return
+    stack = [where]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, (exp.Select, exp.Subquery)):
+            continue
+        if isinstance(node, (exp.EQ, exp.Like, exp.ILike, exp.In)):
+            yield node
+        for child in node.iter_expressions():
+            stack.append(child)
+
+
+def check_tipo_acao_projeto_guard(question: str, sql: str, dialect: str = "sqlite") -> str | None:
+    """Impede filtro indevido `tipo_acao = 'Projeto'` em vfact_extensao_acao_resolved.
+
+    Pelos conceitos do domínio, 'projetos' (solto) inclui todas as ações do SRC e 'projetos de extensão'
+    filtra apenas natureza = 'Extensão'. O filtro tipo_acao = 'Projeto' só é válido quando:
+    (a) o usuário pede explicitamente 'do tipo projeto' / 'tipo de ação', ou
+    (b) trata-se da perna de 'projetos de pesquisa' (natureza = 'Pesquisa' AND tipo_acao = 'Projeto').
+    """
+    q_norm = _norm_text(question)
+    if not q_norm or not re.search(r"\bprojetos?\b", q_norm):
+        return None
+    if _EXPLICIT_TIPO_PROJETO_RE.search(q_norm) or _PROJETO_PESQUISA_RE.search(q_norm):
+        return None
+
+    try:
+        tree = sqlglot.parse_one(sql, read=dialect)
+    except Exception:
+        return None
+
+    cte_names = {cte.alias_or_name.lower() for cte in tree.find_all(exp.CTE)}
+    for sel in tree.find_all(exp.Select):
+        tables = _direct_tables(sel, cte_names)
+        if "vfact_extensao_acao_resolved" not in tables:
+            continue
+        filters_tipo_projeto = False
+        filters_natureza_pesquisa = False
+        for pred in _direct_where_predicates(sel):
+            if isinstance(pred.parent, exp.Not) or pred.args.get("negate"):
+                continue
+            if isinstance(pred, exp.In):
+                col = _coluna_comparada(pred.this)
+                vals = [_norm_text(a.this.strip("%")) for a in pred.expressions or [] if isinstance(a, exp.Literal) and a.is_string]
+            else:
+                col, vals = None, []
+                for lado, outro in ((pred.this, pred.expression), (pred.expression, pred.this)):
+                    c = _coluna_comparada(lado)
+                    if c and isinstance(outro, exp.Literal) and outro.is_string:
+                        col, vals = c, [_norm_text(outro.this.strip("%"))]
+                        break
+            if col == "tipo_acao" and "projeto" in vals:
+                filters_tipo_projeto = True
+            elif col == "natureza" and any("pesquisa" in v for v in vals):
+                filters_natureza_pesquisa = True
+        if filters_tipo_projeto and not filters_natureza_pesquisa:
+            return (
+                "Você filtrou tipo_acao = 'Projeto' em vfact_extensao_acao_resolved, mas o usuário não pediu "
+                "'do tipo projeto'. Para 'projetos de extensão', filtre apenas natureza LIKE 'Extensão' "
+                "(sem filtrar tipo_acao); para 'projetos' (solto), inclua todas as linhas de "
+                "vfact_extensao_acao_resolved sem filtrar tipo_acao."
+            )
+    return None
+
+
+def check_campus_wildcard_guard(sql: str, dialect: str = "sqlite") -> str | None:
+    """Impede `campus LIKE '%Serra%'` nas 6 views de campus único (evita capturar 'Centro-Serrano')."""
+    try:
+        tree = sqlglot.parse_one(sql, read=dialect)
+    except Exception:
+        return None
+
+    cte_names = {cte.alias_or_name.lower() for cte in tree.find_all(exp.CTE)}
+    for sel in tree.find_all(exp.Select):
+        tables = _direct_tables(sel, cte_names)
+        if not (tables & _SINGLE_CAMPUS_VIEWS):
+            continue
+        if tables - _SINGLE_CAMPUS_VIEWS:
+            continue
+        for pred in _direct_where_predicates(sel):
+            if not isinstance(pred, (exp.Like, exp.ILike)):
+                continue
+            if isinstance(pred.parent, exp.Not) or pred.args.get("negate"):
+                continue
+            col = _coluna_comparada(pred.this)
+            lit = pred.expression
+            if col == "campus" and isinstance(lit, exp.Literal) and lit.is_string:
+                if "%" in lit.this and _norm_text(lit.this.strip("%")) == "serra":
+                    return (
+                        "Nas views de campus único (como projetos, bolsas, grupos CNPq, produções, currículos e "
+                        "participações), use `campus LIKE 'Serra'` (sem '%') para não capturar 'Centro-Serrano'."
+                    )
+    return None
+
+
+def _collect_union_branches(union_node: exp.Union) -> list[exp.Select]:
+    branches: list[exp.Select] = []
+    for side in (union_node.this, union_node.expression):
+        if isinstance(side, exp.Union):
+            branches.extend(_collect_union_branches(side))
+        elif isinstance(side, exp.Select):
+            branches.append(side)
+    return branches
+
+
+def check_union_null_text_guard(sql: str, dialect: str = "sqlite") -> str | None:
+    """Impede preencher colunas textuais com NULL literal em UNION/UNION ALL."""
+    try:
+        tree = sqlglot.parse_one(sql, read=dialect)
+    except Exception:
+        return None
+
+    for union_node in tree.find_all(exp.Union):
+        if isinstance(union_node.parent, exp.Union):
+            continue
+        branches = _collect_union_branches(union_node)
+        if len(branches) < 2:
+            continue
+        width = min(len(b.expressions) for b in branches)
+        for idx in range(width):
+            has_null = False
+            text_col_name: str | None = None
+            for b in branches:
+                proj = b.expressions[idx]
+                inner = proj.this if isinstance(proj, exp.Alias) else proj
+                alias_name = proj.alias if isinstance(proj, exp.Alias) else ""
+                if isinstance(inner, exp.Null):
+                    has_null = True
+                elif isinstance(inner, exp.Literal) and inner.is_string:
+                    text_col_name = text_col_name or alias_name or f"coluna {idx + 1}"
+                elif isinstance(inner, exp.Column):
+                    cname = (inner.name or "").lower()
+                    if cname and not _NON_TEXT_COL_RE.search(cname):
+                        text_col_name = text_col_name or alias_name or cname
+            if has_null and text_col_name:
+                return (
+                    f"Em UNION/UNION ALL, não preencha a coluna textual '{text_col_name}' com NULL. "
+                    "Use 'Não se aplica' quando a coluna não existir naquela view ou COALESCE(col, 'Não Informado')."
+                )
+    return None
+
+
+def check_exposed_ids_guard(question: str, sql: str, dialect: str = "sqlite") -> str | None:
+    """Impede expor colunas de ID/código no SELECT final quando o usuário não as solicitou."""
+    q_norm = _norm_text(question)
+    if q_norm and _EXPLICIT_ID_REQUEST_RE.search(q_norm):
+        return None
+
+    try:
+        tree = sqlglot.parse_one(sql, read=dialect)
+    except Exception:
+        return None
+
+    if isinstance(tree, exp.Union):
+        top_selects = _collect_union_branches(tree)
+    elif isinstance(tree, exp.Select):
+        top_selects = [tree]
+    else:
+        return None
+
+    exposed: list[str] = []
+    for sel in top_selects:
+        for proj in sel.expressions:
+            inner = proj.this if isinstance(proj, exp.Alias) else proj
+            if isinstance(inner, exp.Column):
+                cname = (inner.name or "").lower()
+                if cname.startswith(("id_", "codigo_")) or cname in _HIDDEN_ID_EXACT:
+                    if cname not in exposed:
+                        exposed.append(cname)
+    if not exposed:
+        return None
+    cols_str = ", ".join(exposed)
+    return (
+        f"Não selecione colunas de identificador interno/da fonte no SELECT final ({cols_str}), pois o usuário "
+        "não pediu IDs ou códigos. Use colunas id_* apenas em COUNT(DISTINCT ...), JOIN e GROUP BY."
+    )
+
+
 def sql_validator(
     state: BiAgentState,
     dados_path: str | None,
@@ -267,15 +490,26 @@ def sql_validator(
         return {"validation_result": {"valid": False, "error": f"Erro de Banco: {exc}"}}
 
     question = state.get("user_input", "")
-    semantic_error = check_missing_null_guard(question, sql, dialect=dialect)
-    if semantic_error:
-        log_warning("bi", f"Validação semântica (NULL guard) falhou: {semantic_error}")
-        log_node_end("validator", "valid=False")
-        return {"validation_result": {"valid": False, "error": semantic_error}}
+    for check_name, err in (
+        ("NULL guard", check_missing_null_guard(question, sql, dialect=dialect)),
+        ("tipo_acao guard", check_tipo_acao_projeto_guard(question, sql, dialect=dialect)),
+        ("campus wildcard guard", check_campus_wildcard_guard(sql, dialect=dialect)),
+        ("UNION NULL text guard", check_union_null_text_guard(sql, dialect=dialect)),
+    ):
+        if err:
+            log_warning("bi", f"Validação semântica ({check_name}) falhou: {err}")
+            log_node_end("validator", "valid=False")
+            return {"validation_result": {"valid": False, "error": err}}
 
-    # Uma chance só: se o valor pedido de fato não existe, a segunda tentativa passa e o resultado
-    # vazio mostra "nenhum registro" em vez de "não foi possível gerar a consulta".
+    # Uma chance só para checagens heurísticas (IDs expostos e valores inexistentes): evita bloquear
+    # legitimamente se a segunda tentativa insistir por algum detalhe do pedido.
     if not state.get("correction_attempts"):
+        id_error = check_exposed_ids_guard(question, sql, dialect=dialect)
+        if id_error:
+            log_warning("bi", f"Validação semântica (IDs expostos) falhou: {id_error}")
+            log_node_end("validator", "valid=False")
+            return {"validation_result": {"valid": False, "error": id_error}}
+
         from analytics_index.valores import indice_valores
 
         indice = indice_valores()

@@ -1703,6 +1703,117 @@ class QaAccuracyGuardsTests(unittest.TestCase):
         err = check_missing_null_guard("Quantos projetos estão sem coordenador informado?", sql)
         self.assertIsNone(err)
 
+    def test_bloqueia_intersect_e_except_inclusive_em_cte(self) -> None:
+        from agents.bi_agent.sql_security import validate_read_only_sql
+
+        allowed = ["vfact_projeto_pesquisa_resolved", "vfact_extensao_acao_resolved"]
+        for sql in (
+            "SELECT id_pessoa_coordenador FROM vfact_projeto_pesquisa_resolved "
+            "INTERSECT SELECT id_pessoa_coordenador FROM vfact_extensao_acao_resolved",
+            "WITH x AS (SELECT id_pessoa_coordenador FROM vfact_projeto_pesquisa_resolved "
+            "EXCEPT SELECT id_pessoa_coordenador FROM vfact_extensao_acao_resolved) SELECT COUNT(*) FROM x",
+        ):
+            ok, err = validate_read_only_sql(sql, allowed)
+            self.assertFalse(ok)
+            self.assertIsNotNone(err)
+            self.assertIn("CTE", err)
+
+    def test_tipo_acao_projeto_guard_barra_extensao_e_permite_pesquisa_e_pedido_explicito(self) -> None:
+        from agents.bi_agent.nodes.sql_validator import check_tipo_acao_projeto_guard
+
+        sql_ext_errado = (
+            "SELECT COUNT(DISTINCT id_acao) FROM vfact_extensao_acao_resolved "
+            "WHERE natureza LIKE 'Extensão' AND tipo_acao LIKE 'Projeto'"
+        )
+        self.assertIsNotNone(
+            check_tipo_acao_projeto_guard("Quantos projetos de extensão existem no campus Serra?", sql_ext_errado)
+        )
+        self.assertIsNone(
+            check_tipo_acao_projeto_guard("Quantos projetos de extensão do tipo projeto existem na Serra?", sql_ext_errado)
+        )
+
+        sql_pesquisa_src = (
+            "SELECT 'Pesquisa' AS origem, COUNT(DISTINCT id_projeto) AS total FROM vfact_projeto_pesquisa_resolved "
+            "UNION ALL SELECT 'SRC' AS origem, COUNT(DISTINCT id_acao) AS total FROM vfact_extensao_acao_resolved "
+            "WHERE natureza LIKE 'Pesquisa' AND tipo_acao LIKE 'Projeto'"
+        )
+        self.assertIsNone(
+            check_tipo_acao_projeto_guard("Quantos projetos de pesquisa existem no Ifes?", sql_pesquisa_src)
+        )
+
+    def test_campus_wildcard_guard_barra_serra_com_percent_apenas_em_views_unicas(self) -> None:
+        from agents.bi_agent.nodes.sql_validator import check_campus_wildcard_guard
+
+        self.assertIsNotNone(
+            check_campus_wildcard_guard(
+                "SELECT nome_grupo FROM vfact_grupo_pesquisa_membro_resolved WHERE campus LIKE '%Serra%'"
+            )
+        )
+        self.assertIsNone(
+            check_campus_wildcard_guard(
+                "SELECT nome_grupo FROM vfact_grupo_pesquisa_membro_resolved WHERE campus LIKE 'Serra'"
+            )
+        )
+        self.assertIsNone(
+            check_campus_wildcard_guard(
+                "SELECT COUNT(DISTINCT id_acao) FROM vfact_extensao_acao_resolved WHERE campus LIKE '%Serra%'"
+            )
+        )
+
+    def test_union_null_text_guard_barra_null_em_texto_e_aprova_nao_se_aplica(self) -> None:
+        from agents.bi_agent.nodes.sql_validator import check_union_null_text_guard
+
+        sql_errado = (
+            "SELECT titulo_projeto AS titulo, grande_area FROM vfact_projeto_pesquisa_resolved "
+            "UNION ALL SELECT titulo_producao AS titulo, NULL AS grande_area FROM vfact_producao_cientifica_resolved"
+        )
+        self.assertIsNotNone(check_union_null_text_guard(sql_errado))
+
+        sql_ok = (
+            "SELECT titulo_projeto AS titulo, grande_area FROM vfact_projeto_pesquisa_resolved "
+            "UNION ALL SELECT titulo_producao AS titulo, 'Não se aplica' AS grande_area FROM vfact_producao_cientifica_resolved"
+        )
+        self.assertIsNone(check_union_null_text_guard(sql_ok))
+
+    def test_exposed_ids_guard_oculta_ids_por_padrao_e_libera_quando_pedido(self) -> None:
+        from agents.bi_agent.nodes.sql_validator import check_exposed_ids_guard
+
+        sql_com_id = "SELECT id_projeto, titulo_projeto FROM vfact_projeto_pesquisa_resolved"
+        self.assertIsNotNone(check_exposed_ids_guard("Liste os projetos de pesquisa", sql_com_id))
+        self.assertIsNone(check_exposed_ids_guard("Liste os projetos com seus IDs", sql_com_id))
+
+        sql_count_id = "SELECT grande_area, COUNT(DISTINCT id_projeto) AS total FROM vfact_projeto_pesquisa_resolved GROUP BY grande_area"
+        self.assertIsNone(check_exposed_ids_guard("Quantos projetos por grande área?", sql_count_id))
+
+    def test_todos_exemplos_passam_nos_novos_validadores_semanticos(self) -> None:
+        from agents.bi_agent.nodes.sql_validator import (
+            check_campus_wildcard_guard,
+            check_exposed_ids_guard,
+            check_tipo_acao_projeto_guard,
+            check_union_null_text_guard,
+        )
+
+        examples = json.loads(
+            (RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes" / "examples.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        for idx, ex in enumerate(examples, start=1):
+            q, sql = ex["question"], ex["sql"]
+            self.assertIsNone(check_tipo_acao_projeto_guard(q, sql), f"Exemplo #{idx} falhou tipo_acao guard")
+            self.assertIsNone(check_campus_wildcard_guard(sql), f"Exemplo #{idx} falhou campus wildcard guard")
+            self.assertIsNone(check_union_null_text_guard(sql), f"Exemplo #{idx} falhou UNION NULL guard")
+            self.assertIsNone(check_exposed_ids_guard(q, sql), f"Exemplo #{idx} falhou exposed IDs guard")
+
+    def test_orchestrator_prompt_inclui_curriculo_lattes_campus_e_sigilo(self) -> None:
+        from agents.config import CONVERSATIONAL_SYSTEM_PROMPT, ORCHESTRATOR_SYSTEM_PROMPT
+
+        self.assertIn("Lattes CVs", ORCHESTRATOR_SYSTEM_PROMPT)
+        self.assertIn("NEVER classify", ORCHESTRATOR_SYSTEM_PROMPT)
+        self.assertIn("projetos sigilosos", ORCHESTRATOR_SYSTEM_PROMPT)
+        self.assertIn("no campus", ORCHESTRATOR_SYSTEM_PROMPT)
+        self.assertIn("Lattes CV", CONVERSATIONAL_SYSTEM_PROMPT)
+
     def test_aprova_sql_com_like_nao_informado(self) -> None:
         from agents.bi_agent.nodes.sql_validator import check_missing_null_guard
 
