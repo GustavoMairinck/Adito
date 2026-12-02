@@ -32,12 +32,12 @@ Rules:
 5. Every non-aggregated selected column must appear in GROUP BY.
 6. Percentages must use NULLIF to avoid division by zero.
 7. Return a single valid SQL query without comments or explanations.
-8. SQLite 3 dialect: you MAY use LIKE for case-insensitive and accent-insensitive matching (e.g. campus LIKE '%Vitoria%'), strftime('%Y', col), CAST(x AS INTEGER), COALESCE, COUNT(DISTINCT col), SUM, AVG, ROUND.
-9. PLURAL vs SINGULAR LIMIT:
-   - Plural questions ("quais", "liste", "mostre", "os N mais", "top N"): ORDER BY metric DESC LIMIT 10 unless the user gives N.
-   - Singular questions ("qual o", "o/a com maior/menor", "o principal"): LIMIT 1.
-   - Filter questions without ranking: no arbitrary LIMIT; filter with WHERE.
-10. Do NOT add extra WHERE filters (such as IS NOT NULL, year, or status) that the user did not request, except when needed for JOIN keys or excluding NULL years in time-series grouping.
+8. SQLite 3 dialect: you MAY use LIKE for case-insensitive and accent-insensitive matching (respecting exact vs. multivalue column rules in BUSINESS RULES), strftime('%Y', col), date('now'), julianday, CAST(x AS INTEGER), COALESCE, COUNT(DISTINCT col), SUM, AVG, ROUND, GROUP_CONCAT.
+9. RANKING vs. LISTING LIMIT:
+   - Ranking questions ("os N mais", "top N", "maiores", "mais produtivos", "quais ... mais ..."): ORDER BY metric DESC LIMIT 10 unless the user gives N.
+   - Singular superlatives ("qual o", "o/a com maior/menor", "o principal"): LIMIT 1.
+   - Complete listings, distributions, or filter questions without ranking (e.g. "quais campi...", "distribuição por programa...", "quais grupos do campus..."): do NOT add an arbitrary LIMIT; return all matching rows.
+10. Do NOT add extra WHERE filters (such as year, status, or arbitrary IS NOT NULL) that the user did not request, EXCEPT: (a) mandatory rules in BUSINESS RULES AND METRICS (e.g. confidentiality flags), (b) JOIN keys, (c) excluding NULL years in time-series grouping, and (d) excluding NULL or missing-value labels in category rankings.
 11. When the user specifies an explicit tie-breaker (e.g. "desempate pelo nome do campus"), strictly follow that exact column order in ORDER BY.
 """
 
