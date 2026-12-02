@@ -256,9 +256,9 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
             for col in ("id_pessoa_participante", "flag_certificado", "flag_aprovado"):
                 self.assertIn(col, row.keys())
 
-            # 5. Projeto pesquisa: flag_sigilo, id_pessoa_coordenador, grupos_pesquisa, grupos_externos, equipes
+            # 5. Projeto pesquisa: id_pessoa_coordenador, grupos_pesquisa, grupos_externos, equipes (sem flag_sigilo)
             cur = conn.execute(
-                "SELECT duracao_meses_prevista, flag_projeto_completo, flag_sigilo, id_pessoa_coordenador, "
+                "SELECT duracao_meses_prevista, flag_projeto_completo, id_pessoa_coordenador, "
                 "parceiros_demandantes, grupos_pesquisa, grupos_externos, "
                 "qtd_pesquisadores_equipe, qtd_estudantes_equipe "
                 "FROM vfact_projeto_pesquisa_resolved LIMIT 1"
@@ -266,7 +266,7 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
             row = cur.fetchone()
             self.assertIsNotNone(row)
             for col in (
-                "duracao_meses_prevista", "flag_projeto_completo", "flag_sigilo", "id_pessoa_coordenador",
+                "duracao_meses_prevista", "flag_projeto_completo", "id_pessoa_coordenador",
                 "parceiros_demandantes", "grupos_pesquisa", "grupos_externos",
                 "qtd_pesquisadores_equipe", "qtd_estudantes_equipe",
             ):
@@ -340,7 +340,7 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
                 "vfact_extensao_acao_resolved": ("relatorio_aprovado", "qtd_acoes", "area_conhecimento"),
                 "vfact_extensao_participacao_resolved": ("certificado_emitido", "qtd_participacoes"),
                 "vfact_extensao_equipe_execucao_resolved": ("area_conhecimento", "flag_coordenador", "duracao_dias"),
-                "vfact_projeto_pesquisa_resolved": ("sigilo", "qtd_projetos", "id_grupo_pesquisa"),
+                "vfact_projeto_pesquisa_resolved": ("sigilo", "flag_sigilo", "qtd_projetos", "id_grupo_pesquisa"),
                 "vfact_orientacao_bolsa_resolved": ("cancelado", "relatorio_enviado", "qtd_orientacoes"),
                 "vfact_producao_cientifica_resolved": ("qtd_autorias", "id_pessoa_lattes"),
                 "vfact_pesquisador_curriculo_resolved": (
@@ -360,6 +360,18 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
                 "WHERE flag_cancelado = 0 AND (nome_cancelador IS NOT NULL OR data_cancelado IS NOT NULL)"
             ).fetchone()[0]
             self.assertEqual(incoerentes, 0)
+
+            # 11. Sigilo protegido na view: nenhum projeto sigiloso (sigilo = 1) nem orientacao vinculada aparece nas views
+            vazamento_proj = conn.execute(
+                "SELECT COUNT(*) FROM vfact_projeto_pesquisa_resolved v "
+                "INNER JOIN projeto_pesquisa pp ON v.id_projeto = pp.id WHERE COALESCE(pp.sigilo, 0) = 1"
+            ).fetchone()[0]
+            self.assertEqual(vazamento_proj, 0)
+            vazamento_orient = conn.execute(
+                "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved v "
+                "INNER JOIN projeto_pesquisa pp ON v.id_projeto = pp.id WHERE COALESCE(pp.sigilo, 0) = 1"
+            ).fetchone()[0]
+            self.assertEqual(vazamento_orient, 0)
         finally:
             conn.close()
 

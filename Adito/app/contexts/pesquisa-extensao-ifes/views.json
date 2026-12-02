@@ -61,7 +61,7 @@
     },
     {
       "name": "vfact_projeto_pesquisa_resolved",
-      "description": "Uma linha por Projeto de Pesquisa no SigPesq (id_projeto), com parecer_diretoria, flag_aprovado, flag_sigilo, natureza_projeto (PESQUISA_APLICADA/PESQUISA_BASICA), origem_registro (CADASTRO_COMPLETO_SIGPESQ/INFERIDO_DE_ORIENTACAO), flag_projeto_completo, campus, id_pessoa_coordenador, coordenador_nome, titulacao_coordenador, parceiros_demandantes, grupos_pesquisa (concatenados com '; '), grupos_externos, duracao_meses_prevista, qtd_planos_trabalho, qtd_pesquisadores_equipe e qtd_estudantes_equipe.",
+      "description": "Uma linha por Projeto de Pesquisa no SigPesq (id_projeto), com parecer_diretoria, flag_aprovado, natureza_projeto (PESQUISA_APLICADA/PESQUISA_BASICA), origem_registro (CADASTRO_COMPLETO_SIGPESQ/INFERIDO_DE_ORIENTACAO), flag_projeto_completo, campus, id_pessoa_coordenador, coordenador_nome, titulacao_coordenador, parceiros_demandantes, grupos_pesquisa (concatenados com '; '), grupos_externos, duracao_meses_prevista, qtd_planos_trabalho, qtd_pesquisadores_equipe e qtd_estudantes_equipe.",
       "sensitive_columns": [],
       "embed_columns": [
         "titulo_projeto",

@@ -136,7 +136,6 @@ SELECT
     COALESCE(CAST(pp.id_natureza_projeto AS TEXT), 'Não Informado') AS natureza_projeto,
     COALESCE(CAST(pp.parecer_diretoria AS TEXT), 'Não Informado') AS parecer_diretoria,
     CASE WHEN pp.parecer_diretoria = 'APROVADO' THEN 1 ELSE 0 END AS flag_aprovado,
-    CASE WHEN pp.sigilo = 1 THEN 1 ELSE 0 END AS flag_sigilo,
     pp.data_inicio,
     pp.data_fim,
     CAST(strftime('%Y', pp.data_inicio) AS INTEGER) AS ano_inicio,
@@ -221,7 +220,8 @@ LEFT JOIN (
     SELECT id_projeto_pesquisa, COUNT(DISTINCT id_estudante) AS total_estudantes
     FROM participacao_estudante_projeto
     GROUP BY id_projeto_pesquisa
-) est_eq_stat ON pp.id = est_eq_stat.id_projeto_pesquisa;
+) est_eq_stat ON pp.id = est_eq_stat.id_projeto_pesquisa
+WHERE COALESCE(pp.sigilo, 0) = 0;
 
 -- ----------------------------------------------------------------------------
 -- 4. vfact_orientacao_bolsa_resolved
@@ -327,7 +327,8 @@ LEFT JOIN curso c_aluno ON est.id_curso = c_aluno.id
 LEFT JOIN organizacao org_campus ON o.id_campus = org_campus.id
 LEFT JOIN organizacao org_fin ON o.id_financiador = org_fin.id
 LEFT JOIN area_conhecimento ac ON COALESCE(pt.id_area_conhecimento, pp.id_area_conhecimento) = ac.id
-LEFT JOIN grande_area ga ON ac.id_grande_area = ga.id;
+LEFT JOIN grande_area ga ON ac.id_grande_area = ga.id
+WHERE COALESCE(pp.sigilo, 0) = 0;
 
 -- ----------------------------------------------------------------------------
 -- 5. vfact_producao_cientifica_resolved
