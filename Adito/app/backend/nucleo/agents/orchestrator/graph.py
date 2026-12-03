@@ -177,9 +177,12 @@ def route_from_orchestrator(state: MultiAgentState):
         for c in tool_calls:
             por_ferramenta.setdefault(c.get("intent"), []).append(c.get("delegation_instruction") or "")
             dominios.setdefault(c.get("intent"), set()).update(c.get("dominios") or [])
+        # Primeira pergunta da conversa: não há referência a resolver, então o bi_agent recebe o texto do usuário.
+        primeira = len(state.get("messages") or []) == 1
         return [
             Send("mcp_tool_node", {**base, "tool_name": nome,
-                                   "delegation_instruction": merge_instructions(instrucoes),
+                                   "delegation_instruction": state.get("user_input") if primeira and nome == "bi_agent"
+                                   else merge_instructions(instrucoes),
                                    "sql_anterior": state.get("sql_used") or "",
                                    "dominios": sorted(dominios[nome])})
             for nome, instrucoes in por_ferramenta.items()

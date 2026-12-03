@@ -1272,6 +1272,19 @@ class AgentesMemoriaEscopoTests(unittest.TestCase):
         ]})
         self.assertEqual([(s.node, s.arg["tool_name"]) for s in sends], [("mcp_tool_node", "bi_agent")])
 
+    def test_primeira_pergunta_vai_sem_reescrita_ao_bi_agent(self):
+        from langchain_core.messages import AIMessage, HumanMessage
+        from agents.orchestrator.graph import route_from_orchestrator
+
+        calls = [{"intent": "bi_agent", "delegation_instruction": "Conte os projetos de pesquisa do Campus Serra"}]
+        primeira = route_from_orchestrator({"calls": calls, "user_input": "quantos projetos na serra?",
+                                            "messages": [HumanMessage("quantos projetos na serra?")]})
+        self.assertEqual(primeira[0].arg["delegation_instruction"], "quantos projetos na serra?")
+
+        seguinte = route_from_orchestrator({"calls": calls, "user_input": "e em 2025?",
+                                            "messages": [HumanMessage("a"), AIMessage("b"), HumanMessage("e em 2025?")]})
+        self.assertEqual(seguinte[0].arg["delegation_instruction"], "Conte os projetos de pesquisa do Campus Serra")
+
     def test_filtro_de_injecao(self):
         from agents.orchestrator.guard import detect_injection
 
