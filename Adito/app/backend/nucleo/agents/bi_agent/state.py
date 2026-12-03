@@ -20,6 +20,8 @@ class AgentState(TypedDict):
     pergunta_original: str
     # SQL da resposta anterior da conversa (vazio na primeira pergunta)
     sql_anterior: str
+    # domínios sugeridos pelo orquestrador (só somam aos detectados)
+    dominios_sugeridos: list[str]
     # valores reais do banco achados na pergunta (nodes/value_resolver.py)
     valores_reais: list[dict[str, Any]]
     # SQL generation

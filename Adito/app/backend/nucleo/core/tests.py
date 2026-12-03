@@ -1272,6 +1272,38 @@ class AgentesMemoriaEscopoTests(unittest.TestCase):
         ]})
         self.assertEqual([(s.node, s.arg["tool_name"]) for s in sends], [("mcp_tool_node", "bi_agent")])
 
+    def test_primeira_pergunta_vai_sem_reescrita_ao_bi_agent(self):
+        from langchain_core.messages import AIMessage, HumanMessage
+        from agents.orchestrator.graph import route_from_orchestrator
+
+        calls = [{"intent": "bi_agent", "delegation_instruction": "Conte os projetos de pesquisa do Campus Serra"}]
+        primeira = route_from_orchestrator({"calls": calls, "user_input": "quantos projetos na serra?",
+                                            "messages": [HumanMessage("quantos projetos na serra?")]})
+        self.assertEqual(primeira[0].arg["delegation_instruction"], "quantos projetos na serra?")
+
+        seguinte = route_from_orchestrator({"calls": calls, "user_input": "e em 2025?",
+                                            "messages": [HumanMessage("a"), AIMessage("b"), HumanMessage("e em 2025?")]})
+        self.assertEqual(seguinte[0].arg["delegation_instruction"], "Conte os projetos de pesquisa do Campus Serra")
+
+    def test_assunto_novo_vai_sem_sql_anterior(self):
+        from langchain_core.messages import AIMessage, HumanMessage
+        from agents.orchestrator.graph import route_from_orchestrator
+
+        historico = [HumanMessage("panorama geral do campus serra"), AIMessage("..."), HumanMessage("x")]
+        estado = {"user_input": "quantos grupos de pesquisa existem?", "messages": historico,
+                  "sql_used": "SELECT ... FROM vfact_extensao_acao_resolved UNION ALL ..."}
+        novo = route_from_orchestrator({**estado, "calls": [
+            {"intent": "bi_agent", "delegation_instruction": "Conte os grupos de pesquisa do Campus Serra",
+             "continua_anterior": False}]})
+        self.assertEqual(novo[0].arg["delegation_instruction"], "quantos grupos de pesquisa existem?")
+        self.assertEqual(novo[0].arg["sql_anterior"], "")
+
+        seguinte = route_from_orchestrator({**estado, "calls": [
+            {"intent": "bi_agent", "delegation_instruction": "Quais grupos do Campus Serra são de Engenharias?",
+             "continua_anterior": True}]})
+        self.assertEqual(seguinte[0].arg["delegation_instruction"], "Quais grupos do Campus Serra são de Engenharias?")
+        self.assertTrue(seguinte[0].arg["sql_anterior"])
+
     def test_filtro_de_injecao(self):
         from agents.orchestrator.guard import detect_injection
 
@@ -1858,6 +1890,33 @@ class QaAccuracyGuardsTests(unittest.TestCase):
 class ModularRulesAndContextSelectorTests(AppDbTestCase):
     """Garante modularização de rules.md, context_selector, fallback no corrector, caveats e multivalor."""
 
+    def test_contagens_por_categoria_usam_todas_as_linhas(self) -> None:
+        from agents.bi_agent import tool
+
+        rows = [{"titulo": f"P{i}", "grande_area": "Ciência da Computação" if i < 92 else "Engenharias"} for i in range(216)]
+        bloco = tool._contagens_por_categoria(rows)
+        self.assertIn("Ciência da Computação: 92", bloco)
+        self.assertIn("Engenharias: 124", bloco)
+        self.assertNotIn("titulo", bloco)
+
+    def test_dominios_do_orquestrador_so_acrescentam(self) -> None:
+        from agents.bi_agent.nodes.context_selector import ALL_IFES_VIEWS, select_domains_and_views
+
+        q = "Compare extensão e pesquisa por campus em 2024"
+        doms, views, mode = select_domains_and_views(q, ALL_IFES_VIEWS, pergunta_original=q,
+                                                     dominios_sugeridos=["pesquisa", "inventado"])
+        self.assertEqual(mode, "modular")
+        self.assertTrue({"extensao", "pesquisa"} <= doms)
+        self.assertNotIn("inventado", doms)
+        self.assertIn("vfact_projeto_pesquisa_resolved", views)
+
+        # Sem detecção própria, a sugestão não troca o fallback completo por um recorte.
+        _, views_fb, mode_fb = select_domains_and_views("Quem mais publicou?", ALL_IFES_VIEWS,
+                                                        pergunta_original="Quem mais publicou?",
+                                                        dominios_sugeridos=["lattes"])
+        self.assertEqual(mode_fb, "fallback_all")
+        self.assertEqual(views_fb, set(ALL_IFES_VIEWS))
+
     def test_split_e_select_rules_modules(self) -> None:
         from core.contexts import select_rules_modules, split_rules_modules
 
@@ -2078,46 +2137,28 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
                 rows = conn.execute(ex["sql"]).fetchall()
                 self.assertGreater(len(rows), 0, f"Exemplo #{idx} retornou 0 linhas: {ex['question']}")
 
-    def test_blindagem_entre_turnos_lexico_caveats_e_somas(self) -> None:
+    def test_contexto_entre_turnos_lexico_caveats_e_somas(self) -> None:
         from agents.bi_agent import tool
         from agents.bi_agent.nodes.context_selector import ALL_IFES_VIEWS, select_domains_and_views
         from agents.bi_agent.nodes.query_extractor import _exemplos_do_arquivo, escolher_exemplos_lexicos
         from agents.bi_agent.nodes.sql_generator import pergunta_para_o_modelo
 
-        # 1. pergunta_original autossuficiente não é contaminada pela instrução do orquestrador nem por sql_anterior
-        doms, _, mode = select_domains_and_views(
-            "Considerando projetos de extensão anteriores, quantos projetos tem no IFES?",
+        # 1. Pergunta curta de continuação mantém as views e o SQL do turno anterior (ADR-0010)
+        doms, views, _ = select_domains_and_views(
+            "Quantos projetos de pesquisa da Serra são de Engenharias?",
             ALL_IFES_VIEWS,
-            pergunta_original="quantos projetos tem no IFES?",
-            sql_anterior="SELECT COUNT(*) FROM vfact_extensao_acao_resolved",
+            pergunta_original="Quais são de Engenharias?",
+            sql_anterior="SELECT COUNT(*) FROM vfact_projeto_pesquisa_resolved WHERE campus LIKE 'Serra'",
         )
-        self.assertEqual(mode, "modular")
-        self.assertEqual(doms, {"core", "pesquisa", "extensao", "transversal"})
+        self.assertIn("pesquisa", doms)
+        self.assertIn("vfact_projeto_pesquisa_resolved", views)
 
-        # 2. Pergunta sobre pessoa após panorama não herda mode="panorama"
-        doms_p, _, mode_p = select_domains_and_views(
-            "Dando continuidade ao panorama geral, liste as atuações do Elinario no IFES.",
-            ALL_IFES_VIEWS,
-            pergunta_original="atuações do Elinario no IFES",
-            sql_anterior="SELECT '1. SRC' AS base FROM vfact_extensao_acao_resolved",
-        )
-        self.assertEqual(mode_p, "modular")
-        self.assertIn("lattes", doms_p)
-
-        # 3. pergunta_para_o_modelo só injeta sql_anterior em follow-up real
-        prompt_autonomo = pergunta_para_o_modelo({
-            "user_input": "Quantos projetos de pesquisa existem no campus Serra?",
-            "pergunta_original": "quantos projetos de pesquisa existem no campus serra?",
-            "sql_anterior": "SELECT 'Projetos' AS frente, COUNT(*) FROM vfact_projeto_pesquisa_resolved",
+        prompt = pergunta_para_o_modelo({
+            "user_input": "Quantos coordenadores têm os projetos de pesquisa da Serra?",
+            "pergunta_original": "Quantos coordenadores?",
+            "sql_anterior": "SELECT COUNT(*) FROM vfact_projeto_pesquisa_resolved WHERE campus LIKE 'Serra'",
         })
-        self.assertNotIn("SQL da resposta anterior:", prompt_autonomo)
-
-        prompt_followup = pergunta_para_o_modelo({
-            "user_input": "E em 2025?",
-            "pergunta_original": "E em 2025?",
-            "sql_anterior": "SELECT COUNT(*) FROM vfact_projeto_pesquisa_resolved",
-        })
-        self.assertIn("SQL da resposta anterior:", prompt_followup)
+        self.assertIn("SQL da resposta anterior:", prompt)
 
         # 4. Ranking léxico top-3 encontra exemplo de projetos participados por pessoa e listagem de atuações
         _, tenant = session.current()

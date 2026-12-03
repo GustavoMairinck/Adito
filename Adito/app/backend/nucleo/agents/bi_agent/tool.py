@@ -5,6 +5,7 @@ Mantém o nome, a descrição e o retorno (JSON em string) que o orquestrador j�
 então o router e o nó de ferramenta funcionam sem mudança.
 """
 import asyncio
+from collections import Counter
 from contextvars import ContextVar, Token
 import json
 import logging
@@ -58,7 +59,7 @@ Comece pela resposta direta (o número, o nome ou a lista principal) em uma ou d
 Destaque valores, nomes e conclusões principais em **negrito** para facilitar a leitura rápida.
 Apenas quando alguma coluna retornada representar estimativa ou previsão (ex.: nomes contendo "estimado" ou "previsto") ou quando a pergunta tratar de valores pagos ou investidos em bolsas, deixe explícito na resposta que se trata de uma estimativa calculada por datas (e, se o usuário pediu valor comprovadamente pago e recusou estimativas, esclareça explicitamente que a base não possui registros de pagamento efetivamente comprovado, apenas estimativas); caso contrário, não mencione estimativas financeiras.
 Limite-se estritamente ao que os dados permitem afirmar; nunca apresente causas externas não registradas na base como fatos comprovados.
-Se o resultado tiver mais linhas do que as enviadas, diga que a tabela abaixo mostra todas.
+Se o resultado tiver mais linhas do que as enviadas, diga que a tabela abaixo mostra todas. Nesse caso, nunca conte nas linhas enviadas: para quantidades por categoria, use só o bloco "Contagens exatas sobre todas as linhas".
 Se o resultado estiver vazio, diga que nenhum registro atende ao pedido.
 Nunca some listas de números de cabeça: só informe um total geral se ele constar nos dados ou no bloco "Somas exatas das linhas retornadas".
 Quando o bloco "Observações técnicas da base" for fornecido, incorpore esses avisos com naturalidade na resposta (sem citar nomes técnicos de tabelas ou colunas SQL).
@@ -91,6 +92,7 @@ def run_bi_agent(
     thread_id: str = "default_session",
     pergunta_original: str = "",
     sql_anterior: str = "",
+    dominios: list[str] | None = None,
 ) -> str:
     check_cancelled()
     print(f"[BI Agent] tenant={tenant_id!r} contexto={contexto_id!r} | instrução={instruction[:80]!r}")
@@ -167,6 +169,7 @@ def run_bi_agent(
         "execute": True,
         "pergunta_original": pergunta_original or instruction,
         "sql_anterior": sql_anterior,
+        "dominios": dominios or [],
     }
     if has_sink:
         ask_kwargs["on_progress"] = _on_progress
@@ -383,6 +386,22 @@ def _resumo_somas_numericas(rows: list[dict]) -> str:
     )
 
 
+def _contagens_por_categoria(rows: list[dict]) -> str:
+    """Conta, sobre todas as linhas, as colunas de texto com poucas categorias (nomes e títulos ficam de fora)."""
+    blocos = []
+    for col in rows[0]:
+        valores = [r.get(col) for r in rows]
+        if not all(isinstance(v, str) or v is None for v in valores):
+            continue
+        contagem = Counter("(vazio)" if v is None else v for v in valores)
+        if 2 <= len(contagem) <= 30 and len(contagem) < len(rows):
+            itens = "\n".join(f"  - {k}: {n}" for k, n in contagem.most_common())
+            blocos.append(f"- {col}:\n{itens}")
+    if not blocos:
+        return ""
+    return "\n\nContagens exatas sobre todas as linhas (use estas, nunca conte na amostra):\n" + "\n".join(blocos)
+
+
 def answer_from_rows(
     question: str,
     rows: list[dict],
@@ -392,7 +411,7 @@ def answer_from_rows(
     """Escreve a resposta depois de executar a SQL, vendo as linhas (até `limit`). None se falhar."""
     amostra = rows[: max(1, limit)]
     resumo = f"Total de linhas no resultado: {len(rows)} (enviadas: {len(amostra)})."
-    bloco_somas = _resumo_somas_numericas(rows) if len(rows) <= max(1, limit) else ""
+    bloco_somas = _resumo_somas_numericas(rows) if len(rows) <= max(1, limit) else _contagens_por_categoria(rows)
     bloco_caveats = ""
     if caveats:
         itens = "\n".join(f"- {c}" for c in caveats)
@@ -426,10 +445,11 @@ async def _arun_bi_agent(
     thread_id: str = "default_session",
     pergunta_original: str = "",
     sql_anterior: str = "",
+    dominios: list[str] | None = None,
 ) -> str:
     # .ask() é síncrono (LLM + sqlite3); fora do loop para não travar o streaming SSE.
     return await asyncio.to_thread(
-        run_bi_agent, instruction, tenant_id, contexto_id, thread_id, pergunta_original, sql_anterior
+        run_bi_agent, instruction, tenant_id, contexto_id, thread_id, pergunta_original, sql_anterior, dominios
     )
 
 
