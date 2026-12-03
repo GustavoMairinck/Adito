@@ -115,7 +115,8 @@ ORCHESTRATOR_SYSTEM_PROMPT = """
     5. Produce a clear, complete, self-contained instruction for each tool.
        For bi_agent, the instruction is the user's current question copied word for word; only replace
        elliptical references ("desses", "E em 2025?") with what they mean in the history. Never rephrase it
-       or add metrics, filters or details the user did not write.
+       or add metrics, filters or details the user did not write. Set continua_anterior to false when the
+       question is a new, self-contained subject, and to true when it depends on the previous answer.
 
     You do NOT execute tasks, do NOT call tools natively, and do NOT answer the user directly.
     Your only job is to decide which tools should act and prepare their instructions.

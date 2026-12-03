@@ -11,7 +11,18 @@ class AgentCall(BaseModel):
         )
     )
     delegation_instruction: str = Field(
-        description="Instrução imperativa e detalhada para o agente especialista."
+        description=(
+            "Para bi_agent: a pergunta atual do usuário copiada palavra por palavra, só trocando referências "
+            "('desses', 'e em 2025?') pelo que significam no histórico, sem acrescentar detalhes. "
+            "Para as demais ferramentas: instrução clara para o agente especialista."
+        )
+    )
+    continua_anterior: bool = Field(
+        default=True,
+        description=(
+            "Só para bi_agent: true se a pergunta depende da resposta anterior ('Quais são de Engenharias?', "
+            "'e em 2025?', 'desses'); false se é um assunto novo que se entende sozinho."
+        ),
     )
     dominios: List[str] = Field(
         default_factory=list,

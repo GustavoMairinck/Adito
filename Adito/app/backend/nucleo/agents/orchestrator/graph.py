@@ -174,19 +174,22 @@ def route_from_orchestrator(state: MultiAgentState):
         # então chamadas paralelas à mesma ferramenta se sobrescreviam e o usuário via só uma.
         por_ferramenta: dict[str, list[str]] = {}
         dominios: dict[str, set[str]] = {}
+        continua: dict[str, bool] = {}
         for c in tool_calls:
             por_ferramenta.setdefault(c.get("intent"), []).append(c.get("delegation_instruction") or "")
             dominios.setdefault(c.get("intent"), set()).update(c.get("dominios") or [])
-        # Primeira pergunta da conversa: não há referência a resolver, então o bi_agent recebe o texto do usuário.
+            continua[c.get("intent")] = continua.get(c.get("intent"), False) or c.get("continua_anterior", True)
+        # Primeira pergunta ou assunto novo: o bi_agent recebe o texto do usuário, sem o SQL anterior.
         primeira = len(state.get("messages") or []) == 1
-        return [
-            Send("mcp_tool_node", {**base, "tool_name": nome,
-                                   "delegation_instruction": state.get("user_input") if primeira and nome == "bi_agent"
-                                   else merge_instructions(instrucoes),
-                                   "sql_anterior": state.get("sql_used") or "",
-                                   "dominios": sorted(dominios[nome])})
-            for nome, instrucoes in por_ferramenta.items()
-        ]
+        sends = []
+        for nome, instrucoes in por_ferramenta.items():
+            novo = nome == "bi_agent" and (primeira or not continua[nome])
+            sends.append(Send("mcp_tool_node", {**base, "tool_name": nome,
+                                                "delegation_instruction": state.get("user_input") if novo
+                                                else merge_instructions(instrucoes),
+                                                "sql_anterior": "" if novo else state.get("sql_used") or "",
+                                                "dominios": sorted(dominios[nome])}))
+        return sends
     if INTENT_OUT_OF_SCOPE in intents:
         return [Send("guard_node", {**base, "tool_name": INTENT_OUT_OF_SCOPE})]
 

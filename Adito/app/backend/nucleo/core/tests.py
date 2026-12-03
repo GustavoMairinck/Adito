@@ -1285,6 +1285,25 @@ class AgentesMemoriaEscopoTests(unittest.TestCase):
                                             "messages": [HumanMessage("a"), AIMessage("b"), HumanMessage("e em 2025?")]})
         self.assertEqual(seguinte[0].arg["delegation_instruction"], "Conte os projetos de pesquisa do Campus Serra")
 
+    def test_assunto_novo_vai_sem_sql_anterior(self):
+        from langchain_core.messages import AIMessage, HumanMessage
+        from agents.orchestrator.graph import route_from_orchestrator
+
+        historico = [HumanMessage("panorama geral do campus serra"), AIMessage("..."), HumanMessage("x")]
+        estado = {"user_input": "quantos grupos de pesquisa existem?", "messages": historico,
+                  "sql_used": "SELECT ... FROM vfact_extensao_acao_resolved UNION ALL ..."}
+        novo = route_from_orchestrator({**estado, "calls": [
+            {"intent": "bi_agent", "delegation_instruction": "Conte os grupos de pesquisa do Campus Serra",
+             "continua_anterior": False}]})
+        self.assertEqual(novo[0].arg["delegation_instruction"], "quantos grupos de pesquisa existem?")
+        self.assertEqual(novo[0].arg["sql_anterior"], "")
+
+        seguinte = route_from_orchestrator({**estado, "calls": [
+            {"intent": "bi_agent", "delegation_instruction": "Quais grupos do Campus Serra são de Engenharias?",
+             "continua_anterior": True}]})
+        self.assertEqual(seguinte[0].arg["delegation_instruction"], "Quais grupos do Campus Serra são de Engenharias?")
+        self.assertTrue(seguinte[0].arg["sql_anterior"])
+
     def test_filtro_de_injecao(self):
         from agents.orchestrator.guard import detect_injection
 
