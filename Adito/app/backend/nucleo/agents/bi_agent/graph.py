@@ -7,6 +7,7 @@ from core.rich_logging import log_info
 
 from .cancellation import check_cancelled
 from .nodes import (
+    context_selector,
     query_extractor,
     response_formatter,
     sql_corrector,
@@ -61,6 +62,7 @@ def build_graph(
 
     workflow.add_node("extractor", _cancellable(partial(query_extractor, embedder=embedder)))
     workflow.add_node("value_resolver", _cancellable(partial(value_resolver, embedder=embedder)))
+    workflow.add_node("context_selector", _cancellable(partial(context_selector, dados_path=dados_path)))
     workflow.add_node("generator", _cancellable(partial(sql_generator, llm_model=llm_model, dialect=dialect)))
     workflow.add_node(
         "validator",
@@ -71,7 +73,8 @@ def build_graph(
 
     workflow.set_entry_point("extractor")
     workflow.add_edge("extractor", "value_resolver")
-    workflow.add_edge("value_resolver", "generator")
+    workflow.add_edge("value_resolver", "context_selector")
+    workflow.add_edge("context_selector", "generator")
     workflow.add_edge("generator", "validator")
 
     workflow.add_conditional_edges(

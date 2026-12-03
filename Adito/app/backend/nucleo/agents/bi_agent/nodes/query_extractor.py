@@ -148,4 +148,4 @@ def query_extractor(state: BiAgentState, embedder) -> dict[str, str]:
         {"exemplos": [f"{ex.get('similaridade', 0):.3f} {ex['pergunta'][:80]}" for ex in escolhidos]},
     )
     log_node_end("extractor", f"{len(escolhidos)} exemplo(s), {len(contexto)} chars ({modo})")
-    return {"retrieved_schema": contexto}
+    return {"retrieved_schema": contexto, "exemplos_modo": modo}

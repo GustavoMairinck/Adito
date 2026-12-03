@@ -113,6 +113,10 @@ class BIAgent:
                 "allowed_views": contexto.view_names(),
                 "messages": [HumanMessage(content=question)],
                 "system_prompt": system_prompt,
+                "full_system_prompt": system_prompt,
+                "extra_system_prompt": self.system_prompt,
+                "exemplos_modo": "",
+                "context_expanded": False,
             }
 
             check_cancelled()

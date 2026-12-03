@@ -14,7 +14,7 @@
     {"termos": ["recurso proprio", "sem fomento"], "coluna": "orgao_fomento", "valores": ["Recurso Próprio / Sem Fomento"]},
     {"termos": ["bolsista de pesquisa", "bolsistas de pesquisa"], "coluna": "modalidade", "valores": ["BOLSISTA"]},
     {"termos": ["bolsista de extensao", "bolsistas de extensao"], "coluna": "papel_membro", "valores": ["ALUNO(A) BOLSISTA"]},
-    {"termos": ["voluntario", "voluntarios"], "coluna": "modalidade", "valores": ["VOLUNTARIO"]},
+    {"termos": ["voluntario de pesquisa", "voluntarios de pesquisa"], "coluna": "modalidade", "valores": ["VOLUNTARIO"]},
     {"termos": ["voluntario de extensao", "voluntarios de extensao"], "coluna": "papel_membro", "valores": ["ALUNO(A) VOLUNTARIO", "PROFESSOR(A) VOLUNTÁRIO"]},
     {"termos": ["producao bibliografica", "producoes bibliograficas"], "coluna": "tipo_macro_producao", "valores": ["ARTIGO_OU_EVENTO", "LIVRO_OU_CAPITULO"]},
     {"termos": ["artigo em periodico", "artigos em periodicos", "artigo de periodico"], "coluna": "subtipo_producao", "valores": ["ARTIGO_PERIODICO"]},

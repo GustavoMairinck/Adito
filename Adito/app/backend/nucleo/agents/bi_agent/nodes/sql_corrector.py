@@ -21,11 +21,19 @@ def sql_corrector(
     log_node_start("corrector", f"tentativa={attempt} erro={error[:160]!r}")
 
     question = pergunta_para_o_modelo(state)
+    expanded = bool(state.get("context_expanded"))
+    full_prompt = state.get("full_system_prompt") or ""
+    state_for_prompt = state
+    extra_updates: dict[str, object] = {}
+    if not expanded and full_prompt:
+        state_for_prompt = {**state, "system_prompt": full_prompt}
+        extra_updates = {"system_prompt": full_prompt, "context_expanded": True}
+
     # Mesmo contexto do gerador: sem a pergunta e o esquema, a correção podia mudar o sentido da consulta.
     system_content = (
         f"You are a SQL expert for the {dialect.upper()} database. Fix the query so it answers the question.\n\n"
         f"Write the explanation field in Brazilian Portuguese.\n\n"
-        f"{contexto_do_prompt(state)}"
+        f"{contexto_do_prompt(state_for_prompt)}"
     )
     prompt = (
         f"Question: {question}\n"
@@ -46,4 +54,5 @@ def sql_corrector(
         "final_response": response.explanation,
         "field_formats": field_formats_as_strings(response.field_formats),
         "correction_attempts": attempt,
+        **extra_updates,
     }

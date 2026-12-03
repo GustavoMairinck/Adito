@@ -1855,6 +1855,230 @@ class QaAccuracyGuardsTests(unittest.TestCase):
         self.assertIsNone(err)
 
 
+class ModularRulesAndContextSelectorTests(AppDbTestCase):
+    """Garante modularização de rules.md, context_selector, fallback no corrector, caveats e multivalor."""
+
+    def test_split_e_select_rules_modules(self) -> None:
+        from core.contexts import select_rules_modules, split_rules_modules
+
+        rules_real = (
+            RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes" / "rules.md"
+        ).read_text(encoding="utf-8")
+        modules = split_rules_modules(rules_real)
+        self.assertEqual(
+            set(modules.keys()),
+            {"core", "extensao", "pesquisa", "lattes", "cnpq", "transversal"},
+        )
+
+        apenas_pesq = select_rules_modules(rules_real, ["pesquisa"])
+        self.assertIn("Campus Serra", apenas_pesq)
+        self.assertIn("vfact_orientacao_bolsa_resolved", apenas_pesq)
+        self.assertNotIn("<!-- domain:", apenas_pesq)
+        self.assertNotIn("vfact_producao_cientifica_resolved", apenas_pesq)
+        self.assertNotIn("vfact_grupo_pesquisa_membro_resolved", apenas_pesq)
+
+        # Retrocompatibilidade sem marcadores
+        legado = "Regra única sem marcadores."
+        self.assertEqual(split_rules_modules(legado), {"__all__": legado})
+        self.assertEqual(select_rules_modules(legado, ["pesquisa"]), legado)
+
+    def test_context_selector_dominios_e_reducao_de_prompt(self) -> None:
+        from agents.bi_agent.nodes.context_selector import ALL_IFES_VIEWS, select_domains_and_views
+        from core.contexts import build_system_prompt, load_context_dir
+
+        _, tenant = session.current()
+        with tempfile.TemporaryDirectory() as tmp:
+            synthetic_sqlite = Path(tmp) / "sintetico.db"
+            _criar_sqlite_sintetico(synthetic_sqlite)
+            ctx, _, errors = load_context_dir(
+                RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes",
+                tenant,
+                dados_path=synthetic_sqlite,
+            )
+            self.assertEqual(errors, [])
+
+            # 1 domínio isolado reduz >45% o prompt completo
+            full_prompt = build_system_prompt(ctx, dados_path=synthetic_sqlite)
+            for q, expected_dom, expected_views in (
+                ("Quantas bolsas PIBIC vigentes existem hoje?", "pesquisa", {"vfact_projeto_pesquisa_resolved", "vfact_orientacao_bolsa_resolved"}),
+                ("Quais os 10 periódicos com mais artigos publicados?", "lattes", {"vfact_producao_cientifica_resolved", "vfact_pesquisador_curriculo_resolved"}),
+                ("Quantos grupos de pesquisa certificados existem?", "cnpq", {"vfact_grupo_pesquisa_membro_resolved"}),
+                ("Quantos certificados foram emitidos em extensão?", "extensao", {"vfact_extensao_acao_resolved", "vfact_extensao_equipe_execucao_resolved", "vfact_extensao_participacao_resolved"}),
+            ):
+                doms, views, mode = select_domains_and_views(q, ALL_IFES_VIEWS)
+                self.assertEqual(mode, "modular", q)
+                self.assertEqual(doms, {"core", expected_dom}, q)
+                self.assertEqual(views, expected_views, q)
+                mod_prompt = build_system_prompt(
+                    ctx,
+                    dados_path=synthetic_sqlite,
+                    allowed_views=views,
+                    active_domains=doms,
+                )
+                self.assertLess(len(mod_prompt), len(full_prompt) * 0.55, q)
+
+        # Termos guarda-chuva
+        for q, req_doms in (
+            ("Quantos projetos existem no campus?", {"core", "pesquisa", "extensao", "transversal"}),
+            ("Quantos projetos de pesquisa existem no Ifes?", {"core", "pesquisa", "extensao", "transversal"}),
+            ("Quantos bolsistas existem no campus?", {"core", "pesquisa", "extensao", "transversal"}),
+            ("Quantos voluntários existem no campus?", {"core", "pesquisa", "extensao", "transversal"}),
+            ("Quem são os coordenadores no Ifes?", {"core", "pesquisa", "extensao", "transversal"}),
+            ("Quais empresas parceiras atuam com o campus?", {"core", "pesquisa", "cnpq", "transversal"}),
+        ):
+            doms, _, mode = select_domains_and_views(q, ALL_IFES_VIEWS)
+            self.assertEqual(mode, "modular", q)
+            self.assertEqual(doms, req_doms, q)
+
+        # Panorama geral
+        doms_pan, views_pan, mode_pan = select_domains_and_views(
+            "Qual o panorama geral do campus de 2023 até 2025?", ALL_IFES_VIEWS
+        )
+        self.assertEqual(mode_pan, "panorama")
+        self.assertEqual(doms_pan, {"core", "transversal"})
+        self.assertEqual(views_pan, ALL_IFES_VIEWS)
+
+        # Fallback vago
+        doms_fb, views_fb, mode_fb = select_domains_and_views("Mostre os números gerais", ALL_IFES_VIEWS)
+        self.assertEqual(mode_fb, "fallback_all")
+        self.assertEqual(views_fb, ALL_IFES_VIEWS)
+        self.assertIn("transversal", doms_fb)
+
+        # Follow-up com sql_anterior e evidência de valores_reais
+        doms_follow, _, _ = select_domains_and_views(
+            "E em 2025?",
+            ALL_IFES_VIEWS,
+            sql_anterior="SELECT COUNT(*) FROM vfact_grupo_pesquisa_membro_resolved",
+        )
+        self.assertIn("cnpq", doms_follow)
+
+        doms_val, _, _ = select_domains_and_views(
+            "Mostre os dados de Robótica",
+            ALL_IFES_VIEWS,
+            valores_reais=[{"views": ["vfact_grupo_pesquisa_membro_resolved"]}],
+        )
+        self.assertIn("cnpq", doms_val)
+
+    def test_sql_corrector_expande_para_full_system_prompt(self) -> None:
+        from agents.bi_agent.config import SQLResponse
+        from agents.bi_agent.nodes.sql_corrector import sql_corrector
+        from langchain_core.messages import HumanMessage
+
+        capturados: list[str] = []
+
+        class _FakeStructured:
+            def invoke(self, messages):
+                capturados.append(messages[0].content)
+                return SQLResponse(sql="SELECT 1", explanation="ok", reasoning="ok")
+
+        state = {
+            "user_input": "Quantos projetos?",
+            "pergunta_original": "Quantos projetos?",
+            "sql_anterior": "",
+            "allowed_views": ["vfact_projeto_pesquisa_resolved"],
+            "messages": [HumanMessage(content="Quantos projetos?")],
+            "system_prompt": "PROMPT_MODULAR_CURTO",
+            "full_system_prompt": "PROMPT_COMPLETO_8_VIEWS",
+            "retrieved_schema": "",
+            "valores_reais": [],
+            "generated_sql": "SELECT x FROM v_errada",
+            "validation_result": {"valid": False, "error": "no such table: v_errada"},
+            "correction_attempts": 0,
+            "context_expanded": False,
+        }
+        with patch("agents.bi_agent.nodes.sql_corrector.bind_structured_output", return_value=_FakeStructured()):
+            out = sql_corrector(state, llm_model=object(), dialect="sqlite")
+
+        self.assertIn("PROMPT_COMPLETO_8_VIEWS", capturados[0])
+        self.assertTrue(out["context_expanded"])
+        self.assertEqual(out["system_prompt"], "PROMPT_COMPLETO_8_VIEWS")
+
+    def test_detect_caveats_e_answer_from_rows_compatibilidade(self) -> None:
+        from types import SimpleNamespace
+        from agents.bi_agent import tool
+
+        caveats_rh = tool.detect_caveats(
+            "Quantos professores orientam bolsas?",
+            "SELECT COUNT(DISTINCT id_pessoa_orientador) FROM vfact_orientacao_bolsa_resolved",
+            [],
+        )
+        self.assertTrue(any("RH/cargo" in c for c in caveats_rh))
+
+        caveats_ext = tool.detect_caveats(
+            "Qual o investimento em ações de extensão?",
+            "SELECT COUNT(*) FROM vfact_extensao_acao_resolved",
+            [],
+        )
+        self.assertTrue(any("valores monetários" in c for c in caveats_ext))
+
+        caveats_vig = tool.detect_caveats(
+            "Quais projetos vigentes e ações ativas?",
+            "SELECT * FROM vfact_projeto_pesquisa_resolved UNION ALL SELECT * FROM vfact_extensao_acao_resolved",
+            [],
+        )
+        self.assertTrue(any("inferidos" in c for c in caveats_vig))
+        self.assertTrue(any("data de término" in c for c in caveats_vig))
+
+        caveats_lattes = tool.detect_caveats(
+            "Quantos artigos dos grupos por ano?",
+            "SELECT ano, COUNT(DISTINCT id_producao) FROM vfact_producao_cientifica_resolved p JOIN vfact_grupo_pesquisa_membro_resolved g ON p.id_pessoa_autor = g.id_pessoa_membro GROUP BY ano",
+            [],
+        )
+        self.assertTrue(any("sem ano informado" in c for c in caveats_lattes))
+        self.assertTrue(any("indireto" in c for c in caveats_lattes))
+
+        caveats_area = tool.detect_caveats(
+            "Panorama por grande área do conhecimento",
+            "SELECT grande_area, COUNT(*) FROM vfact_projeto_pesquisa_resolved GROUP BY grande_area",
+            [],
+        )
+        self.assertTrue(any("grande área" in c for c in caveats_area))
+
+        prompts_vistos: list[str] = []
+
+        class _FakeLLM:
+            def invoke(self, messages, config=None):
+                prompts_vistos.append(messages[1].content)
+                return SimpleNamespace(text="Resposta ok.")
+
+        with patch("agents.bi_agent.tool.get_chat_llm", return_value=_FakeLLM()):
+            resp_3args = tool.answer_from_rows("quantos?", [{"total": 2}], 20)
+            resp_caveat = tool.answer_from_rows(
+                "quantos?", [{"total": 2}], 20, caveats=["A base não possui coorientadores."]
+            )
+        self.assertEqual(resp_3args, "Resposta ok.")
+        self.assertEqual(resp_caveat, "Resposta ok.")
+        self.assertNotIn("Observações técnicas da base", prompts_vistos[0])
+        self.assertIn("Observações técnicas da base", prompts_vistos[1])
+        self.assertIn("coorientadores", prompts_vistos[1])
+
+    def test_bloco_valores_formata_multivalor_com_like(self) -> None:
+        from agents.bi_agent.nodes.value_resolver import bloco_valores
+
+        bloco = bloco_valores([
+            {"termo": "fapes", "coluna": "orgao_fomento", "valor": "FAPES", "views": ["vfact_extensao_acao_resolved"]},
+            {"termo": "serra", "coluna": "campus", "valor": "Serra", "views": ["vfact_extensao_acao_resolved", "vfact_projeto_pesquisa_resolved"]},
+            {"termo": "pibic", "coluna": "programa_fomento", "valor": "pibic", "views": ["vfact_orientacao_bolsa_resolved"]},
+        ])
+        self.assertIn("orgao_fomento LIKE '%FAPES%'", bloco)
+        self.assertIn("campus LIKE 'Serra'", bloco)
+        self.assertIn("campus LIKE '%Serra%'", bloco)
+        self.assertIn("programa_fomento = 'pibic'", bloco)
+
+    def test_todos_exemplos_executam_no_dados_db_real(self) -> None:
+        if not DEFAULT_REPO_SQLITE.exists():
+            self.skipTest("dados.db não disponível")
+        examples = json.loads(
+            (RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes" / "examples.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        with connect_dados(path=DEFAULT_REPO_SQLITE) as conn:
+            for idx, ex in enumerate(examples, start=1):
+                rows = conn.execute(ex["sql"]).fetchall()
+                self.assertGreater(len(rows), 0, f"Exemplo #{idx} retornou 0 linhas: {ex['question']}")
+
+
 class MultiProvedorLLMTests(AppDbTestCase):
     """US-LLM-01 e US-LLM-02: catálogo multi-provedor, validação RPC, embeddings híbridos e fallback."""
 

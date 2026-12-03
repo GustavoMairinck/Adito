@@ -8,7 +8,9 @@ import asyncio
 from contextvars import ContextVar, Token
 import json
 import logging
+import re
 from typing import Callable
+import unicodedata
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +60,7 @@ Apenas quando alguma coluna retornada representar estimativa ou previsão (ex.: 
 Limite-se estritamente ao que os dados permitem afirmar; nunca apresente causas externas não registradas na base como fatos comprovados.
 Se o resultado tiver mais linhas do que as enviadas, diga que a tabela abaixo mostra todas.
 Se o resultado estiver vazio, diga que nenhum registro atende ao pedido.
+Quando o bloco "Observações técnicas da base" for fornecido, incorpore esses avisos com naturalidade na resposta (sem citar nomes técnicos de tabelas ou colunas SQL).
 Quando houver registros retornados, encerre com uma frase curta e natural sugerindo um próximo passo útil (como um detalhamento, filtro ou comparação) relacionado aos dados exibidos.
 Escreva em português do Brasil, em Markdown simples, sem tabelas e sem blocos de código.
 Não mostre SQL. Nunca apresente CPF, e-mail, telefone, endereço ou data de nascimento.
@@ -107,6 +110,13 @@ def run_bi_agent(
                 _emit_trace("step_detail", {
                     "step_id": "query",
                     "detail": f"Mapeando {len(valores)} valor(es) real(is) nas colunas da base.",
+                })
+        elif node_name == "context_selector":
+            doms = [d for d in (update.get("active_domains") or []) if d != "core"]
+            if doms:
+                _emit_trace("step_detail", {
+                    "step_id": "query",
+                    "detail": f"Selecionando regras e views dos domínios: {', '.join(doms)}.",
                 })
         elif node_name == "generator":
             _emit_trace("step_detail", {
@@ -207,7 +217,8 @@ def run_bi_agent(
         pergunta = instruction
         if pergunta_original and pergunta_original.strip() != instruction.strip():
             pergunta = f"{pergunta_original}\n(Pedido completo, com o contexto da conversa: {instruction})"
-        text_resp = answer_from_rows(pergunta, data_rows, limit) or text_resp
+        caveats = detect_caveats(pergunta, result.get("sql") or "", data_rows)
+        text_resp = answer_from_rows(pergunta, data_rows, limit, caveats=caveats) or text_resp
         check_cancelled()
 
     data_preview = ""
@@ -237,13 +248,109 @@ def execution_failed(rows) -> bool:
     )
 
 
-def answer_from_rows(question: str, rows: list[dict], limit: int) -> str | None:
+def _norm_caveat(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", text or "")
+    ascii_text = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return re.sub(r"\s+", " ", ascii_text.lower()).strip()
+
+
+def detect_caveats(question: str, sql: str, rows: list[dict]) -> list[str]:
+    """Identifica avisos determinísticos sobre limites da base aplicáveis à consulta executada."""
+    q = _norm_caveat(question)
+    s = (sql or "").lower()
+    caveats: list[str] = []
+
+    if re.search(r"\b(?:professor(?:es|a|as)?|docentes?|servidor(?:es|a|as)?)\b", q):
+        only_equipe_servidor = (
+            "vfact_extensao_equipe_execucao_resolved" in s
+            and "'servidor'" in s
+            and not any(
+                v in s
+                for v in (
+                    "vfact_projeto_pesquisa_resolved",
+                    "vfact_orientacao_bolsa_resolved",
+                    "vfact_grupo_pesquisa_membro_resolved",
+                    "vfact_producao_cientifica_resolved",
+                    "vfact_pesquisador_curriculo_resolved",
+                    "vfact_extensao_acao_resolved",
+                )
+            )
+        )
+        if not only_equipe_servidor:
+            caveats.append(
+                "A base não possui cadastro de RH/cargo (apenas em equipe de execução de extensão existe o vínculo 'Servidor'); "
+                "nos demais casos foi usado o papel acadêmico correspondente (coordenador, orientador, pesquisador ou autor)."
+            )
+
+    if "coorientad" in q:
+        caveats.append("A base de orientações e bolsas não possui registro de coorientadores.")
+
+    if re.search(r"\b(?:investiment\w*|gasto\w*|orcament\w*|valor(?:es)?|reais|custo\w*|financ\w*)\b", q):
+        asks_ext = bool(re.search(r"\b(?:extensao|acao|acoes)\b", q)) or "vfact_extensao_acao_resolved" in s
+        asks_proj_without_bolsa = bool(re.search(r"\bprojetos?\b", q)) and not re.search(r"\bbolsas?\b", q)
+        if asks_ext or asks_proj_without_bolsa:
+            caveats.append(
+                "As ações de extensão não possuem valores monetários registrados, e a base de pesquisa não tem orçamento geral "
+                "de projetos — apenas estimativas calculadas de bolsas."
+            )
+
+    if re.search(r"\b(?:ativ[oa]s?|vigentes?|em\s+andamento|atuais|atual)\b", q):
+        if "vfact_projeto_pesquisa_resolved" in s:
+            caveats.append(
+                "Projetos de pesquisa inferidos a partir de orientações possuem datas de início e fim ausentes e ficam fora de recortes por vigência."
+            )
+        if "vfact_extensao_acao_resolved" in s:
+            caveats.append(
+                "Ações de extensão não possuem data de término registrada; o recorte temporal utiliza a data ou o ano de cadastro."
+            )
+
+    if (
+        "vfact_producao_cientifica_resolved" in s
+        and re.search(r"\bano\b", s)
+        and "'sem ano'" not in s
+        and "ano is null" not in s
+    ):
+        caveats.append(
+            "Na base de produção científica existem obras sem ano informado (nulas), que ficam fora de filtros ou agrupamentos por ano."
+        )
+
+    if (
+        re.search(r"\b(?:panorama|visao\s+geral|comparativo)\b", q)
+        and re.search(r"\b(?:grande\s+area|grandes\s+areas|area\s+do\s+conhecimento|areas\s+do\s+conhecimento)\b", q)
+        and "vfact_producao_cientifica_resolved" not in s
+    ):
+        caveats.append(
+            "A frente de produções científicas (Lattes) não possui coluna de grande área do conhecimento e por isso não entra nesse recorte por grande área."
+        )
+
+    if "vfact_producao_cientifica_resolved" in s and (
+        "vfact_grupo_pesquisa_membro_resolved" in s or "vfact_projeto_pesquisa_resolved" in s
+    ):
+        caveats.append(
+            "O cruzamento entre grupos/projetos e produções científicas é indireto (pelas pessoas vinculadas), "
+            "representando obras dos membros ou coordenadores e não um vínculo direto na fonte."
+        )
+
+    return caveats
+
+
+def answer_from_rows(
+    question: str,
+    rows: list[dict],
+    limit: int,
+    caveats: list[str] | None = None,
+) -> str | None:
     """Escreve a resposta depois de executar a SQL, vendo as linhas (até `limit`). None se falhar."""
     amostra = rows[: max(1, limit)]
     resumo = f"Total de linhas no resultado: {len(rows)} (enviadas: {len(amostra)})."
+    bloco_caveats = ""
+    if caveats:
+        itens = "\n".join(f"- {c}" for c in caveats)
+        bloco_caveats = f"\n\nObservações técnicas da base:\n{itens}"
     prompt = (
         f"Pergunta:\n{question}\n\n{resumo}\n"
         f"Linhas do resultado (JSON):\n{json.dumps(amostra, ensure_ascii=False, default=str)}"
+        f"{bloco_caveats}"
     )
     try:
         check_cancelled()

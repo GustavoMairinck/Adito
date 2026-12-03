@@ -4,16 +4,36 @@
     "sql": "SELECT 'Projetos de Pesquisa' AS frente, COUNT(DISTINCT id_projeto) AS total_projetos FROM vfact_projeto_pesquisa_resolved UNION ALL SELECT 'Ações de Extensão/Ensino' AS frente, COUNT(DISTINCT id_acao) AS total_projetos FROM vfact_extensao_acao_resolved"
   },
   {
+    "question": "Quantos projetos de pesquisa existem no Ifes?",
+    "sql": "SELECT 'Projetos de Pesquisa (SigPesq)' AS origem, COUNT(DISTINCT id_projeto) AS total_projetos FROM vfact_projeto_pesquisa_resolved UNION ALL SELECT 'Projetos de Pesquisa (SRC)' AS origem, COUNT(DISTINCT id_acao) AS total_projetos FROM vfact_extensao_acao_resolved WHERE natureza LIKE 'Pesquisa' AND tipo_acao LIKE 'Projeto'"
+  },
+  {
+    "question": "Quantos projetos de extensão existem no Ifes, agrupados por tipo de ação?",
+    "sql": "SELECT tipo_acao, COUNT(DISTINCT id_acao) AS total_acoes FROM vfact_extensao_acao_resolved WHERE natureza LIKE 'Extensão' GROUP BY tipo_acao ORDER BY total_acoes DESC, tipo_acao ASC"
+  },
+  {
+    "question": "Quantos bolsistas distintos existem no Ifes, separando pesquisa e extensão?",
+    "sql": "SELECT 'Bolsistas de Pesquisa (IC)' AS frente, COUNT(DISTINCT id_pessoa_orientado) AS bolsistas_distintos FROM vfact_orientacao_bolsa_resolved WHERE modalidade = 'BOLSISTA' UNION ALL SELECT 'Bolsistas de Extensão' AS frente, COUNT(DISTINCT id_pessoa_membro) AS bolsistas_distintos FROM vfact_extensao_equipe_execucao_resolved WHERE papel_membro LIKE '%BOLSISTA%'"
+  },
+  {
     "question": "Qual o panorama geral consolidado das 4 bases (SRC, SigPesq, Lattes e CNPq) com o total de registros em cada uma das 8 tabelas fato?",
     "sql": "SELECT '1. SRC - Ações de Extensão' AS base_e_fato, COUNT(DISTINCT id_acao) AS total_registros FROM vfact_extensao_acao_resolved UNION ALL SELECT '1. SRC - Participações em Extensão' AS base_e_fato, COUNT(DISTINCT id_participacao) AS total_registros FROM vfact_extensao_participacao_resolved UNION ALL SELECT '1. SRC - Equipe de Execução da Extensão' AS base_e_fato, COUNT(DISTINCT id_membro_equipe) AS total_registros FROM vfact_extensao_equipe_execucao_resolved UNION ALL SELECT '2. SigPesq - Projetos de Pesquisa' AS base_e_fato, COUNT(DISTINCT id_projeto) AS total_registros FROM vfact_projeto_pesquisa_resolved UNION ALL SELECT '2. SigPesq - Bolsas e Orientações' AS base_e_fato, COUNT(DISTINCT id_orientacao) AS total_registros FROM vfact_orientacao_bolsa_resolved UNION ALL SELECT '3. Lattes - Produções Científicas (Obras)' AS base_e_fato, COUNT(DISTINCT id_producao) AS total_registros FROM vfact_producao_cientifica_resolved UNION ALL SELECT '3. Lattes - Currículos de Pesquisadores' AS base_e_fato, COUNT(DISTINCT id_pessoa_pesquisador) AS total_registros FROM vfact_pesquisador_curriculo_resolved UNION ALL SELECT '4. CNPq DGP - Grupos de Pesquisa (Membros)' AS base_e_fato, COUNT(DISTINCT id_membro_grupo) AS total_registros FROM vfact_grupo_pesquisa_membro_resolved"
   },
   {
-    "question": "Qual a distribuição da equipe de execução de atividades de extensão por vínculo institucional e quantas pessoas distintas atuam em cada vínculo?",
-    "sql": "SELECT vinculo, COUNT(DISTINCT id_membro_equipe) AS total_vinculos, COUNT(DISTINCT id_pessoa_membro) AS pessoas_distintas FROM vfact_extensao_equipe_execucao_resolved GROUP BY vinculo ORDER BY total_vinculos DESC, vinculo ASC"
+    "question": "Qual o histórico de atuação de Cristina Klippel Dominicini no Ifes, separando cada frente sem misturar projetos e orientações?",
+    "sql": "SELECT 'Coordenador de Ação de Extensão' AS frente, COUNT(DISTINCT id_acao) AS quantidade FROM vfact_extensao_acao_resolved WHERE coordenador_nome LIKE '%Cristina%' AND coordenador_nome LIKE '%Dominicini%' UNION ALL SELECT 'Equipe de Execução de Extensão' AS frente, COUNT(DISTINCT id_membro_equipe) AS quantidade FROM vfact_extensao_equipe_execucao_resolved WHERE nome_membro LIKE '%Cristina%' AND nome_membro LIKE '%Dominicini%' UNION ALL SELECT 'Participante em Atividade de Extensão' AS frente, COUNT(DISTINCT id_participacao) AS quantidade FROM vfact_extensao_participacao_resolved WHERE nome_participante LIKE '%Cristina%' AND nome_participante LIKE '%Dominicini%' UNION ALL SELECT 'Coordenador de Projeto de Pesquisa' AS frente, COUNT(DISTINCT id_projeto) AS quantidade FROM vfact_projeto_pesquisa_resolved WHERE coordenador_nome LIKE '%Cristina%' AND coordenador_nome LIKE '%Dominicini%' UNION ALL SELECT 'Orientador de Pesquisa/Bolsa' AS frente, COUNT(DISTINCT id_orientacao) AS quantidade FROM vfact_orientacao_bolsa_resolved WHERE nome_orientador LIKE '%Cristina%' AND nome_orientador LIKE '%Dominicini%' UNION ALL SELECT 'Orientando de Pesquisa/Bolsa' AS frente, COUNT(DISTINCT id_orientacao) AS quantidade FROM vfact_orientacao_bolsa_resolved WHERE nome_orientado LIKE '%Cristina%' AND nome_orientado LIKE '%Dominicini%' UNION ALL SELECT 'Produções Científicas (Lattes)' AS frente, COUNT(DISTINCT id_producao) AS quantidade FROM vfact_producao_cientifica_resolved WHERE nome_autor LIKE '%Cristina%' AND nome_autor LIKE '%Dominicini%' UNION ALL SELECT 'Grupos de Pesquisa (CNPq)' AS frente, COUNT(DISTINCT id_grupo_pesquisa) AS quantidade FROM vfact_grupo_pesquisa_membro_resolved WHERE nome_membro LIKE '%Cristina%' AND nome_membro LIKE '%Dominicini%'"
   },
   {
-    "question": "Quantos pesquisadores com currículo Lattes cadastrado existem por titulação e quantos são bolsistas de produtividade em cada nível?",
-    "sql": "SELECT titulacao, COUNT(DISTINCT id_pessoa_pesquisador) AS total_pesquisadores, SUM(flag_bolsista_produtividade) AS bolsistas_produtividade FROM vfact_pesquisador_curriculo_resolved GROUP BY titulacao ORDER BY total_pesquisadores DESC, titulacao ASC"
+    "question": "Quantas bolsas de pesquisa estão vigentes hoje no campus, agrupadas por programa?",
+    "sql": "SELECT programa_fomento, COUNT(DISTINCT id_orientacao) AS bolsas_vigentes, COUNT(DISTINCT id_pessoa_orientado) AS bolsistas_distintos FROM vfact_orientacao_bolsa_resolved WHERE campus LIKE 'Serra' AND modalidade = 'BOLSISTA' AND flag_cancelado = 0 AND data_inicio <= date('now') AND (data_fim >= date('now') OR data_fim IS NULL) GROUP BY programa_fomento ORDER BY bolsas_vigentes DESC, programa_fomento ASC"
+  },
+  {
+    "question": "Quantas obras científicas únicas foram produzidas por titulação dos pesquisadores com currículo Lattes?",
+    "sql": "WITH perfis AS (SELECT id_pessoa_pesquisador AS id_pessoa, titulacao FROM vfact_pesquisador_curriculo_resolved) SELECT pf.titulacao, COUNT(DISTINCT p.id_producao) AS obras_unicas, COUNT(DISTINCT pf.id_pessoa) AS pesquisadores_distintos FROM perfis pf INNER JOIN vfact_producao_cientifica_resolved p ON pf.id_pessoa = p.id_pessoa_autor GROUP BY pf.titulacao ORDER BY obras_unicas DESC, pf.titulacao ASC"
+  },
+  {
+    "question": "Qual a distribuição da equipe de execução de atividades de extensão por vínculo institucional e quantas pessoas distintas atuam em cada vínculo?",
+    "sql": "SELECT vinculo, COUNT(DISTINCT id_membro_equipe) AS total_vinculos, COUNT(DISTINCT id_pessoa_membro) AS pessoas_distintas FROM vfact_extensao_equipe_execucao_resolved GROUP BY vinculo ORDER BY total_vinculos DESC, vinculo ASC"
   },
   {
     "question": "Quantos extensionistas distintos existem no Ifes, separando coordenadores de ações e equipe de execução?",
@@ -24,36 +44,16 @@
     "sql": "SELECT 'Pesquisador (CNPq)' AS papel_e_base, COUNT(DISTINCT id_pessoa_membro) AS total_pessoas FROM vfact_grupo_pesquisa_membro_resolved WHERE papel_membro LIKE 'Pesquisador' UNION ALL SELECT 'Coordenador de Extensão (SRC)' AS papel_e_base, COUNT(DISTINCT id_pessoa_coordenador) AS total_pessoas FROM vfact_extensao_acao_resolved WHERE id_pessoa_coordenador IS NOT NULL UNION ALL SELECT 'Coordenador de Pesquisa (SigPesq)' AS papel_e_base, COUNT(DISTINCT id_pessoa_coordenador) AS total_pessoas FROM vfact_projeto_pesquisa_resolved WHERE id_pessoa_coordenador IS NOT NULL"
   },
   {
-    "question": "Quais pessoas atuaram tanto como coordenadores de ações quanto como participantes em atividades de extensão?",
-    "sql": "WITH coord AS (SELECT id_pessoa_coordenador AS id_pessoa, MAX(coordenador_nome) AS pessoa, COUNT(DISTINCT id_acao) AS acoes_coordenadas FROM vfact_extensao_acao_resolved WHERE id_pessoa_coordenador IS NOT NULL GROUP BY id_pessoa_coordenador), part AS (SELECT id_pessoa_participante AS id_pessoa, COUNT(DISTINCT id_participacao) AS participacoes_atividades FROM vfact_extensao_participacao_resolved WHERE id_pessoa_participante IS NOT NULL GROUP BY id_pessoa_participante) SELECT coord.pessoa, coord.acoes_coordenadas, part.participacoes_atividades FROM coord INNER JOIN part ON coord.id_pessoa = part.id_pessoa ORDER BY coord.acoes_coordenadas DESC, part.participacoes_atividades DESC, coord.pessoa ASC LIMIT 10"
-  },
-  {
     "question": "Quais campi do Ifes possuem grupos de pesquisa ativos e quantos grupos existem em cada campus?",
     "sql": "SELECT campus, COUNT(DISTINCT id_grupo_pesquisa) AS total_grupos_ativos, COUNT(DISTINCT id_pessoa_membro) AS integrantes_distintos FROM vfact_grupo_pesquisa_membro_resolved WHERE situacao_grupo <> 'EXCLUIDO' GROUP BY campus ORDER BY total_grupos_ativos DESC, campus ASC"
-  },
-  {
-    "question": "Quantos integrantes distintos fazem parte dos grupos de pesquisa registrados no CNPq, separando ativos e egressos?",
-    "sql": "SELECT status_participacao, COUNT(DISTINCT id_pessoa_membro) AS integrantes_distintos, COUNT(DISTINCT id_membro_grupo) AS total_vinculos FROM vfact_grupo_pesquisa_membro_resolved GROUP BY status_participacao ORDER BY integrantes_distintos DESC, status_participacao ASC"
-  },
-  {
-    "question": "Quantas obras distintas e quantas autorias existem no Lattes por campus de lotação, separando autores do Ifes e vínculos externos?",
-    "sql": "SELECT campus, COUNT(DISTINCT id_producao) AS total_obras_distintas, COUNT(*) AS total_autorias FROM vfact_producao_cientifica_resolved GROUP BY campus ORDER BY total_obras_distintas DESC, campus ASC"
   },
   {
     "question": "Qual o total de participações, pessoas distintas impactadas, certificados emitidos e a taxa de certificação em extensão por ano?",
     "sql": "SELECT ano_participacao, COUNT(*) AS total_participacoes, COUNT(DISTINCT id_pessoa_participante) AS pessoas_impactadas, SUM(flag_certificado) AS total_certificados, ROUND(100.0 * SUM(flag_certificado) / NULLIF(COUNT(*), 0), 2) AS taxa_certificacao_pct FROM vfact_extensao_participacao_resolved WHERE ano_participacao IS NOT NULL GROUP BY ano_participacao ORDER BY ano_participacao DESC"
   },
   {
-    "question": "Quais os 10 orientadores com maior número de orientações de pesquisa registradas e quantos orientandos distintos cada um orientou?",
-    "sql": "SELECT nome_orientador, COUNT(DISTINCT id_orientacao) AS total_orientacoes, COUNT(DISTINCT id_pessoa_orientado) AS orientandos_distintos FROM vfact_orientacao_bolsa_resolved WHERE id_pessoa_orientador IS NOT NULL GROUP BY id_pessoa_orientador, nome_orientador ORDER BY total_orientacoes DESC, nome_orientador ASC LIMIT 10"
-  },
-  {
     "question": "Quantos projetos de pesquisa estão cadastrados no total, separando cadastros completos e registros inferidos de orientação?",
     "sql": "SELECT COUNT(DISTINCT id_projeto) AS total_projetos_cadastrados, SUM(flag_projeto_completo) AS projetos_cadastro_completo, COUNT(DISTINCT id_projeto) - SUM(flag_projeto_completo) AS projetos_inferidos_orientacao FROM vfact_projeto_pesquisa_resolved"
-  },
-  {
-    "question": "Quantos projetos de pesquisa já foram aprovados por grande área do conhecimento?",
-    "sql": "SELECT grande_area, COUNT(DISTINCT id_projeto) AS projetos_aprovados, SUM(qtd_planos_trabalho) AS total_planos FROM vfact_projeto_pesquisa_resolved WHERE parecer_diretoria = 'APROVADO' AND grande_area <> 'Não Informado' GROUP BY grande_area ORDER BY projetos_aprovados DESC, grande_area ASC"
   },
   {
     "question": "Quantos projetos de pesquisa não têm coordenador informado e quantas orientações não têm programa de fomento informado?",
@@ -68,44 +68,12 @@
     "sql": "SELECT modalidade, COUNT(DISTINCT id_orientacao) AS total_orientacoes, ROUND(SUM(investimento_total_estimado), 2) AS investimento_total_estimado FROM vfact_orientacao_bolsa_resolved WHERE LOWER(programa_fomento) = 'pibic_em' GROUP BY modalidade ORDER BY total_orientacoes DESC, modalidade ASC"
   },
   {
-    "question": "Quantas ações de extensão já foram cadastradas por tipo de ação no campus Serra?",
-    "sql": "SELECT tipo_acao, COUNT(DISTINCT id_acao) AS total_acoes FROM vfact_extensao_acao_resolved WHERE campus LIKE '%Serra%' GROUP BY tipo_acao ORDER BY total_acoes DESC, tipo_acao ASC"
-  },
-  {
-    "question": "Quais pesquisadores atuam simultaneamente nas 4 bases (SRC, SigPesq, Lattes e CNPq) e quantas ações/participações de extensão, projetos/orientações de pesquisa, produções científicas e grupos de pesquisa cada um possui?",
-    "sql": "WITH src_acao AS (SELECT id_pessoa_coordenador AS id_pessoa, COUNT(DISTINCT id_acao) AS acoes_coord FROM vfact_extensao_acao_resolved WHERE id_pessoa_coordenador IS NOT NULL GROUP BY id_pessoa_coordenador), src_part AS (SELECT id_pessoa_participante AS id_pessoa, COUNT(DISTINCT id_participacao) AS participacoes_ext FROM vfact_extensao_participacao_resolved WHERE id_pessoa_participante IS NOT NULL GROUP BY id_pessoa_participante), sig_proj AS (SELECT id_pessoa_coordenador AS id_pessoa, COUNT(DISTINCT id_projeto) AS projetos_pesq FROM vfact_projeto_pesquisa_resolved WHERE id_pessoa_coordenador IS NOT NULL GROUP BY id_pessoa_coordenador), sig_bolsa AS (SELECT id_pessoa_orientador AS id_pessoa, COUNT(DISTINCT id_orientacao) AS orientacoes_bolsa FROM vfact_orientacao_bolsa_resolved WHERE id_pessoa_orientador IS NOT NULL GROUP BY id_pessoa_orientador), lattes AS (SELECT id_pessoa_autor AS id_pessoa, MAX(nome_autor) AS pesquisador, COUNT(DISTINCT id_producao) AS producoes_lattes FROM vfact_producao_cientifica_resolved WHERE id_pessoa_autor IS NOT NULL GROUP BY id_pessoa_autor), cnpq AS (SELECT id_pessoa_membro AS id_pessoa, COUNT(DISTINCT id_grupo_pesquisa) AS grupos_cnpq FROM vfact_grupo_pesquisa_membro_resolved WHERE id_pessoa_membro IS NOT NULL AND papel_membro LIKE 'Pesquisador' GROUP BY id_pessoa_membro) SELECT lattes.pesquisador, COALESCE(src_acao.acoes_coord, 0) AS acoes_coordenadas_src, COALESCE(src_part.participacoes_ext, 0) AS participacoes_src, COALESCE(sig_proj.projetos_pesq, 0) AS projetos_sigpesq, COALESCE(sig_bolsa.orientacoes_bolsa, 0) AS orientacoes_sigpesq, lattes.producoes_lattes, cnpq.grupos_cnpq FROM lattes INNER JOIN cnpq ON lattes.id_pessoa = cnpq.id_pessoa LEFT JOIN src_acao ON lattes.id_pessoa = src_acao.id_pessoa LEFT JOIN src_part ON lattes.id_pessoa = src_part.id_pessoa LEFT JOIN sig_proj ON lattes.id_pessoa = sig_proj.id_pessoa LEFT JOIN sig_bolsa ON lattes.id_pessoa = sig_bolsa.id_pessoa WHERE (src_acao.acoes_coord IS NOT NULL OR src_part.participacoes_ext IS NOT NULL) AND (sig_proj.projetos_pesq IS NOT NULL OR sig_bolsa.orientacoes_bolsa IS NOT NULL) ORDER BY lattes.producoes_lattes DESC, lattes.pesquisador ASC LIMIT 10"
-  },
-  {
-    "question": "Qual o comparativo por grande área do conhecimento válida cruzando ações de extensão (SRC), projetos e bolsas de pesquisa (SigPesq) e grupos de pesquisa (CNPq)?",
-    "sql": "WITH areas AS (SELECT DISTINCT grande_area FROM vfact_extensao_acao_resolved WHERE grande_area <> 'Não Informado' UNION SELECT DISTINCT grande_area FROM vfact_projeto_pesquisa_resolved WHERE grande_area <> 'Não Informado' UNION SELECT DISTINCT grande_area FROM vfact_orientacao_bolsa_resolved WHERE grande_area <> 'Não Informado' UNION SELECT DISTINCT grande_area FROM vfact_grupo_pesquisa_membro_resolved WHERE grande_area <> 'Não Informado'), ext AS (SELECT grande_area, COUNT(DISTINCT id_acao) AS acoes_src FROM vfact_extensao_acao_resolved WHERE grande_area <> 'Não Informado' GROUP BY grande_area), proj AS (SELECT grande_area, COUNT(DISTINCT id_projeto) AS projetos_sigpesq FROM vfact_projeto_pesquisa_resolved WHERE grande_area <> 'Não Informado' GROUP BY grande_area), bolsa AS (SELECT grande_area, COUNT(DISTINCT id_orientacao) AS bolsas_sigpesq, ROUND(SUM(investimento_total_estimado), 2) AS investimento_bolsas_estimado_rs FROM vfact_orientacao_bolsa_resolved WHERE grande_area <> 'Não Informado' GROUP BY grande_area), cnpq AS (SELECT grande_area, COUNT(DISTINCT id_grupo_pesquisa) AS grupos_cnpq FROM vfact_grupo_pesquisa_membro_resolved WHERE grande_area <> 'Não Informado' GROUP BY grande_area) SELECT a.grande_area, COALESCE(ext.acoes_src, 0) AS acoes_extensao_src, COALESCE(proj.projetos_sigpesq, 0) AS projetos_pesquisa_sigpesq, COALESCE(bolsa.bolsas_sigpesq, 0) AS bolsas_sigpesq, COALESCE(bolsa.investimento_bolsas_estimado_rs, 0.0) AS investimento_bolsas_estimado_rs, COALESCE(cnpq.grupos_cnpq, 0) AS grupos_pesquisa_cnpq FROM areas a LEFT JOIN ext ON a.grande_area = ext.grande_area LEFT JOIN proj ON a.grande_area = proj.grande_area LEFT JOIN bolsa ON a.grande_area = bolsa.grande_area LEFT JOIN cnpq ON a.grande_area = cnpq.grande_area ORDER BY projetos_pesquisa_sigpesq DESC, acoes_extensao_src DESC, a.grande_area ASC"
-  },
-  {
     "question": "Qual a evolução anual comparada entre ações de extensão (SRC), projetos de pesquisa (SigPesq), bolsas concedidas (SigPesq) e produções científicas (Lattes) a partir de 2018?",
     "sql": "WITH anos AS (SELECT DISTINCT ano_cadastro AS ano FROM vfact_extensao_acao_resolved WHERE ano_cadastro >= 2018 UNION SELECT DISTINCT ano_inicio AS ano FROM vfact_projeto_pesquisa_resolved WHERE ano_inicio >= 2018 UNION SELECT DISTINCT ano FROM vfact_orientacao_bolsa_resolved WHERE ano >= 2018 UNION SELECT DISTINCT ano FROM vfact_producao_cientifica_resolved WHERE ano >= 2018), ext AS (SELECT ano_cadastro AS ano, COUNT(DISTINCT id_acao) AS acoes_src FROM vfact_extensao_acao_resolved GROUP BY ano_cadastro), proj AS (SELECT ano_inicio AS ano, COUNT(DISTINCT id_projeto) AS projetos_sigpesq FROM vfact_projeto_pesquisa_resolved GROUP BY ano_inicio), bolsa AS (SELECT ano, COUNT(DISTINCT id_orientacao) AS bolsas_sigpesq FROM vfact_orientacao_bolsa_resolved GROUP BY ano), lattes AS (SELECT ano, COUNT(DISTINCT id_producao) AS producoes_lattes FROM vfact_producao_cientifica_resolved GROUP BY ano) SELECT a.ano, COALESCE(ext.acoes_src, 0) AS acoes_src, COALESCE(proj.projetos_sigpesq, 0) AS projetos_sigpesq, COALESCE(bolsa.bolsas_sigpesq, 0) AS bolsas_sigpesq, COALESCE(lattes.producoes_lattes, 0) AS producoes_lattes FROM anos a LEFT JOIN ext ON a.ano = ext.ano LEFT JOIN proj ON a.ano = proj.ano LEFT JOIN bolsa ON a.ano = bolsa.ano LEFT JOIN lattes ON a.ano = lattes.ano ORDER BY a.ano DESC"
   },
   {
-    "question": "Qual o percentual de ações de extensão com relatório aprovado por ano de cadastro?",
-    "sql": "SELECT ano_cadastro, COUNT(DISTINCT id_acao) AS total_acoes, SUM(flag_relatorio_aprovado) AS aprovadas, ROUND(100.0 * SUM(flag_relatorio_aprovado) / NULLIF(COUNT(DISTINCT id_acao), 0), 2) AS percentual_aprovado FROM vfact_extensao_acao_resolved WHERE ano_cadastro IS NOT NULL GROUP BY ano_cadastro ORDER BY ano_cadastro DESC"
-  },
-  {
-    "question": "Quais grupos de pesquisa estão alocados no campus Serra e qual área de conhecimento está vinculada a cada grupo?",
-    "sql": "SELECT nome_grupo, situacao_grupo, area_conhecimento, grande_area, COUNT(DISTINCT id_pessoa_membro) AS integrantes_distintos FROM vfact_grupo_pesquisa_membro_resolved WHERE campus LIKE 'Serra' GROUP BY id_grupo_pesquisa, nome_grupo, situacao_grupo, area_conhecimento, grande_area ORDER BY integrantes_distintos DESC, nome_grupo ASC"
-  },
-  {
-    "question": "Qual a proporção entre projetos de pesquisa aplicada e pesquisa básica entre os projetos com natureza informada?",
-    "sql": "SELECT natureza_projeto, COUNT(DISTINCT id_projeto) AS total_projetos, ROUND(100.0 * COUNT(DISTINCT id_projeto) / NULLIF(SUM(COUNT(DISTINCT id_projeto)) OVER (), 0), 2) AS percentual FROM vfact_projeto_pesquisa_resolved WHERE natureza_projeto <> 'Não Informado' GROUP BY natureza_projeto ORDER BY total_projetos DESC, natureza_projeto ASC"
-  },
-  {
-    "question": "Qual o investimento total estimado em bolsas de pesquisa por agência financiadora e por ano?",
-    "sql": "SELECT ano, agencia_financiadora, COUNT(DISTINCT id_orientacao) AS total_cotas, ROUND(SUM(investimento_total_estimado), 2) AS investimento_total_estimado FROM vfact_orientacao_bolsa_resolved WHERE modalidade = 'BOLSISTA' GROUP BY ano, agencia_financiadora ORDER BY ano DESC, investimento_total_estimado DESC, agencia_financiadora ASC"
-  },
-  {
-    "question": "Qual a distribuição de orientações, orientadores e orientandos entre bolsistas e voluntários por programa de fomento?",
-    "sql": "SELECT programa_fomento, modalidade, COUNT(DISTINCT id_orientacao) AS total_orientacoes, COUNT(DISTINCT id_pessoa_orientador) AS orientadores_distintos, COUNT(DISTINCT id_pessoa_orientado) AS orientandos_distintos FROM vfact_orientacao_bolsa_resolved GROUP BY programa_fomento, modalidade ORDER BY total_orientacoes DESC, programa_fomento ASC, modalidade ASC"
-  },
-  {
-    "question": "Quais pesquisadores lideram mais grupos de pesquisa no CNPq e quantos grupos cada líder comanda?",
-    "sql": "SELECT nome_membro AS lider, COUNT(DISTINCT id_grupo_pesquisa) AS grupos_liderados FROM vfact_grupo_pesquisa_membro_resolved WHERE flag_lider = 1 GROUP BY id_pessoa_membro, nome_membro ORDER BY grupos_liderados DESC, nome_membro ASC LIMIT 10"
+    "question": "Quais grupos de pesquisa estão alocados no campus Centro-Serrano e qual área de conhecimento está vinculada a cada grupo?",
+    "sql": "SELECT nome_grupo, situacao_grupo, area_conhecimento, grande_area, COUNT(DISTINCT id_pessoa_membro) AS integrantes_distintos FROM vfact_grupo_pesquisa_membro_resolved WHERE campus LIKE 'Centro-Serrano' GROUP BY id_grupo_pesquisa, nome_grupo, situacao_grupo, area_conhecimento, grande_area ORDER BY integrantes_distintos DESC, nome_grupo ASC"
   },
   {
     "question": "Quantos softwares sem registro de patente distintos foram produzidos no Lattes por ano, incluindo os registros sem ano informado?",
@@ -120,20 +88,16 @@
     "sql": "SELECT nome_grupo, COUNT(*) AS membros_ativos, COUNT(DISTINCT id_pessoa_membro) AS integrantes_distintos, ROUND(AVG(tempo_participacao_dias), 1) AS media_dias_atuacao FROM vfact_grupo_pesquisa_membro_resolved WHERE situacao_grupo LIKE 'CERTIFICADO%' AND flag_ativo = 1 GROUP BY id_grupo_pesquisa, nome_grupo ORDER BY membros_ativos DESC, nome_grupo ASC LIMIT 5"
   },
   {
-    "question": "Qual o histórico de atuação de Cristina Klippel Dominicini no Ifes, separando cada frente sem misturar projetos e orientações?",
-    "sql": "SELECT 'Coordenador de Ação de Extensão' AS frente, COUNT(DISTINCT id_acao) AS quantidade FROM vfact_extensao_acao_resolved WHERE coordenador_nome LIKE '%Cristina%' AND coordenador_nome LIKE '%Dominicini%' UNION ALL SELECT 'Equipe de Execução de Extensão' AS frente, COUNT(DISTINCT id_membro_equipe) AS quantidade FROM vfact_extensao_equipe_execucao_resolved WHERE nome_membro LIKE '%Cristina%' AND nome_membro LIKE '%Dominicini%' UNION ALL SELECT 'Participante em Atividade de Extensão' AS frente, COUNT(DISTINCT id_participacao) AS quantidade FROM vfact_extensao_participacao_resolved WHERE nome_participante LIKE '%Cristina%' AND nome_participante LIKE '%Dominicini%' UNION ALL SELECT 'Coordenador de Projeto de Pesquisa' AS frente, COUNT(DISTINCT id_projeto) AS quantidade FROM vfact_projeto_pesquisa_resolved WHERE coordenador_nome LIKE '%Cristina%' AND coordenador_nome LIKE '%Dominicini%' UNION ALL SELECT 'Orientador de Pesquisa/Bolsa' AS frente, COUNT(DISTINCT id_orientacao) AS quantidade FROM vfact_orientacao_bolsa_resolved WHERE nome_orientador LIKE '%Cristina%' AND nome_orientador LIKE '%Dominicini%' UNION ALL SELECT 'Orientando de Pesquisa/Bolsa' AS frente, COUNT(DISTINCT id_orientacao) AS quantidade FROM vfact_orientacao_bolsa_resolved WHERE nome_orientado LIKE '%Cristina%' AND nome_orientado LIKE '%Dominicini%' UNION ALL SELECT 'Produções Científicas (Lattes)' AS frente, COUNT(DISTINCT id_producao) AS quantidade FROM vfact_producao_cientifica_resolved WHERE nome_autor LIKE '%Cristina%' AND nome_autor LIKE '%Dominicini%' UNION ALL SELECT 'Grupos de Pesquisa (CNPq)' AS frente, COUNT(DISTINCT id_grupo_pesquisa) AS quantidade FROM vfact_grupo_pesquisa_membro_resolved WHERE nome_membro LIKE '%Cristina%' AND nome_membro LIKE '%Dominicini%'"
-  },
-  {
     "question": "De quais projetos de pesquisa e ações de extensão Gabriel Tozatto Zago já participou no Ifes?",
     "sql": "WITH pesquisa AS (SELECT id_projeto, titulo_projeto AS titulo FROM vfact_projeto_pesquisa_resolved WHERE coordenador_nome LIKE '%Gabriel%' AND coordenador_nome LIKE '%Zago%' UNION SELECT id_projeto, titulo_projeto AS titulo FROM vfact_orientacao_bolsa_resolved WHERE ((nome_orientador LIKE '%Gabriel%' AND nome_orientador LIKE '%Zago%') OR (nome_orientado LIKE '%Gabriel%' AND nome_orientado LIKE '%Zago%')) AND id_projeto IS NOT NULL), extensao AS (SELECT id_acao, titulo_acao AS titulo FROM vfact_extensao_acao_resolved WHERE coordenador_nome LIKE '%Gabriel%' AND coordenador_nome LIKE '%Zago%' UNION SELECT id_acao, titulo_acao AS titulo FROM vfact_extensao_equipe_execucao_resolved WHERE nome_membro LIKE '%Gabriel%' AND nome_membro LIKE '%Zago%' UNION SELECT id_acao, titulo_acao AS titulo FROM vfact_extensao_participacao_resolved WHERE nome_participante LIKE '%Gabriel%' AND nome_participante LIKE '%Zago%') SELECT 'Projeto de Pesquisa' AS frente, titulo FROM pesquisa UNION ALL SELECT 'Ação de Extensão/Ensino' AS frente, titulo FROM extensao ORDER BY frente ASC, titulo ASC"
   },
   {
-    "question": "Quem trabalha ou pesquisa sobre Inteligência Artificial no campus Serra?",
+    "question": "Quem trabalha ou pesquisa sobre Inteligência Artificial no campus?",
     "sql": "WITH temas AS (SELECT id_pessoa_pesquisador AS id_pessoa, nome_pesquisador AS pessoa, 'Currículo Lattes' AS frente FROM vfact_pesquisador_curriculo_resolved WHERE campus LIKE 'Serra' AND (areas_atuacao LIKE '%Inteligencia Artificial%' OR linhas_pesquisa LIKE '%Inteligencia Artificial%' OR grandes_areas LIKE '%Inteligencia Artificial%') UNION SELECT id_pessoa_coordenador AS id_pessoa, coordenador_nome AS pessoa, 'Projetos de Pesquisa' AS frente FROM vfact_projeto_pesquisa_resolved WHERE campus LIKE 'Serra' AND id_pessoa_coordenador IS NOT NULL AND (titulo_projeto LIKE '%Inteligencia Artificial%' OR palavras_chave LIKE '%Inteligencia Artificial%' OR area_conhecimento LIKE '%Inteligencia Artificial%') UNION SELECT id_pessoa_membro AS id_pessoa, nome_membro AS pessoa, 'Grupos de Pesquisa' AS frente FROM vfact_grupo_pesquisa_membro_resolved WHERE campus LIKE 'Serra' AND id_pessoa_membro IS NOT NULL AND (linhas_pesquisa LIKE '%Inteligencia Artificial%' OR area_conhecimento LIKE '%Inteligencia Artificial%' OR nome_grupo LIKE '%Inteligencia Artificial%') UNION SELECT id_pessoa_coordenador AS id_pessoa, coordenador_nome AS pessoa, 'Ações de Extensão' AS frente FROM vfact_extensao_acao_resolved WHERE campus LIKE '%Serra%' AND id_pessoa_coordenador IS NOT NULL AND (titulo_acao LIKE '%Inteligencia Artificial%' OR grande_area LIKE '%Inteligencia Artificial%')) SELECT pessoa, GROUP_CONCAT(frente, '; ') AS frentes_atuacao FROM temas GROUP BY id_pessoa, pessoa ORDER BY pessoa ASC"
   },
   {
-    "question": "Qual a distribuição por vínculo e papel da equipe de execução dos projetos de extensão no campus Serra?",
-    "sql": "WITH acoes_ext AS (SELECT DISTINCT id_acao FROM vfact_extensao_acao_resolved WHERE natureza LIKE 'Extensão' AND campus LIKE '%Serra%') SELECT eq.vinculo, eq.papel_membro, COUNT(*) AS total_vinculos, COUNT(DISTINCT eq.id_pessoa_membro) AS pessoas_distintas FROM vfact_extensao_equipe_execucao_resolved eq INNER JOIN acoes_ext a ON eq.id_acao = a.id_acao GROUP BY eq.vinculo, eq.papel_membro ORDER BY total_vinculos DESC, eq.vinculo ASC, eq.papel_membro ASC"
+    "question": "Qual a distribuição por vínculo e papel da equipe de execução dos projetos de extensão no Ifes?",
+    "sql": "WITH acoes_ext AS (SELECT DISTINCT id_acao FROM vfact_extensao_acao_resolved WHERE natureza LIKE 'Extensão') SELECT eq.vinculo, eq.papel_membro, COUNT(*) AS total_vinculos, COUNT(DISTINCT eq.id_pessoa_membro) AS pessoas_distintas FROM vfact_extensao_equipe_execucao_resolved eq INNER JOIN acoes_ext a ON eq.id_acao = a.id_acao GROUP BY eq.vinculo, eq.papel_membro ORDER BY total_vinculos DESC, eq.vinculo ASC, eq.papel_membro ASC"
   },
   {
     "question": "Quais os 10 projetos de pesquisa que receberam maior investimento estimado em bolsas e quantos orientandos distintos cada projeto teve?",
@@ -152,67 +116,23 @@
     "sql": "WITH membros AS (SELECT DISTINCT id_pessoa_membro AS id_pessoa FROM vfact_grupo_pesquisa_membro_resolved WHERE nome_grupo LIKE '%Robotica e Automacao%' AND id_pessoa_membro IS NOT NULL) SELECT p.tipo_macro_producao, COUNT(DISTINCT p.id_producao) AS obras_unicas FROM vfact_producao_cientifica_resolved p INNER JOIN membros m ON p.id_pessoa_autor = m.id_pessoa GROUP BY p.tipo_macro_producao ORDER BY obras_unicas DESC, p.tipo_macro_producao ASC"
   },
   {
-    "question": "Quantos bolsistas distintos existem no campus Serra, separando pesquisa e extensão?",
-    "sql": "SELECT 'Bolsistas de Pesquisa (IC)' AS frente, COUNT(DISTINCT id_pessoa_orientado) AS bolsistas_distintos FROM vfact_orientacao_bolsa_resolved WHERE campus LIKE 'Serra' AND modalidade = 'BOLSISTA' UNION ALL SELECT 'Bolsistas de Extensão' AS frente, COUNT(DISTINCT id_pessoa_membro) AS bolsistas_distintos FROM vfact_extensao_equipe_execucao_resolved WHERE campus LIKE '%Serra%' AND papel_membro LIKE '%BOLSISTA%'"
-  },
-  {
-    "question": "Quais empresas e instituições parceiras atuam com o campus Serra em projetos de pesquisa e grupos de pesquisa?",
-    "sql": "SELECT 'Parceiro Demandante (Projeto de Pesquisa)' AS origem_parceria, parceiros_demandantes AS parceiro, COUNT(DISTINCT id_projeto) AS total_registros FROM vfact_projeto_pesquisa_resolved WHERE campus LIKE 'Serra' AND parceiros_demandantes <> 'Sem Parceiro Demandante' AND parceiros_demandantes <> 'Não Informado' GROUP BY parceiros_demandantes UNION ALL SELECT 'Instituição Parceira (Grupo de Pesquisa CNPq)' AS origem_parceria, instituicoes_parceiras AS parceiro, COUNT(DISTINCT id_grupo_pesquisa) AS total_registros FROM vfact_grupo_pesquisa_membro_resolved WHERE campus LIKE 'Serra' AND instituicoes_parceiras <> 'Sem Instituição Parceira' AND instituicoes_parceiras <> 'Não Informado' GROUP BY instituicoes_parceiras ORDER BY origem_parceria ASC, total_registros DESC, parceiro ASC"
-  },
-  {
-    "question": "Quais pessoas atuam tanto em Pesquisa quanto em Extensão no campus Serra?",
-    "sql": "WITH pesquisa AS (SELECT id_pessoa_coordenador AS id_pessoa, coordenador_nome AS pessoa FROM vfact_projeto_pesquisa_resolved WHERE campus LIKE 'Serra' AND id_pessoa_coordenador IS NOT NULL UNION SELECT id_pessoa_orientador AS id_pessoa, nome_orientador AS pessoa FROM vfact_orientacao_bolsa_resolved WHERE campus LIKE 'Serra' AND id_pessoa_orientador IS NOT NULL UNION SELECT id_pessoa_orientado AS id_pessoa, nome_orientado AS pessoa FROM vfact_orientacao_bolsa_resolved WHERE campus LIKE 'Serra' AND id_pessoa_orientado IS NOT NULL UNION SELECT id_pessoa_membro AS id_pessoa, nome_membro AS pessoa FROM vfact_grupo_pesquisa_membro_resolved WHERE campus LIKE 'Serra' AND id_pessoa_membro IS NOT NULL), extensao AS (SELECT DISTINCT id_pessoa_coordenador AS id_pessoa FROM vfact_extensao_acao_resolved WHERE campus LIKE '%Serra%' AND id_pessoa_coordenador IS NOT NULL UNION SELECT DISTINCT id_pessoa_membro AS id_pessoa FROM vfact_extensao_equipe_execucao_resolved WHERE campus LIKE '%Serra%' AND id_pessoa_membro IS NOT NULL UNION SELECT DISTINCT id_pessoa_participante AS id_pessoa FROM vfact_extensao_participacao_resolved WHERE campus LIKE 'Serra' AND id_pessoa_participante IS NOT NULL) SELECT MAX(p.pessoa) AS pessoa FROM pesquisa p INNER JOIN extensao e ON p.id_pessoa = e.id_pessoa GROUP BY p.id_pessoa ORDER BY pessoa ASC"
+    "question": "Quais empresas e instituições parceiras atuam com o Ifes em projetos de pesquisa e grupos de pesquisa?",
+    "sql": "SELECT 'Parceiro Demandante (Projeto de Pesquisa)' AS origem_parceria, parceiros_demandantes AS parceiro, COUNT(DISTINCT id_projeto) AS total_registros FROM vfact_projeto_pesquisa_resolved WHERE parceiros_demandantes <> 'Sem Parceiro Demandante' AND parceiros_demandantes <> 'Não Informado' GROUP BY parceiros_demandantes UNION ALL SELECT 'Instituição Parceira (Grupo de Pesquisa CNPq)' AS origem_parceria, instituicoes_parceiras AS parceiro, COUNT(DISTINCT id_grupo_pesquisa) AS total_registros FROM vfact_grupo_pesquisa_membro_resolved WHERE instituicoes_parceiras <> 'Sem Instituição Parceira' AND instituicoes_parceiras <> 'Não Informado' GROUP BY instituicoes_parceiras ORDER BY origem_parceria ASC, total_registros DESC, parceiro ASC"
   },
   {
     "question": "Quantos bolsistas de pesquisa também executaram ou participaram de atividades de extensão no Ifes?",
     "sql": "WITH bolsistas_pesq AS (SELECT DISTINCT id_pessoa_orientado AS id_pessoa FROM vfact_orientacao_bolsa_resolved WHERE modalidade = 'BOLSISTA' AND id_pessoa_orientado IS NOT NULL), ext_equipe AS (SELECT DISTINCT id_pessoa_membro AS id_pessoa FROM vfact_extensao_equipe_execucao_resolved WHERE id_pessoa_membro IS NOT NULL), ext_part AS (SELECT DISTINCT id_pessoa_participante AS id_pessoa FROM vfact_extensao_participacao_resolved WHERE id_pessoa_participante IS NOT NULL) SELECT COUNT(DISTINCT b.id_pessoa) AS total_bolsistas_pesquisa, COUNT(DISTINCT CASE WHEN eq.id_pessoa IS NOT NULL THEN b.id_pessoa END) AS atuaram_equipe_extensao, COUNT(DISTINCT CASE WHEN pa.id_pessoa IS NOT NULL THEN b.id_pessoa END) AS participaram_extensao, COUNT(DISTINCT CASE WHEN eq.id_pessoa IS NOT NULL OR pa.id_pessoa IS NOT NULL THEN b.id_pessoa END) AS total_unico_em_extensao FROM bolsistas_pesq b LEFT JOIN ext_equipe eq ON b.id_pessoa = eq.id_pessoa LEFT JOIN ext_part pa ON b.id_pessoa = pa.id_pessoa"
   },
   {
-    "question": "Quantos projetos de extensão existem no campus Serra?",
-    "sql": "SELECT tipo_acao, COUNT(DISTINCT id_acao) AS total_acoes FROM vfact_extensao_acao_resolved WHERE natureza LIKE 'Extensão' AND campus LIKE '%Serra%' GROUP BY tipo_acao ORDER BY total_acoes DESC, tipo_acao ASC"
-  },
-  {
-    "question": "Quantos projetos existem no campus Serra?",
-    "sql": "SELECT 'Projetos de Pesquisa' AS frente, COUNT(DISTINCT id_projeto) AS total_projetos FROM vfact_projeto_pesquisa_resolved WHERE campus LIKE 'Serra' UNION ALL SELECT 'Ações de Extensão/Ensino' AS frente, COUNT(DISTINCT id_acao) AS total_projetos FROM vfact_extensao_acao_resolved WHERE campus LIKE '%Serra%'"
-  },
-  {
-    "question": "Quantos projetos de pesquisa existem no campus Serra?",
-    "sql": "SELECT 'Projetos de Pesquisa (SigPesq)' AS origem, COUNT(DISTINCT id_projeto) AS total_projetos FROM vfact_projeto_pesquisa_resolved WHERE campus LIKE 'Serra' UNION ALL SELECT 'Projetos de Pesquisa (SRC)' AS origem, COUNT(DISTINCT id_acao) AS total_projetos FROM vfact_extensao_acao_resolved WHERE campus LIKE '%Serra%' AND natureza LIKE 'Pesquisa' AND tipo_acao LIKE 'Projeto'"
-  },
-  {
     "question": "Me mostre o currículo e o link do Lattes do pesquisador Moisés Omena",
     "sql": "SELECT nome_pesquisador AS pesquisador, titulacao, formacoes_academicas, campus, instituicao_vinculo, bolsa_produtividade, grandes_areas, areas_atuacao, linhas_pesquisa, idiomas, data_atualizacao_cv, 'http://lattes.cnpq.br/' || id_lattes AS link_lattes FROM vfact_pesquisador_curriculo_resolved WHERE nome_pesquisador LIKE '%Moisés%' AND nome_pesquisador LIKE '%Omena%'"
-  },
-  {
-    "question": "Quantas bolsas de pesquisa estão vigentes hoje no campus Serra, agrupadas por programa?",
-    "sql": "SELECT programa_fomento, COUNT(DISTINCT id_orientacao) AS bolsas_vigentes, COUNT(DISTINCT id_pessoa_orientado) AS bolsistas_distintos FROM vfact_orientacao_bolsa_resolved WHERE campus LIKE 'Serra' AND modalidade = 'BOLSISTA' AND flag_cancelado = 0 AND data_inicio <= date('now') AND (data_fim >= date('now') OR data_fim IS NULL) GROUP BY programa_fomento ORDER BY bolsas_vigentes DESC, programa_fomento ASC"
-  },
-  {
-    "question": "Quais projetos de pesquisa estiveram em andamento entre 2023 e 2025 no campus Serra?",
-    "sql": "SELECT titulo_projeto, coordenador_nome, natureza_projeto, data_inicio, data_fim FROM vfact_projeto_pesquisa_resolved WHERE campus LIKE 'Serra' AND data_inicio IS NOT NULL AND data_inicio <= '2025-12-31' AND (data_fim >= '2023-01-01' OR data_fim IS NULL) ORDER BY data_inicio DESC, titulo_projeto ASC"
-  },
-  {
-    "question": "Quais ações de extensão no campus Serra possuem fomento externo e quais órgãos financiaram cada uma?",
-    "sql": "SELECT titulo_acao, orgao_fomento, tipo_acao, natureza, ano_cadastro FROM vfact_extensao_acao_resolved WHERE campus LIKE '%Serra%' AND orgao_fomento <> 'Recurso Próprio / Sem Fomento' AND orgao_fomento <> 'Não Informado' ORDER BY ano_cadastro DESC, titulo_acao ASC"
-  },
-  {
-    "question": "Quais ações pai possuem mais ações vinculadas em extensão?",
-    "sql": "SELECT titulo_acao_pai AS acao_pai, COUNT(DISTINCT id_acao) AS total_acoes_vinculadas FROM vfact_extensao_acao_resolved WHERE id_acao_pai IS NOT NULL GROUP BY id_acao_pai, titulo_acao_pai ORDER BY total_acoes_vinculadas DESC, titulo_acao_pai ASC"
-  },
-  {
-    "question": "Quantos voluntários distintos existem no campus Serra, separando pesquisa e extensão?",
-    "sql": "SELECT 'Voluntários de Pesquisa (IC)' AS frente, COUNT(DISTINCT id_pessoa_orientado) AS voluntarios_distintos FROM vfact_orientacao_bolsa_resolved WHERE campus LIKE 'Serra' AND modalidade = 'VOLUNTARIO' UNION ALL SELECT 'Voluntários de Extensão' AS frente, COUNT(DISTINCT id_pessoa_membro) AS voluntarios_distintos FROM vfact_extensao_equipe_execucao_resolved WHERE campus LIKE '%Serra%' AND papel_membro LIKE '%VOLUNTARIO%'"
   },
   {
     "question": "Quantas produções científicas no Lattes são de autoria única e quantas são em coautoria?",
     "sql": "WITH por_obra AS (SELECT id_producao, CASE WHEN COUNT(DISTINCT id_pessoa_autor) = 1 THEN 'Autoria Única' ELSE 'Coautoria' END AS tipo_autoria FROM vfact_producao_cientifica_resolved GROUP BY id_producao) SELECT tipo_autoria, COUNT(*) AS total_obras FROM por_obra GROUP BY tipo_autoria ORDER BY total_obras DESC, tipo_autoria ASC"
   },
   {
-    "question": "Quantas obras científicas únicas foram produzidas por titulação dos pesquisadores com currículo Lattes?",
-    "sql": "WITH perfis AS (SELECT id_pessoa_pesquisador AS id_pessoa, titulacao FROM vfact_pesquisador_curriculo_resolved) SELECT pf.titulacao, COUNT(DISTINCT p.id_producao) AS obras_unicas, COUNT(DISTINCT pf.id_pessoa) AS pesquisadores_distintos FROM perfis pf INNER JOIN vfact_producao_cientifica_resolved p ON pf.id_pessoa = p.id_pessoa_autor GROUP BY pf.titulacao ORDER BY obras_unicas DESC, pf.titulacao ASC"
-  },
-  {
     "question": "Qual o panorama geral do campus Serra de 2023 até 2025?",
-    "sql": "SELECT 'Projetos de Pesquisa' AS frente, COUNT(DISTINCT id_projeto) AS total FROM vfact_projeto_pesquisa_resolved WHERE campus LIKE 'Serra' AND ano_inicio BETWEEN 2023 AND 2025 UNION ALL SELECT 'Ações de Extensão/Ensino' AS frente, COUNT(DISTINCT id_acao) AS total FROM vfact_extensao_acao_resolved WHERE campus LIKE '%Serra%' AND ano_cadastro BETWEEN 2023 AND 2025 UNION ALL SELECT 'Equipe de Execução de Extensão (Vínculos)' AS frente, COUNT(DISTINCT id_membro_equipe) AS total FROM vfact_extensao_equipe_execucao_resolved WHERE campus LIKE '%Serra%' AND ano_inicio BETWEEN 2023 AND 2025 UNION ALL SELECT 'Público Atendido em Extensão (Participações)' AS frente, COUNT(DISTINCT id_participacao) AS total FROM vfact_extensao_participacao_resolved WHERE campus LIKE 'Serra' AND ano_participacao BETWEEN 2023 AND 2025 UNION ALL SELECT 'Orientações e Bolsas de Pesquisa' AS frente, COUNT(DISTINCT id_orientacao) AS total FROM vfact_orientacao_bolsa_resolved WHERE campus LIKE 'Serra' AND ano BETWEEN 2023 AND 2025 UNION ALL SELECT 'Grupos de Pesquisa CNPq (Formados no Período)' AS frente, COUNT(DISTINCT id_grupo_pesquisa) AS total FROM vfact_grupo_pesquisa_membro_resolved WHERE campus LIKE 'Serra' AND ano_formacao BETWEEN 2023 AND 2025"
+    "sql": "SELECT 'Projetos de Pesquisa' AS frente, COUNT(DISTINCT id_projeto) AS total FROM vfact_projeto_pesquisa_resolved WHERE campus LIKE 'Serra' AND ano_inicio BETWEEN 2023 AND 2025 UNION ALL SELECT 'Ações de Extensão/Ensino' AS frente, COUNT(DISTINCT id_acao) AS total FROM vfact_extensao_acao_resolved WHERE campus LIKE '%Serra%' AND ano_cadastro BETWEEN 2023 AND 2025 UNION ALL SELECT 'Equipe de Execução de Extensão (Vínculos)' AS frente, COUNT(DISTINCT id_membro_equipe) AS total FROM vfact_extensao_equipe_execucao_resolved WHERE campus LIKE '%Serra%' AND ano_inicio BETWEEN 2023 AND 2025 UNION ALL SELECT 'Público Atendido em Extensão (Participações)' AS frente, COUNT(DISTINCT id_participacao) AS total FROM vfact_extensao_participacao_resolved WHERE campus LIKE 'Serra' AND ano_participacao BETWEEN 2023 AND 2025 UNION ALL SELECT 'Orientações e Bolsas de Pesquisa' AS frente, COUNT(DISTINCT id_orientacao) AS total FROM vfact_orientacao_bolsa_resolved WHERE campus LIKE 'Serra' AND ano BETWEEN 2023 AND 2025 UNION ALL SELECT 'Produções Científicas (Lattes)' AS frente, COUNT(DISTINCT id_producao) AS total FROM vfact_producao_cientifica_resolved WHERE campus LIKE 'Serra' AND ano BETWEEN 2023 AND 2025 UNION ALL SELECT 'Grupos de Pesquisa CNPq (Formados no Período)' AS frente, COUNT(DISTINCT id_grupo_pesquisa) AS total FROM vfact_grupo_pesquisa_membro_resolved WHERE campus LIKE 'Serra' AND ano_formacao BETWEEN 2023 AND 2025"
   }
 ]

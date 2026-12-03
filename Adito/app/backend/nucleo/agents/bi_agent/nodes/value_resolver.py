@@ -159,14 +159,47 @@ def resolver_valores(textos: list[str], indice, embedder, sinonimos: dict, views
     return resultado[:MAX_VALORES]
 
 
+_MULTI_VAL_COLS = frozenset({
+    "orgao_fomento",
+    "parceiros_demandantes",
+    "grupos_pesquisa",
+    "grandes_areas",
+    "areas_atuacao",
+    "linhas_pesquisa",
+    "idiomas",
+    "formacoes_academicas",
+})
+_MULTI_CAMPUS_VIEWS = frozenset({
+    "vfact_extensao_acao_resolved",
+    "vfact_extensao_equipe_execucao_resolved",
+})
+
+
 def bloco_valores(valores: list[dict]) -> str:
     if not valores:
         return ""
     linhas = []
     for v in valores:
-        onde = f" (em {', '.join(v['views'])})" if v["views"] else ""
+        views_list = list(v.get("views") or [])
+        onde = f" (em {', '.join(views_list)})" if views_list else ""
         literal = v["valor"].replace("'", "''")
-        linhas.append(f"- \"{v['termo']}\" → {v['coluna']} = '{literal}'{onde}")
+        col = v["coluna"]
+        if col == "campus" and views_list:
+            has_multi = any(vw.lower() in _MULTI_CAMPUS_VIEWS for vw in views_list)
+            has_single = any(vw.lower() not in _MULTI_CAMPUS_VIEWS for vw in views_list)
+            if has_multi and has_single:
+                linhas.append(
+                    f"- \"{v['termo']}\" → campus LIKE '{literal}' (views únicas) "
+                    f"ou campus LIKE '%{literal}%' (extensao_acao / extensao_equipe_execucao){onde}"
+                )
+            elif has_multi:
+                linhas.append(f"- \"{v['termo']}\" → campus LIKE '%{literal}%'{onde}")
+            else:
+                linhas.append(f"- \"{v['termo']}\" → campus LIKE '{literal}'{onde}")
+        elif col in _MULTI_VAL_COLS:
+            linhas.append(f"- \"{v['termo']}\" → {col} LIKE '%{literal}%'{onde}")
+        else:
+            linhas.append(f"- \"{v['termo']}\" → {col} = '{literal}'{onde}")
     return (
         "REAL VALUES FOUND IN THE DATABASE for terms of the question (exact stored values; use them only when "
         "the question really refers to them, and keep the business rules for LIKE on aggregated columns):\n"

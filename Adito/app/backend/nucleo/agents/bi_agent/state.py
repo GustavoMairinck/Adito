@@ -9,7 +9,13 @@ class AgentState(TypedDict):
     allowed_views: list[str]
     messages: Annotated[Sequence[BaseMessage], operator.add]
     system_prompt: str
+    full_system_prompt: str
+    extra_system_prompt: str
     retrieved_schema: str
+    exemplos_modo: str
+    active_domains: list[str]
+    selected_views: list[str]
+    context_expanded: bool
     # pergunta como o usuário escreveu (user_input é a instrução resolvida pelo orquestrador)
     pergunta_original: str
     # SQL da resposta anterior da conversa (vazio na primeira pergunta)
