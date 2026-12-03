@@ -2078,46 +2078,28 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
                 rows = conn.execute(ex["sql"]).fetchall()
                 self.assertGreater(len(rows), 0, f"Exemplo #{idx} retornou 0 linhas: {ex['question']}")
 
-    def test_blindagem_entre_turnos_lexico_caveats_e_somas(self) -> None:
+    def test_contexto_entre_turnos_lexico_caveats_e_somas(self) -> None:
         from agents.bi_agent import tool
         from agents.bi_agent.nodes.context_selector import ALL_IFES_VIEWS, select_domains_and_views
         from agents.bi_agent.nodes.query_extractor import _exemplos_do_arquivo, escolher_exemplos_lexicos
         from agents.bi_agent.nodes.sql_generator import pergunta_para_o_modelo
 
-        # 1. pergunta_original autossuficiente não é contaminada pela instrução do orquestrador nem por sql_anterior
-        doms, _, mode = select_domains_and_views(
-            "Considerando projetos de extensão anteriores, quantos projetos tem no IFES?",
+        # 1. Pergunta curta de continuação mantém as views e o SQL do turno anterior (ADR-0010)
+        doms, views, _ = select_domains_and_views(
+            "Quantos projetos de pesquisa da Serra são de Engenharias?",
             ALL_IFES_VIEWS,
-            pergunta_original="quantos projetos tem no IFES?",
-            sql_anterior="SELECT COUNT(*) FROM vfact_extensao_acao_resolved",
+            pergunta_original="Quais são de Engenharias?",
+            sql_anterior="SELECT COUNT(*) FROM vfact_projeto_pesquisa_resolved WHERE campus LIKE 'Serra'",
         )
-        self.assertEqual(mode, "modular")
-        self.assertEqual(doms, {"core", "pesquisa", "extensao", "transversal"})
+        self.assertIn("pesquisa", doms)
+        self.assertIn("vfact_projeto_pesquisa_resolved", views)
 
-        # 2. Pergunta sobre pessoa após panorama não herda mode="panorama"
-        doms_p, _, mode_p = select_domains_and_views(
-            "Dando continuidade ao panorama geral, liste as atuações do Elinario no IFES.",
-            ALL_IFES_VIEWS,
-            pergunta_original="atuações do Elinario no IFES",
-            sql_anterior="SELECT '1. SRC' AS base FROM vfact_extensao_acao_resolved",
-        )
-        self.assertEqual(mode_p, "modular")
-        self.assertIn("lattes", doms_p)
-
-        # 3. pergunta_para_o_modelo só injeta sql_anterior em follow-up real
-        prompt_autonomo = pergunta_para_o_modelo({
-            "user_input": "Quantos projetos de pesquisa existem no campus Serra?",
-            "pergunta_original": "quantos projetos de pesquisa existem no campus serra?",
-            "sql_anterior": "SELECT 'Projetos' AS frente, COUNT(*) FROM vfact_projeto_pesquisa_resolved",
+        prompt = pergunta_para_o_modelo({
+            "user_input": "Quantos coordenadores têm os projetos de pesquisa da Serra?",
+            "pergunta_original": "Quantos coordenadores?",
+            "sql_anterior": "SELECT COUNT(*) FROM vfact_projeto_pesquisa_resolved WHERE campus LIKE 'Serra'",
         })
-        self.assertNotIn("SQL da resposta anterior:", prompt_autonomo)
-
-        prompt_followup = pergunta_para_o_modelo({
-            "user_input": "E em 2025?",
-            "pergunta_original": "E em 2025?",
-            "sql_anterior": "SELECT COUNT(*) FROM vfact_projeto_pesquisa_resolved",
-        })
-        self.assertIn("SQL da resposta anterior:", prompt_followup)
+        self.assertIn("SQL da resposta anterior:", prompt)
 
         # 4. Ranking léxico top-3 encontra exemplo de projetos participados por pessoa e listagem de atuações
         _, tenant = session.current()

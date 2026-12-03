@@ -121,30 +121,6 @@ _NON_PERSON_PHRASES: frozenset[str] = frozenset({
 _PESSOA_PARTICIPACAO_RE = re.compile(r"\b(?:participou|participa|atuou|atua|fez|coordenou|coordena|orientou|orienta|publicou|publica)\b")
 _VIEW_NAME_RE = re.compile(r"\bvfact_[a-z_]+_resolved\b")
 
-_FOLLOWUP_START_RE = re.compile(r"^(?:e\s+|mas\s+|agora\s+|tambem\s+|so\s+|apenas\s+|ja\s+em\s+)")
-_FOLLOWUP_ANAPHORA_RE = re.compile(
-    r"\b(?:desses|dessas|esses|essas|deles|delas|disso|nisso|destes|destas|"
-    r"mesmo|mesmos|anterior|acima|em\s+grafico|no\s+grafico|transforme\s+em\s+grafico)\b"
-)
-_DOMAIN_NOUN_RE = re.compile(
-    r"\b(?:projetos?|acoes|acao|bolsas?|bolsistas?|voluntari[oa]s?|pesquisador(?:es|a|as)?|"
-    r"grupos?|artigos?|produc(?:ao|oes)|curricul\w*|lattes|panorama|extensao|"
-    r"orientac(?:ao|oes)|coordenador(?:es|a|as)?|parceir\w*|empresas?|extensionistas?)\b"
-)
-
-
-def is_followup_question(raw_text: str) -> bool:
-    """Identifica se a pergunta depende do turno anterior (elíptica/anafórica) ou se é autossuficiente."""
-    q = _norm(raw_text)
-    if not q:
-        return True
-    if _FOLLOWUP_START_RE.search(q) or _FOLLOWUP_ANAPHORA_RE.search(q):
-        return True
-    if len(q.split()) <= 3 and not _DOMAIN_NOUN_RE.search(q):
-        return True
-    return False
-
-
 def _norm(text: str) -> str:
     decomposed = unicodedata.normalize("NFKD", text or "")
     ascii_text = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
@@ -178,13 +154,8 @@ def select_domains_and_views(
     if len(available & ALL_IFES_VIEWS) < 2:
         return set(), available, "passthrough"
 
-    has_original = bool((pergunta_original or "").strip())
-    followup = is_followup_question(pergunta_original) if has_original else is_followup_question(question)
-    primary_text = (
-        (pergunta_original or "").strip()
-        if (has_original and not followup)
-        else f"{question or ''} {pergunta_original or ''}".strip()
-    )
+    # A instrução do orquestrador já traz o contexto da conversa (ADR-0010), então entra sempre.
+    primary_text = f"{question or ''} {pergunta_original or ''}".strip()
     q = _norm(primary_text)
 
     if _PANORAMA_RE.search(q):
@@ -265,7 +236,7 @@ def select_domains_and_views(
             if dom:
                 domains.add(dom)
 
-    if sql_anterior and followup:
+    if sql_anterior:
         for view in _extract_views_from_sql_text(sql_anterior):
             dom = VIEW_TO_DOMAIN.get(view)
             if dom:
