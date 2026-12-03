@@ -44,7 +44,7 @@ COLOR_RED    := \033[31m
 .PHONY: help all dev desktop dev-front build-front dev-tauri \
         db etl etl-popular etl-cruzar etl-ver etl-pii etl-extract \
         etl-src-acoes etl-src-participacoes etl-sigpesq etl-cnpq etl-lattes \
-        test test-etl test-core test-mcp test-front test-e2e test-e2e-live test-perf test-eval test-tauri \
+        test test-etl test-core test-mcp test-front test-e2e test-e2e-live test-perf test-eval test-eval-comparar test-tauri \
         chave-dados publicar-dados nucleo instalador \
         setup setup-app setup-etl clean clean-all \
         check-setup check-front check-desktop check-brutos check-etl-env check-etl-env-src check-etl-env-sigpesq
@@ -191,6 +191,9 @@ test-perf: check-setup ## Executa o benchmark de performance/latência do núcle
 test-eval: check-setup ## Executa avaliação híbrida de acurácia da IA (SQL gabarito + LLM Judge — requer GEMINI_API_KEY)
 	@echo -e "$(COLOR_CYAN)→ Executando avaliação híbrida de acurácia da IA...$(COLOR_RESET)"
 	@cd "$(APP_DIR)" && "$(APP_PYTHON)" scripts/eval_acuracia.py $(ARGS)
+
+test-eval-comparar: check-setup ## Roda a avaliação de acurácia em várias refs e rodadas e compara (ex.: ARGS="--refs development HEAD --rodadas 3")
+	@cd "$(APP_DIR)" && "$(APP_PYTHON)" scripts/comparar_acuracia.py $(ARGS)
 
 test-tauri: check-desktop ## Executa os testes unitários em Rust da casca Tauri
 	@echo -e "$(COLOR_CYAN)→ Executando testes do Tauri (Rust)...$(COLOR_RESET)"
