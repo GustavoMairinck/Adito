@@ -6,6 +6,7 @@ from core.rich_logging import log_node_end, log_node_start, log_panel
 
 from ..config import SQLResponse
 from ..state import BiAgentState
+from .context_selector import is_followup_question
 from .field_formats import field_formats_as_strings
 from .value_resolver import bloco_valores
 
@@ -24,7 +25,7 @@ def pergunta_para_o_modelo(state: BiAgentState) -> str:
             "Use o pedido completo para saber a quem a pergunta se refere (\"desses\", \"esses\", \"e na Serra?\") e "
             "mantenha os filtros da conversa que ele traz. Não acrescente filtros que não estejam em nenhum dos dois."
         )
-    if anterior:
+    if anterior and is_followup_question(original or instrucao):
         texto += (
             f"\n\nSQL da resposta anterior:\n{anterior}\n"
             "Se a pergunta se referir ao resultado anterior (\"desses\", \"esses\", \"deles\", \"e na Serra?\"), "

@@ -7,6 +7,8 @@ DDL e `rules.md` já vão inteiros no system_prompt, então não passam por busc
 import hashlib
 import json
 import logging
+import re
+import unicodedata
 
 import numpy as np
 
@@ -26,8 +28,57 @@ MIN_EXEMPLOS = 2
 # Fica quem estiver a até MARGEM do melhor (cosseno). Relativo, então não depende da escala do modelo.
 MARGEM_EXEMPLOS = 0.10
 FALLBACK_EXEMPLOS = 8
+FALLBACK_LEXICO_EXEMPLOS = 3
 MANUAL_LIMIT = 10
 MANUAL_MAX_CHARS = 800
+
+_STOPWORDS_LEXICO = frozenset({
+    "a", "o", "as", "os", "de", "da", "do", "das", "dos", "e", "em", "no", "na", "nos", "nas",
+    "que", "qual", "quais", "quanto", "quantos", "quantas", "existem", "existe", "tem", "possui",
+    "para", "com", "por", "um", "uma", "ao", "todo", "ifes", "campus", "me", "mostre", "liste",
+    "sao", "foi", "foram", "ja",
+})
+
+
+def _tokens_e_radicais(texto: str) -> tuple[set[str], set[str]]:
+    decomposed = unicodedata.normalize("NFKD", texto or "")
+    ascii_text = "".join(ch for ch in decomposed if not unicodedata.combining(ch)).lower()
+    raw = [t for t in re.findall(r"[a-z0-9]+", ascii_text) if t not in _STOPWORDS_LEXICO and len(t) >= 2]
+    exatos: set[str] = set()
+    radicais: set[str] = set()
+    for tok in raw:
+        norm_tok = tok[:-1] if tok.endswith("s") and len(tok) >= 5 else tok
+        exatos.add(norm_tok)
+        if len(norm_tok) >= 6:
+            radicais.add(norm_tok[:6])
+        else:
+            radicais.add(norm_tok)
+    return exatos, radicais
+
+
+def escolher_exemplos_lexicos(
+    pergunta: str,
+    exemplos: list[dict],
+    limite: int = FALLBACK_LEXICO_EXEMPLOS,
+) -> list[dict]:
+    """Ranking léxico determinístico por overlap de termos e radicais quando não há modelo local."""
+    if len(exemplos) <= limite:
+        return exemplos
+    q_exatos, q_radicais = _tokens_e_radicais(pergunta)
+    if not q_exatos and not q_radicais:
+        return exemplos[:limite]
+
+    denom = float(2 * len(q_exatos) + len(q_radicais) or 1)
+    ranqueados: list[tuple[float, int, dict]] = []
+    for idx, ex in enumerate(exemplos):
+        ex_exatos, ex_radicais = _tokens_e_radicais(ex["pergunta"])
+        score_bruto = 2 * len(q_exatos & ex_exatos) + len(q_radicais & ex_radicais)
+        ranqueados.append((score_bruto / denom, -idx, ex))
+
+    ranqueados.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    if ranqueados[0][0] <= 0.0:
+        return exemplos[:limite]
+    return [{**ex, "similaridade": float(sim)} for sim, _, ex in ranqueados[:limite]]
 
 
 def _ids(tenant_id, contexto_id) -> list:
@@ -126,14 +177,15 @@ def query_extractor(state: BiAgentState, embedder) -> dict[str, str]:
         if item.item_type == "query_example"
     ]
 
-    escolhidos = exemplos[:FALLBACK_EXEMPLOS]
-    modo = "sem modelo local"
+    pergunta_busca = (state.get("pergunta_original") or "").strip() or pergunta
+    escolhidos = escolher_exemplos_lexicos(pergunta_busca, exemplos, limite=FALLBACK_LEXICO_EXEMPLOS)
+    modo = "léxico local"
     if embedder is not None and exemplos:
         try:
             escolhidos = escolher_exemplos(embedder, pergunta, exemplos)
             modo = "modelo local"
-        except Exception as exc:  # modelo ainda não baixado ou corrompido: segue com os primeiros
-            log_warning("extractor", f"Modelo local indisponível ({exc}); usando os {FALLBACK_EXEMPLOS} primeiros exemplos.")
+        except Exception as exc:  # modelo ainda não baixado ou corrompido: segue com o ranking léxico
+            log_warning("extractor", f"Modelo local indisponível ({exc}); usando ranking léxico ({FALLBACK_LEXICO_EXEMPLOS} exemplos).")
 
     partes = []
     if escolhidos:

@@ -60,6 +60,7 @@ Apenas quando alguma coluna retornada representar estimativa ou previsão (ex.: 
 Limite-se estritamente ao que os dados permitem afirmar; nunca apresente causas externas não registradas na base como fatos comprovados.
 Se o resultado tiver mais linhas do que as enviadas, diga que a tabela abaixo mostra todas.
 Se o resultado estiver vazio, diga que nenhum registro atende ao pedido.
+Nunca some listas de números de cabeça: só informe um total geral se ele constar nos dados ou no bloco "Somas exatas das linhas retornadas".
 Quando o bloco "Observações técnicas da base" for fornecido, incorpore esses avisos com naturalidade na resposta (sem citar nomes técnicos de tabelas ou colunas SQL).
 Quando houver registros retornados, encerre com uma frase curta e natural sugerindo um próximo passo útil (como um detalhamento, filtro ou comparação) relacionado aos dados exibidos.
 Escreva em português do Brasil, em Markdown simples, sem tabelas e sem blocos de código.
@@ -323,15 +324,63 @@ def detect_caveats(question: str, sql: str, rows: list[dict]) -> list[str]:
             "A frente de produções científicas (Lattes) não possui coluna de grande área do conhecimento e por isso não entra nesse recorte por grande área."
         )
 
-    if "vfact_producao_cientifica_resolved" in s and (
-        "vfact_grupo_pesquisa_membro_resolved" in s or "vfact_projeto_pesquisa_resolved" in s
+    if (
+        "vfact_producao_cientifica_resolved" in s
+        and ("vfact_grupo_pesquisa_membro_resolved" in s or "vfact_projeto_pesquisa_resolved" in s)
+        and re.search(r"\bjoin\b|\bin\s*\(", s)
     ):
         caveats.append(
             "O cruzamento entre grupos/projetos e produções científicas é indireto (pelas pessoas vinculadas), "
             "representando obras dos membros ou coordenadores e não um vínculo direto na fonte."
         )
 
+    if re.search(r"\bsigilos\w*\b|\bsigilo\b", q):
+        caveats.append(
+            "Projetos sigilosos e orientações vinculadas são restritos e não constam na base analítica pública."
+        )
+
     return caveats
+
+
+_SUMMABLE_COL_RE = re.compile(
+    r"^(?:total|qtd|quantidade|investimento|valor|bolsas|projetos|acoes|obras|participacoes|certificados|vinculos)(?:_|$)"
+)
+_DISTINCT_PERSON_COL_RE = re.compile(
+    r"(?:distint|pessoa|integrante|orientand|orientador|pesquisador|bolsist|voluntari|autor|membro|lider)"
+)
+
+
+def _resumo_somas_numericas(rows: list[dict]) -> str:
+    """Pré-calcula somas exatas de colunas agregadas somáveis para evitar aritmética mental da LLM."""
+    if len(rows) < 2 or len(rows) > 50:
+        return ""
+    for row in rows:
+        for val in row.values():
+            if isinstance(val, str) and re.search(r"\b(?:total|geral)\b", val.lower()):
+                return ""
+
+    somas: dict[str, str] = {}
+    cols = list(rows[0].keys())
+    for col in cols:
+        col_low = str(col).lower()
+        if not _SUMMABLE_COL_RE.match(col_low) or _DISTINCT_PERSON_COL_RE.search(col_low):
+            continue
+        vals = [r.get(col) for r in rows if r.get(col) is not None]
+        if not vals or any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in vals):
+            continue
+        total = sum(vals)
+        if all(isinstance(v, int) for v in vals):
+            somas[col] = str(int(total))
+        else:
+            somas[col] = f"{float(total):.2f}"
+
+    if not somas:
+        return ""
+    linhas = "\n".join(f"- {k}: {v}" for k, v in somas.items())
+    return (
+        "\n\nSomas exatas das linhas retornadas "
+        "(use estes valores se citar o total, nunca some de cabeça):\n" + linhas
+    )
 
 
 def answer_from_rows(
@@ -343,6 +392,7 @@ def answer_from_rows(
     """Escreve a resposta depois de executar a SQL, vendo as linhas (até `limit`). None se falhar."""
     amostra = rows[: max(1, limit)]
     resumo = f"Total de linhas no resultado: {len(rows)} (enviadas: {len(amostra)})."
+    bloco_somas = _resumo_somas_numericas(rows) if len(rows) <= max(1, limit) else ""
     bloco_caveats = ""
     if caveats:
         itens = "\n".join(f"- {c}" for c in caveats)
@@ -350,6 +400,7 @@ def answer_from_rows(
     prompt = (
         f"Pergunta:\n{question}\n\n{resumo}\n"
         f"Linhas do resultado (JSON):\n{json.dumps(amostra, ensure_ascii=False, default=str)}"
+        f"{bloco_somas}"
         f"{bloco_caveats}"
     )
     try:

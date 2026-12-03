@@ -2078,6 +2078,90 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
                 rows = conn.execute(ex["sql"]).fetchall()
                 self.assertGreater(len(rows), 0, f"Exemplo #{idx} retornou 0 linhas: {ex['question']}")
 
+    def test_blindagem_entre_turnos_lexico_caveats_e_somas(self) -> None:
+        from agents.bi_agent import tool
+        from agents.bi_agent.nodes.context_selector import ALL_IFES_VIEWS, select_domains_and_views
+        from agents.bi_agent.nodes.query_extractor import _exemplos_do_arquivo, escolher_exemplos_lexicos
+        from agents.bi_agent.nodes.sql_generator import pergunta_para_o_modelo
+
+        # 1. pergunta_original autossuficiente não é contaminada pela instrução do orquestrador nem por sql_anterior
+        doms, _, mode = select_domains_and_views(
+            "Considerando projetos de extensão anteriores, quantos projetos tem no IFES?",
+            ALL_IFES_VIEWS,
+            pergunta_original="quantos projetos tem no IFES?",
+            sql_anterior="SELECT COUNT(*) FROM vfact_extensao_acao_resolved",
+        )
+        self.assertEqual(mode, "modular")
+        self.assertEqual(doms, {"core", "pesquisa", "extensao", "transversal"})
+
+        # 2. Pergunta sobre pessoa após panorama não herda mode="panorama"
+        doms_p, _, mode_p = select_domains_and_views(
+            "Dando continuidade ao panorama geral, liste as atuações do Elinario no IFES.",
+            ALL_IFES_VIEWS,
+            pergunta_original="atuações do Elinario no IFES",
+            sql_anterior="SELECT '1. SRC' AS base FROM vfact_extensao_acao_resolved",
+        )
+        self.assertEqual(mode_p, "modular")
+        self.assertIn("lattes", doms_p)
+
+        # 3. pergunta_para_o_modelo só injeta sql_anterior em follow-up real
+        prompt_autonomo = pergunta_para_o_modelo({
+            "user_input": "Quantos projetos de pesquisa existem no campus Serra?",
+            "pergunta_original": "quantos projetos de pesquisa existem no campus serra?",
+            "sql_anterior": "SELECT 'Projetos' AS frente, COUNT(*) FROM vfact_projeto_pesquisa_resolved",
+        })
+        self.assertNotIn("SQL da resposta anterior:", prompt_autonomo)
+
+        prompt_followup = pergunta_para_o_modelo({
+            "user_input": "E em 2025?",
+            "pergunta_original": "E em 2025?",
+            "sql_anterior": "SELECT COUNT(*) FROM vfact_projeto_pesquisa_resolved",
+        })
+        self.assertIn("SQL da resposta anterior:", prompt_followup)
+
+        # 4. Ranking léxico top-3 encontra exemplo de projetos participados por pessoa e listagem de atuações
+        _, tenant = session.current()
+        with tempfile.TemporaryDirectory() as tmp:
+            synthetic_sqlite = Path(tmp) / "sintetico_lex.db"
+            _criar_sqlite_sintetico(synthetic_sqlite)
+            ctx, _, _ = load_context_dir(
+                RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes",
+                tenant,
+                dados_path=synthetic_sqlite,
+            )
+            exemplos = _exemplos_do_arquivo(ctx.id)
+        top_part = escolher_exemplos_lexicos("quantos projetos Paulo Sergio participa?", exemplos)
+        self.assertEqual(len(top_part), 3)
+        self.assertTrue(any("Gabriel Tozatto Zago" in e["pergunta"] for e in top_part), top_part)
+
+        top_list = escolher_exemplos_lexicos("liste as atuacoes do Elinario", exemplos)
+        self.assertTrue(any("Elinário Santos Costa" in e["pergunta"] for e in top_list), top_list)
+
+        # 5. detect_caveats: sem falso positivo em UNION ALL, mantém em JOIN, e avisa sigilo
+        sql_panorama = (
+            "SELECT COUNT(*) FROM vfact_producao_cientifica_resolved "
+            "UNION ALL SELECT COUNT(*) FROM vfact_grupo_pesquisa_membro_resolved"
+        )
+        self.assertFalse(any("indireto" in c for c in tool.detect_caveats("panorama geral", sql_panorama, [])))
+
+        sql_join = (
+            "SELECT COUNT(DISTINCT p.id_producao) FROM vfact_producao_cientifica_resolved p "
+            "INNER JOIN vfact_grupo_pesquisa_membro_resolved g ON p.id_pessoa_autor = g.id_pessoa_membro"
+        )
+        self.assertTrue(any("indireto" in c for c in tool.detect_caveats("produções do grupo", sql_join, [])))
+        self.assertTrue(any("sigilosos" in c.lower() for c in tool.detect_caveats("liste os projetos sigilosos", "SELECT 1", [])))
+
+        # 6. _resumo_somas_numericas soma totais agregados mas ignora pessoas distintas
+        somas = tool._resumo_somas_numericas([
+            {"campus": "Serra", "total_projetos": 201, "bolsistas_distintos": 50},
+            {"campus": "Montanha", "total_projetos": 4, "bolsistas_distintos": 5},
+            {"campus": "Vitória", "total_projetos": 3, "bolsistas_distintos": 2},
+            {"campus": "Colatina", "total_projetos": 3, "bolsistas_distintos": 1},
+            {"campus": "Outros", "total_projetos": 4, "bolsistas_distintos": 1},
+        ])
+        self.assertIn("total_projetos: 215", somas)
+        self.assertNotIn("bolsistas_distintos", somas)
+
 
 class MultiProvedorLLMTests(AppDbTestCase):
     """US-LLM-01 e US-LLM-02: catálogo multi-provedor, validação RPC, embeddings híbridos e fallback."""
