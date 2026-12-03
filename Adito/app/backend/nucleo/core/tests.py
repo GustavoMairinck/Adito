@@ -1858,6 +1858,15 @@ class QaAccuracyGuardsTests(unittest.TestCase):
 class ModularRulesAndContextSelectorTests(AppDbTestCase):
     """Garante modularização de rules.md, context_selector, fallback no corrector, caveats e multivalor."""
 
+    def test_contagens_por_categoria_usam_todas_as_linhas(self) -> None:
+        from agents.bi_agent import tool
+
+        rows = [{"titulo": f"P{i}", "grande_area": "Ciência da Computação" if i < 92 else "Engenharias"} for i in range(216)]
+        bloco = tool._contagens_por_categoria(rows)
+        self.assertIn("Ciência da Computação: 92", bloco)
+        self.assertIn("Engenharias: 124", bloco)
+        self.assertNotIn("titulo", bloco)
+
     def test_split_e_select_rules_modules(self) -> None:
         from core.contexts import select_rules_modules, split_rules_modules
 
