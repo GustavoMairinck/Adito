@@ -78,6 +78,8 @@ async def mcp_tool_node(state: MultiAgentState):
                 if "sql_anterior" in (t.args or {}):
                     # SQL da resposta anterior: "desses" passa a partir do mesmo conjunto, com os mesmos filtros.
                     invoke_args["sql_anterior"] = state.get("sql_anterior") or ""
+                if "dominios" in (t.args or {}):
+                    invoke_args["dominios"] = state.get("dominios") or []
                 result = await t.ainvoke(invoke_args)
 
                 content_str = ""
@@ -171,12 +173,15 @@ def route_from_orchestrator(state: MultiAgentState):
         # Uma chamada por ferramenta: o estado guarda um resultado só (final_response, graph, sql_used),
         # então chamadas paralelas à mesma ferramenta se sobrescreviam e o usuário via só uma.
         por_ferramenta: dict[str, list[str]] = {}
+        dominios: dict[str, set[str]] = {}
         for c in tool_calls:
             por_ferramenta.setdefault(c.get("intent"), []).append(c.get("delegation_instruction") or "")
+            dominios.setdefault(c.get("intent"), set()).update(c.get("dominios") or [])
         return [
             Send("mcp_tool_node", {**base, "tool_name": nome,
                                    "delegation_instruction": merge_instructions(instrucoes),
-                                   "sql_anterior": state.get("sql_used") or ""})
+                                   "sql_anterior": state.get("sql_used") or "",
+                                   "dominios": sorted(dominios[nome])})
             for nome, instrucoes in por_ferramenta.items()
         ]
     if INTENT_OUT_OF_SCOPE in intents:

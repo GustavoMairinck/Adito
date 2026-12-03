@@ -148,6 +148,7 @@ def select_domains_and_views(
     retrieved_schema: str = "",
     exemplos_modo: str = "",
     sql_anterior: str = "",
+    dominios_sugeridos: Iterable[str] | None = None,
 ) -> tuple[set[str], set[str], str]:
     """Determina `(active_domains, selected_views, mode)` aplicando união de sinais e fallback."""
     available = {v.lower() for v in (available_views or ()) if v}
@@ -242,6 +243,10 @@ def select_domains_and_views(
             if dom:
                 domains.add(dom)
 
+    # Sugestão do orquestrador: só acrescenta; sem detecção própria continua o fallback completo.
+    if domains & _CONTENT_DOMAINS:
+        domains.update({str(d).strip().lower() for d in dominios_sugeridos or ()} & _CONTENT_DOMAINS)
+
     content_domains = domains & _CONTENT_DOMAINS
     if len(content_domains) >= 2:
         domains.add("transversal")
@@ -275,6 +280,7 @@ def context_selector(state: BiAgentState, dados_path: str | None = None) -> dict
         retrieved_schema=state.get("retrieved_schema") or "",
         exemplos_modo=state.get("exemplos_modo") or "",
         sql_anterior=state.get("sql_anterior") or "",
+        dominios_sugeridos=state.get("dominios_sugeridos") or [],
     )
 
     if mode in ("passthrough", "fallback_all"):

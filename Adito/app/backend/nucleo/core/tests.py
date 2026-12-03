@@ -1867,6 +1867,24 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
         self.assertIn("Engenharias: 124", bloco)
         self.assertNotIn("titulo", bloco)
 
+    def test_dominios_do_orquestrador_so_acrescentam(self) -> None:
+        from agents.bi_agent.nodes.context_selector import ALL_IFES_VIEWS, select_domains_and_views
+
+        q = "Compare extensão e pesquisa por campus em 2024"
+        doms, views, mode = select_domains_and_views(q, ALL_IFES_VIEWS, pergunta_original=q,
+                                                     dominios_sugeridos=["pesquisa", "inventado"])
+        self.assertEqual(mode, "modular")
+        self.assertTrue({"extensao", "pesquisa"} <= doms)
+        self.assertNotIn("inventado", doms)
+        self.assertIn("vfact_projeto_pesquisa_resolved", views)
+
+        # Sem detecção própria, a sugestão não troca o fallback completo por um recorte.
+        _, views_fb, mode_fb = select_domains_and_views("Quem mais publicou?", ALL_IFES_VIEWS,
+                                                        pergunta_original="Quem mais publicou?",
+                                                        dominios_sugeridos=["lattes"])
+        self.assertEqual(mode_fb, "fallback_all")
+        self.assertEqual(views_fb, set(ALL_IFES_VIEWS))
+
     def test_split_e_select_rules_modules(self) -> None:
         from core.contexts import select_rules_modules, split_rules_modules
 

@@ -92,6 +92,7 @@ def run_bi_agent(
     thread_id: str = "default_session",
     pergunta_original: str = "",
     sql_anterior: str = "",
+    dominios: list[str] | None = None,
 ) -> str:
     check_cancelled()
     print(f"[BI Agent] tenant={tenant_id!r} contexto={contexto_id!r} | instrução={instruction[:80]!r}")
@@ -168,6 +169,7 @@ def run_bi_agent(
         "execute": True,
         "pergunta_original": pergunta_original or instruction,
         "sql_anterior": sql_anterior,
+        "dominios": dominios or [],
     }
     if has_sink:
         ask_kwargs["on_progress"] = _on_progress
@@ -443,10 +445,11 @@ async def _arun_bi_agent(
     thread_id: str = "default_session",
     pergunta_original: str = "",
     sql_anterior: str = "",
+    dominios: list[str] | None = None,
 ) -> str:
     # .ask() é síncrono (LLM + sqlite3); fora do loop para não travar o streaming SSE.
     return await asyncio.to_thread(
-        run_bi_agent, instruction, tenant_id, contexto_id, thread_id, pergunta_original, sql_anterior
+        run_bi_agent, instruction, tenant_id, contexto_id, thread_id, pergunta_original, sql_anterior, dominios
     )
 
 

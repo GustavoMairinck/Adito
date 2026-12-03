@@ -25,6 +25,8 @@ class MultiAgentState(TypedDict):
     delegation_instruction: Optional[str]
     # SQL da resposta anterior da conversa, para o gerador partir do mesmo conjunto em "desses"
     sql_anterior: Optional[str]
+    # domínios sugeridos pelo roteador; o seletor de contexto só os soma aos que ele mesmo detecta
+    dominios: Optional[List[str]]
     tool_name: Optional[str]
     
     # controle de multi-tenancy

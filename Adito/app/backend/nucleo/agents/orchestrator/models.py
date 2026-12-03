@@ -13,6 +13,14 @@ class AgentCall(BaseModel):
     delegation_instruction: str = Field(
         description="Instrução imperativa e detalhada para o agente especialista."
     )
+    dominios: List[str] = Field(
+        default_factory=list,
+        description=(
+            "Só para bi_agent: bases que a pergunta pode precisar, entre 'extensao' (ações, participações e equipes do SRC), "
+            "'pesquisa' (projetos, bolsas e orientações do SigPesq), 'lattes' (currículos e produções científicas) e "
+            "'cnpq' (grupos de pesquisa). Na dúvida, inclua. Vazio para as demais ferramentas."
+        ),
+    )
 
 # classe principal que representa a decisão do roteador, contendo uma lista de chamadas a agentes. Isso permite que o roteador delegue tarefas a múltiplos agentes ou ao mesmo agente várias vezes, se necessário.
 class RouterDecision(BaseModel):
