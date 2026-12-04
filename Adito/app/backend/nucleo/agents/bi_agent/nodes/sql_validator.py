@@ -449,6 +449,21 @@ def check_exposed_ids_guard(question: str, sql: str, dialect: str = "sqlite") ->
     )
 
 
+def check_set_operation_guard(sql: str, dialect: str = "sqlite") -> str | None:
+    """Impede INTERSECT e EXCEPT gerados pelo bi_agent (mantendo-os liberados no Explorar dados)."""
+    try:
+        tree = sqlglot.parse_one(sql, read=dialect)
+    except Exception:
+        return None
+    set_op = next(tree.find_all((exp.Intersect, exp.Except)), None)
+    if set_op is not None:
+        return (
+            f"Operação '{set_op.key.upper()}' não é permitida. "
+            "Reescreva usando CTE com INNER JOIN, IN ou NOT IN."
+        )
+    return None
+
+
 def sql_validator(
     state: BiAgentState,
     dados_path: str | None,
@@ -491,6 +506,7 @@ def sql_validator(
 
     question = state.get("user_input", "")
     for check_name, err in (
+        ("set operation guard", check_set_operation_guard(sql, dialect=dialect)),
         ("NULL guard", check_missing_null_guard(question, sql, dialect=dialect)),
         ("tipo_acao guard", check_tipo_acao_projeto_guard(question, sql, dialect=dialect)),
         ("campus wildcard guard", check_campus_wildcard_guard(sql, dialect=dialect)),

@@ -144,14 +144,7 @@ def validate_read_only_sql(
         return False, "A consulta deve conter exatamente uma instrução SQL."
 
     parsed = expressions[0]
-    set_op = next(parsed.find_all((exp.Intersect, exp.Except)), None)
-    if set_op is not None:
-        return (
-            False,
-            f"Operação '{set_op.key.upper()}' não é permitida. Reescreva usando CTE com INNER JOIN, IN ou NOT IN.",
-        )
-
-    if not isinstance(parsed, (exp.Select, exp.Union)):
+    if not isinstance(parsed, (exp.Select, exp.SetOperation)):
         return False, "A consulta deve ser somente SELECT."
 
     blocked = next(parsed.find_all(*DISALLOWED_EXPRESSIONS), None)

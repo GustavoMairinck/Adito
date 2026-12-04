@@ -52,7 +52,7 @@ def test_ddl_sqlite_execution_and_integrity():
         "vfact_orientacao_bolsa_resolved": 34,
         "vfact_pesquisador_curriculo_resolved": 14,
         "vfact_producao_cientifica_resolved": 18,
-        "vfact_projeto_pesquisa_resolved": 26,
+        "vfact_projeto_pesquisa_resolved": 27,
     }
     assert set(views) == set(expected_views.keys()), f"Views esperadas {sorted(expected_views)}, encontradas {views}"
     for ev, expected_cols in expected_views.items():

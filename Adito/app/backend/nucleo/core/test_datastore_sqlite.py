@@ -340,7 +340,7 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
                 "vfact_extensao_acao_resolved": ("relatorio_aprovado", "qtd_acoes", "area_conhecimento"),
                 "vfact_extensao_participacao_resolved": ("certificado_emitido", "qtd_participacoes"),
                 "vfact_extensao_equipe_execucao_resolved": ("area_conhecimento", "flag_coordenador", "duracao_dias"),
-                "vfact_projeto_pesquisa_resolved": ("sigilo", "flag_sigilo", "qtd_projetos", "id_grupo_pesquisa"),
+                "vfact_projeto_pesquisa_resolved": ("sigilo", "qtd_projetos", "id_grupo_pesquisa"),
                 "vfact_orientacao_bolsa_resolved": ("cancelado", "relatorio_enviado", "qtd_orientacoes"),
                 "vfact_producao_cientifica_resolved": ("qtd_autorias", "id_pessoa_lattes"),
                 "vfact_pesquisador_curriculo_resolved": (
@@ -372,6 +372,18 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
                 "INNER JOIN projeto_pesquisa pp ON v.id_projeto = pp.id WHERE COALESCE(pp.sigilo, 0) = 1"
             ).fetchone()[0]
             self.assertEqual(vazamento_orient, 0)
+
+            # Compatibilidade v0.2.0: flag_sigilo mantida sempre zerada sem vazar sigilosos
+            cols_proj = {r["name"] for r in conn.execute('PRAGMA table_info("vfact_projeto_pesquisa_resolved")').fetchall()}
+            self.assertIn("flag_sigilo", cols_proj)
+            max_flag_sigilo = conn.execute(
+                "SELECT COALESCE(MAX(flag_sigilo), 0) FROM vfact_projeto_pesquisa_resolved"
+            ).fetchone()[0]
+            self.assertEqual(max_flag_sigilo, 0)
+            compat_v020 = conn.execute(
+                "SELECT COUNT(*) FROM vfact_projeto_pesquisa_resolved WHERE flag_sigilo = 1"
+            ).fetchone()[0]
+            self.assertEqual(compat_v020, 0)
         finally:
             conn.close()
 

@@ -1736,19 +1736,56 @@ class QaAccuracyGuardsTests(unittest.TestCase):
         self.assertIsNone(err)
 
     def test_bloqueia_intersect_e_except_inclusive_em_cte(self) -> None:
+        from unittest.mock import MagicMock, patch
+        from agents.bi_agent.nodes.sql_validator import check_set_operation_guard, sql_validator
         from agents.bi_agent.sql_security import validate_read_only_sql
+        from core.datastore import ReadPolicy
 
         allowed = ["vfact_projeto_pesquisa_resolved", "vfact_extensao_acao_resolved"]
-        for sql in (
+        policy = ReadPolicy(exposed_views=frozenset(allowed))
+        queries = (
             "SELECT id_pessoa_coordenador FROM vfact_projeto_pesquisa_resolved "
             "INTERSECT SELECT id_pessoa_coordenador FROM vfact_extensao_acao_resolved",
             "WITH x AS (SELECT id_pessoa_coordenador FROM vfact_projeto_pesquisa_resolved "
             "EXCEPT SELECT id_pessoa_coordenador FROM vfact_extensao_acao_resolved) SELECT COUNT(*) FROM x",
+        )
+        for sql in queries:
+            ok, sec_err = validate_read_only_sql(sql, allowed)
+            self.assertTrue(ok, f"validate_read_only_sql deve permitir leitura com INTERSECT/EXCEPT: {sec_err}")
+            policy.validate_query(sql)
+
+            guard_err = check_set_operation_guard(sql)
+            self.assertIsNotNone(guard_err)
+            self.assertIn("CTE", guard_err)
+
+            fake_conn = MagicMock()
+            fake_conn.__enter__.return_value = fake_conn
+            with patch("agents.bi_agent.nodes.sql_validator.read_policy_for", return_value=policy), \
+                 patch("agents.bi_agent.nodes.sql_validator.connect_dados", return_value=fake_conn):
+                val_res = sql_validator(
+                    {"generated_sql": sql, "user_input": "teste", "contexto_id": "ctx-1"},
+                    dados_path=None,
+                    dialect="sqlite",
+                    validate_sql=True,
+                )
+            self.assertFalse(val_res["validation_result"]["valid"])
+            self.assertIn("CTE", val_res["validation_result"]["error"])
+
+    def test_explorar_dados_aceita_intersect_e_except(self) -> None:
+        from agents.bi_agent.sql_security import validate_read_only_sql
+        from core.datastore import ReadPolicy
+
+        allowed = frozenset({"vfact_projeto_pesquisa_resolved", "vfact_extensao_acao_resolved"})
+        policy = ReadPolicy(exposed_views=allowed)
+        for sql in (
+            "SELECT campus FROM vfact_projeto_pesquisa_resolved "
+            "INTERSECT SELECT campus FROM vfact_extensao_acao_resolved",
+            "SELECT campus FROM vfact_projeto_pesquisa_resolved "
+            "EXCEPT SELECT campus FROM vfact_extensao_acao_resolved",
         ):
             ok, err = validate_read_only_sql(sql, allowed)
-            self.assertFalse(ok)
-            self.assertIsNotNone(err)
-            self.assertIn("CTE", err)
+            self.assertTrue(ok, err)
+            policy.validate_query(sql)
 
     def test_tipo_acao_projeto_guard_barra_extensao_e_permite_pesquisa_e_pedido_explicito(self) -> None:
         from agents.bi_agent.nodes.sql_validator import check_tipo_acao_projeto_guard
