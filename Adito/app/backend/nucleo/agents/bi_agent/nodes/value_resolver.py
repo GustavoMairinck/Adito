@@ -98,17 +98,16 @@ def sinonimos_do_contexto(contexto_id) -> dict[str, list[dict]]:
 
 
 def resolver_valores(textos: list[str], indice, embedder, sinonimos: dict, views: set[str] | None = None) -> list[dict]:
-    candidatos: list[tuple[int, int, str]] = []
-    for texto in textos:
-        for t in trechos(texto, sinonimos.keys()):
-            if t not in candidatos:
-                candidatos.append(t)
+    candidatos: list[tuple[int, int, int, str]] = []
+    for texto_idx, texto in enumerate(textos):
+        for ini, fim, termo in trechos(texto, sinonimos.keys()):
+            candidatos.append((texto_idx, ini, fim, termo))
 
-    achados: dict[tuple[int, int, str], list[dict]] = {}
+    achados: dict[tuple[int, int, int, str], list[dict]] = {}
     catalogo = indice.catalogo() if indice.disponivel else {}
     restantes = []
     for trecho in candidatos:
-        termo = trecho[2]
+        termo = trecho[3]
         hits = [
             {"coluna": s["coluna"], "valor": v, "views": [], "similaridade": 1.0, "origem": "sinônimo"}
             for s in sinonimos.get(termo, [])
@@ -124,24 +123,25 @@ def resolver_valores(textos: list[str], indice, embedder, sinonimos: dict, views
             restantes.append(trecho)
 
     if restantes and indice.disponivel and embedder is not None:
-        consultas = embedder.matriz([t[2] for t in restantes], pergunta=True)
+        consultas = embedder.matriz([t[3] for t in restantes], pergunta=True)
         for trecho, hits in zip(restantes, indice.buscar(consultas, SIMILARIDADE_MINIMA, POR_TRECHO, views)):
             if hits:
                 achados[trecho] = [
                     {"coluna": h["coluna"], "valor": h["valor"], "views": [h["view"]],
                      "similaridade": h["similaridade"], "origem": "semântico"}
                     for h in hits
-                    if parecido_em_letras(trecho[2], h["valor"]) >= LETRAS_MINIMO
+                    if parecido_em_letras(trecho[3], h["valor"]) >= LETRAS_MINIMO
                 ]
                 if not achados[trecho]:
                     del achados[trecho]
 
-    # Sobreposição: o trecho de maior similaridade (e, no empate, o mais longo) fica com as palavras.
-    ordem = sorted(achados, key=lambda t: (-max(h["similaridade"] for h in achados[t]), -(t[1] - t[0])))
-    usados: set[int] = set()
-    resultado: list[dict] = []
+    # Sobreposição isolada por frase: o trecho de maior similaridade (e, no empate, o mais longo) fica com as palavras.
+    ordem = sorted(achados, key=lambda t: (-max(h["similaridade"] for h in achados[t]), -(t[2] - t[1]), t[0]))
+    usados_por_texto: dict[int, set[int]] = {}
+    vistos: dict[tuple[str, str], dict] = {}
     for trecho in ordem:
-        ini, fim, termo = trecho
+        texto_idx, ini, fim, termo = trecho
+        usados = usados_por_texto.setdefault(texto_idx, set())
         if usados & set(range(ini, fim)):
             continue
         usados |= set(range(ini, fim))
@@ -155,8 +155,12 @@ def resolver_valores(textos: list[str], indice, embedder, sinonimos: dict, views
                 juntos[chave]["views"] = sorted(set(juntos[chave]["views"]) | set(h["views"]))
             else:
                 juntos[chave] = {"termo": termo, **h}
-        resultado.extend(juntos.values())
-    return resultado[:MAX_VALORES]
+        for chave, item in juntos.items():
+            if chave in vistos:
+                vistos[chave]["views"] = sorted(set(vistos[chave]["views"]) | set(item["views"]))
+            else:
+                vistos[chave] = item
+    return list(vistos.values())[:MAX_VALORES]
 
 
 _MULTI_VAL_COLS = frozenset({

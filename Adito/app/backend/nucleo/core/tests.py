@@ -2128,8 +2128,50 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
             "Qual o panorama geral do campus de 2023 até 2025?", ALL_IFES_VIEWS
         )
         self.assertEqual(mode_pan, "panorama")
-        self.assertEqual(doms_pan, {"core", "transversal"})
+        self.assertEqual(doms_pan, {"core", "transversal", "extensao", "pesquisa", "lattes", "cnpq"})
         self.assertEqual(views_pan, ALL_IFES_VIEWS)
+
+        # Gatilhos novos de domínio único e tema aberto (evitam fallback_all desnecessário)
+        for q_esp, dom_esp in (
+            ("Qual a quantidade de pessoas com vínculo de Convidado nas equipes?", {"core", "extensao"}),
+            ("Quantas produções técnicas ou artísticas foram registradas?", {"core", "lattes"}),
+            ("Quantos membros estão cadastrados como Estudante ou Técnico nos grupos?", {"core", "cnpq"}),
+        ):
+            doms_esp, _, mode_esp = select_domains_and_views(q_esp, ALL_IFES_VIEWS)
+            self.assertEqual(mode_esp, "modular", q_esp)
+            self.assertEqual(doms_esp, dom_esp, q_esp)
+
+        doms_tema, views_tema, mode_tema = select_domains_and_views(
+            "Quais professores pesquisam sobre Robótica ou IoT?", ALL_IFES_VIEWS
+        )
+        self.assertEqual(mode_tema, "modular")
+        self.assertEqual(doms_tema, {"core", "transversal", "extensao", "pesquisa", "lattes", "cnpq"})
+        self.assertEqual(views_tema, ALL_IFES_VIEWS)
+
+        # Colisão de índices em follow-up no value_resolver (3C)
+        from agents.bi_agent.nodes.value_resolver import resolver_valores
+        from analytics_index.valores import IndiceValores
+
+        indice_falso = IndiceValores(False, "sem vetores")
+        sinonimos_teste = {
+            "pibic": [{"coluna": "programa_fomento", "valores": ["pibic"]}],
+            "fapes": [{"coluna": "agencia_financiadora", "valores": ["FAPES"]}],
+        }
+        achados_multi = resolver_valores(
+            ["PIBIC em Engenharias", "FAPES no Campus Serra"],
+            indice_falso,
+            None,
+            sinonimos_teste,
+        )
+        self.assertEqual({a["valor"] for a in achados_multi}, {"pibic", "FAPES"})
+
+        achados_dedup = resolver_valores(
+            ["PIBIC em Engenharias", "PIBIC no Campus Serra"],
+            indice_falso,
+            None,
+            sinonimos_teste,
+        )
+        self.assertEqual([a["valor"] for a in achados_dedup], ["pibic"])
 
         # Fallback vago
         doms_fb, views_fb, mode_fb = select_domains_and_views("Mostre os números gerais", ALL_IFES_VIEWS)

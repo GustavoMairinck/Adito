@@ -44,7 +44,7 @@ _PANORAMA_RE = re.compile(
     r"\b(?:panorama|visao\s+geral|resumo\s+geral|4\s+bases|8\s+(?:views|tabelas\s+fato))\b"
 )
 _TEMA_ABERTO_RE = re.compile(
-    r"\b(?:quem\s+(?:trabalha|pesquisa|atua)|especialistas?\s+em|atuam?\s+(?:na\s+area|com\s+pesquisa\s+em))\b"
+    r"\b(?:quem\s+(?:trabalha|pesquisa|atua)|pesquisam?\s+sobre|especialistas?\s+em|atuam?\s+(?:na\s+area|com\s+pesquisa\s+em))\b"
 )
 _HISTORICO_PESSOA_RE = re.compile(
     r"\b(?:historico|atuac(?:ao|oes)\s+(?:de|do|da)|perfil\s+completo|todas\s+as\s+frentes)\b"
@@ -79,7 +79,7 @@ _DOMAIN_TRIGGERS: dict[str, re.Pattern[str]] = {
         r"cursos?|eventos?|programas?\s+em\s+rede|prestacao\s+de\s+servico|publico\s+atendido|"
         r"pessoas\s+impactadas|inscrit[oa]s?|participantes?|participac(?:ao|oes)|certificados?|"
         r"carga\s+horaria|equipe\s+de\s+execucao|organizador(?:es|a|as)?|monitores?|monitoras?|"
-        r"instrutor(?:es|a|as)?|palestrantes?|tutores?|tutoras?|relatorio\s+aprovado|"
+        r"instrutor(?:es|a|as)?|palestrantes?|tutores?|tutoras?|convidad[oa]s?|relatorio\s+aprovado|"
         r"orgao\s+de\s+fomento|fomento\s+externo|cursando|reprovado|servidor(?:es)?)\b"
     ),
     "pesquisa": re.compile(
@@ -96,11 +96,13 @@ _DOMAIN_TRIGGERS: dict[str, re.Pattern[str]] = {
         r"artigos?|periodic[oa]s?|congressos?|livros?|capitulos?|softwares?|patentes?|"
         r"autor(?:es|a|as|ias?)?|coautori\w*|obras?\s+(?:unicas?|cientific\w*)|"
         r"titulac(?:ao|oes)|doutor\w*|mestre\w*|idiomas?|formac(?:ao|oes)\s+academic\w*|"
+        r"produc(?:ao|oes)\s+(?:tecnic\w*|artistic\w*)|"
         r"linhas?\s+de\s+atuacao|areas?\s+de\s+atuacao|veiculo\s+de\s+publicacao|"
         r"produtividade|pq|doi|issn|isbn)\b"
     ),
     "cnpq": re.compile(
         r"\b(?:cnpq|dgp|grupos?\s+de\s+pesquisa|grupos?\s+certificados?|grupos?\s+excluidos?|"
+        r"nos\s+grupos?|em\s+grupos?|membros?\s+de\s+grupo|"
         r"lider(?:es)?|membros?\s+ativos?|egress[oa]s?|integrantes?|em\s+preenchimento|"
         r"tempo\s+de\s+(?:atuacao|permanencia)|pesquisador(?:es|a|as)?)\b"
     ),
@@ -160,7 +162,7 @@ def select_domains_and_views(
     q = _norm(primary_text)
 
     if _PANORAMA_RE.search(q):
-        return {"core", "transversal"}, set(ALL_IFES_VIEWS & available), "panorama"
+        return {"core", "transversal", *_CONTENT_DOMAINS}, set(ALL_IFES_VIEWS & available), "panorama"
 
     domains: set[str] = set()
 
