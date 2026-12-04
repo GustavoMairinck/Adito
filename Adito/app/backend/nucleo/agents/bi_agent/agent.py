@@ -119,6 +119,7 @@ class BIAgent:
                 "extra_system_prompt": self.system_prompt,
                 "exemplos_modo": "",
                 "context_expanded": False,
+                "heuristics_checked": False,
             }
 
             check_cancelled()

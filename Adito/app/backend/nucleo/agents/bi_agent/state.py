@@ -29,6 +29,7 @@ class AgentState(TypedDict):
     field_formats: dict[str, str]
     validation_result: dict
     correction_attempts: int
+    heuristics_checked: bool
     final_response: str
 
 BiAgentState = AgentState

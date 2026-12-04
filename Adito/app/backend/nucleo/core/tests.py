@@ -1874,6 +1874,103 @@ class QaAccuracyGuardsTests(unittest.TestCase):
             self.assertIsNone(check_union_null_text_guard(sql), f"Exemplo #{idx} falhou UNION NULL guard")
             self.assertIsNone(check_exposed_ids_guard(q, sql), f"Exemplo #{idx} falhou exposed IDs guard")
 
+    def test_exposed_ids_guard_barra_id_quando_pergunta_so_cita_lattes(self) -> None:
+        from agents.bi_agent.nodes.sql_validator import check_exposed_ids_guard
+
+        sql = "SELECT id_producao, id_lattes_autor, titulo_producao FROM vfact_producao_cientifica_resolved"
+        self.assertIsNotNone(check_exposed_ids_guard("Quais as produções científicas no Lattes em 2024?", sql))
+        self.assertIsNone(check_exposed_ids_guard("Liste as produções com o ID Lattes dos autores", sql))
+        self.assertIsNone(check_exposed_ids_guard("Mostre o currículo com o link do Lattes", sql))
+
+    def test_tipo_acao_projeto_guard_mista_pesquisa_extensao_e_classificadas_in(self) -> None:
+        from agents.bi_agent.nodes.sql_validator import check_tipo_acao_projeto_guard
+
+        sql_misto_errado = (
+            "SELECT 'Pesquisa' AS f, COUNT(DISTINCT id_projeto) AS t FROM vfact_projeto_pesquisa_resolved "
+            "UNION ALL "
+            "SELECT 'Extensão' AS f, COUNT(DISTINCT id_acao) AS t FROM vfact_extensao_acao_resolved "
+            "WHERE natureza LIKE 'Extensão' AND tipo_acao LIKE 'Projeto'"
+        )
+        self.assertIsNotNone(
+            check_tipo_acao_projeto_guard(
+                "Compare projetos de pesquisa e projetos de extensão do campus",
+                sql_misto_errado,
+            )
+        )
+
+        sql_in_tipos = (
+            "SELECT tipo_acao, COUNT(DISTINCT id_acao) AS total_acoes "
+            "FROM vfact_extensao_acao_resolved "
+            "WHERE tipo_acao IN ('Projeto', 'Curso') GROUP BY tipo_acao"
+        )
+        self.assertIsNone(
+            check_tipo_acao_projeto_guard(
+                "Qual o total de ações classificadas como Projeto e como Curso?",
+                sql_in_tipos,
+            )
+        )
+
+    def test_union_null_text_guard_desembrulha_parenteses_nos_ramos(self) -> None:
+        from agents.bi_agent.nodes.sql_validator import check_union_null_text_guard
+
+        sql_parenteses = (
+            "(SELECT titulo_projeto AS titulo, grande_area FROM vfact_projeto_pesquisa_resolved) "
+            "UNION ALL "
+            "(SELECT titulo_producao AS titulo, NULL AS grande_area FROM vfact_producao_cientifica_resolved)"
+        )
+        self.assertIsNotNone(check_union_null_text_guard(sql_parenteses))
+
+    def test_sql_validator_roda_heuristicas_apos_erro_previo_e_combina_erros(self) -> None:
+        from unittest.mock import MagicMock, patch
+        from agents.bi_agent.nodes.sql_validator import sql_validator
+        from core.datastore import ReadPolicy
+
+        policy = ReadPolicy(exposed_views=frozenset({"vfact_projeto_pesquisa_resolved"}))
+        sql = "SELECT id_projeto, titulo_projeto FROM vfact_projeto_pesquisa_resolved WHERE campus = 'Campus Serra'"
+        fake_conn = MagicMock()
+        fake_conn.__enter__.return_value = fake_conn
+        fake_indice = MagicMock()
+        fake_indice.disponivel = True
+        fake_indice.catalogo.return_value = {
+            ("vfact_projeto_pesquisa_resolved", "campus"): {"serra": "Serra"}
+        }
+
+        with patch("agents.bi_agent.nodes.sql_validator.read_policy_for", return_value=policy), \
+             patch("agents.bi_agent.nodes.sql_validator.connect_dados", return_value=fake_conn), \
+             patch("analytics_index.valores.indice_valores", return_value=fake_indice):
+            res1 = sql_validator(
+                {
+                    "generated_sql": sql,
+                    "user_input": "Liste os projetos do campus Serra",
+                    "contexto_id": "ctx-1",
+                    "correction_attempts": 1,
+                    "heuristics_checked": False,
+                },
+                dados_path=None,
+                dialect="sqlite",
+                validate_sql=True,
+            )
+            self.assertFalse(res1["validation_result"]["valid"])
+            self.assertTrue(res1["heuristics_checked"])
+            err1 = res1["validation_result"]["error"]
+            self.assertIn("id_projeto", err1)
+            self.assertIn("Campus Serra", err1)
+
+            res2 = sql_validator(
+                {
+                    "generated_sql": sql,
+                    "user_input": "Liste os projetos do campus Serra",
+                    "contexto_id": "ctx-1",
+                    "correction_attempts": 2,
+                    "heuristics_checked": True,
+                },
+                dados_path=None,
+                dialect="sqlite",
+                validate_sql=True,
+            )
+            self.assertTrue(res2["validation_result"]["valid"])
+            self.assertTrue(res2["heuristics_checked"])
+
     def test_orchestrator_prompt_inclui_curriculo_lattes_campus_e_sigilo(self) -> None:
         from agents.config import CONVERSATIONAL_SYSTEM_PROMPT, ORCHESTRATOR_SYSTEM_PROMPT
 

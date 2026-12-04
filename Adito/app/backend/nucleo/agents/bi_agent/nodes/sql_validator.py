@@ -71,11 +71,12 @@ _SINGLE_CAMPUS_VIEWS: frozenset[str] = frozenset({
 
 _EXPLICIT_TIPO_PROJETO_RE = re.compile(
     r"\b(?:(?:do\s+)?tipo\s+(?:de\s+acao\s+)?projeto|tipo\s+de\s+acao|"
+    r"classificad[oa]s?\s+como\s+(?:os?\s+)?projetos?|"
     r"(?:somente|apenas|so)\s+(?:os\s+)?(?:do\s+tipo\s+)?projetos?)\b"
 )
-_PROJETO_PESQUISA_RE = re.compile(r"\bprojetos?\s+de\s+pesquisa\b|\bpesquisa\s+(?:aplicada|basica)\b")
 _EXPLICIT_ID_REQUEST_RE = re.compile(
-    r"\b(?:ids?|identificador\w*|codigo\w*|processo\w*|doi|issn|isbn|lattes|links?|urls?|"
+    r"\b(?:ids?|identificador\w*|codigo\w*|processo\w*|doi|issn|isbn|"
+    r"id\s+lattes|lattes\s+id|numero\s+(?:do\s+)?lattes|links?|urls?|"
     r"numero\s+do\s+processo)\b"
 )
 _HIDDEN_ID_EXACT: frozenset[str] = frozenset({"processo", "doi", "issn_isbn"})
@@ -294,7 +295,7 @@ def check_tipo_acao_projeto_guard(question: str, sql: str, dialect: str = "sqlit
     q_norm = _norm_text(question)
     if not q_norm or not re.search(r"\bprojetos?\b", q_norm):
         return None
-    if _EXPLICIT_TIPO_PROJETO_RE.search(q_norm) or _PROJETO_PESQUISA_RE.search(q_norm):
+    if _EXPLICIT_TIPO_PROJETO_RE.search(q_norm):
         return None
 
     try:
@@ -322,7 +323,7 @@ def check_tipo_acao_projeto_guard(question: str, sql: str, dialect: str = "sqlit
                     if c and isinstance(outro, exp.Literal) and outro.is_string:
                         col, vals = c, [_norm_text(outro.this.strip("%"))]
                         break
-            if col == "tipo_acao" and "projeto" in vals:
+            if col == "tipo_acao" and "projeto" in vals and set(vals) == {"projeto"}:
                 filters_tipo_projeto = True
             elif col == "natureza" and any("pesquisa" in v for v in vals):
                 filters_natureza_pesquisa = True
@@ -369,6 +370,8 @@ def check_campus_wildcard_guard(sql: str, dialect: str = "sqlite") -> str | None
 def _collect_union_branches(union_node: exp.Union) -> list[exp.Select]:
     branches: list[exp.Select] = []
     for side in (union_node.this, union_node.expression):
+        while isinstance(side, exp.Subquery):
+            side = side.this
         if isinstance(side, exp.Union):
             branches.extend(_collect_union_branches(side))
         elif isinstance(side, exp.Select):
@@ -469,7 +472,7 @@ def sql_validator(
     dados_path: str | None,
     dialect: str,
     validate_sql: bool,
-) -> dict[str, dict[str, object]]:
+) -> dict[str, object]:
     sql = state["generated_sql"]
     log_node_start("validator", f"contexto={state.get('contexto_id')!r}")
     log_panel("bi", "SQL em validação", sql)
@@ -518,13 +521,15 @@ def sql_validator(
             return {"validation_result": {"valid": False, "error": err}}
 
     # Uma chance só para checagens heurísticas (IDs expostos e valores inexistentes): evita bloquear
-    # legitimamente se a segunda tentativa insistir por algum detalhe do pedido.
-    if not state.get("correction_attempts"):
+    # legitimamente se a segunda tentativa insistir por algum detalhe do pedido, e garante execução
+    # mesmo após erro prévio de sintaxe/EXPLAIN.
+    if not state.get("heuristics_checked"):
+        heuristic_errors: list[str] = []
+
         id_error = check_exposed_ids_guard(question, sql, dialect=dialect)
         if id_error:
             log_warning("bi", f"Validação semântica (IDs expostos) falhou: {id_error}")
-            log_node_end("validator", "valid=False")
-            return {"validation_result": {"valid": False, "error": id_error}}
+            heuristic_errors.append(id_error)
 
         from analytics_index.valores import indice_valores
 
@@ -534,8 +539,14 @@ def sql_validator(
         )
         if valor_error:
             log_warning("bi", f"Validação de valores falhou: {valor_error}")
+            heuristic_errors.append(valor_error)
+
+        if heuristic_errors:
             log_node_end("validator", "valid=False")
-            return {"validation_result": {"valid": False, "error": valor_error}}
+            return {
+                "validation_result": {"valid": False, "error": "\n".join(heuristic_errors)},
+                "heuristics_checked": True,
+            }
 
     log_node_end("validator", "valid=True")
-    return {"validation_result": {"valid": True, "error": None}}
+    return {"validation_result": {"valid": True, "error": None}, "heuristics_checked": True}
