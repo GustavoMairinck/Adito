@@ -256,7 +256,7 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
             for col in ("id_pessoa_participante", "flag_certificado", "flag_aprovado"):
                 self.assertIn(col, row.keys())
 
-            # 5. Projeto pesquisa: id_pessoa_coordenador, grupos_pesquisa, grupos_externos, equipes (sem flag_sigilo)
+            # 5. Projeto pesquisa: id_pessoa_coordenador, grupos_pesquisa, grupos_externos, equipes (flag_sigilo zerada para compatibilidade v0.2.0)
             cur = conn.execute(
                 "SELECT duracao_meses_prevista, flag_projeto_completo, id_pessoa_coordenador, "
                 "parceiros_demandantes, grupos_pesquisa, grupos_externos, "

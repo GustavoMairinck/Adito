@@ -62,7 +62,7 @@
     {
       "name": "vfact_projeto_pesquisa_resolved",
       "description": "1 linha = 1 Projeto de Pesquisa não sigiloso no SigPesq (grão: id_projeto). Inclui cadastros completos e inferidos de orientação; grupos_pesquisa e parceiros_demandantes são multivalor '; '.",
-      "sensitive_columns": [],
+      "sensitive_columns": ["flag_sigilo"],
       "embed_columns": [
         "titulo_projeto",
         "campus",

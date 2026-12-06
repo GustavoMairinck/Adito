@@ -104,7 +104,7 @@
 
 | Termo na pergunta | Regra SQL exata |
 |---|---|
-| `projetos` / `iniciativas` *(solto)* | `UNION ALL` rotulado: `vfact_projeto_pesquisa_resolved` + **todas** as linhas de `vfact_extensao_acao_resolved` (**NUNCA** filtre `tipo_acao`). |
+| `projetos` / `iniciativas` *(solto)* | `UNION ALL` rotulado: `vfact_projeto_pesquisa_resolved` + **todas** as linhas de `vfact_extensao_acao_resolved` (**NUNCA** filtre `tipo_acao` nem `natureza`). |
 | `projetos de pesquisa` | Contagem/listagem geral: `UNION ALL` (`vfact_projeto_pesquisa_resolved` + `vfact_extensao_acao_resolved WHERE natureza LIKE 'Pesquisa' AND tipo_acao LIKE 'Projeto'`). Com filtro exclusivo SigPesq (parecer, aplicada/básica, parceiros, grupos, bolsas): só `vfact_projeto_pesquisa_resolved`. |
 | `coordenadores` *(solto)* | `UNION ALL` rotulado: `vfact_projeto_pesquisa_resolved` + `vfact_extensao_acao_resolved`. |
 | `bolsistas` *(solto)* | `UNION ALL` de 2 frentes: `orientacao_bolsa WHERE modalidade = 'BOLSISTA'` + `extensao_equipe_execucao WHERE papel_membro LIKE '%BOLSISTA%'`. Inclua PQ (`pesquisador_curriculo WHERE flag_bolsista_produtividade = 1`) **só** se citarem `"produtividade"` ou `"PQ"`. |

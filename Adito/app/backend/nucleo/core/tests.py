@@ -114,6 +114,15 @@ class SQLiteSecurityAndContextTests(AppDbTestCase):
         )
         spec_views = {v["name"] for v in spec["views"]}
         self.assertEqual(spec_views, FATOS_NOMES)
+        proj_view = next(v for v in spec["views"] if v["name"] == "vfact_projeto_pesquisa_resolved")
+        self.assertIn("flag_sigilo", proj_view.get("sensitive_columns", []))
+        ok_sigilo, _ = validate_read_only_sql(
+            "SELECT flag_sigilo FROM vfact_projeto_pesquisa_resolved",
+            FATOS_NOMES,
+            dialect="sqlite",
+            sensitive_columns={("vfact_projeto_pesquisa_resolved", c) for c in proj_view.get("sensitive_columns", [])},
+        )
+        self.assertFalse(ok_sigilo)
 
     def test_validate_read_only_sql_permite_consultas_validas(self) -> None:
         queries = [

@@ -1,6 +1,6 @@
 [
   {
-    "question": "Quantos projetos existem no Ifes ao todo?",
+    "question": "Quantos projetos tem no IFES?",
     "sql": "SELECT 'Projetos de Pesquisa' AS frente, COUNT(DISTINCT id_projeto) AS total_projetos FROM vfact_projeto_pesquisa_resolved UNION ALL SELECT 'Ações de Extensão/Ensino' AS frente, COUNT(DISTINCT id_acao) AS total_projetos FROM vfact_extensao_acao_resolved"
   },
   {
@@ -69,7 +69,7 @@
   },
   {
     "question": "Qual a evolução anual comparada entre ações de extensão (SRC), projetos de pesquisa (SigPesq), bolsas concedidas (SigPesq) e produções científicas (Lattes) a partir de 2018?",
-    "sql": "WITH anos AS (SELECT DISTINCT ano_cadastro AS ano FROM vfact_extensao_acao_resolved WHERE ano_cadastro >= 2018 UNION SELECT DISTINCT ano_inicio AS ano FROM vfact_projeto_pesquisa_resolved WHERE ano_inicio >= 2018 UNION SELECT DISTINCT ano FROM vfact_orientacao_bolsa_resolved WHERE ano >= 2018 UNION SELECT DISTINCT ano FROM vfact_producao_cientifica_resolved WHERE ano >= 2018), ext AS (SELECT ano_cadastro AS ano, COUNT(DISTINCT id_acao) AS acoes_src FROM vfact_extensao_acao_resolved GROUP BY ano_cadastro), proj AS (SELECT ano_inicio AS ano, COUNT(DISTINCT id_projeto) AS projetos_sigpesq FROM vfact_projeto_pesquisa_resolved GROUP BY ano_inicio), bolsa AS (SELECT ano, COUNT(DISTINCT id_orientacao) AS bolsas_sigpesq FROM vfact_orientacao_bolsa_resolved GROUP BY ano), lattes AS (SELECT ano, COUNT(DISTINCT id_producao) AS producoes_lattes FROM vfact_producao_cientifica_resolved GROUP BY ano) SELECT a.ano, COALESCE(ext.acoes_src, 0) AS acoes_src, COALESCE(proj.projetos_sigpesq, 0) AS projetos_sigpesq, COALESCE(bolsa.bolsas_sigpesq, 0) AS bolsas_sigpesq, COALESCE(lattes.producoes_lattes, 0) AS producoes_lattes FROM anos a LEFT JOIN ext ON a.ano = ext.ano LEFT JOIN proj ON a.ano = proj.ano LEFT JOIN bolsa ON a.ano = bolsa.ano LEFT JOIN lattes ON a.ano = lattes.ano ORDER BY a.ano DESC"
+    "sql": "WITH anos AS (SELECT DISTINCT ano_cadastro AS ano FROM vfact_extensao_acao_resolved WHERE natureza LIKE 'Extensão' AND ano_cadastro >= 2018 UNION SELECT DISTINCT ano_inicio AS ano FROM vfact_projeto_pesquisa_resolved WHERE ano_inicio >= 2018 UNION SELECT DISTINCT ano FROM vfact_orientacao_bolsa_resolved WHERE ano >= 2018 UNION SELECT DISTINCT ano FROM vfact_producao_cientifica_resolved WHERE ano >= 2018), ext AS (SELECT ano_cadastro AS ano, COUNT(DISTINCT id_acao) AS acoes_extensao FROM vfact_extensao_acao_resolved WHERE natureza LIKE 'Extensão' GROUP BY ano_cadastro), proj AS (SELECT ano_inicio AS ano, COUNT(DISTINCT id_projeto) AS projetos_sigpesq FROM vfact_projeto_pesquisa_resolved GROUP BY ano_inicio), bolsa AS (SELECT ano, COUNT(DISTINCT id_orientacao) AS bolsas_sigpesq FROM vfact_orientacao_bolsa_resolved GROUP BY ano), lattes AS (SELECT ano, COUNT(DISTINCT id_producao) AS producoes_lattes FROM vfact_producao_cientifica_resolved GROUP BY ano) SELECT a.ano, COALESCE(ext.acoes_extensao, 0) AS acoes_extensao, COALESCE(proj.projetos_sigpesq, 0) AS projetos_sigpesq, COALESCE(bolsa.bolsas_sigpesq, 0) AS bolsas_sigpesq, COALESCE(lattes.producoes_lattes, 0) AS producoes_lattes FROM anos a LEFT JOIN ext ON a.ano = ext.ano LEFT JOIN proj ON a.ano = proj.ano LEFT JOIN bolsa ON a.ano = bolsa.ano LEFT JOIN lattes ON a.ano = lattes.ano ORDER BY a.ano DESC"
   },
   {
     "question": "Quais grupos de pesquisa estão alocados no campus Centro-Serrano e qual área de conhecimento está vinculada a cada grupo?",
@@ -105,7 +105,7 @@
   },
   {
     "question": "Quais as 10 ações de extensão com maior público distinto atendido e qual o total de certificados emitidos em cada uma?",
-    "sql": "WITH part_acao AS (SELECT id_acao, COUNT(DISTINCT id_pessoa_participante) AS publico_distinto, COUNT(*) AS total_participacoes, SUM(flag_certificado) AS total_certificados FROM vfact_extensao_participacao_resolved GROUP BY id_acao) SELECT a.titulo_acao, a.tipo_acao, a.natureza, p.publico_distinto, p.total_certificados, p.total_participacoes FROM vfact_extensao_acao_resolved a INNER JOIN part_acao p ON a.id_acao = p.id_acao ORDER BY p.publico_distinto DESC, a.titulo_acao ASC LIMIT 10"
+    "sql": "WITH part_acao AS (SELECT id_acao, COUNT(DISTINCT id_pessoa_participante) AS publico_distinto, COUNT(*) AS total_participacoes, SUM(flag_certificado) AS total_certificados FROM vfact_extensao_participacao_resolved GROUP BY id_acao) SELECT a.titulo_acao, a.tipo_acao, a.natureza, p.publico_distinto, p.total_certificados, p.total_participacoes FROM vfact_extensao_acao_resolved a INNER JOIN part_acao p ON a.id_acao = p.id_acao WHERE a.natureza LIKE 'Extensão' ORDER BY p.publico_distinto DESC, a.titulo_acao ASC LIMIT 10"
   },
   {
     "question": "Quais líderes de grupos de pesquisa do CNPq são bolsistas de produtividade?",
