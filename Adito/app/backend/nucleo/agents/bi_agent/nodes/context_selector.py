@@ -55,7 +55,7 @@ _PROJETO_PESQUISA_RE = re.compile(r"\bprojetos?\s+de\s+pesquisa\b")
 _PROJETO_SOLTO_RE = re.compile(r"\b(?:projetos?|iniciativas?)\b")
 _SIGPESQ_EXCLUSIVO_RE = re.compile(
     r"\b(?:parecer|aplicada|basica|parceir\w*|bolsas?|orienta\w*|planos?\s+de\s+trabalho|"
-    r"inferid\w*|complet\w*|investiment\w*|fomento\s+em\s+bolsas|duracao)\b"
+    r"inferid\w*|cadastros?\s+completos?|investiment\w*|fomento\s+em\s+bolsas|duracao)\b"
 )
 
 _BOLSISTA_RE = re.compile(r"\bbolsistas?\b")
@@ -102,7 +102,7 @@ _DOMAIN_TRIGGERS: dict[str, re.Pattern[str]] = {
     ),
     "cnpq": re.compile(
         r"\b(?:cnpq|dgp|grupos?\s+de\s+pesquisa|grupos?\s+certificados?|grupos?\s+excluidos?|"
-        r"nos\s+grupos?|em\s+grupos?|membros?\s+de\s+grupo|"
+        r"nos\s+grupos?|em\s+grupos?|membros?\s+d[aeo]s?\s+grupos?|"
         r"lider(?:es)?|membros?\s+ativos?|egress[oa]s?|integrantes?|em\s+preenchimento|"
         r"tempo\s+de\s+(?:atuacao|permanencia)|pesquisador(?:es|a|as)?)\b"
     ),
@@ -111,6 +111,9 @@ _DOMAIN_TRIGGERS: dict[str, re.Pattern[str]] = {
 _PROPER_NAME_SEQ_RE = re.compile(r"\b[A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-záéíóúâêôãõç]+(?:\s+(?:da|de|do|das|dos|e)\s+|\s+)[A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-záéíóúâêôãõç]+\b")
 _GRUPO_CERTIFICADO_RE = re.compile(r"\bgrupos?\s+(?:de\s+pesquisa\s+)?certificados?\b")
 _BOLSA_PRODUTIVIDADE_RE = re.compile(r"\bbolsas?\s+de\s+produtividade\b")
+_EXTENSAO_TERMO_RE = re.compile(r"\bextensao\b")
+_PESQUISA_TERMO_RE = re.compile(r"\bpesquisa\b")
+_PESQUISA_NAO_DOMINIO_RE = re.compile(r"\b(?:grupos?|linhas?)\s+de\s+pesquisa\b")
 _NON_PERSON_PHRASES: frozenset[str] = frozenset({
     "campus serra", "campus vitoria", "campus colatina", "campus cariacica", "campus guarapari",
     "campus aracruz", "campus linhares", "campus cachoeiro", "cachoeiro de itapemirim",
@@ -211,6 +214,11 @@ def select_domains_and_views(
 
     if _TEMA_ABERTO_RE.search(q) or _HISTORICO_PESSOA_RE.search(q):
         domains.update(_CONTENT_DOMAINS | {"transversal"})
+
+    # Comparativo/combinação explícita de extensão e pesquisa (ignorando "grupos/linhas de pesquisa")
+    q_sem_grupo_linha = _PESQUISA_NAO_DOMINIO_RE.sub(" ", q)
+    if _EXTENSAO_TERMO_RE.search(q_sem_grupo_linha) and _PESQUISA_TERMO_RE.search(q_sem_grupo_linha):
+        domains.update({"pesquisa", "extensao", "transversal"})
 
     # Camada 1B — Gatilhos diretos por domínio
     for dom, pattern in _DOMAIN_TRIGGERS.items():

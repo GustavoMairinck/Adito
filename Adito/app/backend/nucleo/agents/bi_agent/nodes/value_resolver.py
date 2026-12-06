@@ -167,6 +167,8 @@ _MULTI_VAL_COLS = frozenset({
     "orgao_fomento",
     "parceiros_demandantes",
     "grupos_pesquisa",
+    "grupos_externos",
+    "instituicoes_parceiras",
     "grandes_areas",
     "areas_atuacao",
     "linhas_pesquisa",

@@ -177,8 +177,7 @@ def query_extractor(state: BiAgentState, embedder) -> dict[str, str]:
         if item.item_type == "query_example"
     ]
 
-    pergunta_busca = (state.get("pergunta_original") or "").strip() or pergunta
-    escolhidos = escolher_exemplos_lexicos(pergunta_busca, exemplos, limite=FALLBACK_LEXICO_EXEMPLOS)
+    escolhidos = escolher_exemplos_lexicos(pergunta, exemplos, limite=FALLBACK_LEXICO_EXEMPLOS)
     modo = "léxico local"
     if embedder is not None and exemplos:
         try:

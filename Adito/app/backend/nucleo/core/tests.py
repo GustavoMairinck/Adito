@@ -2053,6 +2053,20 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
         self.assertNotIn("inventado", doms)
         self.assertIn("vfact_projeto_pesquisa_resolved", views)
 
+        # Pergunta de domínio único + sugestão válida do orquestrador acrescenta o domínio sugerido.
+        q_ext = "Quantos certificados foram emitidos em extensão?"
+        doms_ext, views_ext, mode_ext = select_domains_and_views(
+            q_ext,
+            ALL_IFES_VIEWS,
+            pergunta_original=q_ext,
+            dominios_sugeridos=["lattes", "inventado"],
+        )
+        self.assertEqual(mode_ext, "modular")
+        self.assertIn("extensao", doms_ext)
+        self.assertIn("lattes", doms_ext)
+        self.assertNotIn("inventado", doms_ext)
+        self.assertIn("vfact_producao_cientifica_resolved", views_ext)
+
         # Sem detecção própria, a sugestão não troca o fallback completo por um recorte.
         _, views_fb, mode_fb = select_domains_and_views("Quem mais publicou?", ALL_IFES_VIEWS,
                                                         pergunta_original="Quem mais publicou?",
@@ -2203,6 +2217,48 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
         )
         self.assertIn("cnpq", doms_val)
 
+    def test_context_selector_cobre_todos_exemplos_e_evita_cortes(self) -> None:
+        import re
+        from agents.bi_agent.nodes.context_selector import ALL_IFES_VIEWS, select_domains_and_views
+
+        # 1. Extensão + pesquisa combinados (sem vazar "pesquisa" em "grupos de pesquisa")
+        doms_comp, _, mode_comp = select_domains_and_views(
+            "Compare extensão e pesquisa por campus em 2024", ALL_IFES_VIEWS
+        )
+        self.assertEqual(mode_comp, "modular")
+        self.assertEqual(doms_comp, {"core", "extensao", "pesquisa", "transversal"})
+
+        doms_grp_ext, _, _ = select_domains_and_views(
+            "Quais grupos de pesquisa fazem extensão?", ALL_IFES_VIEWS
+        )
+        self.assertEqual(doms_grp_ext, {"core", "cnpq", "extensao", "transversal"})
+
+        # 2. "lista completa" não deve cortar SRC; apenas "cadastro completo" restringe ao SigPesq
+        doms_lista, _, _ = select_domains_and_views(
+            "Quero uma lista completa de projetos de pesquisa no campus Serra", ALL_IFES_VIEWS
+        )
+        self.assertEqual(doms_lista, {"core", "extensao", "pesquisa", "transversal"})
+
+        doms_cad, _, _ = select_domains_and_views(
+            "Projetos de pesquisa com cadastro completo no SigPesq", ALL_IFES_VIEWS
+        )
+        self.assertEqual(doms_cad, {"core", "pesquisa"})
+
+        # 3. Todos os exemplos de examples.json devem manter 100% das views do SQL gabarito
+        examples = json.loads(
+            (RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes" / "examples.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        view_re = re.compile(r"\bvfact_[a-z_]+_resolved\b")
+        for idx, ex in enumerate(examples, start=1):
+            sql_views = set(view_re.findall(ex["sql"].lower()))
+            _, selected_views, _ = select_domains_and_views(ex["question"], ALL_IFES_VIEWS)
+            self.assertTrue(
+                sql_views <= selected_views,
+                f"Exemplo #{idx} teve views cortadas ({sorted(sql_views - selected_views)}): {ex['question']}",
+            )
+
     def test_sql_corrector_expande_para_full_system_prompt(self) -> None:
         from agents.bi_agent.config import SQLResponse
         from agents.bi_agent.nodes.sql_corrector import sql_corrector
@@ -2303,11 +2359,15 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
             {"termo": "fapes", "coluna": "orgao_fomento", "valor": "FAPES", "views": ["vfact_extensao_acao_resolved"]},
             {"termo": "serra", "coluna": "campus", "valor": "Serra", "views": ["vfact_extensao_acao_resolved", "vfact_projeto_pesquisa_resolved"]},
             {"termo": "pibic", "coluna": "programa_fomento", "valor": "pibic", "views": ["vfact_orientacao_bolsa_resolved"]},
+            {"termo": "grupo ext", "coluna": "grupos_externos", "valor": "Grupo Y", "views": ["vfact_projeto_pesquisa_resolved"]},
+            {"termo": "parceira", "coluna": "instituicoes_parceiras", "valor": "Empresa Z", "views": ["vfact_grupo_pesquisa_membro_resolved"]},
         ])
         self.assertIn("orgao_fomento LIKE '%FAPES%'", bloco)
         self.assertIn("campus LIKE 'Serra'", bloco)
         self.assertIn("campus LIKE '%Serra%'", bloco)
         self.assertIn("programa_fomento = 'pibic'", bloco)
+        self.assertIn("grupos_externos LIKE '%Grupo Y%'", bloco)
+        self.assertIn("instituicoes_parceiras LIKE '%Empresa Z%'", bloco)
 
     def test_todos_exemplos_executam_no_dados_db_real(self) -> None:
         if not DEFAULT_REPO_SQLITE.exists():
@@ -2553,6 +2613,40 @@ class MultiProvedorLLMTests(AppDbTestCase):
         schema = out["retrieved_schema"]
         self.assertIn("Regra manual 11", schema)
         self.assertEqual(schema.count("Regra manual "), qe.MANUAL_LIMIT)
+
+    def test_query_extractor_fallback_lexico_usa_pergunta_resolvida_em_followup(self) -> None:
+        import importlib
+        from core.records import KnowledgeItem
+        qe = importlib.import_module("agents.bi_agent.nodes.query_extractor")
+        _, tenant = session.current()
+        ctx = Contexto(tenant_id=tenant.id, slug="ctx-lex-followup", name="Lex Followup", views=[{"name": "t"}]).insert()
+        for content, question in (
+            ("EXEMPLO_BOLSAS_PESQUISA", "Quantas bolsas de pesquisa foram concedidas em 2024?"),
+            ("EXEMPLO_EVENTOS_2025", "Quantos eventos culturais ocorreram em 2025?"),
+            ("EXEMPLO_CURSOS_2025", "Quantos cursos gratuitos abriram vagas em 2025?"),
+            ("EXEMPLO_GRUPOS_2025", "Quantos grupos novos surgiram em 2025?"),
+        ):
+            KnowledgeItem(
+                tenant_id=tenant.id,
+                contexto_id=ctx.id,
+                item_type="query_example",
+                content=content,
+                metadata={"source": qe.ORIGEM_MANUAL, "question": question},
+                embedding=None,
+            ).insert()
+
+        out = qe.query_extractor(
+            {
+                "user_input": "Quantas bolsas de pesquisa foram concedidas em 2025?",
+                "pergunta_original": "E em 2025?",
+                "tenant_id": tenant.id,
+                "contexto_id": ctx.id,
+                "system_prompt": "",
+            },
+            embedder=None,
+        )
+        self.assertEqual(out["exemplos_modo"], "léxico local")
+        self.assertIn("EXEMPLO_BOLSAS_PESQUISA", out["retrieved_schema"])
 
     def test_base_url_exige_https_remoto_e_recusa_url_custom_em_provedor_fechado(self) -> None:
         from agents.providers import resolve_active_llm_config, validate_base_url
