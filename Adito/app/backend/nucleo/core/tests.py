@@ -1980,6 +1980,72 @@ class QaAccuracyGuardsTests(unittest.TestCase):
             self.assertTrue(res2["validation_result"]["valid"])
             self.assertTrue(res2["heuristics_checked"])
 
+    def test_sql_validator_pula_heuristicas_na_ultima_tentativa_mas_mantem_guards_duros(self) -> None:
+        from unittest.mock import MagicMock, patch
+        from agents.bi_agent.nodes.sql_validator import sql_validator
+        from core.datastore import ReadPolicy
+
+        policy = ReadPolicy(exposed_views=frozenset({"vfact_projeto_pesquisa_resolved"}))
+        sql = "SELECT id_projeto, titulo_projeto FROM vfact_projeto_pesquisa_resolved WHERE campus = 'Campus Serra'"
+        fake_conn = MagicMock()
+        fake_conn.__enter__.return_value = fake_conn
+        fake_indice = MagicMock()
+        fake_indice.disponivel = True
+        fake_indice.catalogo.return_value = {
+            ("vfact_projeto_pesquisa_resolved", "campus"): {"serra": "Serra"}
+        }
+
+        with patch("agents.bi_agent.nodes.sql_validator.read_policy_for", return_value=policy), \
+             patch("agents.bi_agent.nodes.sql_validator.connect_dados", return_value=fake_conn), \
+             patch("analytics_index.valores.indice_valores", return_value=fake_indice):
+            res_ultima = sql_validator(
+                {
+                    "generated_sql": sql,
+                    "user_input": "Liste os projetos do campus Serra",
+                    "contexto_id": "ctx-1",
+                    "correction_attempts": 2,
+                    "heuristics_checked": False,
+                },
+                dados_path=None,
+                dialect="sqlite",
+                validate_sql=True,
+                max_attempts=2,
+            )
+            self.assertTrue(res_ultima["validation_result"]["valid"])
+
+            res_com_folga = sql_validator(
+                {
+                    "generated_sql": sql,
+                    "user_input": "Liste os projetos do campus Serra",
+                    "contexto_id": "ctx-1",
+                    "correction_attempts": 2,
+                    "heuristics_checked": False,
+                },
+                dados_path=None,
+                dialect="sqlite",
+                validate_sql=True,
+                max_attempts=3,
+            )
+            self.assertFalse(res_com_folga["validation_result"]["valid"])
+
+            res_duro = sql_validator(
+                {
+                    "generated_sql": (
+                        "SELECT campus FROM vfact_projeto_pesquisa_resolved "
+                        "INTERSECT SELECT campus FROM vfact_projeto_pesquisa_resolved"
+                    ),
+                    "user_input": "Quais campi existem?",
+                    "contexto_id": "ctx-1",
+                    "correction_attempts": 2,
+                    "heuristics_checked": False,
+                },
+                dados_path=None,
+                dialect="sqlite",
+                validate_sql=True,
+                max_attempts=2,
+            )
+            self.assertFalse(res_duro["validation_result"]["valid"])
+
     def test_orchestrator_prompt_inclui_curriculo_lattes_campus_e_sigilo(self) -> None:
         from agents.config import CONVERSATIONAL_SYSTEM_PROMPT, ORCHESTRATOR_SYSTEM_PROMPT
 

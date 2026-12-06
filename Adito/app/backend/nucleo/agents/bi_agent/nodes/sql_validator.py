@@ -472,6 +472,7 @@ def sql_validator(
     dados_path: str | None,
     dialect: str,
     validate_sql: bool,
+    max_attempts: int = 2,
 ) -> dict[str, object]:
     sql = state["generated_sql"]
     log_node_start("validator", f"contexto={state.get('contexto_id')!r}")
@@ -520,10 +521,9 @@ def sql_validator(
             log_node_end("validator", "valid=False")
             return {"validation_result": {"valid": False, "error": err}}
 
-    # Uma chance só para checagens heurísticas (IDs expostos e valores inexistentes): evita bloquear
-    # legitimamente se a segunda tentativa insistir por algum detalhe do pedido, e garante execução
-    # mesmo após erro prévio de sintaxe/EXPLAIN.
-    if not state.get("heuristics_checked"):
+    # Uma chance só para checagens heurísticas (IDs expostos e valores inexistentes), apenas
+    # enquanto ainda houver tentativa de correção: evita descartar uma query válida na última tentativa.
+    if not state.get("heuristics_checked") and state.get("correction_attempts", 0) < max_attempts:
         heuristic_errors: list[str] = []
 
         id_error = check_exposed_ids_guard(question, sql, dialect=dialect)

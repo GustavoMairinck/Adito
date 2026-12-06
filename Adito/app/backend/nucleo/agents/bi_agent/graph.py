@@ -66,7 +66,15 @@ def build_graph(
     workflow.add_node("generator", _cancellable(partial(sql_generator, llm_model=llm_model, dialect=dialect)))
     workflow.add_node(
         "validator",
-        _cancellable(partial(sql_validator, dados_path=dados_path, dialect=dialect, validate_sql=validate_sql)),
+        _cancellable(
+            partial(
+                sql_validator,
+                dados_path=dados_path,
+                dialect=dialect,
+                validate_sql=validate_sql,
+                max_attempts=max_attempts,
+            )
+        ),
     )
     workflow.add_node("corrector", _cancellable(partial(sql_corrector, llm_model=llm_model, dialect=dialect)))
     workflow.add_node("formatter", _cancellable(response_formatter))
