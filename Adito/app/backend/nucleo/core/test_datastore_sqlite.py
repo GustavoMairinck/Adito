@@ -256,9 +256,9 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
             for col in ("id_pessoa_participante", "flag_certificado", "flag_aprovado"):
                 self.assertIn(col, row.keys())
 
-            # 5. Projeto pesquisa: flag_sigilo, id_pessoa_coordenador, grupos_pesquisa, grupos_externos, equipes
+            # 5. Projeto pesquisa: id_pessoa_coordenador, grupos_pesquisa, grupos_externos, equipes (flag_sigilo zerada para compatibilidade v0.2.0)
             cur = conn.execute(
-                "SELECT duracao_meses_prevista, flag_projeto_completo, flag_sigilo, id_pessoa_coordenador, "
+                "SELECT duracao_meses_prevista, flag_projeto_completo, id_pessoa_coordenador, "
                 "parceiros_demandantes, grupos_pesquisa, grupos_externos, "
                 "qtd_pesquisadores_equipe, qtd_estudantes_equipe "
                 "FROM vfact_projeto_pesquisa_resolved LIMIT 1"
@@ -266,7 +266,7 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
             row = cur.fetchone()
             self.assertIsNotNone(row)
             for col in (
-                "duracao_meses_prevista", "flag_projeto_completo", "flag_sigilo", "id_pessoa_coordenador",
+                "duracao_meses_prevista", "flag_projeto_completo", "id_pessoa_coordenador",
                 "parceiros_demandantes", "grupos_pesquisa", "grupos_externos",
                 "qtd_pesquisadores_equipe", "qtd_estudantes_equipe",
             ):
@@ -360,6 +360,30 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
                 "WHERE flag_cancelado = 0 AND (nome_cancelador IS NOT NULL OR data_cancelado IS NOT NULL)"
             ).fetchone()[0]
             self.assertEqual(incoerentes, 0)
+
+            # 11. Sigilo protegido na view: nenhum projeto sigiloso (sigilo = 1) nem orientacao vinculada aparece nas views
+            vazamento_proj = conn.execute(
+                "SELECT COUNT(*) FROM vfact_projeto_pesquisa_resolved v "
+                "INNER JOIN projeto_pesquisa pp ON v.id_projeto = pp.id WHERE COALESCE(pp.sigilo, 0) = 1"
+            ).fetchone()[0]
+            self.assertEqual(vazamento_proj, 0)
+            vazamento_orient = conn.execute(
+                "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved v "
+                "INNER JOIN projeto_pesquisa pp ON v.id_projeto = pp.id WHERE COALESCE(pp.sigilo, 0) = 1"
+            ).fetchone()[0]
+            self.assertEqual(vazamento_orient, 0)
+
+            # Compatibilidade v0.2.0: flag_sigilo mantida sempre zerada sem vazar sigilosos
+            cols_proj = {r["name"] for r in conn.execute('PRAGMA table_info("vfact_projeto_pesquisa_resolved")').fetchall()}
+            self.assertIn("flag_sigilo", cols_proj)
+            max_flag_sigilo = conn.execute(
+                "SELECT COALESCE(MAX(flag_sigilo), 0) FROM vfact_projeto_pesquisa_resolved"
+            ).fetchone()[0]
+            self.assertEqual(max_flag_sigilo, 0)
+            compat_v020 = conn.execute(
+                "SELECT COUNT(*) FROM vfact_projeto_pesquisa_resolved WHERE flag_sigilo = 1"
+            ).fetchone()[0]
+            self.assertEqual(compat_v020, 0)
         finally:
             conn.close()
 

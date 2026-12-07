@@ -5,10 +5,13 @@ Mantém o nome, a descrição e o retorno (JSON em string) que o orquestrador j�
 então o router e o nó de ferramenta funcionam sem mudança.
 """
 import asyncio
+from collections import Counter
 from contextvars import ContextVar, Token
 import json
 import logging
+import re
 from typing import Callable
+import unicodedata
 
 logger = logging.getLogger(__name__)
 
@@ -56,8 +59,10 @@ Comece pela resposta direta (o número, o nome ou a lista principal) em uma ou d
 Destaque valores, nomes e conclusões principais em **negrito** para facilitar a leitura rápida.
 Apenas quando alguma coluna retornada representar estimativa ou previsão (ex.: nomes contendo "estimado" ou "previsto") ou quando a pergunta tratar de valores pagos ou investidos em bolsas, deixe explícito na resposta que se trata de uma estimativa calculada por datas (e, se o usuário pediu valor comprovadamente pago e recusou estimativas, esclareça explicitamente que a base não possui registros de pagamento efetivamente comprovado, apenas estimativas); caso contrário, não mencione estimativas financeiras.
 Limite-se estritamente ao que os dados permitem afirmar; nunca apresente causas externas não registradas na base como fatos comprovados.
-Se o resultado tiver mais linhas do que as enviadas, diga que a tabela abaixo mostra todas.
+Se o resultado tiver mais linhas do que as enviadas, diga que a tabela abaixo mostra todas. Nesse caso, nunca conte nas linhas enviadas: para quantidades por categoria, use só o bloco "Contagens exatas sobre todas as linhas".
 Se o resultado estiver vazio, diga que nenhum registro atende ao pedido.
+Nunca some listas de números de cabeça: só informe um total geral se ele constar nos dados ou no bloco "Somas exatas das linhas retornadas".
+Quando o bloco "Observações técnicas da base" for fornecido, incorpore esses avisos com naturalidade na resposta (sem citar nomes técnicos de tabelas ou colunas SQL).
 Quando houver registros retornados, encerre com uma frase curta e natural sugerindo um próximo passo útil (como um detalhamento, filtro ou comparação) relacionado aos dados exibidos.
 Escreva em português do Brasil, em Markdown simples, sem tabelas e sem blocos de código.
 Não mostre SQL. Nunca apresente CPF, e-mail, telefone, endereço ou data de nascimento.
@@ -87,6 +92,7 @@ def run_bi_agent(
     thread_id: str = "default_session",
     pergunta_original: str = "",
     sql_anterior: str = "",
+    dominios: list[str] | None = None,
 ) -> str:
     check_cancelled()
     print(f"[BI Agent] tenant={tenant_id!r} contexto={contexto_id!r} | instrução={instruction[:80]!r}")
@@ -107,6 +113,13 @@ def run_bi_agent(
                 _emit_trace("step_detail", {
                     "step_id": "query",
                     "detail": f"Mapeando {len(valores)} valor(es) real(is) nas colunas da base.",
+                })
+        elif node_name == "context_selector":
+            doms = [d for d in (update.get("active_domains") or []) if d != "core"]
+            if doms:
+                _emit_trace("step_detail", {
+                    "step_id": "query",
+                    "detail": f"Selecionando regras e views dos domínios: {', '.join(doms)}.",
                 })
         elif node_name == "generator":
             _emit_trace("step_detail", {
@@ -156,6 +169,7 @@ def run_bi_agent(
         "execute": True,
         "pergunta_original": pergunta_original or instruction,
         "sql_anterior": sql_anterior,
+        "dominios": dominios or [],
     }
     if has_sink:
         ask_kwargs["on_progress"] = _on_progress
@@ -207,7 +221,9 @@ def run_bi_agent(
         pergunta = instruction
         if pergunta_original and pergunta_original.strip() != instruction.strip():
             pergunta = f"{pergunta_original}\n(Pedido completo, com o contexto da conversa: {instruction})"
-        text_resp = answer_from_rows(pergunta, data_rows, limit) or text_resp
+        sql_usada = result.get("sql") or ""
+        caveats = detect_caveats(pergunta, sql_usada, data_rows)
+        text_resp = answer_from_rows(pergunta, data_rows, limit, caveats=caveats, sql=sql_usada) or text_resp
         check_cancelled()
 
     data_preview = ""
@@ -237,13 +253,208 @@ def execution_failed(rows) -> bool:
     )
 
 
-def answer_from_rows(question: str, rows: list[dict], limit: int) -> str | None:
+def _norm_caveat(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", text or "")
+    ascii_text = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return re.sub(r"\s+", " ", ascii_text.lower()).strip()
+
+
+def detect_caveats(question: str, sql: str, rows: list[dict]) -> list[str]:
+    """Identifica avisos determinísticos sobre limites da base aplicáveis à consulta executada."""
+    q = _norm_caveat(question)
+    s = (sql or "").lower()
+    caveats: list[str] = []
+
+    if re.search(r"\b(?:professor(?:es|a|as)?|docentes?|servidor(?:es|a|as)?)\b", q):
+        only_equipe_servidor = (
+            "vfact_extensao_equipe_execucao_resolved" in s
+            and "'servidor'" in s
+            and not any(
+                v in s
+                for v in (
+                    "vfact_projeto_pesquisa_resolved",
+                    "vfact_orientacao_bolsa_resolved",
+                    "vfact_grupo_pesquisa_membro_resolved",
+                    "vfact_producao_cientifica_resolved",
+                    "vfact_pesquisador_curriculo_resolved",
+                    "vfact_extensao_acao_resolved",
+                )
+            )
+        )
+        if not only_equipe_servidor:
+            caveats.append(
+                "A base não possui cadastro de RH/cargo (apenas em equipe de execução de extensão existe o vínculo 'Servidor'); "
+                "nos demais casos foi usado o papel acadêmico correspondente (coordenador, orientador, pesquisador ou autor)."
+            )
+
+    if "coorientad" in q:
+        caveats.append("A base de orientações e bolsas não possui registro de coorientadores.")
+
+    if re.search(r"\b(?:investiment\w*|gasto\w*|orcament\w*|valor(?:es)?|reais|custo\w*|financ\w*)\b", q):
+        asks_ext = bool(re.search(r"\b(?:extensao|acao|acoes)\b", q)) or "vfact_extensao_acao_resolved" in s
+        asks_proj_without_bolsa = bool(re.search(r"\bprojetos?\b", q)) and not re.search(r"\bbolsas?\b", q)
+        if asks_ext or asks_proj_without_bolsa:
+            caveats.append(
+                "As ações de extensão não possuem valores monetários registrados, e a base de pesquisa não tem orçamento geral "
+                "de projetos — apenas estimativas calculadas de bolsas."
+            )
+
+    if re.search(r"\b(?:ativ[oa]s?|vigentes?|em\s+andamento|atuais|atual)\b", q):
+        if "vfact_projeto_pesquisa_resolved" in s:
+            caveats.append(
+                "Projetos de pesquisa inferidos a partir de orientações possuem datas de início e fim ausentes e ficam fora de recortes por vigência."
+            )
+        if "vfact_extensao_acao_resolved" in s:
+            caveats.append(
+                "Ações de extensão não possuem data de término registrada; o recorte temporal utiliza a data ou o ano de cadastro."
+            )
+
+    if (
+        "vfact_producao_cientifica_resolved" in s
+        and re.search(r"\bano\b", s)
+        and "'sem ano'" not in s
+        and "ano is null" not in s
+    ):
+        caveats.append(
+            "Na base de produção científica existem obras sem ano informado (nulas), que ficam fora de filtros ou agrupamentos por ano."
+        )
+
+    if (
+        re.search(r"\b(?:panorama|visao\s+geral|comparativo)\b", q)
+        and re.search(r"\b(?:grande\s+area|grandes\s+areas|area\s+do\s+conhecimento|areas\s+do\s+conhecimento)\b", q)
+        and "vfact_producao_cientifica_resolved" not in s
+    ):
+        caveats.append(
+            "A frente de produções científicas (Lattes) não possui coluna de grande área do conhecimento e por isso não entra nesse recorte por grande área."
+        )
+
+    if (
+        re.search(r"\b(?:panorama|visao\s+geral|comparativo)\b", q)
+        and (
+            re.search(r"\b(?:periodo|anual|anos?|20\d{2})\b", q)
+            or re.search(r"\b(?:ano_cadastro|ano_inicio|ano_participacao|ano_formacao|ano)\b", s)
+        )
+        and "vfact_pesquisador_curriculo_resolved" not in s
+    ):
+        caveats.append(
+            "A frente de currículos de pesquisadores (Lattes) não possui ano de atuação e por isso não entra nesse recorte por período."
+        )
+
+    if (
+        "vfact_producao_cientifica_resolved" in s
+        and ("vfact_grupo_pesquisa_membro_resolved" in s or "vfact_projeto_pesquisa_resolved" in s)
+        and re.search(r"\bjoin\b|\bin\s*\(", s)
+    ):
+        caveats.append(
+            "O cruzamento entre grupos/projetos e produções científicas é indireto (pelas pessoas vinculadas), "
+            "representando obras dos membros ou coordenadores e não um vínculo direto na fonte."
+        )
+
+    if re.search(r"\bsigilos\w*\b|\bsigilo\b", q):
+        caveats.append(
+            "Projetos sigilosos e orientações vinculadas são restritos e não constam na base analítica pública."
+        )
+
+    return caveats
+
+
+_SUMMABLE_COL_RE = re.compile(
+    r"^(?:total|qtd|quantidade|investimento|valor|bolsas|projetos|acoes|obras|participacoes|certificados|vinculos)(?:_|$)"
+)
+_DISTINCT_PERSON_COL_RE = re.compile(
+    r"(?:distint|pessoa|integrante|orientand|orientador|pesquisador|bolsist|voluntari|autor|membro|lider)"
+)
+_HETEROGENEOUS_GROUP_COLS = frozenset({
+    "frente",
+    "base_e_fato",
+    "origem",
+    "origem_parceria",
+    "papel_e_base",
+})
+_NON_ADDITIVE_COL_RE = re.compile(r"(?:^|_)mensal(?:_|$)|(?:^|_)unic[ao]s?(?:_|$)")
+_VIEW_NAME_RE = re.compile(r"\bvfact_[a-z_]+_resolved\b")
+
+
+def _sql_combina_views_diferentes(sql: str) -> bool:
+    s = (sql or "").lower()
+    return bool(re.search(r"\bunion\s+all\b", s)) and len(set(_VIEW_NAME_RE.findall(s))) >= 2
+
+
+def _resumo_somas_numericas(rows: list[dict], sql: str = "") -> str:
+    """Pré-calcula somas exatas de colunas agregadas somáveis para evitar aritmética mental da LLM."""
+    if len(rows) < 2 or len(rows) > 50 or _sql_combina_views_diferentes(sql):
+        return ""
+    cols = list(rows[0].keys())
+    if any(str(c).lower() in _HETEROGENEOUS_GROUP_COLS for c in cols):
+        return ""
+    for row in rows:
+        for val in row.values():
+            if isinstance(val, str) and re.search(r"\b(?:total|geral)\b", val.lower()):
+                return ""
+
+    somas: dict[str, str] = {}
+    for col in cols:
+        col_low = str(col).lower()
+        if (
+            not _SUMMABLE_COL_RE.match(col_low)
+            or _DISTINCT_PERSON_COL_RE.search(col_low)
+            or _NON_ADDITIVE_COL_RE.search(col_low)
+        ):
+            continue
+        vals = [r.get(col) for r in rows if r.get(col) is not None]
+        if not vals or any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in vals):
+            continue
+        total = sum(vals)
+        if all(isinstance(v, int) for v in vals):
+            somas[col] = str(int(total))
+        else:
+            somas[col] = f"{float(total):.2f}"
+
+    if not somas:
+        return ""
+    linhas = "\n".join(f"- {k}: {v}" for k, v in somas.items())
+    return (
+        "\n\nSomas exatas das linhas retornadas "
+        "(use estes valores se citar o total, nunca some de cabeça):\n" + linhas
+    )
+
+
+def _contagens_por_categoria(rows: list[dict]) -> str:
+    """Conta, sobre todas as linhas, as colunas de texto com poucas categorias (nomes e títulos ficam de fora)."""
+    blocos = []
+    for col in rows[0]:
+        valores = [r.get(col) for r in rows]
+        if not all(isinstance(v, str) or v is None for v in valores):
+            continue
+        contagem = Counter("(vazio)" if v is None else v for v in valores)
+        if 2 <= len(contagem) <= 30 and len(contagem) < len(rows):
+            itens = "\n".join(f"  - {k}: {n}" for k, n in contagem.most_common())
+            blocos.append(f"- {col}:\n{itens}")
+    if not blocos:
+        return ""
+    return "\n\nContagens exatas sobre todas as linhas (use estas, nunca conte na amostra):\n" + "\n".join(blocos)
+
+
+def answer_from_rows(
+    question: str,
+    rows: list[dict],
+    limit: int,
+    caveats: list[str] | None = None,
+    sql: str = "",
+) -> str | None:
     """Escreve a resposta depois de executar a SQL, vendo as linhas (até `limit`). None se falhar."""
     amostra = rows[: max(1, limit)]
     resumo = f"Total de linhas no resultado: {len(rows)} (enviadas: {len(amostra)})."
+    bloco_somas = _resumo_somas_numericas(rows, sql=sql) if len(rows) <= max(1, limit) else _contagens_por_categoria(rows)
+    bloco_caveats = ""
+    if caveats:
+        itens = "\n".join(f"- {c}" for c in caveats)
+        bloco_caveats = f"\n\nObservações técnicas da base:\n{itens}"
     prompt = (
         f"Pergunta:\n{question}\n\n{resumo}\n"
         f"Linhas do resultado (JSON):\n{json.dumps(amostra, ensure_ascii=False, default=str)}"
+        f"{bloco_somas}"
+        f"{bloco_caveats}"
     )
     try:
         check_cancelled()
@@ -268,10 +479,11 @@ async def _arun_bi_agent(
     thread_id: str = "default_session",
     pergunta_original: str = "",
     sql_anterior: str = "",
+    dominios: list[str] | None = None,
 ) -> str:
     # .ask() é síncrono (LLM + sqlite3); fora do loop para não travar o streaming SSE.
     return await asyncio.to_thread(
-        run_bi_agent, instruction, tenant_id, contexto_id, thread_id, pergunta_original, sql_anterior
+        run_bi_agent, instruction, tenant_id, contexto_id, thread_id, pergunta_original, sql_anterior, dominios
     )
 
 

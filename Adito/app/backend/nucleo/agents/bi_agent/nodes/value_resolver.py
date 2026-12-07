@@ -98,17 +98,16 @@ def sinonimos_do_contexto(contexto_id) -> dict[str, list[dict]]:
 
 
 def resolver_valores(textos: list[str], indice, embedder, sinonimos: dict, views: set[str] | None = None) -> list[dict]:
-    candidatos: list[tuple[int, int, str]] = []
-    for texto in textos:
-        for t in trechos(texto, sinonimos.keys()):
-            if t not in candidatos:
-                candidatos.append(t)
+    candidatos: list[tuple[int, int, int, str]] = []
+    for texto_idx, texto in enumerate(textos):
+        for ini, fim, termo in trechos(texto, sinonimos.keys()):
+            candidatos.append((texto_idx, ini, fim, termo))
 
-    achados: dict[tuple[int, int, str], list[dict]] = {}
+    achados: dict[tuple[int, int, int, str], list[dict]] = {}
     catalogo = indice.catalogo() if indice.disponivel else {}
     restantes = []
     for trecho in candidatos:
-        termo = trecho[2]
+        termo = trecho[3]
         hits = [
             {"coluna": s["coluna"], "valor": v, "views": [], "similaridade": 1.0, "origem": "sinônimo"}
             for s in sinonimos.get(termo, [])
@@ -124,24 +123,25 @@ def resolver_valores(textos: list[str], indice, embedder, sinonimos: dict, views
             restantes.append(trecho)
 
     if restantes and indice.disponivel and embedder is not None:
-        consultas = embedder.matriz([t[2] for t in restantes], pergunta=True)
+        consultas = embedder.matriz([t[3] for t in restantes], pergunta=True)
         for trecho, hits in zip(restantes, indice.buscar(consultas, SIMILARIDADE_MINIMA, POR_TRECHO, views)):
             if hits:
                 achados[trecho] = [
                     {"coluna": h["coluna"], "valor": h["valor"], "views": [h["view"]],
                      "similaridade": h["similaridade"], "origem": "semântico"}
                     for h in hits
-                    if parecido_em_letras(trecho[2], h["valor"]) >= LETRAS_MINIMO
+                    if parecido_em_letras(trecho[3], h["valor"]) >= LETRAS_MINIMO
                 ]
                 if not achados[trecho]:
                     del achados[trecho]
 
-    # Sobreposição: o trecho de maior similaridade (e, no empate, o mais longo) fica com as palavras.
-    ordem = sorted(achados, key=lambda t: (-max(h["similaridade"] for h in achados[t]), -(t[1] - t[0])))
-    usados: set[int] = set()
-    resultado: list[dict] = []
+    # Sobreposição isolada por frase: o trecho de maior similaridade (e, no empate, o mais longo) fica com as palavras.
+    ordem = sorted(achados, key=lambda t: (-max(h["similaridade"] for h in achados[t]), -(t[2] - t[1]), t[0]))
+    usados_por_texto: dict[int, set[int]] = {}
+    vistos: dict[tuple[str, str], dict] = {}
     for trecho in ordem:
-        ini, fim, termo = trecho
+        texto_idx, ini, fim, termo = trecho
+        usados = usados_por_texto.setdefault(texto_idx, set())
         if usados & set(range(ini, fim)):
             continue
         usados |= set(range(ini, fim))
@@ -155,8 +155,30 @@ def resolver_valores(textos: list[str], indice, embedder, sinonimos: dict, views
                 juntos[chave]["views"] = sorted(set(juntos[chave]["views"]) | set(h["views"]))
             else:
                 juntos[chave] = {"termo": termo, **h}
-        resultado.extend(juntos.values())
-    return resultado[:MAX_VALORES]
+        for chave, item in juntos.items():
+            if chave in vistos:
+                vistos[chave]["views"] = sorted(set(vistos[chave]["views"]) | set(item["views"]))
+            else:
+                vistos[chave] = item
+    return list(vistos.values())[:MAX_VALORES]
+
+
+_MULTI_VAL_COLS = frozenset({
+    "orgao_fomento",
+    "parceiros_demandantes",
+    "grupos_pesquisa",
+    "grupos_externos",
+    "instituicoes_parceiras",
+    "grandes_areas",
+    "areas_atuacao",
+    "linhas_pesquisa",
+    "idiomas",
+    "formacoes_academicas",
+})
+_MULTI_CAMPUS_VIEWS = frozenset({
+    "vfact_extensao_acao_resolved",
+    "vfact_extensao_equipe_execucao_resolved",
+})
 
 
 def bloco_valores(valores: list[dict]) -> str:
@@ -164,9 +186,26 @@ def bloco_valores(valores: list[dict]) -> str:
         return ""
     linhas = []
     for v in valores:
-        onde = f" (em {', '.join(v['views'])})" if v["views"] else ""
+        views_list = list(v.get("views") or [])
+        onde = f" (em {', '.join(views_list)})" if views_list else ""
         literal = v["valor"].replace("'", "''")
-        linhas.append(f"- \"{v['termo']}\" → {v['coluna']} = '{literal}'{onde}")
+        col = v["coluna"]
+        if col == "campus" and views_list:
+            has_multi = any(vw.lower() in _MULTI_CAMPUS_VIEWS for vw in views_list)
+            has_single = any(vw.lower() not in _MULTI_CAMPUS_VIEWS for vw in views_list)
+            if has_multi and has_single:
+                linhas.append(
+                    f"- \"{v['termo']}\" → campus LIKE '{literal}' (views únicas) "
+                    f"ou campus LIKE '%{literal}%' (extensao_acao / extensao_equipe_execucao){onde}"
+                )
+            elif has_multi:
+                linhas.append(f"- \"{v['termo']}\" → campus LIKE '%{literal}%'{onde}")
+            else:
+                linhas.append(f"- \"{v['termo']}\" → campus LIKE '{literal}'{onde}")
+        elif col in _MULTI_VAL_COLS:
+            linhas.append(f"- \"{v['termo']}\" → {col} LIKE '%{literal}%'{onde}")
+        else:
+            linhas.append(f"- \"{v['termo']}\" → {col} = '{literal}'{onde}")
     return (
         "REAL VALUES FOUND IN THE DATABASE for terms of the question (exact stored values; use them only when "
         "the question really refers to them, and keep the business rules for LIKE on aggregated columns):\n"

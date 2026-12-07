@@ -8,9 +8,11 @@ Pasta de um contexto:
     examples.json  opcional: [{"question": "...", "sql": "..."}]
 """
 import json
+import re
 import shutil
 import sqlite3
 import threading
+from collections.abc import Collection, Iterable
 from pathlib import Path
 
 from . import db
@@ -32,14 +34,63 @@ Rules:
 5. Every non-aggregated selected column must appear in GROUP BY.
 6. Percentages must use NULLIF to avoid division by zero.
 7. Return a single valid SQL query without comments or explanations.
-8. SQLite 3 dialect: you MAY use LIKE for case-insensitive and accent-insensitive matching (e.g. campus LIKE '%Vitoria%'), strftime('%Y', col), CAST(x AS INTEGER), COALESCE, COUNT(DISTINCT col), SUM, AVG, ROUND.
-9. PLURAL vs SINGULAR LIMIT:
-   - Plural questions ("quais", "liste", "mostre", "os N mais", "top N"): ORDER BY metric DESC LIMIT 10 unless the user gives N.
-   - Singular questions ("qual o", "o/a com maior/menor", "o principal"): LIMIT 1.
-   - Filter questions without ranking: no arbitrary LIMIT; filter with WHERE.
-10. Do NOT add extra WHERE filters (such as IS NOT NULL, year, or status) that the user did not request, except when needed for JOIN keys or excluding NULL years in time-series grouping.
+8. SQLite 3 dialect: you MAY use LIKE for case-insensitive and accent-insensitive matching (respecting exact vs. multivalue column rules in BUSINESS RULES), strftime('%Y', col), date('now'), julianday, CAST(x AS INTEGER), COALESCE, COUNT(DISTINCT col), SUM, AVG, ROUND, GROUP_CONCAT.
+9. RANKING vs. LISTING LIMIT:
+   - Ranking questions ("os N mais", "top N", "maiores", "mais produtivos", "quais ... mais ..."): ORDER BY metric DESC LIMIT 10 unless the user gives N.
+   - Singular superlatives ("qual o", "o/a com maior/menor", "o principal"): LIMIT 1.
+   - Complete listings, distributions, or filter questions without ranking (e.g. "quais campi...", "distribuição por programa...", "quais grupos do campus..."): do NOT add an arbitrary LIMIT; return all matching rows.
+10. Do NOT add extra WHERE filters (such as year, status, or arbitrary IS NOT NULL) that the user did not request, EXCEPT: (a) mandatory rules in BUSINESS RULES AND METRICS, (b) JOIN keys, (c) excluding NULL years in time-series grouping, and (d) excluding NULL or missing-value labels in category rankings.
 11. When the user specifies an explicit tie-breaker (e.g. "desempate pelo nome do campus"), strictly follow that exact column order in ORDER BY.
 """
+
+RULE_DOMAIN_ORDER: tuple[str, ...] = ("core", "extensao", "pesquisa", "lattes", "cnpq", "transversal")
+_DOMAIN_MARKER_RE = re.compile(r"<!--\s*domain:([a-z0-9_-]+)\s*-->", re.IGNORECASE)
+
+
+def split_rules_modules(rules_text: str) -> dict[str, str]:
+    """Divide `rules.md` por marcadores `<!-- domain:<nome> -->`, mantendo compatibilidade sem marcadores."""
+    text = (rules_text or "").strip()
+    if not text:
+        return {}
+    matches = list(_DOMAIN_MARKER_RE.finditer(text))
+    if not matches:
+        return {"__all__": text}
+
+    modules: dict[str, list[str]] = {}
+    preamble = text[: matches[0].start()].strip()
+    if preamble:
+        modules.setdefault("core", []).append(preamble)
+
+    for idx, match in enumerate(matches):
+        domain = match.group(1).strip().lower()
+        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(text)
+        body = text[match.end() : end].strip()
+        if body:
+            modules.setdefault(domain, []).append(body)
+
+    return {domain: "\n\n".join(chunks) for domain, chunks in modules.items()}
+
+
+def select_rules_modules(rules_text: str, active_domains: Iterable[str] | None = None) -> str:
+    """Seleciona os blocos de regras ativos preservando a ordem canônica (sem marcadores HTML)."""
+    if not rules_text or not rules_text.strip():
+        return ""
+    modules = split_rules_modules(rules_text)
+    if "__all__" in modules:
+        return modules["__all__"]
+
+    if active_domains is None:
+        ordered_keys = [k for k in RULE_DOMAIN_ORDER if k in modules] + [
+            k for k in modules if k not in RULE_DOMAIN_ORDER
+        ]
+    else:
+        requested = {d.strip().lower() for d in active_domains if d and d.strip()}
+        requested.add("core")
+        ordered_keys = [k for k in RULE_DOMAIN_ORDER if k in requested and k in modules] + [
+            k for k in modules if k in requested and k not in RULE_DOMAIN_ORDER
+        ]
+
+    return "\n\n".join(modules[k] for k in ordered_keys if modules.get(k))
 
 
 # ── Consulta ────────────────────────────────────────────────────────────────
@@ -111,10 +162,21 @@ def visible_columns(contexto: Contexto, view: str, dados_path=None) -> list[tupl
     ]
 
 
-def describe_views(contexto: Contexto, dados_path=None) -> str:
+def describe_views(
+    contexto: Contexto,
+    dados_path=None,
+    allowed_views: Collection[str] | None = None,
+) -> str:
     """Esquema das views expostas, já sem as colunas sensíveis (vai para o prompt e para o RAG)."""
+    views = contexto.views
+    if allowed_views is not None:
+        wanted = {v.lower() for v in allowed_views}
+        filtered = [view for view in contexto.views if view["name"].lower() in wanted]
+        if filtered:
+            views = filtered
+
     blocks = []
-    for view in contexto.views:
+    for view in views:
         columns = ", ".join(
             f"{name} {kind}".strip() for name, kind in visible_columns(contexto, view["name"], dados_path)
         )
@@ -125,15 +187,25 @@ def describe_views(contexto: Contexto, dados_path=None) -> str:
     return "\n".join(blocks)
 
 
-def build_system_prompt(contexto: Contexto | None, dados_path=None) -> str:
+def build_system_prompt(
+    contexto: Contexto | None,
+    dados_path=None,
+    *,
+    allowed_views: Collection[str] | None = None,
+    active_domains: Iterable[str] | None = None,
+) -> str:
     if contexto is None:
         return BASE_SQL_RULES + "\nNo context selected: do not generate SQL; ask the user to choose a context."
     parts = [BASE_SQL_RULES, f"CONTEXT: {contexto.name}"]
     if contexto.description:
         parts.append(contexto.description)
-    parts.append("ALLOWED VIEWS (only these, only these columns):\n" + describe_views(contexto, dados_path))
-    if contexto.rules:
-        parts.append("BUSINESS RULES AND METRICS:\n" + contexto.rules)
+    parts.append(
+        "ALLOWED VIEWS (only these, only these columns):\n"
+        + describe_views(contexto, dados_path, allowed_views=allowed_views)
+    )
+    selected_rules = select_rules_modules(contexto.rules, active_domains=active_domains) if contexto.rules else ""
+    if selected_rules:
+        parts.append("BUSINESS RULES AND METRICS:\n" + selected_rules)
     return "\n".join(parts) if len(parts) == 1 else "\n\n".join(parts)
 
 

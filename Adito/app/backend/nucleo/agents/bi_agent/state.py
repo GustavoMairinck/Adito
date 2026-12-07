@@ -9,11 +9,19 @@ class AgentState(TypedDict):
     allowed_views: list[str]
     messages: Annotated[Sequence[BaseMessage], operator.add]
     system_prompt: str
+    full_system_prompt: str
+    extra_system_prompt: str
     retrieved_schema: str
+    exemplos_modo: str
+    active_domains: list[str]
+    selected_views: list[str]
+    context_expanded: bool
     # pergunta como o usuário escreveu (user_input é a instrução resolvida pelo orquestrador)
     pergunta_original: str
     # SQL da resposta anterior da conversa (vazio na primeira pergunta)
     sql_anterior: str
+    # domínios sugeridos pelo orquestrador (só somam aos detectados)
+    dominios_sugeridos: list[str]
     # valores reais do banco achados na pergunta (nodes/value_resolver.py)
     valores_reais: list[dict[str, Any]]
     # SQL generation
@@ -21,6 +29,7 @@ class AgentState(TypedDict):
     field_formats: dict[str, str]
     validation_result: dict
     correction_attempts: int
+    heuristics_checked: bool
     final_response: str
 
 BiAgentState = AgentState
