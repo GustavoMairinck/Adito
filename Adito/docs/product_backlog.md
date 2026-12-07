@@ -64,6 +64,10 @@ Substituição do download quebrado baseado em `scriptLattes`/Playwright pelo co
 Expansão da camada analítica do `dados.db` de 6 para 8 views (171 colunas líquidas, cobertura de 58/82 tabelas 3FN) com criação de `vfact_extensao_equipe_execucao_resolved` (16 colunas) e `vfact_pesquisador_curriculo_resolved` (14 colunas, `id_lattes` puro e `formacoes_academicas` limpa sem ruído de carga horária), correção unificada de `campus`/`instituicao_vinculo` em `vfact_producao_cientifica_resolved`, remoção da coluna redundante `area_conhecimento` em `vfact_extensao_acao_resolved`, atualização do ETL (`popular_banco.py`), contexto mínimo consistente (`views.json`, `rules.md` com URL dinâmica do Lattes, `examples.json`), embeddings locais (`multi_valor_columns`), nomes amigáveis no *Explorar Dados* e testes automatizados (mantendo `FORMATO = 2`). Origem: `Adito/docs/discovery/novas-views-analiticas.md` e `Adito/docs/requirements/novas-views-analiticas.md`.
 - **Stories**: US-SQLITE-06 e US-SQLITE-07.
 
+### EPIC-22: Aba Início — Painel Institucional de Pesquisa e Produção e Extensão e Comunidade sem Token de API
+Integração nativa e 100% offline das principais informações de **Pesquisa e Produção** e **Extensão e Comunidade** do **IFES Campus Serra** diretamente sobre as 8 views fato do `dados.db` local (teto temporal `<= 2026`) — sem exigir chave de API de IA —, criando a nova aba **`Início`** (`/inicio`) como tela padrão do aplicativo (`/` e `/dashboard` → `/inicio`, preservando `Meu painel`), organizada em 3 sub-abas (**Visão Geral · Pesquisa e Produção · Extensão e Comunidade**), com gráficos no padrão do Chat (`ChatResultChart` + seletor de 5 formatos), identidade de cores oficial do Adito, diretórios pesquisáveis/paginados (incluindo link público Lattes de 16 dígitos numéricos, fomento externo, pendências de relatório e ações sem participação), exportação CSV/Excel (`.xlsx`) reutilizando `exportarTabela`, novos métodos RPC `inicio.*` somente-leitura, auto-reload via `dadosReloadSeq` e ponte contextual com o Chat (com envio automático ao clicar nas perguntas sugeridas quando há IA configurada). Origem: `Adito/docs/discovery/inicio-pesquisa-extensao.md` e `Adito/docs/requirements/inicio-pesquisa-extensao.md`.
+- **Stories**: US-INICIO-01 a US-INICIO-04.
+
 ---
 
 ## User Stories Priorizadas
@@ -284,3 +288,18 @@ Expansão da camada analítica do `dados.db` de 6 para 8 views (171 colunas líq
 > Total EPIC-21: 8 pts (Nível ScrumAIDev 2, branch `feat/139-novas-views-analiticas`, Discovery: `Adito/docs/discovery/novas-views-analiticas.md`, Requirements: `Adito/docs/requirements/novas-views-analiticas.md`).  
 > - **Vertical Slice 1 (5 pts):** `US-SQLITE-06` (`04_fatos_views.sql` com 8 views / 171 colunas líquidas, `popular_banco.py` / `validar_sanidade_banco`, `especificacao_resolucoes_fatos_v2.md` e `test_datastore_sqlite.py`).  
 > - **Vertical Slice 2 (3 pts):** `US-SQLITE-07` (`views.json` com `multi_valor_columns`, `rules.md` mínimo consistente + URL dinâmica Lattes, `examples.json` com top-16 cobrindo as 8 views, embeddings locais na cópia `Adito/app/data/dados.db`, `friendlyNames` em `ExplorarDadosView.vue` e suíte completa de testes).
+
+---
+
+### 🗂️ EPIC-22 — Aba Início: Painel Institucional de Pesquisa (Horizon) e Extensão (SRC) sem Token de API (Aprovado em 07/12/2026)
+
+| ID | Título | Epic | Estimativa (pts) | Prioridade | Depende de | Requisitos | Status |
+|----|--------|------|------------------|------------|------------|------------|--------|
+| [US-INICIO-01](stories/US-INICIO-01_rpc-inicio-8-views-dados-db.md) | Camada RPC `inicio.*` somente-leitura sobre as 8 views do `dados.db` e testes de domínio | EPIC-22 | 5 | 🔴 Alta (slice 1) | — | FR04, FR06–FR08, FR11, BR01–BR08, NFR01, NFR04, NFR06 | 🔍 Review |
+| [US-INICIO-02](stories/US-INICIO-02_aba-inicio-visao-geral-filtros-chat.md) | Nova aba `Início` como tela padrão (`/ → /inicio`), `Visão Geral`, filtros globais e ponte com o Chat | EPIC-22 | 5 | 🔴 Alta (slice 1) | US-INICIO-01 | FR01–FR06, FR10, NFR02, NFR03, NFR05, NFR06 | 🔍 Review |
+| [US-INICIO-03](stories/US-INICIO-03_subaba-pesquisa-horizon-exportacao.md) | Sub-aba `Pesquisa` (Horizon): KPIs, gráficos, busca local e exportação CSV/Excel | EPIC-22 | 5 | 🔴 Alta (slice 2) | US-INICIO-01, US-INICIO-02 | FR04, FR07, FR09, FR10, BR01–BR04, BR06–BR08, NFR02, NFR03, NFR05 | 🔍 Review |
+| [US-INICIO-04](stories/US-INICIO-04_subaba-extensao-src-testes-e2e.md) | Sub-aba `Extensão` (SRC) + suíte completa de testes unitários e E2E (`Vitest` + `Playwright`) | EPIC-22 | 5 | 🔴 Alta (slice 2) | US-INICIO-01, US-INICIO-02, US-INICIO-03 | FR04, FR08–FR10, BR02, BR04–BR07, NFR02, NFR03, NFR05 | 🔍 Review |
+
+> Total EPIC-22: 20 pts (Nível ScrumAIDev 1, branch `feat/integrar-ifes-serra-lab`, Discovery: `Adito/docs/discovery/inicio-pesquisa-extensao.md`, Requirements: `Adito/docs/requirements/inicio-pesquisa-extensao.md`).  
+> - **Vertical Slice 1 (10 pts):** `US-INICIO-01` + `US-INICIO-02` (camada RPC `inicio.*` somente-leitura sobre as 8 views limitada ao Campus Serra e `<= 2026` com `core/test_inicio_rpc.py` + nova tela padrão `/inicio` com **Visão Geral**, auto-reload e ponte com o Chat com envio automático de sugestões sem exigir token de API).  
+> - **Vertical Slice 2 (10 pts):** `US-INICIO-03` + `US-INICIO-04` (sub-abas completas **Pesquisa e Produção** e **Extensão e Comunidade** com gráficos `ChatResultChart` + seletor de 5 tipos, `InicioEntityTable` com busca local/paginação/exportação CSV e Excel `.xlsx`, link público Lattes, pendências de relatório e suíte Vitest + Playwright E2E 100% verde).
