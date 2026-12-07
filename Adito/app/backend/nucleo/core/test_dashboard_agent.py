@@ -202,6 +202,7 @@ class ChatComAgenteDePaineisTests(AppDbTestCase):
         class _BITool:
             name = "bi_agent"
             description = "dados"
+            args: dict = {}
 
             async def ainvoke(self, args):
                 return json.dumps({

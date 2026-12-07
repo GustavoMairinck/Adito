@@ -1313,6 +1313,40 @@ class AgentesMemoriaEscopoTests(unittest.TestCase):
         self.assertEqual(seguinte[0].arg["delegation_instruction"], "Quais grupos do Campus Serra são de Engenharias?")
         self.assertTrue(seguinte[0].arg["sql_anterior"])
 
+        nulo = route_from_orchestrator({**estado, "calls": [
+            {"intent": "bi_agent", "delegation_instruction": "Quais grupos do Campus Serra são de Engenharias?",
+             "continua_anterior": None}]})
+        self.assertEqual(nulo[0].arg["delegation_instruction"], "Quais grupos do Campus Serra são de Engenharias?")
+        self.assertTrue(nulo[0].arg["sql_anterior"])
+
+    def test_mcp_tool_node_tolera_ferramenta_sem_atributo_args(self):
+        from agents.orchestrator import graph
+
+        class _ToolSemArgs:
+            name = "bi_agent"
+
+            async def ainvoke(self, invoke_args):
+                return json.dumps({
+                    "final_content": "ok",
+                    "text_response": "ok",
+                    "sql_used": "SELECT 1",
+                    "data_rows": [{"total": 1}],
+                    "field_formats": {},
+                    "type": "analysis",
+                })
+
+        with patch.object(graph, "mcp_tools", [_ToolSemArgs()]):
+            out = asyncio.run(graph.mcp_tool_node({
+                "tool_name": "bi_agent",
+                "delegation_instruction": "Quantos projetos?",
+                "tenant_id": "t1",
+                "contexto_id": "c1",
+                "thread_id": "th1",
+                "user_input": "Quantos projetos?",
+            }))
+        self.assertEqual(out["type"], "analysis")
+        self.assertEqual(out["text_response"], "ok")
+
     def test_filtro_de_injecao(self):
         from agents.orchestrator.guard import detect_injection
 

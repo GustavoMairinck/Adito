@@ -72,13 +72,14 @@ async def mcp_tool_node(state: MultiAgentState):
                     "contexto_id": state.get("contexto_id", ""),
                     "thread_id":      state.get("thread_id", "default_session"),
                 }
-                if "pergunta_original" in (t.args or {}):
+                tool_args = getattr(t, "args", None) or {}
+                if "pergunta_original" in tool_args:
                     # A pergunta como o usuário escreveu: a instrução do roteador pode ter acrescentado filtros.
                     invoke_args["pergunta_original"] = state.get("user_input", "")
-                if "sql_anterior" in (t.args or {}):
+                if "sql_anterior" in tool_args:
                     # SQL da resposta anterior: "desses" passa a partir do mesmo conjunto, com os mesmos filtros.
                     invoke_args["sql_anterior"] = state.get("sql_anterior") or ""
-                if "dominios" in (t.args or {}):
+                if "dominios" in tool_args:
                     invoke_args["dominios"] = state.get("dominios") or []
                 result = await t.ainvoke(invoke_args)
 
@@ -178,7 +179,9 @@ def route_from_orchestrator(state: MultiAgentState):
         for c in tool_calls:
             por_ferramenta.setdefault(c.get("intent"), []).append(c.get("delegation_instruction") or "")
             dominios.setdefault(c.get("intent"), set()).update(c.get("dominios") or [])
-            continua[c.get("intent")] = continua.get(c.get("intent"), False) or c.get("continua_anterior", True)
+            valor_continua = c.get("continua_anterior")
+            continua_item = True if valor_continua is None else bool(valor_continua)
+            continua[c.get("intent")] = continua.get(c.get("intent"), False) or continua_item
         # Primeira pergunta ou assunto novo: o bi_agent recebe o texto do usuário, sem o SQL anterior.
         primeira = len(state.get("messages") or []) == 1
         sends = []
