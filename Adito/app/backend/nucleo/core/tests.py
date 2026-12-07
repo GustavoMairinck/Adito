@@ -2514,6 +2514,92 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
         self.assertIn("total_projetos: 215", somas)
         self.assertNotIn("bolsistas_distintos", somas)
 
+    def test_resumo_somas_ignora_frentes_heterogeneas_e_colunas_nao_aditivas_e_caveat_periodo(self) -> None:
+        from types import SimpleNamespace
+        from agents.bi_agent import tool
+
+        # 1. Colunas indicadoras de frentes/origens heterogêneas não devem ser somadas
+        for col_grupo in ("frente", "base_e_fato", "origem", "origem_parceria", "papel_e_base"):
+            somas_het = tool._resumo_somas_numericas([
+                {col_grupo: "Projetos de Pesquisa", "total": 120},
+                {col_grupo: "Produções Científicas", "total": 663},
+            ])
+            self.assertEqual(somas_het, "", col_grupo)
+
+        # 2. UNION ALL entre views distintas também aborta somas mesmo com alias genérico de coluna
+        sql_union = (
+            "SELECT 'A' AS categoria, COUNT(*) AS total FROM vfact_projeto_pesquisa_resolved "
+            "UNION ALL "
+            "SELECT 'B' AS categoria, COUNT(*) AS total FROM vfact_producao_cientifica_resolved"
+        )
+        rows_union = [
+            {"categoria": "A", "total": 10},
+            {"categoria": "B", "total": 20},
+        ]
+        self.assertEqual(tool._resumo_somas_numericas(rows_union, sql=sql_union), "")
+
+        prompts_vistos: list[str] = []
+
+        class _FakeLLM:
+            def invoke(self, messages, config=None):
+                prompts_vistos.append(messages[1].content)
+                return SimpleNamespace(text="Resposta ok.")
+
+        with patch("agents.bi_agent.tool.get_chat_llm", return_value=_FakeLLM()):
+            tool.answer_from_rows("panorama", rows_union, 20, sql=sql_union)
+        self.assertNotIn("Somas exatas", prompts_vistos[0])
+
+        # 3. Colunas não aditivas (*_mensal, *_unicas) são ignoradas; totais homogêneos continuam somados
+        somas_mistas = tool._resumo_somas_numericas([
+            {
+                "campus": "Serra",
+                "total_bolsas": 10,
+                "investimento_total_estimado": 5000.0,
+                "valor_bolsa_mensal": 700.0,
+                "obras_unicas": 15,
+            },
+            {
+                "campus": "Vitória",
+                "total_bolsas": 5,
+                "investimento_total_estimado": 2500.0,
+                "valor_bolsa_mensal": 700.0,
+                "obras_unicas": 10,
+            },
+        ])
+        self.assertIn("total_bolsas: 15", somas_mistas)
+        self.assertIn("investimento_total_estimado: 7500.00", somas_mistas)
+        self.assertNotIn("valor_bolsa_mensal", somas_mistas)
+        self.assertNotIn("obras_unicas", somas_mistas)
+
+        # 4. Caveat de panorama com filtro de período sem pesquisador_curriculo
+        sql_pan_periodo = (
+            "SELECT 'Projetos' AS frente, COUNT(*) AS total FROM vfact_projeto_pesquisa_resolved "
+            "WHERE ano_inicio BETWEEN 2023 AND 2025 "
+            "UNION ALL "
+            "SELECT 'Produções' AS frente, COUNT(*) AS total FROM vfact_producao_cientifica_resolved "
+            "WHERE ano BETWEEN 2023 AND 2025"
+        )
+        caveats_per = tool.detect_caveats(
+            "Qual o panorama geral do campus Serra de 2023 até 2025?",
+            sql_pan_periodo,
+            [],
+        )
+        self.assertTrue(any("ano de atuação" in c for c in caveats_per))
+
+        caveats_com_cv = tool.detect_caveats(
+            "Qual o panorama geral do campus Serra de 2023 até 2025?",
+            sql_pan_periodo + " UNION ALL SELECT 'CV' AS frente, COUNT(*) AS total FROM vfact_pesquisador_curriculo_resolved",
+            [],
+        )
+        self.assertFalse(any("ano de atuação" in c for c in caveats_com_cv))
+
+        caveats_sem_periodo = tool.detect_caveats(
+            "Panorama por grande área do conhecimento",
+            "SELECT grande_area, COUNT(*) FROM vfact_projeto_pesquisa_resolved GROUP BY grande_area",
+            [],
+        )
+        self.assertFalse(any("ano de atuação" in c for c in caveats_sem_periodo))
+
 
 class MultiProvedorLLMTests(AppDbTestCase):
     """US-LLM-01 e US-LLM-02: catálogo multi-provedor, validação RPC, embeddings híbridos e fallback."""

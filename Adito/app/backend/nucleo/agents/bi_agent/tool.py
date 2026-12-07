@@ -221,8 +221,9 @@ def run_bi_agent(
         pergunta = instruction
         if pergunta_original and pergunta_original.strip() != instruction.strip():
             pergunta = f"{pergunta_original}\n(Pedido completo, com o contexto da conversa: {instruction})"
-        caveats = detect_caveats(pergunta, result.get("sql") or "", data_rows)
-        text_resp = answer_from_rows(pergunta, data_rows, limit, caveats=caveats) or text_resp
+        sql_usada = result.get("sql") or ""
+        caveats = detect_caveats(pergunta, sql_usada, data_rows)
+        text_resp = answer_from_rows(pergunta, data_rows, limit, caveats=caveats, sql=sql_usada) or text_resp
         check_cancelled()
 
     data_preview = ""
@@ -328,6 +329,18 @@ def detect_caveats(question: str, sql: str, rows: list[dict]) -> list[str]:
         )
 
     if (
+        re.search(r"\b(?:panorama|visao\s+geral|comparativo)\b", q)
+        and (
+            re.search(r"\b(?:periodo|anual|anos?|20\d{2})\b", q)
+            or re.search(r"\b(?:ano_cadastro|ano_inicio|ano_participacao|ano_formacao|ano)\b", s)
+        )
+        and "vfact_pesquisador_curriculo_resolved" not in s
+    ):
+        caveats.append(
+            "A frente de currículos de pesquisadores (Lattes) não possui ano de atuação e por isso não entra nesse recorte por período."
+        )
+
+    if (
         "vfact_producao_cientifica_resolved" in s
         and ("vfact_grupo_pesquisa_membro_resolved" in s or "vfact_projeto_pesquisa_resolved" in s)
         and re.search(r"\bjoin\b|\bin\s*\(", s)
@@ -351,11 +364,28 @@ _SUMMABLE_COL_RE = re.compile(
 _DISTINCT_PERSON_COL_RE = re.compile(
     r"(?:distint|pessoa|integrante|orientand|orientador|pesquisador|bolsist|voluntari|autor|membro|lider)"
 )
+_HETEROGENEOUS_GROUP_COLS = frozenset({
+    "frente",
+    "base_e_fato",
+    "origem",
+    "origem_parceria",
+    "papel_e_base",
+})
+_NON_ADDITIVE_COL_RE = re.compile(r"(?:^|_)mensal(?:_|$)|(?:^|_)unic[ao]s?(?:_|$)")
+_VIEW_NAME_RE = re.compile(r"\bvfact_[a-z_]+_resolved\b")
 
 
-def _resumo_somas_numericas(rows: list[dict]) -> str:
+def _sql_combina_views_diferentes(sql: str) -> bool:
+    s = (sql or "").lower()
+    return bool(re.search(r"\bunion\s+all\b", s)) and len(set(_VIEW_NAME_RE.findall(s))) >= 2
+
+
+def _resumo_somas_numericas(rows: list[dict], sql: str = "") -> str:
     """Pré-calcula somas exatas de colunas agregadas somáveis para evitar aritmética mental da LLM."""
-    if len(rows) < 2 or len(rows) > 50:
+    if len(rows) < 2 or len(rows) > 50 or _sql_combina_views_diferentes(sql):
+        return ""
+    cols = list(rows[0].keys())
+    if any(str(c).lower() in _HETEROGENEOUS_GROUP_COLS for c in cols):
         return ""
     for row in rows:
         for val in row.values():
@@ -363,10 +393,13 @@ def _resumo_somas_numericas(rows: list[dict]) -> str:
                 return ""
 
     somas: dict[str, str] = {}
-    cols = list(rows[0].keys())
     for col in cols:
         col_low = str(col).lower()
-        if not _SUMMABLE_COL_RE.match(col_low) or _DISTINCT_PERSON_COL_RE.search(col_low):
+        if (
+            not _SUMMABLE_COL_RE.match(col_low)
+            or _DISTINCT_PERSON_COL_RE.search(col_low)
+            or _NON_ADDITIVE_COL_RE.search(col_low)
+        ):
             continue
         vals = [r.get(col) for r in rows if r.get(col) is not None]
         if not vals or any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in vals):
@@ -407,11 +440,12 @@ def answer_from_rows(
     rows: list[dict],
     limit: int,
     caveats: list[str] | None = None,
+    sql: str = "",
 ) -> str | None:
     """Escreve a resposta depois de executar a SQL, vendo as linhas (até `limit`). None se falhar."""
     amostra = rows[: max(1, limit)]
     resumo = f"Total de linhas no resultado: {len(rows)} (enviadas: {len(amostra)})."
-    bloco_somas = _resumo_somas_numericas(rows) if len(rows) <= max(1, limit) else _contagens_por_categoria(rows)
+    bloco_somas = _resumo_somas_numericas(rows, sql=sql) if len(rows) <= max(1, limit) else _contagens_por_categoria(rows)
     bloco_caveats = ""
     if caveats:
         itens = "\n".join(f"- {c}" for c in caveats)
