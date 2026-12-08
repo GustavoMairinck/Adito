@@ -74,7 +74,6 @@ describe('modules/inicio/views/InicioView.vue', () => {
           bolsas_por_programa: [{ programa: 'pibic', bolsistas: 140, voluntarios: 20, total_orientacoes: 160, investimento_estimado: 190000 }],
           producoes_por_tipo: [{ tipo: 'ARTIGO_OU_EVENTO', obras_unicas: 890 }],
           projetos_por_natureza: [{ natureza: 'PESQUISA_APLICADA', total: 145 }],
-          projetos_por_parecer: [{ parecer: 'APROVADO', total: 168 }],
           avisos: ['Investimento em bolsas é uma estimativa calculada.'],
         })
       }
@@ -87,10 +86,8 @@ describe('modules/inicio/views/InicioView.vue', () => {
           },
           evolucao_anual: [{ ano: 2024, acoes: 68, participacoes: 2400, publico_distinto: 1520 }],
           acoes_por_tipo: [{ tipo_acao: 'Projeto', total: 84 }],
-          acoes_por_natureza: [{ natureza: 'Extensão', total: 164 }],
           acoes_por_area: [{ grande_area: 'Engenharias', total: 70 }],
           equipe_por_vinculo: [{ vinculo: 'Aluno', vinculos: 1120, pessoas_distintas: 240 }],
-          fomento_externo: [{ orgao_fomento: 'FAPES', total_acoes: 18 }],
           avisos: ['Ações de extensão não possuem valores monetários.'],
         })
       }

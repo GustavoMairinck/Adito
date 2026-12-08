@@ -139,8 +139,7 @@ export function useInicioData(initialTab: InicioTabKey = 'visao-geral') {
   }
 
   async function init() {
-    await fetchFiltros()
-    await fetchActiveTab()
+    await Promise.all([fetchFiltros(), fetchActiveTab()])
   }
 
   function resetFilters() {

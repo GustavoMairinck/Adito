@@ -99,10 +99,6 @@ export interface InicioPesquisaData {
     natureza: string
     total: number
   }>
-  projetos_por_parecer: Array<{
-    parecer: string
-    total: number
-  }>
   avisos: string[]
 }
 
@@ -129,10 +125,6 @@ export interface InicioExtensaoData {
     tipo_acao: string
     total: number
   }>
-  acoes_por_natureza: Array<{
-    natureza: string
-    total: number
-  }>
   acoes_por_area: Array<{
     grande_area: string
     total: number
@@ -141,10 +133,6 @@ export interface InicioExtensaoData {
     vinculo: string
     vinculos: number
     pessoas_distintas: number
-  }>
-  fomento_externo: Array<{
-    orgao_fomento: string
-    total_acoes: number
   }>
   avisos: string[]
 }

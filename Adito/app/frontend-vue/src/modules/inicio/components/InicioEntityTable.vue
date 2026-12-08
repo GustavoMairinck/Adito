@@ -133,6 +133,7 @@ watch(
 
 function selectEntity(key: InicioListaEntidade) {
   if (selectedEntity.value === key) return
+  if (debounceTimer) clearTimeout(debounceTimer)
   selectedEntity.value = key
   searchInput.value = ''
   debouncedSearch.value = ''

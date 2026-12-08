@@ -73,7 +73,7 @@ const kpiItems = computed<InicioKpiItem[]>(() => {
       key: 'vg-grupos',
       title: 'Grupos certificados',
       value: formatInt(k?.grupos_certificados),
-      subtitle: 'Diretório CNPq / DGP',
+      subtitle: props.ano ? 'Total do campus (sem filtro anual)' : 'Diretório CNPq / DGP',
       icon: Award,
     },
     {

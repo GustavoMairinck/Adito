@@ -9,11 +9,21 @@ const ENUM_LABELS: Record<string, string> = {
   APROVACAO_SOLICITADA: 'Aprovação solicitada',
   ARTIGO_OU_EVENTO: 'Artigos e congressos',
   LIVRO_OU_CAPITULO: 'Livros e capítulos',
+  PATENTE_REGISTRO: 'Patentes e registros',
   TECNICA_ARTISTICA: 'Produção técnica/artística',
   ARTIGO_PERIODICO: 'Artigo em periódico',
+  CAPITULO_LIVRO: 'Capítulo de livro',
+  LIVRO_PUBLICADO: 'Livro publicado',
+  PATENTE: 'Patente',
+  PROGRAMA_COMPUTADOR: 'Programa de computador',
+  SOFTWARE_SEM_PATENTE: 'Software sem patente',
+  PRODUCAO_ARTISTICA_CULTURAL: 'Produção artística/cultural',
+  TRABALHO_TECNICO: 'Trabalho técnico',
   TRABALHO_COMPLETO_CONGRESSO: 'Trabalho em congresso',
   RESUMO_CONGRESSO: 'Resumo em congresso',
   RESUMO_EXPANDIDO_CONGRESSO: 'Resumo expandido',
+  OUTRA: 'Outra',
+  OUTRO: 'Outro',
   CADASTRO_COMPLETO_SIGPESQ: 'Cadastro completo',
   INFERIDO_DE_ORIENTACAO: 'Inferido de orientação',
   CERTIFICADO: 'Certificado',
@@ -24,11 +34,28 @@ const ENUM_LABELS: Record<string, string> = {
   VOLUNTARIO: 'Voluntário',
 }
 
+const UPPERCASE_SIGLAS = new Set([
+  'pibic',
+  'pibiti',
+  'pivic',
+  'piviti',
+  'pibid',
+  'finep',
+  'jtc',
+  'propos',
+  'cnpq',
+  'fapes',
+  'capes',
+])
+
 export function formatDomainLabel(raw: unknown): string {
   if (raw === null || raw === undefined || raw === '') return '—'
   const text = String(raw).trim()
   if (!text) return '—'
   if (ENUM_LABELS[text]) return ENUM_LABELS[text]
+  if (UPPERCASE_SIGLAS.has(text.toLowerCase())) {
+    return text.toUpperCase()
+  }
   if (text.includes('_') && text === text.toLowerCase()) {
     return text.toUpperCase().replace(/_/g, '-')
   }
