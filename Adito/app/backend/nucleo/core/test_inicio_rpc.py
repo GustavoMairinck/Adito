@@ -39,7 +39,7 @@ def _criar_banco_sintetico(path: Path) -> None:
             ano_participacao INTEGER, carga_horaria REAL
         );
         INSERT INTO _ext_part VALUES
-            (10, 1, 'Oficina de Robótica', 100, 'Turma A', 'Curso', 'Curso', 'Serra', 'Engenharias', 'p_pub1', 'Publico Um', 'Aprovado', 1, 1, '2024-03-10', '2024-03-20', 2024, 20.0),
+            (10, 1, 'Oficina de Robótica', 100, 'Turma A', 'Curso', 'Curso', 'Serra; Vitória', 'Engenharias', 'p_pub1', 'Publico Um', 'Aprovado', 1, 1, '2024-03-10', '2024-03-20', 2024, 20.0),
             (11, 1, 'Oficina de Robótica', 101, 'Turma B', 'Curso', 'Curso', 'Serra', 'Engenharias', 'p_pub1', 'Publico Um', 'Aprovado', 1, 1, '2024-04-01', '2024-04-10', 2024, 15.0),
             (12, 1, 'Oficina de Robótica', 101, 'Turma B', 'Curso', 'Curso', 'Serra', 'Engenharias', 'p_pub2', 'Publico Dois', 'Cursando', 0, 0, '2024-04-01', '2024-04-10', 2024, 10.0),
             (13, 4, 'Ação Centro-Serrano', 104, 'Turma CS', 'Projeto', 'Projeto', 'Centro-Serrano', 'Engenharias', 'p_pub3', 'Publico Tres', 'Aprovado', 1, 1, '2024-04-01', '2024-04-10', 2024, 8.0);
@@ -70,7 +70,8 @@ def _criar_banco_sintetico(path: Path) -> None:
             (101, 'PR1', 'CADASTRO_COMPLETO_SIGPESQ', 1, 'IA na Indústria', 'PESQUISA_APLICADA', 'APROVADO', 1, 0, '2024-01-01', '2024-12-31', 2024, 2024, 12, 'Serra', 'Engenharias', 'Automação', 'p_ana', 'Ana Silva', 'Doutorado', 'IA; robótica', 'Empresa Alfa', 'Lab IA', 'Sem Grupo Externo Vinculado', 2, 3, 4),
             (102, 'PR2', 'INFERIDO_DE_ORIENTACAO', 0, 'Projeto Inferido', 'Não Informado', 'Não Informado', 0, 0, NULL, NULL, NULL, NULL, NULL, 'Serra', 'Ciências Exatas', 'Computação', NULL, 'Não Informado', 'Não Informado', '', 'Sem Parceiro Demandante', 'Sem Grupo de Pesquisa Vinculado', 'Sem Grupo Externo Vinculado', 1, 0, 1),
             (103, 'PR3', 'CADASTRO_COMPLETO_SIGPESQ', 1, 'Projeto Centro-Serrano', 'PESQUISA_BASICA', 'APROVADO', 1, 0, '2024-02-01', '2024-12-31', 2024, 2024, 10, 'Centro-Serrano', 'Ciências Agrárias', 'Agronomia', 'p_carlos', 'Carlos Dias', 'Mestrado', 'solo', 'Sem Parceiro Demandante', 'Sem Grupo de Pesquisa Vinculado', 'Sem Grupo Externo Vinculado', 1, 1, 1),
-            (104, 'PR4', 'CADASTRO_COMPLETO_SIGPESQ', 1, 'Projeto Futuro 2027', 'PESQUISA_APLICADA', 'APROVADO', 1, 0, '2027-01-01', '2027-12-31', 2027, 2027, 12, 'Serra', 'Engenharias', 'Automação', 'p_ana', 'Ana Silva', 'Doutorado', 'futuro', 'Sem Parceiro Demandante', 'Sem Grupo de Pesquisa Vinculado', 'Sem Grupo Externo Vinculado', 1, 1, 1);
+            (104, 'PR4', 'CADASTRO_COMPLETO_SIGPESQ', 1, 'Projeto Futuro 2027', 'PESQUISA_APLICADA', 'APROVADO', 1, 0, '2027-01-01', '2027-12-31', 2027, 2027, 12, 'Serra', 'Engenharias', 'Automação', 'p_ana', 'Ana Silva', 'Doutorado', 'futuro', 'Sem Parceiro Demandante', 'Sem Grupo de Pesquisa Vinculado', 'Sem Grupo Externo Vinculado', 1, 1, 1),
+            (105, 'PR5', 'CADASTRO_COMPLETO_SIGPESQ', 1, 'Projeto Sigiloso Antigo', 'PESQUISA_APLICADA', 'APROVADO', 1, 1, '2024-03-01', '2024-12-31', 2024, 2024, 10, 'Serra', 'Engenharias', 'Segurança', 'p_ana', 'Ana Silva', 'Doutorado', 'sigilo', 'Sem Parceiro Demandante', 'Sem Grupo de Pesquisa Vinculado', 'Sem Grupo Externo Vinculado', 1, 1, 1);
         CREATE VIEW vfact_projeto_pesquisa_resolved AS SELECT * FROM _proj;
 
         CREATE TABLE _bolsa (
@@ -201,6 +202,17 @@ class InicioRpcSyntheticTests(unittest.TestCase):
         # Grupos certificados Serra = 1 (NRA; GCS é Centro-Serrano)
         self.assertEqual(k["grupos_certificados"], 1)
 
+        # Filtro por ano: grupos_certificados permanece consistente entre Visão Geral e Pesquisa (sem filtro anual)
+        vg_2024 = inicio.visao_geral({"campus": "Serra", "ano": 2024})
+        pesq_2024 = inicio.pesquisa({"campus": "Serra", "ano": 2024})
+        self.assertEqual(vg_2024["kpis"]["grupos_certificados"], 1)
+        self.assertEqual(
+            vg_2024["kpis"]["grupos_certificados"],
+            pesq_2024["kpis"]["grupos_certificados"],
+        )
+        self.assertTrue(any("grupos certificados" in a.lower() for a in vg_2024["avisos"]))
+        self.assertTrue(any("grupos certificados" in a.lower() for a in pesq_2024["avisos"]))
+
         # Mesmo omitindo campus ou passando outro campus, Início mantém escopo exclusivo do Campus Serra
         sem_campus = inicio.visao_geral({"campus": ""})
         self.assertEqual(sem_campus["kpis"], k)
@@ -257,8 +269,8 @@ class InicioRpcSyntheticTests(unittest.TestCase):
         self.assertEqual(proj["rows"][0]["titulo_projeto"], "IA na Indústria")
         self.assertNotIn("flag_sigilo", proj["rows"][0])
 
-        # 2. Produções deduplicadas por id_producao (1 linha para obra 501 coautorada)
-        prod = inicio.lista({"entidade": "producoes", "campus": "Serra", "ano": 2024})
+        # 2. Produções deduplicadas por id_producao e busca por 1 autor preserva todos os coautores
+        prod = inicio.lista({"entidade": "producoes", "campus": "Serra", "ano": 2024, "busca": "Ana Silva"})
         self.assertEqual(prod["total"], 1)
         self.assertIn("Ana Silva", prod["rows"][0]["autores"])
         self.assertIn("Bruno Costa", prod["rows"][0]["autores"])
@@ -270,13 +282,14 @@ class InicioRpcSyntheticTests(unittest.TestCase):
         self.assertEqual(by_name["Ana Silva"]["link_lattes"], "http://lattes.cnpq.br/1234567890123456")
         self.assertEqual(by_name["Bruno Costa"]["link_lattes"], "")
 
-        # 4. Grupos Serra não traz Centro-Serrano e deduplica membros_ativos (p_ana com 2 papéis conta 1)
-        grp = inicio.lista({"entidade": "grupos", "campus": "Serra"})
+        # 4. Grupos Serra não traz Centro-Serrano, deduplica membros_ativos e busca por membro preserva agregados
+        grp = inicio.lista({"entidade": "grupos", "campus": "Serra", "busca": "Estudante Um"})
         self.assertEqual(grp["total"], 1)
         self.assertEqual(grp["rows"][0]["nome_grupo"], "Núcleo de Robótica")
         self.assertEqual(grp["rows"][0]["membros_ativos"], 2)
+        self.assertIn("Ana Silva", grp["rows"][0]["lideres"])
 
-        # 5. Extensão: fomento, pendências, sem_participacao, extensionistas
+        # 5. Extensão: fomento, pendências, sem_participacao, extensionistas (busca por ação preserva agregados da pessoa)
         fom = inicio.lista({"entidade": "fomento", "campus": "Serra"})
         self.assertEqual(fom["total"], 1)
         self.assertEqual(fom["rows"][0]["orgao_fomento"], "FAPES")
@@ -291,6 +304,12 @@ class InicioRpcSyntheticTests(unittest.TestCase):
         self.assertEqual(ext["total"], 3)
         nomes_ext = {r["nome"] for r in ext["rows"]}
         self.assertEqual(nomes_ext, {"Ana Silva", "Bruno Costa", "Aluno Bolsista"})
+
+        ext_busca = inicio.lista({"entidade": "extensionistas", "campus": "Serra", "busca": "Robótica"})
+        by_ext = {r["nome"]: r for r in ext_busca["rows"]}
+        self.assertIn("Ana Silva", by_ext)
+        # Ana Silva coordena ação 1 (Robótica) e ação 3 (Projeto Ensino Serra) — busca por Robótica preserva total=2 ações!
+        self.assertEqual(by_ext["Ana Silva"]["acoes_distintas"], 2)
 
         # 6. Exportação respeita flag truncated
         with patch.object(inicio, "EXPORT_MAX_ROWS", 1):
