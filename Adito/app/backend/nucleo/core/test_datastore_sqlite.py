@@ -246,14 +246,14 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
             ):
                 self.assertIn(col, row.keys())
 
-            # 4. Extensao participacao: id_pessoa_participante, flag_certificado, flag_aprovado
+            # 4. Extensao participacao: id_pessoa_participante, natureza, flag_certificado, flag_aprovado
             cur = conn.execute(
-                "SELECT id_pessoa_participante, flag_certificado, flag_aprovado "
+                "SELECT id_pessoa_participante, natureza, flag_certificado, flag_aprovado "
                 "FROM vfact_extensao_participacao_resolved LIMIT 1"
             )
             row = cur.fetchone()
             self.assertIsNotNone(row)
-            for col in ("id_pessoa_participante", "flag_certificado", "flag_aprovado"):
+            for col in ("id_pessoa_participante", "natureza", "flag_certificado", "flag_aprovado"):
                 self.assertIn(col, row.keys())
 
             # 5. Projeto pesquisa: id_pessoa_coordenador, grupos_pesquisa, grupos_externos, equipes (flag_sigilo zerada para compatibilidade v0.2.0)
@@ -286,29 +286,47 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
             ):
                 self.assertIn(col, row.keys())
 
-            # 7. Novas views Issue #139 (EPIC-21): equipe de execucao e curriculo de pesquisador
+            # 7. Views equipe de execucao (17 cols) e curriculo de pesquisador (15 cols) — EPIC-21/22
             cur = conn.execute(
                 "SELECT id_membro_equipe, id_acao, titulo_acao, id_atividade, nome_atividade, "
-                "tipo_atividade, tipo_acao, campus, grande_area, id_pessoa_membro, nome_membro, "
+                "tipo_atividade, tipo_acao, natureza, campus, grande_area, id_pessoa_membro, nome_membro, "
                 "vinculo, papel_membro, data_inicio, data_fim, ano_inicio "
                 "FROM vfact_extensao_equipe_execucao_resolved LIMIT 1"
             )
             row = cur.fetchone()
             self.assertIsNotNone(row)
-            self.assertEqual(len(row.keys()), 16)
+            self.assertEqual(len(row.keys()), 17)
 
             cur = conn.execute(
                 "SELECT id_pessoa_pesquisador, nome_pesquisador, id_lattes, campus, "
-                "instituicao_vinculo, titulacao, flag_bolsista_produtividade, bolsa_produtividade, "
-                "data_atualizacao_cv, grandes_areas, areas_atuacao, linhas_pesquisa, idiomas, "
-                "formacoes_academicas "
+                "instituicao_vinculo, titulacao, flag_bolsista_produtividade, categoria_bolsa_produtividade, "
+                "bolsa_produtividade, data_atualizacao_cv, grandes_areas, areas_atuacao, linhas_pesquisa, "
+                "idiomas, formacoes_academicas "
                 "FROM vfact_pesquisador_curriculo_resolved LIMIT 1"
             )
             curriculo_cols = [d[0] for d in (cur.description or ())]
-            self.assertEqual(len(curriculo_cols), 14)
+            self.assertEqual(len(curriculo_cols), 15)
             row = cur.fetchone()
             if tem_lattes:
                 self.assertIsNotNone(row)
+
+            # 7b. US-BI-01: rotulo limpo 'Sem Agência Financiadora' e categoria DT/PQ
+            rotulo_antigo = conn.execute(
+                "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved "
+                "WHERE agencia_financiadora = 'Recurso Institucional Ifes'"
+            ).fetchone()[0]
+            self.assertEqual(rotulo_antigo, 0)
+            sem_fin = conn.execute(
+                "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved "
+                "WHERE agencia_financiadora = 'Sem Agência Financiadora'"
+            ).fetchone()[0]
+            self.assertGreater(sem_fin, 0)
+            if tem_lattes:
+                dt_count = conn.execute(
+                    "SELECT COUNT(*) FROM vfact_pesquisador_curriculo_resolved "
+                    "WHERE categoria_bolsa_produtividade = 'DT'"
+                ).fetchone()[0]
+                self.assertEqual(dt_count, 4)
 
             # 8. Consistencia campus/instituicao_vinculo e formacoes limpas (Issue #139)
             for view_lattes in ("vfact_producao_cientifica_resolved", "vfact_pesquisador_curriculo_resolved"):

@@ -26,7 +26,7 @@ use sha2::{Digest, Sha256};
 pub const MAGIC: &[u8] = b"ADITO-DADOS-1\n";
 const NONCE_LEN: usize = 12;
 /// Versão do formato do pacote. Um app antigo recusa formato que não conhece.
-pub const FORMATO: u32 = 2;
+pub const FORMATO: u32 = 3;
 /// Teto do download, para um manifesto adulterado não encher o disco.
 pub const TAMANHO_MAXIMO: u64 = 512 * 1024 * 1024;
 const MANIFESTO_MAXIMO: u64 = 64 * 1024;
@@ -385,8 +385,10 @@ mod testes {
         }
         let err_futuro = validar_manifesto(&Manifesto { formato: FORMATO + 1, ..m.clone() }).unwrap_err();
         assert!(err_futuro.contains("Atualize o app primeiro"), "{err_futuro}");
-        let err_antigo = validar_manifesto(&Manifesto { formato: 1, ..m.clone() }).unwrap_err();
-        assert!(err_antigo.contains("formato antigo"), "{err_antigo}");
+        let err_antigo_v1 = validar_manifesto(&Manifesto { formato: 1, ..m.clone() }).unwrap_err();
+        assert!(err_antigo_v1.contains("formato antigo"), "{err_antigo_v1}");
+        let err_antigo_v2 = validar_manifesto(&Manifesto { formato: 2, ..m.clone() }).unwrap_err();
+        assert!(err_antigo_v2.contains("formato antigo"), "{err_antigo_v2}");
         assert!(validar_manifesto(&Manifesto { tamanho: TAMANHO_MAXIMO + 1, ..m.clone() }).is_err());
         assert!(validar_manifesto(&Manifesto { sha256: "x".into(), ..m }).is_err());
     }

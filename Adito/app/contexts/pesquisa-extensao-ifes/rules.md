@@ -63,7 +63,7 @@
 ### `vfact_orientacao_bolsa_resolved` (grão: `id_orientacao`)
 - Orientações, bolsas, IC e planos de trabalho (sem coorientadores; projetos sigilosos já excluídos).
 - **Modalidade e programa:** `modalidade` em `'BOLSISTA'` ou `'VOLUNTARIO'`. `programa_fomento` em minúsculas com `_` (`'pibic'`, `'pibic_em'`, `'pibic_jr'`, `'pibic_af'`, `'pibiti'`, `'pivic'`, `'piviti'`, `'propos'`, `'finep'`, `'jtc'`, `'picti'`) → filtre com `LOWER(programa_fomento) = '...'`.
-- **Nível e ausências:** `nivel_treinamento_aluno` em maiúsculas (`'GRADUACAO'`, `'ENSINO_MEDIO_2O_GRAU'`, `'MESTRADO'`, `'ESPECIALIZACAO'`). Ausentes: `agencia_financiadora = 'Recurso Institucional Ifes'`, `titulo_edital = 'Sem Edital Vinculado'`.
+- **Nível e ausências:** `nivel_treinamento_aluno` em maiúsculas (`'GRADUACAO'`, `'ENSINO_MEDIO_2O_GRAU'`, `'MESTRADO'`, `'ESPECIALIZACAO'`). Ausentes: `agencia_financiadora = 'Sem Agência Financiadora'`, `titulo_edital = 'Sem Edital Vinculado'`.
 - **Cancelamentos:** pessoas = `COUNT(DISTINCT id_pessoa_orientado)`; registros = `COUNT(DISTINCT id_orientacao)`; geral = `flag_cancelado = 1`; antes do prazo = `flag_cancelado = 1 AND data_cancelado IS NOT NULL AND data_fim IS NOT NULL AND julianday(data_cancelado) < julianday(data_fim)`.
 - **Relatório e duração:** `flag_relatorio_enviado = 1`; duração média = `AVG(duracao_meses_efetiva)`.
 - **Investimento (R$):** `SUM(investimento_total_estimado)` (já desconta cancelamentos); `investimento_previsto_original` (previsto integral); `valor_bolsa_mensal` (cota mensal).
