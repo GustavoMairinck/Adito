@@ -64,6 +64,10 @@ Substituição do download quebrado baseado em `scriptLattes`/Playwright pelo co
 Expansão da camada analítica do `dados.db` de 6 para 8 views (171 colunas líquidas, cobertura de 58/82 tabelas 3FN) com criação de `vfact_extensao_equipe_execucao_resolved` (16 colunas) e `vfact_pesquisador_curriculo_resolved` (14 colunas, `id_lattes` puro e `formacoes_academicas` limpa sem ruído de carga horária), correção unificada de `campus`/`instituicao_vinculo` em `vfact_producao_cientifica_resolved`, remoção da coluna redundante `area_conhecimento` em `vfact_extensao_acao_resolved`, atualização do ETL (`popular_banco.py`), contexto mínimo consistente (`views.json`, `rules.md` com URL dinâmica do Lattes, `examples.json`), embeddings locais (`multi_valor_columns`), nomes amigáveis no *Explorar Dados* e testes automatizados (mantendo `FORMATO = 2`). Origem: `Adito/docs/discovery/novas-views-analiticas.md` e `Adito/docs/requirements/novas-views-analiticas.md`.
 - **Stories**: US-SQLITE-06 e US-SQLITE-07.
 
+### EPIC-22: Acurácia de SQL, Arquitetura Semântica por Fato e Qualidade de Respostas do Adito
+Reestruturação incremental da precisão semântica e de SQL do `bi_agent` em 6 vertical slices (Etapas 1, 2A, 2B, 3, 4 e 5, precedidos pela Etapa 0 de baseline com 13 perguntas reais): limpeza das views analíticas (`04_fatos_views.sql`, `FORMATO = 3`, embeddings no `make db`), arquitetura de `rules/core.md` + 8 `rules/<view>.md` + `semantic_dictionary.json` + auditoria de contradições, isolamento em commit próprio do `mapper.json` leve com inversão do grafo (Opção B pura: `value_resolver → context_selector [LLM curto] → query_extractor → sql_generator`), busca local de pessoas por `id_pessoa` unificado com detecção de homônimos, atualização do `eval_dataset.json` com prova comparativa e melhorias na síntese da resposta final (`answer_from_rows`, caveats, diagnóstico determinístico de `0` linhas e propagação de erros de API). Origem: `Adito/docs/discovery/acuracia-sql-rules-por-fato.md` e `Adito/docs/requirements/acuracia-sql-rules-por-fato.md`.
+- **Stories**: US-BI-01 a US-BI-06.
+
 ---
 
 ## User Stories Priorizadas
@@ -284,3 +288,25 @@ Expansão da camada analítica do `dados.db` de 6 para 8 views (171 colunas líq
 > Total EPIC-21: 8 pts (Nível ScrumAIDev 2, branch `feat/139-novas-views-analiticas`, Discovery: `Adito/docs/discovery/novas-views-analiticas.md`, Requirements: `Adito/docs/requirements/novas-views-analiticas.md`).  
 > - **Vertical Slice 1 (5 pts):** `US-SQLITE-06` (`04_fatos_views.sql` com 8 views / 171 colunas líquidas, `popular_banco.py` / `validar_sanidade_banco`, `especificacao_resolucoes_fatos_v2.md` e `test_datastore_sqlite.py`).  
 > - **Vertical Slice 2 (3 pts):** `US-SQLITE-07` (`views.json` com `multi_valor_columns`, `rules.md` mínimo consistente + URL dinâmica Lattes, `examples.json` com top-16 cobrindo as 8 views, embeddings locais na cópia `Adito/app/data/dados.db`, `friendlyNames` em `ExplorarDadosView.vue` e suíte completa de testes).
+
+---
+
+### 🗂️ EPIC-22 — Acurácia de SQL, Arquitetura Semântica por Fato e Qualidade de Respostas do Adito (Aprovado em 08/12/2026)
+
+| ID | Título | Epic | Estimativa (pts) | Prioridade | Depende de | Requisitos | Status |
+|----|--------|------|------------------|------------|------------|------------|--------|
+| [US-BI-01](stories/US-BI-01_views-formato-3-embeddings-make-db.md) | Limpeza das views analíticas, bump `FORMATO = 3`, `views.json` e embeddings no `make db` *(Etapa 1)* | EPIC-22 | 3 | 🔴 Alta (slice 1) | *(Etapa 0 baseline)* | FR01–FR03, BR01, BR02, BR04, NFR02, NFR03, NFR05 | 📋 Backlog |
+| [US-BI-02](stories/US-BI-02_rules-por-fato-dicionario-auditoria-contradicoes.md) | Rules por fato (`rules/*.md`), `semantic_dictionary.json`, `PALAVRAS_VAZIAS` e auditoria de contradições *(Etapa 2A)* | EPIC-22 | 5 | 🔴 Alta (slice 2) | US-BI-01 | FR04, FR06, FR07, BR01–BR10, NFR01, NFR03–NFR05 | 📋 Backlog |
+| [US-BI-03](stories/US-BI-03_mapper-inversao-grafo-context-selector-llm.md) | `mapper.json` leve, inversão do grafo (Opção B) e seleção de views via LLM curto no `context_selector` *(Etapa 2B)* | EPIC-22 | 3 | 🔴 Alta (slice 3) | US-BI-02 | FR05, FR07 (grafo/orq), NFR01, NFR04, NFR05, KD01 | 📋 Backlog |
+| [US-BI-04](stories/US-BI-04_busca-local-pessoas-id-unificado-homonimos.md) | Busca local de pessoas (`local_search_columns` → `id_pessoa` unificado) com detecção de homônimos *(Etapa 3)* | EPIC-22 | 5 | 🔴 Alta (slice 4) | US-BI-03 | FR08, BR05, NFR01, NFR03–NFR05 | 📋 Backlog |
+| [US-BI-05](stories/US-BI-05_eval-dataset-casos-reais-comparativo.md) | Atualização do `eval_dataset.json` (13 casos reais) e comparativo contra baseline *(Etapa 4)* | EPIC-22 | 2 | 🔴 Alta (slice 5) | US-BI-04 | FR09, NFR04, NFR05 | 📋 Backlog |
+| [US-BI-06](stories/US-BI-06_qualidade-resposta-final-caveats-zero-linhas.md) | Melhorias de síntese da resposta final (`answer_from_rows`, caveats, `0` linhas, erro de API e `PREVIEW_ROWS`) *(Etapa 5)* | EPIC-22 | 3 | 🟡 Média (slice 6) | US-BI-05 | FR10–FR12, BR08, BR10, NFR01, NFR03, NFR05, KD03 | 📋 Backlog |
+
+> Total EPIC-22: 21 pts (Nível ScrumAIDev 1, branch `feat/acuracia-sql-rules-por-fato`, Discovery: `Adito/docs/discovery/acuracia-sql-rules-por-fato.md`, Requirements: `Adito/docs/requirements/acuracia-sql-rules-por-fato.md`).  
+> - **Pré-etapa (Etapa 0 — Baseline, sem commit):** rodada inicial sobre `development` com as 13 perguntas reais salvas em `Adito/app/data/reports/`.  
+> - **Vertical Slice 1 (3 pts):** `US-BI-01` (Views limpas + `FORMATO = 3` + `views.json` + embeddings no `make db`).  
+> - **Vertical Slice 2 (5 pts):** `US-BI-02` (`rules/core.md` + 8 `rules/<view>.md` + `semantic_dictionary.json` + `PALAVRAS_VAZIAS` + alinhamento de `examples.json` e auditoria de contradições, sem alterar a ordem do grafo nem adicionar chamada de LLM).  
+> - **Vertical Slice 3 (3 pts):** `US-BI-03` (`mapper.json` leve + inversão do grafo Opção B `value_resolver → context_selector [LLM curto] → query_extractor → sql_generator` isolada em commit próprio).  
+> - **Vertical Slice 4 (5 pts):** `US-BI-04` (`local_search_columns` → `id_pessoa` unificado + detecção de homônimos).  
+> - **Vertical Slice 5 (2 pts):** `US-BI-05` (`eval_dataset.json` atualizado + comparativo contra baseline).  
+> - **Vertical Slice 6 (3 pts):** `US-BI-06` (`answer_from_rows`, caveats, diagnóstico determinístico de `0` linhas, erro de API amigável e `PREVIEW_ROWS`).
