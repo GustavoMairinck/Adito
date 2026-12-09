@@ -162,6 +162,7 @@ class BIAgent:
                 "data": data,
                 "field_formats": output.get("field_formats", {}),
                 "pessoas_reais": output.get("pessoas_reais", []),
+                "valores_reais": output.get("valores_reais", []),
             }
         finally:
             if token is not None:

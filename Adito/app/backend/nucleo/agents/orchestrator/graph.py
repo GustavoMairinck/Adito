@@ -13,6 +13,7 @@ from .conversational_agent import conversational_node
 from .guard import GUARD_INTENTS, INTENT_BLOCKED, INTENT_OUT_OF_SCOPE, guard_node
 from agents.bi_agent.agent import BIAgentCancelled
 from agents.config import checkpoint_db_path
+from rpc.errors import llm_error_message
 
 mcp_tools = []
 
@@ -133,7 +134,16 @@ async def mcp_tool_node(state: MultiAgentState):
                 raise
             except Exception as e:
                 print(f"[MCP ← {tool_name}] ERRO: {e}")
-                return {"messages": [AIMessage(content=f"Erro na ferramenta {tool_name}: {str(e)}")]}
+                if llm_error_message(e) is not None:
+                    raise
+                msg_segura = "Não foi possível concluir a consulta no momento. Tente reformular a pergunta."
+                return {
+                    "messages": [AIMessage(content=f"[{tool_name}]:\n{msg_segura}")],
+                    "final_response": msg_segura,
+                    "text_response": msg_segura,
+                    "type": "fallback",
+                    "message": msg_segura,
+                }
 
     print(f"[MCP] Ferramenta {tool_name!r} não encontrada. Disponíveis: {[t.name for t in mcp_tools]}")
     return {"messages": [AIMessage(content=f"Ferramenta MCP {tool_name} não encontrada.")]}

@@ -2717,6 +2717,158 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
             ):
                 self.assertEqual(resolver_pessoas([q_nao_pessoa], ind_real), [], q_nao_pessoa)
 
+    def test_etapa5_caveats_zero_linhas_explanation_503_e_preview_rows(self) -> None:
+        import asyncio
+        from types import SimpleNamespace
+        from agents.bi_agent import tool as bi_tool
+        from agents.orchestrator import graph as orch_graph
+        from agents.orchestrator.conversational_agent import MAX_MESSAGE_CHARS
+
+        # 1. detect_caveats: ano só dispara em WHERE/HAVING/GROUP BY, nunca em projeção pura no SELECT
+        sql_select_ano = "SELECT titulo_producao, ano FROM vfact_producao_cientifica_resolved WHERE nome_autor LIKE '%Silva%'"
+        cavs_sel = bi_tool.detect_caveats("Quais obras do Silva?", sql_select_ano, [])
+        self.assertFalse(any("sem ano" in c.lower() for c in cavs_sel), cavs_sel)
+
+        sql_where_ano = "SELECT COUNT(DISTINCT id_producao) FROM vfact_producao_cientifica_resolved WHERE ano = 2025"
+        cavs_wh = bi_tool.detect_caveats("Produções em 2025?", sql_where_ano, [])
+        self.assertTrue(any("sem ano" in c.lower() for c in cavs_wh), cavs_wh)
+
+        sql_group_ano = "SELECT ano, COUNT(DISTINCT id_producao) FROM vfact_producao_cientifica_resolved GROUP BY ano"
+        cavs_grp = bi_tool.detect_caveats("Produções por ano?", sql_group_ano, [])
+        self.assertTrue(any("sem ano" in c.lower() for c in cavs_grp), cavs_grp)
+
+        # 2. Novos caveats: 31% sem campus no Lattes, 93 currículos e pesquisadores ativos (CNPq)
+        sql_lattes_campus = "SELECT COUNT(DISTINCT id_producao) FROM vfact_producao_cientifica_resolved WHERE campus LIKE 'Serra'"
+        cavs_lc = bi_tool.detect_caveats("Produções no campus Serra?", sql_lattes_campus, [])
+        self.assertTrue(any("31%" in c for c in cavs_lc), cavs_lc)
+
+        sql_curriculo_ifes = "SELECT COUNT(*) FROM vfact_pesquisador_curriculo_resolved WHERE campus NOT LIKE 'Externo%'"
+        cavs_ci = bi_tool.detect_caveats("Quantos pesquisadores com currículo?", sql_curriculo_ifes, [])
+        self.assertFalse(any("31%" in c for c in cavs_ci), cavs_ci)
+        self.assertTrue(any("93 pesquisadores" in c for c in cavs_ci), cavs_ci)
+
+        sql_curriculo_pessoa = "SELECT areas_atuacao FROM vfact_pesquisador_curriculo_resolved WHERE id_pessoa_pesquisador = 3247"
+        cavs_cp = bi_tool.detect_caveats("Qual a área do Giraldeli?", sql_curriculo_pessoa, [])
+        self.assertFalse(any("93 pesquisadores" in c for c in cavs_cp), cavs_cp)
+
+        sql_ativos = "SELECT COUNT(DISTINCT id_pessoa_membro) FROM vfact_grupo_pesquisa_membro_resolved WHERE flag_ativo = 1"
+        cavs_at = bi_tool.detect_caveats("Quantos pesquisadores ativos existem?", sql_ativos, [])
+        self.assertTrue(any("cnpq" in c.lower() and "ativo" in c.lower() for c in cavs_at), cavs_at)
+
+        # 3. answer_from_rows envia explanation (resumo de filtros) e bloqueio explícito de soma em categorias sobrepostas
+        prompts_enviados: list[str] = []
+
+        class _CaptureLLM:
+            def invoke(self, messages, config=None):
+                prompts_enviados.append(messages[1].content)
+                return SimpleNamespace(text="Resposta estruturada.")
+
+        rows_bolsistas = [
+            {"categoria": "Bolsistas de Pesquisa", "bolsistas_distintos": 282},
+            {"categoria": "Bolsistas da Equipe de Execução", "bolsistas_distintos": 89},
+        ]
+        sql_bolsistas = (
+            "SELECT 'Bolsistas de Pesquisa' AS categoria, COUNT(DISTINCT id_pessoa_orientado) AS bolsistas_distintos "
+            "FROM vfact_orientacao_bolsa_resolved UNION ALL "
+            "SELECT 'Bolsistas da Equipe de Execução' AS categoria, COUNT(DISTINCT id_pessoa_membro) AS bolsistas_distintos "
+            "FROM vfact_extensao_equipe_execucao_resolved"
+        )
+        with patch("agents.bi_agent.tool.get_chat_llm", return_value=_CaptureLLM()):
+            bi_tool.answer_from_rows(
+                "quantos bolsistas tem no campus?",
+                rows_bolsistas,
+                20,
+                sql=sql_bolsistas,
+                explanation="Contagem de bolsistas distintos no Campus Serra separando pesquisa e equipe de execução.",
+            )
+        self.assertEqual(len(prompts_enviados), 1)
+        self.assertIn("Critério e filtros aplicados na consulta", prompts_enviados[0])
+        self.assertIn("Contagem de bolsistas distintos no Campus Serra", prompts_enviados[0])
+        self.assertIn("NÃO some os valores entre linhas", prompts_enviados[0])
+
+        # 4. Diagnóstico determinístico de 0 linhas (KD03: zero chamadas extras de LLM)
+        fake_agent_zero = SimpleNamespace(
+            ask=lambda **kwargs: {
+                "valid": True,
+                "sql": "SELECT titulo_projeto FROM vfact_projeto_pesquisa_resolved WHERE id_pessoa_coordenador = 7672",
+                "data": [],
+                "explanation": "Projetos de pesquisa coordenados por Paulo Sergio dos Santos Junior.",
+                "field_formats": {},
+                "pessoas_reais": [{
+                    "termo": "paulo sergio junior",
+                    "status": "unico",
+                    "candidatos": [{
+                        "id_pessoa": 7672,
+                        "nome_canonico": "Paulo Sergio dos Santos Junior",
+                        "views": ["vfact_extensao_acao_resolved", "vfact_orientacao_bolsa_resolved"],
+                    }],
+                }],
+                "valores_reais": [{"termo": "serra", "coluna": "campus", "valor": "Serra"}],
+            }
+        )
+        with (
+            patch("agents.bi_agent.tool.get_bi_agent", return_value=fake_agent_zero),
+            patch("agents.bi_agent.tool.get_chat_llm", side_effect=AssertionError("Não deve chamar LLM em 0 linhas")),
+            patch("agents.bi_agent.tool.view_friendly_names", return_value={
+                "vfact_extensao_acao_resolved": "Ações",
+                "vfact_orientacao_bolsa_resolved": "Bolsas e Orientações",
+            }),
+        ):
+            raw_zero = bi_tool.run_bi_agent("Projetos de pesquisa do Paulo Sérgio Junior", "t1", "c1")
+        parsed_zero = json.loads(raw_zero)
+        self.assertEqual(parsed_zero["type"], "analysis")
+        self.assertEqual(parsed_zero["data_rows"], [])
+        self.assertIn("Nenhum registro foi encontrado", parsed_zero["text_response"])
+        self.assertIn("Paulo Sergio dos Santos Junior", parsed_zero["text_response"])
+        self.assertIn("Ações", parsed_zero["text_response"])
+        self.assertIn("Serra", parsed_zero["text_response"])
+
+        # 5. mcp_tool_node propaga 503/429 para llm_error_message e protege erros internos não-LLM
+        class _FailTool:
+            def __init__(self, exc):
+                self.name = "bi_agent"
+                self.args = {}
+                self._exc = exc
+
+            async def ainvoke(self, args):
+                raise self._exc
+
+        state_tool = {
+            "tool_name": "bi_agent",
+            "delegation_instruction": "Quantos projetos?",
+            "user_input": "Quantos projetos?",
+            "tenant_id": "t1",
+            "contexto_id": "c1",
+            "thread_id": "th1",
+        }
+        for err_api, trecho_amigavel in (
+            (RuntimeError("503 UNAVAILABLE"), "sobrecarregado"),
+            (RuntimeError("429 RESOURCE_EXHAUSTED quota exceeded"), "cota"),
+        ):
+            with patch.object(orch_graph, "mcp_tools", [_FailTool(err_api)]):
+                with self.assertRaises(RuntimeError) as ctx_err:
+                    asyncio.run(orch_graph.mcp_tool_node(state_tool))
+            self.assertIn(trecho_amigavel, (llm_error_message(ctx_err.exception) or "").lower())
+
+        with patch.object(orch_graph, "mcp_tools", [_FailTool(ValueError("detalhe interno sqlite xyz"))]):
+            out_local = asyncio.run(orch_graph.mcp_tool_node(state_tool))
+        self.assertEqual(out_local["type"], "fallback")
+        self.assertNotIn("sqlite xyz", out_local["text_response"])
+        self.assertIn("Não foi possível concluir", out_local["text_response"])
+
+        # 6. PREVIEW_ROWS = 15 respeitando teto MAX_MESSAGE_CHARS = 1500
+        self.assertEqual(bi_tool.PREVIEW_ROWS, 15)
+        rows_20 = [{"nome": f"Pessoa {i:02d}", "total": 100 - i} for i in range(1, 21)]
+        prev_curto = bi_tool._compact_data_preview(rows_20, "Ranking dos 20 maiores.")
+        self.assertIn("Pessoa 15", prev_curto)
+        self.assertNotIn("Pessoa 16", prev_curto)
+        self.assertLessEqual(len(f"[bi_agent]:\nRanking dos 20 maiores.\n{prev_curto}"), MAX_MESSAGE_CHARS)
+
+        rows_longas = [{"titulo": f"Projeto {i:02d} " + ("X" * 180), "valor": i} for i in range(1, 21)]
+        prev_longo = bi_tool._compact_data_preview(rows_longas, "Lista de projetos encontrados.")
+        self.assertTrue(prev_longo)
+        self.assertLessEqual(len(f"[bi_agent]:\nLista de projetos encontrados.\n{prev_longo}"), MAX_MESSAGE_CHARS)
+
     def test_sql_corrector_expande_para_full_system_prompt(self) -> None:
         from agents.bi_agent.config import SQLResponse
         from agents.bi_agent.nodes.sql_corrector import sql_corrector
