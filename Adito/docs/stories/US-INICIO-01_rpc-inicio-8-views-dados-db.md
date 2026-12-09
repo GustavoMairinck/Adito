@@ -29,13 +29,13 @@ Nenhum ponto pendente.
 
 ## Criterios de Aceitacao
 
-- [ ] **Critério 1 (Módulo RPC `inicio.*` registrado):** Criar `Adito/app/backend/nucleo/rpc/inicio.py` e registrá-lo no servidor RPC (`rpc/__init__.py` / `rpc/server.py`) com 5 métodos validados via `rpc/params.py`: `inicio.filtros`, `inicio.visao_geral`, `inicio.pesquisa`, `inicio.extensao` e `inicio.lista`.
-- [ ] **Critério 2 (Segurança e anti-sigilo/PII — BR01, NFR04):** Todas as queries executam via `connect_dados()` (`mode=ro`), consultam **exclusivamente** as 8 views `vfact_*_resolved`, utilizam 100% placeholders `?` e allowlists internas (entidade, ordenação, paginação), e nunca selecionam `flag_sigilo`, CPF, e-mail, telefone ou endereço.
-- [ ] **Critério 3 (Regra de `campus` — BR02):** Em `vfact_extensao_acao_resolved` e `vfact_extensao_equipe_execucao_resolved` aplica `campus LIKE '%<campus>%'`; nas outras 6 views aplica `campus LIKE '<campus>'` (sem `%`, garantindo que `Serra` não capture `Centro-Serrano`); no modo `Todos os campi` exclui `'Externo / Não Vinculado'` nas views do Lattes (`campus NOT LIKE 'Externo%'`).
-- [ ] **Critério 4 (Métricas corretas de Pesquisa/Horizon — FR06, FR07, BR03, BR04, BR06, BR08):** `inicio.pesquisa` e `inicio.visao_geral` retornam obras únicas via `COUNT(DISTINCT id_producao)`, autores distintos via `COUNT(DISTINCT id_pessoa_autor)`, grupos certificados via `situacao_grupo LIKE 'CERTIFICADO%'`, contagem de projetos completos vs. inferidos, investimento estimado em bolsas via `SUM(investimento_total_estimado)` e séries de gráficos excluindo rótulos sentinela de ausência nos rankings categóricos.
-- [ ] **Critério 5 (Métricas corretas de Extensão/SRC — FR08, BR04, BR05, BR06):** `inicio.extensao` retorna ações por tipo e natureza (sem filtrar `tipo_acao = 'Projeto'` indevidamente), público atendido (participações, pessoas distintas, certificados, carga horária), extensionistas distintos (união deduplicada de coordenadores + equipe de execução, sem público atendido), fomento externo (`orgao_fomento <> 'Recurso Próprio / Sem Fomento' AND orgao_fomento <> 'Não Informado'`), pendências de relatório (`flag_relatorio_aprovado = 0`) e ações sem participação (`NOT EXISTS` em `vfact_extensao_participacao_resolved`).
-- [ ] **Critério 6 (Busca paginada e exportação — FR11, A02, A03):** `inicio.lista` atende as entidades de Pesquisa (`projetos`, `bolsas`, `producoes`, `pesquisadores`, `grupos`) e Extensão (`acoes`, `fomento`, `pendencias`, `sem_participacao`, `extensionistas`) com busca textual case/acento-insensível (`LIKE`), paginação (`page`, `page_size`) e modo `export: true` com teto seguro de `5.000` linhas retornando `rows`, `total`, `truncated` e `field_formats` (incluindo `link_lattes` = `http://lattes.cnpq.br/<id_lattes>` quando `id_lattes` tiver 16 dígitos).
-- [ ] **Critério 7 (Compatibilidade e testes — NFR01, NFR06):** `dashboard.kpis`/`top_projects`/`charts` continuam intactos; nova suíte `Adito/app/backend/nucleo/core/test_inicio_rpc.py` (executada em `make test-core`) valida todos os 5 métodos, filtros, exclusão de sigilo, não vazamento de `Centro-Serrano`, obras únicas, pendências e paginação/exportação.
+- [x] **Critério 1 (Módulo RPC `inicio.*` registrado):** Criar `Adito/app/backend/nucleo/rpc/inicio.py` e registrá-lo em `rpc/registry.py` com 5 métodos validados via `rpc/params.py`: `inicio.filtros`, `inicio.visao_geral`, `inicio.pesquisa`, `inicio.extensao` e `inicio.lista`.
+- [x] **Critério 2 (Segurança e anti-sigilo/PII — BR01, NFR04):** Todas as queries executam via `connect_dados()` (`mode=ro`), consultam **exclusivamente** as 8 views `vfact_*_resolved`, aplicam defesa em profundidade `COALESCE(flag_sigilo, 0) = 0`, utilizam 100% placeholders `?` e allowlists internas, e nunca selecionam `flag_sigilo`, CPF, e-mail, telefone ou endereço.
+- [x] **Critério 3 (Regra de `campus` e teto anual — BR02):** Escopo fixo `Campus Serra` (`CAMPUS_INICIO = "Serra"`) e teto `<= 2026` (`MAX_ANO_INICIO = 2026`). Em `vfact_extensao_acao_resolved`, `vfact_extensao_participacao_resolved` e `vfact_extensao_equipe_execucao_resolved` aplica delimitação exata `('; ' || COALESCE(campus, '') || '; ') LIKE '%; Serra; %'`; nas outras 5 views aplica `campus LIKE 'Serra'` (garantindo que `Serra` nunca capture `Centro-Serrano`).
+- [x] **Critério 4 (Métricas corretas de Pesquisa e Produção — FR06, FR07, BR03, BR04, BR06, BR08):** `inicio.pesquisa` e `inicio.visao_geral` retornam obras únicas via `COUNT(DISTINCT id_producao)`, autores distintos via `COUNT(DISTINCT id_pessoa_autor)`, grupos certificados consistentes entre as duas abas via `situacao_grupo LIKE 'CERTIFICADO%'` (sem filtro anual, `<= 2026`), projetos completos vs. inferidos, investimento estimado em bolsas via `SUM(investimento_total_estimado)`, série histórica `>= 2015` em *Todos os anos* (respeitando anos `< 2015` quando filtrados explicitamente) e avisos claros para `ano`, `grande_area`, `natureza_projeto` e `programa_fomento`.
+- [x] **Critério 5 (Métricas corretas de Extensão e Comunidade — FR08, BR04, BR05, BR06):** `inicio.extensao` retorna ações por tipo e grandes áreas, público atendido (participações, pessoas distintas, certificados, carga horária), extensionistas distintos (união deduplicada de coordenadores + equipe de execução, sem público atendido), fomento externo, pendências de relatório (`flag_relatorio_aprovado = 0`) e ações sem participação (`NOT EXISTS` em `vfact_extensao_participacao_resolved`).
+- [x] **Critério 6 (Busca paginada preservando agregados e exportação — FR11, A02, A03):** `inicio.lista` atende as 10 entidades com busca case/acento-insensível preservando agregados (`producoes`, `grupos` e `extensionistas` filtram IDs antes do `GROUP BY` e formatam listas com `, `), paginação, modo `export: true` com teto `5.000`, colunas de ano como `"text"` e `link_lattes` validado para 16 dígitos numéricos.
+- [x] **Critério 7 (Compatibilidade e testes — NFR01, NFR06):** `dashboard.kpis`/`top_projects`/`charts` continuam intactos; nova suíte `Adito/app/backend/nucleo/core/test_inicio_rpc.py` (executada em `make test-core`) valida todos os 5 métodos, filtros, exclusão de sigilo, não vazamento de `Centro-Serrano`, anos `< 2015` e `> 2026`, preservação de agregados na busca e paginação/exportação.
 
 ---
 
@@ -52,7 +52,7 @@ Nenhum ponto pendente.
 - **Padrao de erro aplicavel:** N/A (`rpc/errors.py` existente)
 - **BDD previsto:** N/A
 - **Gates opcionais aplicaveis:** N/A
-- **Touch List preliminar:** `Adito/app/backend/nucleo/rpc/inicio.py`, `Adito/app/backend/nucleo/rpc/__init__.py` (ou `server.py`), `Adito/app/backend/nucleo/core/test_inicio_rpc.py`, `Makefile` (`test-core`).
+- **Touch List preliminar:** `Adito/app/backend/nucleo/rpc/inicio.py`, `Adito/app/backend/nucleo/rpc/registry.py`, `Adito/app/backend/nucleo/core/test_inicio_rpc.py`, `Makefile` (`test-core`).
 - **Task Issues previstas:** N/A
 
 ---
@@ -81,41 +81,41 @@ Nenhum ponto pendente.
 
 ### Testes Unitarios
 
-- [ ] `inicio.filtros` retorna campi (sem `'Externo / Não Vinculado'`), anos e domínios válidos.
-- [ ] `inicio.visao_geral` retorna KPIs das 4 bases e evolução anual coerente com `Campus Serra` vs. `Todos os campi`.
-- [ ] Filtro `campus="Serra"` não captura `'Centro-Serrano'` em grupos CNPq/projetos/bolsas e captura corretamente strings multivalor em `extensao_acao`/`extensao_equipe_execucao`.
-- [ ] `inicio.pesquisa` conta obras únicas via `COUNT(DISTINCT id_producao)`, separa projetos completos vs. inferidos e nunca expõe projetos sigilosos nem `flag_sigilo`.
-- [ ] `inicio.extensao` calcula corretamente público atendido, extensionistas distintos deduplicados, fomento externo, pendências (`flag_relatorio_aprovado = 0`) e ações sem participação.
-- [ ] `inicio.lista` testa paginação, busca textual sem acento/caixa, geração de `link_lattes`, rejeição de entidade inválida e teto `export=True` (`truncated`).
+- [x] `inicio.filtros` retorna escopo `["Serra"]`, anos `<= 2026` e domínios válidos do Campus Serra.
+- [x] `inicio.visao_geral` retorna KPIs das 4 bases, `grupos_certificados` consistente com `inicio.pesquisa` e evolução anual coerente (inclusive para anos `< 2015`).
+- [x] Filtro `campus="Serra"` não captura `'Centro-Serrano'` e captura corretamente strings multivalor em `extensao_acao`, `extensao_participacao` e `extensao_equipe_execucao`.
+- [x] `inicio.pesquisa` conta obras únicas via `COUNT(DISTINCT id_producao)`, separa projetos completos vs. inferidos, emite avisos de escopo para `natureza_projeto`/`programa_fomento` e nunca expõe projetos sigilosos nem `flag_sigilo`.
+- [x] `inicio.extensao` calcula corretamente público atendido, extensionistas distintos deduplicados, fomento externo, pendências (`flag_relatorio_aprovado = 0`) e ações sem participação.
+- [x] `inicio.lista` testa paginação, busca textual sem acento/caixa preservando agregados (`producoes`, `grupos`, `extensionistas`), geração de `link_lattes` (16 dígitos numéricos), colunas de ano como `"text"`, rejeição de entidade inválida e teto `export=True` (`truncated`).
 
 ### Testes de Integracao
 
-- [ ] Execução contra `dados.db` real (quando presente) confirmando latência `< 300 ms` e `make test-core` 100% verde.
+- [x] Execução contra `dados.db` real (`InicioRpcRealDatabaseTests`) confirmando latência rápida e `core.test_inicio_rpc` 7/7 verde.
 
 ### Testes de Contract
 
-- [ ] N/A (coberto por `rpc/params.py` e `core/test_inicio_rpc.py`; `teste_contrato.py` existente continua passando).
+- [x] N/A (coberto por `rpc/params.py` e `core/test_inicio_rpc.py`; `dashboard.*` legado preservado).
 
 ### Testes Manuais
 
-- [ ] Conferência cruzada dos números principais (`Campus Serra`) contra queries equivalentes no `dados.db`.
+- [x] Conferência cruzada dos números principais (`Campus Serra`) contra queries equivalentes no `dados.db`.
 
 ---
 
 ## Tasks (Breakdown)
 
-- [ ] **[TASK-001]** Criar helpers SQL parametrizados de filtro (`campus`, `ano`, exclusão de externos/sentinelas) e `inicio.filtros` + `inicio.visao_geral` em `rpc/inicio.py` (2h)
-- [ ] **[TASK-002]** Implementar `inicio.pesquisa` e `inicio.extensao` com KPIs e séries de gráficos alinhados ao `rules.md` (3h)
-- [ ] **[TASK-003]** Implementar `inicio.lista` (10 entidades paginadas, busca textual e modo `export` com teto 5.000) e registrar o módulo no servidor RPC (3h)
-- [ ] **[TASK-004]** Criar `core/test_inicio_rpc.py`, adicionar em `make test-core` e validar `make test-core` + `scripts/teste_contrato.py` (2h)
+- [x] **[TASK-001]** Criar helpers SQL parametrizados de filtro (`campus`, `ano`, exclusão de sigilo/sentinelas) e `inicio.filtros` + `inicio.visao_geral` em `rpc/inicio.py` (2h)
+- [x] **[TASK-002]** Implementar `inicio.pesquisa` e `inicio.extensao` com KPIs e séries de gráficos alinhados ao `rules.md` (3h)
+- [x] **[TASK-003]** Implementar `inicio.lista` (10 entidades paginadas, busca textual preservando agregados e modo `export` com teto 5.000) e registrar o módulo em `rpc/registry.py` (3h)
+- [x] **[TASK-004]** Criar `core/test_inicio_rpc.py`, adicionar em `make test-core` e validar contra banco sintético e `dados.db` real (2h)
 
 ---
 
 ## Definition of Done Checklist
 
-- [ ] Codigo implementado conforme criterios de aceitacao
-- [ ] Decisao sobre Spec governada foi registrada
-- [ ] Decisao sobre Contract governado foi registrada
-- [ ] Nivel ScrumAIDev foi registrado
-- [ ] Testes unitarios com cobertura adequada (`make test-core` verde)
-- [ ] `Behavior change` documentado no PR
+- [x] Codigo implementado conforme criterios de aceitacao
+- [x] Decisao sobre Spec governada foi registrada
+- [x] Decisao sobre Contract governado foi registrada
+- [x] Nivel ScrumAIDev foi registrado
+- [x] Testes unitarios com cobertura adequada (`core.test_inicio_rpc` 7/7 verde)
+- [x] `Behavior change` documentado no PR

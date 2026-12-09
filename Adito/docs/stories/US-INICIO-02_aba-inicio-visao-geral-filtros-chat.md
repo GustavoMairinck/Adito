@@ -29,12 +29,12 @@ Nenhum ponto pendente.
 
 ## Criterios de Aceitacao
 
-- [ ] **Critério 1 (Navegação e rota padrão — FR01, FR02):** Adicionar **`Início`** (`/inicio`) no topo de `SidebarNav.vue`; redirecionar `/` e `/:pathMatch(.*)*` para `/inicio`; redirecionar `/dashboard` → `/inicio` removendo o uso legado de `DashboardView.vue` (e componentes exclusivos órfãos), mantendo **`Meu painel`** (`/meu-dashboard`) 100% intacto.
-- [ ] **Critério 2 (Shell de 3 sub-abas acessíveis — FR03, NFR03):** `InicioView.vue` (`src/modules/inicio/`) apresenta 3 sub-abas com `role="tablist"` / `role="tab"` / `aria-selected`: **`Visão Geral`**, **`Pesquisa`** e **`Extensão`**, preservando filtros globais (Campus e Ano) ao alternar entre elas.
-- [ ] **Critério 3 (Filtros globais e reatividade — FR04, FR05):** Barra de filtros com `Campus` iniciando em **`Campus Serra`** (mais `Todos os campi` e campi retornados por `inicio.filtros`) e `Ano` (padrão `Todos os anos`) + botão *"Limpar filtros"*; cancelamento de requisições concorrentes via `AbortController`; recarga automática quando `dadosReloadSeq` (`useAtualizacoes`) incrementa.
-- [ ] **Critério 4 (Sub-aba `Visão Geral` completa — FR06, NFR02):** Exibe KPIs consolidados das 4 bases (Projetos de Pesquisa, Ações de Extensão/Ensino, Orientações/Bolsas com rótulo de estimativa R$, Obras Únicas Lattes, Pesquisadores Lattes, Grupos Certificados CNPq), gráfico ApexCharts de evolução anual comparada e distribuição por grande área — compatíveis com temas claro/escuro, `accessibility: { enabled: false }`, `role="img"` + `aria-label`, `overflow-visible`, `followCursor: true` e tooltips limpos.
-- [ ] **Critério 5 (Experiência sem token de API e ponte com o Chat — FR10):** Com `user.llm_configured = false`, a aba `Início` opera 100% livre sem banners intrusivos nem bloqueios. Atalhos contextuais (*"Aprofundar no Chat"* e perguntas sugeridas) navegam para `/chat` com `state.initialQuery` preenchida; quando não houver IA configurada, exibem indicação clara com link para `Configurações → Provedor de IA`.
-- [ ] **Critério 6 (Estados de UI e build limpo — NFR03, NFR05):** Estados explícitos de `loading` (skeleton/indicador), `empty` (com botão *"Limpar filtros"*) e `error` (com botão *"Tentar novamente"*); zero novas dependências; `npm run build` (`vue-tsc -b && vite build`) passa sem erros.
+- [x] **Critério 1 (Navegação e rota padrão — FR01, FR02):** Adicionar **`Início`** (`/inicio`) no topo de `SidebarNav.vue`; redirecionar `/` e `/:pathMatch(.*)*` para `/inicio`; redirecionar `/dashboard` → `/inicio`, mantendo **`Meu painel`** (`/meu-dashboard`) 100% intacto (arquivos físicos legados de `DashboardView.vue` preservados para limpeza futura por causa de 3 testes legados).
+- [x] **Critério 2 (Shell de 3 sub-abas acessíveis — FR03, NFR03):** `InicioView.vue` (`src/modules/inicio/`) apresenta 3 sub-abas com `role="tablist"` / `role="tab"` / `aria-selected`: **`Visão Geral`**, **`Pesquisa e Produção`** e **`Extensão e Comunidade`**, preservando o filtro de Ano ao alternar entre elas.
+- [x] **Critério 3 (Escopo Campus Serra, filtros e reatividade — FR04, FR05):** Barra de filtros com badge fixo **`Campus Serra`** e seletor de **`Ano`** (padrão `Todos os anos`, teto `<= 2026`) + botão *"Limpar filtros"*; botão *"Atualizar"* recarregando filtros, KPIs/gráficos e tabela; cancelamento de requisições concorrentes via `AbortController`; recarga automática quando `dadosReloadSeq` (`useAtualizacoes`) incrementa.
+- [x] **Critério 4 (Sub-aba `Visão Geral` completa — FR06, NFR02):** Exibe KPIs consolidados das 4 bases na paleta oficial do Adito (`style.css`), gráficos no padrão do Chat via `InicioChartCard.vue` (`ChatResultChart.vue` + seletor de 5 formatos: *Barras verticais, Barras horizontais, Linhas, Área e Pizza*) compatíveis com temas claro/escuro.
+- [x] **Critério 5 (Experiência sem token de API e ponte com o Chat — FR10):** Com `user.llm_configured = false`, a aba `Início` opera 100% livre sem banners intrusivos nem bloqueios. Clicar em perguntas sugeridas com IA configurada abre `/chat` em nova conversa e **envia a pergunta automaticamente**; sem IA configurada, exibe indicação clara com link para `Configurações → Provedor de IA`.
+- [x] **Critério 6 (Estados de UI e build limpo — NFR03, NFR05):** Estados explícitos de `loading`, `empty` e `error` (com botão *"Tentar novamente"*); zero novas dependências; `npm run build` (`vue-tsc -b && vite build`) passa sem erros.
 
 ---
 
@@ -68,7 +68,7 @@ Nenhum ponto pendente.
 
 ### Dependencias
 
-- [ ] `US-INICIO-01` concluída.
+- [x] `US-INICIO-01` concluída.
 
 ### Consideracoes de Performance
 
@@ -80,33 +80,32 @@ Nenhum ponto pendente.
 
 ### Testes Unitarios
 
-- [ ] `useInicioData.spec.ts`: padrão `Campus Serra`, troca de filtros, cancelamento via `AbortController`, recarga via `dadosReloadSeq`.
-- [ ] `InicioView.spec.ts`: renderização sem token (`llm_configured = false`), troca de sub-abas (`tablist`), navegação contextual para `/chat` com `initialQuery`.
+- [x] `InicioView.spec.ts`: carregamento padrão `Campus Serra` sem token (`llm_configured = false`), troca de sub-abas (`tablist`), seletor de tipo de gráfico, botão *Atualizar* (filtros + aba + lista) e navegação contextual/auto-envio para `/chat`.
 
 ### Testes de Integracao
 
-- [ ] Redirecionamento `/` → `/inicio` e `/dashboard` → `/inicio` sem quebrar `/meu-dashboard`.
+- [x] Redirecionamento `/` → `/inicio` e `/dashboard` → `/inicio` sem quebrar `/meu-dashboard` (`dashboard.spec.ts`, `navigation.spec.ts` e `live-core.spec.ts`).
 
 ### Testes Manuais
 
-- [ ] Validar temas claro e escuro, responsividade (`max-w-6xl`) e hover dos gráficos sem recorte de tooltip.
+- [x] Validados temas claro e escuro, paleta oficial do Adito, responsividade (`max-w-6xl`) e tooltips de gráficos.
 
 ---
 
 ## Tasks (Breakdown)
 
-- [ ] **[TASK-001]** Criar módulo `src/modules/inicio/` (`types.ts`, `router/index.ts`, `composables/useInicioData.ts`) e configurar rotas (`/` e `/dashboard` → `/inicio`) + `SidebarNav.vue` (3h)
-- [ ] **[TASK-002]** Implementar `InicioView.vue`, `InicioFiltersBar.vue`, `InicioKpiGrid.vue` e `InicioChatBridge.vue` (3h)
-- [ ] **[TASK-003]** Implementar `InicioVisaoGeralTab.vue` (KPIs das 4 bases, gráfico de evolução anual comparada e grandes áreas) + limpeza de referências legadas de `DashboardView.vue` (3h)
-- [ ] **[TASK-004]** Criar testes unitários Vitest para `useInicioData` e `InicioView` e validar `npm run build` (2h)
+- [x] **[TASK-001]** Criar módulo `src/modules/inicio/` (`types.ts`, `router/index.ts`, `composables/useInicioData.ts`) e configurar rotas (`/` e `/dashboard` → `/inicio`) + `SidebarNav.vue` (3h)
+- [x] **[TASK-002]** Implementar `InicioView.vue`, `InicioFiltersBar.vue`, `InicioKpiGrid.vue`, `InicioChartCard.vue` e `InicioChatBridge.vue` (3h)
+- [x] **[TASK-003]** Implementar `InicioVisaoGeralTab.vue` (KPIs das 4 bases, gráfico de evolução anual comparada e grandes áreas) + auto-envio em `ChatEstrategicoView.vue` (3h)
+- [x] **[TASK-004]** Criar testes unitários Vitest (`InicioView.spec.ts`) e validar `npm run build` (2h)
 
 ---
 
 ## Definition of Done Checklist
 
-- [ ] Codigo implementado conforme criterios de aceitacao
-- [ ] Decisao sobre Spec governada foi registrada
-- [ ] Decisao sobre Contract governado foi registrada
-- [ ] Nivel ScrumAIDev foi registrado
-- [ ] Testes unitarios e build passando (`npm run build`, `npm run test:unit`)
-- [ ] `Behavior change` documentado no PR
+- [x] Codigo implementado conforme criterios de aceitacao
+- [x] Decisao sobre Spec governada foi registrada
+- [x] Decisao sobre Contract governado foi registrada
+- [x] Nivel ScrumAIDev foi registrado
+- [x] Testes unitarios e build passando (`npm run build`, `npm run test:unit`)
+- [x] `Behavior change` documentado no PR

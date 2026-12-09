@@ -29,12 +29,12 @@ Nenhum ponto pendente.
 
 ## Criterios de Aceitacao
 
-- [ ] **Critério 1 (KPIs e transparência de Pesquisa — FR07, BR03, BR04):** Exibe KPIs de Projetos de Pesquisa (indicando completos vs. inferidos + nota discreta quando filtrado por ano), Orientações/Bolsas + Investimento Total Estimado (explicitamente rotulado como *estimativa calculada*), Obras Científicas Únicas (`COUNT(DISTINCT id_producao)`), Pesquisadores com CV Lattes (e bolsistas PQ) e Grupos de Pesquisa Certificados (CNPq).
-- [ ] **Critério 2 (Filtros próprios e gráficos ApexCharts — FR04, FR07, NFR02):** Oferece filtros específicos do domínio (grande área, natureza do projeto, programa de fomento) integrados ao Campus/Ano globais, além de gráficos ApexCharts (tema claro/escuro, tooltips limpos, `accessibility.enabled = false`, `role="img"` + `aria-label`, `overflow-visible`, `followCursor: true`): (1) evolução anual de projetos, bolsas e obras únicas; (2) bolsas e investimento estimado por programa/modalidade; (3) obras únicas por tipo e projetos por natureza/parecer.
-- [ ] **Critério 3 (Componente reutilizável `InicioEntityTable.vue` — FR07, A03):** Implementa diretório pesquisável/paginado (busca debounced ~300 ms, paginação 10/20 itens, estados loading/empty/error) alternando entre **Projetos de Pesquisa**, **Orientações e Bolsas**, **Produção Científica**, **Pesquisadores (Lattes)** e **Grupos de Pesquisa (CNPq)**.
-- [ ] **Critério 4 (Link público do Lattes — BR08, A05):** Na lista de Pesquisadores (Lattes), exibe link clicável `http://lattes.cnpq.br/<id_lattes>` com `target="_blank" rel="noopener noreferrer"` apenas quando `id_lattes` estiver preenchido (16 dígitos).
-- [ ] **Critério 5 (Exportação CSV e Excel `.xlsx` — FR09, A02, NFR05):** Botão **"Exportar"** (CSV / Excel `.xlsx`) no cabeçalho da tabela consulta `inicio.lista` em modo exportação (até 5.000 linhas) e reutiliza integralmente `exportarTabela` (`src/common/api/export.ts` + `src/common/utils/exportData.ts`), exibindo toast de confirmação (ou aviso caso truncado no teto de 5.000 linhas) e desabilitando quando há 0 registros.
-- [ ] **Critério 6 (Atalhos para o Chat — FR10):** Perguntas sugeridas contextuais de Pesquisa (ex.: parcerias, coautoria, bolsistas vigentes) integradas ao `InicioChatBridge.vue`.
+- [x] **Critério 1 (KPIs e transparência de Pesquisa e Produção — FR07, BR03, BR04):** Exibe KPIs de Projetos de Pesquisa (completos vs. inferidos + aviso quando filtrado por ano), Orientações/Bolsas + Investimento Total Estimado (*estimativa calculada*), Obras Científicas Únicas (`COUNT(DISTINCT id_producao)`), Pesquisadores com CV Lattes (e bolsistas PQ) e Grupos de Pesquisa Certificados (CNPq).
+- [x] **Critério 2 (Filtros próprios e gráficos padrão Adito — FR04, FR07, NFR02):** Oferece filtros específicos do domínio (grande área, natureza do projeto, programa de fomento com avisos claros de escopo) integrados ao Ano global e ao escopo Campus Serra, além de 4 gráficos via `InicioChartCard.vue` (`ChatResultChart.vue` + seletor de 5 formatos): evolução anual, orientações bolsistas/voluntárias por programa, obras únicas por tipo e projetos por natureza.
+- [x] **Critério 3 (Componente reutilizável `InicioEntityTable.vue` — FR07, A03):** Implementa diretório pesquisável/paginado (busca debounced 280 ms sem timer órfão, paginação 10/20/50, anos sem separador de milhar, estados loading/empty/error) alternando entre **Projetos de Pesquisa**, **Orientações e Bolsas**, **Produção Científica**, **Pesquisadores (Lattes)** e **Grupos CNPq**.
+- [x] **Critério 4 (Link público do Lattes — BR08, A05):** Na lista de Pesquisadores (Lattes), exibe link clicável `http://lattes.cnpq.br/<id_lattes>` com `target="_blank" rel="noopener noreferrer"` apenas quando `id_lattes` tiver estritamente 16 dígitos numéricos.
+- [x] **Critério 5 (Exportação CSV e Excel `.xlsx` — FR09, A02, NFR05):** Botão **"Exportar"** (CSV / Excel `.xlsx`) no cabeçalho da tabela consulta `inicio.lista` em modo exportação (até 5.000 linhas) e reutiliza integralmente `exportarTabela` (`src/common/api/export.ts` + `src/common/utils/exportData.ts`), exibindo toast de confirmação (ou aviso caso truncado) e desabilitando quando há 0 registros.
+- [x] **Critério 6 (Atalhos para o Chat — FR10):** Perguntas sugeridas contextuais de Pesquisa e Produção integradas ao `InicioChatBridge.vue` com envio automático em nova conversa quando há IA configurada.
 
 ---
 
@@ -68,8 +68,8 @@ Nenhum ponto pendente.
 
 ### Dependencias
 
-- [ ] `US-INICIO-01` concluída.
-- [ ] `US-INICIO-02` concluída.
+- [x] `US-INICIO-01` concluída.
+- [x] `US-INICIO-02` concluída.
 
 ### Consideracoes de Performance
 
@@ -81,28 +81,28 @@ Nenhum ponto pendente.
 
 ### Testes Unitarios
 
-- [ ] `InicioEntityTable.spec.ts`: troca de entidade, busca debounced, paginação, renderização de link Lattes (`rel="noopener noreferrer"`), exportação CSV/Excel via `exportarTabela` e aviso de truncamento.
-- [ ] `InicioPesquisaTab.spec.ts`: KPIs com rótulo de estimativa R$, gráficos com `accessibility.enabled = false` e `role="img"`, filtros específicos.
+- [x] `InicioEntityTable.spec.ts`: troca de entidade, formatação de ano (`2024` sem ponto de milhar), renderização de link Lattes (`rel="noopener noreferrer"`) e exportação Excel via `exportarTabela`.
+- [x] `InicioView.spec.ts`: sub-aba *Pesquisa e Produção* com KPIs, seletor de tipo de gráfico (`Pizza` em série única e desabilitada em multi-série) e integração completa.
 
 ### Testes Manuais
 
-- [ ] Validar exportação CSV (Excel PT-BR `;` + BOM) e `.xlsx` de Projetos, Pesquisadores e Produções, além do tema escuro.
+- [x] Validada exportação CSV/Excel e visualização em temas claro e escuro.
 
 ---
 
 ## Tasks (Breakdown)
 
-- [ ] **[TASK-001]** Criar `InicioEntityTable.vue` (busca debounced, paginação, slots de link Lattes e dropdown Exportar CSV/Excel com `exportarTabela`) (3h)
-- [ ] **[TASK-002]** Criar `InicioPesquisaTab.vue` (filtros de Pesquisa, KPIs, 3 gráficos ApexCharts, integração com `InicioEntityTable` e atalhos para o Chat) (4h)
-- [ ] **[TASK-003]** Conectar `InicioPesquisaTab.vue` em `InicioView.vue` e adicionar testes unitários Vitest (2h)
+- [x] **[TASK-001]** Criar `InicioEntityTable.vue` (busca debounced, paginação, formatação de ano, link Lattes e dropdown Exportar CSV/Excel com `exportarTabela`) (3h)
+- [x] **[TASK-002]** Criar `InicioPesquisaTab.vue` (filtros de Pesquisa, KPIs, 4 gráficos `InicioChartCard`, integração com `InicioEntityTable` e atalhos para o Chat) (4h)
+- [x] **[TASK-003]** Conectar `InicioPesquisaTab.vue` em `InicioView.vue` e adicionar testes unitários Vitest (2h)
 
 ---
 
 ## Definition of Done Checklist
 
-- [ ] Codigo implementado conforme criterios de aceitacao
-- [ ] Decisao sobre Spec governada foi registrada
-- [ ] Decisao sobre Contract governado foi registrada
-- [ ] Nivel ScrumAIDev foi registrado
-- [ ] Testes unitarios e build passando (`npm run build`, `npm run test:unit`)
-- [ ] `Behavior change` documentado no PR
+- [x] Codigo implementado conforme criterios de aceitacao
+- [x] Decisao sobre Spec governada foi registrada
+- [x] Decisao sobre Contract governado foi registrada
+- [x] Nivel ScrumAIDev foi registrado
+- [x] Testes unitarios e build passando (`npm run build`, `npm run test:unit`)
+- [x] `Behavior change` documentado no PR

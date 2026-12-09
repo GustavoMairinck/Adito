@@ -94,11 +94,11 @@ Oferecer uma porta de entrada nativa, offline e intuitiva no Adito (`/inicio`) q
 
 ### Main flow
 1. Usuário instala ou abre o Adito (já tendo baixado o `dados.db` com a chave institucional, mas **sem configurar chave de API de IA**).
-2. O app abre automaticamente na aba **`Início`** (`/inicio`), sub-aba **`Visão Geral`**, com filtro padrão **`Campus Serra`** e **`Todos os anos`**.
-3. O usuário vê os KPIs consolidados de Pesquisa e Extensão e o gráfico de evolução anual comparada.
-4. O usuário clica na sub-aba **`Pesquisa`** *(Horizon)*, filtra por ano `2024`, visualiza os gráficos de bolsas/produção/projetos, digita `"Robótica"` na busca local da lista de Grupos/Projetos e exporta o resultado filtrado para **Excel (`.xlsx`)**.
-5. O usuário alterna para **`Extensão`** *(SRC)*, confere os indicadores de público atendido e pendências de relatório (`flag_relatorio_aprovado = 0`), e exporta a lista de pendências em **CSV**.
-6. Desejando fazer uma pergunta cruzada mais específica (ex.: *"Quais bolsistas de pesquisa também atuaram na equipe de extensão?"*), o usuário clica no atalho **"Aprofundar no Chat"**: se já tiver IA configurada, o Chat abre com a pergunta pronta; se não tiver, vê orientação clara para configurar um provedor em `Configurações → Provedor de IA`.
+2. O app abre automaticamente na aba **`Início`** (`/inicio`), sub-aba **`Visão Geral`**, com escopo fixo **`Campus Serra`** e **`Todos os anos`** (até `2026`).
+3. O usuário vê os KPIs consolidados de Pesquisa e Extensão e o gráfico de evolução anual comparada (série histórica a partir de `2015` quando em *Todos os anos*, ou ano exato quando selecionado, inclusive `< 2015`).
+4. O usuário clica na sub-aba **`Pesquisa e Produção`**, filtra por ano `2024`, alterna formatos de gráfico (`Barras`, `Linhas`, `Área`, `Pizza`), digita `"Robótica"` na busca local da lista de Grupos/Projetos e exporta o resultado filtrado para **Excel (`.xlsx`)**.
+5. O usuário alterna para **`Extensão e Comunidade`**, confere os indicadores de público atendido e pendências de relatório (`flag_relatorio_aprovado = 0`), e exporta a lista de pendências em **CSV**.
+6. Desejando fazer uma pergunta cruzada mais específica (ex.: *"Quais bolsistas de pesquisa também atuaram na equipe de extensão?"*), o usuário clica em uma pergunta sugerida ou em **"Aprofundar no Chat"**: se já tiver IA configurada, clicar em uma sugestão abre `/chat` em nova conversa e **envia a pergunta automaticamente**; se não tiver, vê orientação clara com link direto para `Configurações → Provedor de IA`.
 
 ### Alternative / Error / Edge cases
 - **Primeiro uso sem `dados.db`:** `PrimeiroUsoDados` continua bloqueando/guiando o download da base antes da exibição da aba `Início`.
@@ -115,10 +115,10 @@ Oferecer uma porta de entrada nativa, offline e intuitiva no Adito (`/inicio`) q
 - Alinhado às 8 views do `dados.db` (pós-EPIC-21 e PR #156) e às regras de `Adito/app/contexts/pesquisa-extensao-ifes/rules.md`.
 
 ## Technical Context & Constraints
-- **Backend:** Python (`Adito/app/backend/nucleo/rpc/inicio.py` registrado em `rpc/__init__.py`), utilizando `connect_dados()` (`core/datastore.py`) com `LIKE` case/acento-insensível nativo do Adito e validação via `rpc/params.py`.
-- **Frontend:** Vue 3 (`<script setup lang="ts">`), Tailwind CSS, `vue3-apexcharts`, `lucide-vue-next`, `src/common/api/core.ts` (`call()`), `src/common/api/export.ts` (`exportarTabela()`), `src/common/composables/useAtualizacoes.ts` (`dadosReloadSeq`) e `src/common/composables/useAuth.ts` (`user.llm_configured`).
-- **Módulo sugerido no frontend:** `src/modules/inicio/` (ou evolução limpa de `src/modules/dashboard/` separando `Início` de `Meu painel`), com composable `useInicioData.ts` e componentes focados por responsabilidade (filtros, KPIs, gráficos, tabela pesquisável com paginação/exportação, ponte com o Chat).
-- **Testes:** `Adito/app/backend/nucleo/core/tests.py` (ou `core/test_inicio_rpc.py` incluído em `make test-core`), Vitest (`tests/unit/`) e Playwright (`tests/e2e/` + atualização do `tauriMock.ts` com handlers `inicio.*`).
+- **Backend:** Python (`Adito/app/backend/nucleo/rpc/inicio.py` registrado em `rpc/registry.py`), utilizando `connect_dados()` (`core/datastore.py`) com `LIKE` case/acento-insensível nativo do Adito e validação via `rpc/params.py`.
+- **Frontend:** Vue 3 (`<script setup lang="ts">`), Tailwind CSS, `ChatResultChart.vue` (`vue3-apexcharts`), `lucide-vue-next`, `src/common/api/core.ts` (`call()`), `src/common/api/export.ts` (`exportarTabela()`), `src/common/composables/useAtualizacoes.ts` (`dadosReloadSeq`) e `src/modules/auth/composables/useAuth.ts` (`user.llm_configured`).
+- **Módulo no frontend:** `src/modules/inicio/` (separando `Início` de `Meu painel`), com composable `useInicioData.ts` e componentes focados por responsabilidade (`InicioFiltersBar`, `InicioKpiGrid`, `InicioChartCard`, `InicioEntityTable`, `InicioChatBridge`, `InicioVisaoGeralTab`, `InicioPesquisaTab`, `InicioExtensaoTab`).
+- **Testes:** `Adito/app/backend/nucleo/core/test_inicio_rpc.py` (incluído em `make test-core`), Vitest (`tests/unit/InicioView.spec.ts`, `tests/unit/InicioEntityTable.spec.ts`) e Playwright (`tests/e2e/inicio.spec.ts`, `tests/e2e/live-core.spec.ts` + atualização do `tauriMock.ts` com handlers `inicio.*`).
 
 ## Quality Attributes
 - **Testability:** consultas RPC desacopladas de UI e testáveis diretamente sobre SQLite sintético e `dados.db` real; componentes Vue testáveis com Vitest (`getByRole`/`getByLabel`) e fluxos principais cobertos no Playwright mock.
@@ -146,7 +146,7 @@ Oferecer uma porta de entrada nativa, offline e intuitiva no Adito (`/inicio`) q
 ## Key Decisions Proposed
 1. **Namespace RPC dedicado (`inicio.*`) mantendo `dashboard.*` legado intacto:** evita quebrar `scripts/teste_contrato.py`, `scripts/bench_backend.py` e `tests/unit/core.spec.ts`, ao mesmo tempo que entrega uma API limpa e orientada às 8 views.
 2. **Arquitetura modular no frontend (`src/modules/inicio/`):** separar `Início` (painel institucional fixo) de `Meu painel` (`src/modules/dashboard/views/MeuDashboardView.vue`), com componentes pequenos e focados por sub-aba + componente reutilizável de tabela pesquisável/paginada/exportável.
-3. **Alinhamento estrito de regras de negócio no backend:** centralizar em `rpc/inicio.py` os helpers de filtro de campus (multivalor vs. único) e métricas (`COUNT(DISTINCT id_producao)`, exclusão de externos no Lattes em `Todos os campi`) para garantir paridade exata com `rules.md`.
+3. **Alinhamento estrito de regras de negócio no backend:** centralizar em `rpc/inicio.py` os helpers de filtro de campus (multivalor delimitado por `; ` em `extensao_acao`, `extensao_participacao` e `extensao_equipe_execucao` vs. único nas demais views, fixado em `Campus Serra` e `<= 2026`), defesa em profundidade de `flag_sigilo` e métricas (`COUNT(DISTINCT id_producao)`, preservação de agregados na busca local) para garantir paridade exata com `rules.md`.
 4. **Rota padrão `/` → `/inicio` + redirect `/dashboard` → `/inicio`:** transforma o Adito em ferramenta útil imediatamente para qualquer usuário sem token de API, mantendo o Chat a 1 clique na sidebar ou pelos atalhos contextuais.
 
 ## Review & Adjust
