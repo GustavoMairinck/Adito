@@ -1,6 +1,6 @@
 # User Story: [US-BI-06] Melhorias de síntese da resposta final (`answer_from_rows`, caveats, `0` linhas, erro de API e `PREVIEW_ROWS`)
 
-**Epic:** EPIC-22 — Acurácia de SQL, Arquitetura Semântica por Fato e Qualidade de Respostas do Adito  
+**Epic:** EPIC-23 — Acurácia de SQL, Arquitetura Semântica por Fato e Qualidade de Respostas do Adito  
 **GitHub Epic Issue:** -  
 **GitHub US Issue:** -  
 **Prioridade:** Média *(Etapa 5 / Vertical Slice 6 — última etapa)*  

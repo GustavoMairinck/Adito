@@ -1,6 +1,6 @@
 # User Story: [US-BI-03] `mapper.json` leve, inversão do grafo (Opção B) e seleção de views via LLM curto no `context_selector`
 
-**Epic:** EPIC-22 — Acurácia de SQL, Arquitetura Semântica por Fato e Qualidade de Respostas do Adito  
+**Epic:** EPIC-23 — Acurácia de SQL, Arquitetura Semântica por Fato e Qualidade de Respostas do Adito  
 **GitHub Epic Issue:** -  
 **GitHub US Issue:** -  
 **Prioridade:** Alta *(Etapa 2B / Vertical Slice 3)*  

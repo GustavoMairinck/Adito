@@ -1,6 +1,7 @@
 import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router'
 
 // Module routes
+import inicioRoutes from '@/modules/inicio/router'
 import dashboardRoutes from '@/modules/dashboard/router'
 import chatRoutes from '@/modules/chat/router'
 import dataExplorerRoutes from '@/modules/dataExplorer/router'
@@ -11,8 +12,9 @@ import settingsRoutes from '@/modules/settings/router'
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
-    redirect: '/chat'
+    redirect: '/inicio'
   },
+  ...inicioRoutes,
   ...dashboardRoutes,
   ...chatRoutes,
   ...dataExplorerRoutes,
@@ -20,7 +22,7 @@ const routes: RouteRecordRaw[] = [
   ...settingsRoutes,
   {
     path: '/:pathMatch(.*)*',
-    redirect: '/chat'
+    redirect: '/inicio'
   }
 ]
 

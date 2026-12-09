@@ -1,6 +1,6 @@
 # User Story: [US-BI-04] Busca local de pessoas (`local_search_columns` → `id_pessoa` unificado) com detecção de homônimos
 
-**Epic:** EPIC-22 — Acurácia de SQL, Arquitetura Semântica por Fato e Qualidade de Respostas do Adito  
+**Epic:** EPIC-23 — Acurácia de SQL, Arquitetura Semântica por Fato e Qualidade de Respostas do Adito  
 **GitHub Epic Issue:** -  
 **GitHub US Issue:** -  
 **Prioridade:** Alta *(Etapa 3 / Vertical Slice 4)*  

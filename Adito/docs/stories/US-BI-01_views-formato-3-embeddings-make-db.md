@@ -1,6 +1,6 @@
 # User Story: [US-BI-01] Limpeza das views analíticas, bump `FORMATO = 3`, `views.json` e embeddings no `make db`
 
-**Epic:** EPIC-22 — Acurácia de SQL, Arquitetura Semântica por Fato e Qualidade de Respostas do Adito  
+**Epic:** EPIC-23 — Acurácia de SQL, Arquitetura Semântica por Fato e Qualidade de Respostas do Adito  
 **GitHub Epic Issue:** -  
 **GitHub US Issue:** -  
 **Prioridade:** Alta *(Etapa 1 / Vertical Slice 1)*  
