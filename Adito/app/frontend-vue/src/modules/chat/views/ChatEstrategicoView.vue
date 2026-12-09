@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { AlertCircle, CheckCircle2, RefreshCw } from 'lucide-vue-next'
 
 import { exportarTabela } from '@/common/api/export'
@@ -23,10 +23,12 @@ import type { ChatMessage, ReasoningTrace } from '@/modules/chat/types'
 import { applyTraceEvent, createInitialTrace } from '@/modules/chat/utils/trace'
 
 const route = useRoute()
+const router = useRouter()
 const { toast, showToast } = useToast()
 
 const {
   currentConvId,
+  handleNewConversation,
   updateConversationById,
   replaceConversationId,
   setConversationContexto,
@@ -222,22 +224,44 @@ const handleGlobalKeydown = (event: KeyboardEvent) => {
   cancelCurrentQuestion()
 }
 
+let isViewMounted = false
+
 onMounted(() => {
+  isViewMounted = true
   window.addEventListener('keydown', handleGlobalKeydown)
   checkHealth().then((status) => {
     healthOnline.value = status
   })
-  loadContextos().catch(() => {
+  const contextosReady = loadContextos().catch(() => {
     // Backend offline: o seletor fica vazio e a pergunta mostra o erro.
   })
 
   const initialQuery = window.history.state?.initialQuery || route.query.q
+  const shouldAutoSend = Boolean(window.history.state?.autoSend) || route.query.enviar === '1'
   if (typeof initialQuery === 'string' && initialQuery.trim()) {
-    input.value = initialQuery
+    const trimmed = initialQuery.trim()
+    if (shouldAutoSend && llmConfigured.value) {
+      void contextosReady.finally(() => {
+        if (!isViewMounted) return
+        const isEmptyLocal =
+          Boolean(currentConvId.value?.startsWith('local-'))
+          && (currentConversation.value?.messages.length ?? 0) <= 1
+        if (!isEmptyLocal) {
+          handleNewConversation()
+        }
+        if (route.query.q || route.query.enviar) {
+          void router.replace({ path: '/chat', query: {} })
+        }
+        void sendQuestion(trimmed)
+      })
+    } else {
+      input.value = trimmed
+    }
   }
 })
 
 onBeforeUnmount(() => {
+  isViewMounted = false
   window.removeEventListener('keydown', handleGlobalKeydown)
 })
 
