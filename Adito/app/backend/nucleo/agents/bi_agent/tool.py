@@ -509,7 +509,7 @@ def detect_caveats(
     )
     if lattes_campus_filtrado:
         caveats.append(
-            "Cerca de 31% dos registros do Lattes não possuem campus informado diretamente no currículo e ficam fora de filtros específicos por campus."
+            "Uma parcela expressiva (cerca de um terço) dos registros do Lattes não possui campus informado diretamente no currículo e fica fora de filtros específicos por campus."
         )
 
     busca_pessoa_curriculo = bool(pessoas_reais) or bool(
@@ -517,7 +517,7 @@ def detect_caveats(
     )
     if "vfact_pesquisador_curriculo_resolved" in s and not busca_pessoa_curriculo:
         caveats.append(
-            "A base de Currículos de Pesquisadores cobre o recorte de 93 pesquisadores com currículo Lattes importado."
+            "A base de Currículos de Pesquisadores cobre apenas o subconjunto de pesquisadores com currículo Lattes importado na base."
         )
 
     if (
@@ -567,9 +567,20 @@ def detect_caveats(
     return caveats
 
 
+_SQL_LEAK_RE = re.compile(
+    r"\bvfact_[a-z_]+\b"
+    r"|\b(?:id|flag|qtd|ano|data|tipo|subtipo|nome|titulo|valor|duracao|investimento|"
+    r"categoria|orgao|agencia|programa|grande|grandes|area|areas|status|situacao|papel|"
+    r"carga|bolsa|instituicao|instituicoes|linhas|grupos|formacoes|coordenador|veiculo|"
+    r"tempo|nivel|curso|palavras|modalidade|gerenciamento|codigo|url)_[a-z_]+\b"
+    r"|\b(?:select|from|where|group\s+by|order\s+by|union\s+all|inner\s+join|left\s+join)\b",
+    flags=re.IGNORECASE,
+)
+
+
 def _limpar_explanation_para_usuario(explanation: str) -> str:
     txt = (explanation or "").strip()
-    if not txt or re.search(r"\bvfact_[a-z_]+|\bselect\b|\b[a-z]+_[a-z_]+\b", txt, flags=re.IGNORECASE):
+    if not txt or _SQL_LEAK_RE.search(txt):
         return ""
     return txt
 

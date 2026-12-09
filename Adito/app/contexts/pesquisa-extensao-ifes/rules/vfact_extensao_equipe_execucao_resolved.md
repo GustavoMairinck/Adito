@@ -7,7 +7,7 @@
 
 ## Colunas críticas
 - `id_membro_equipe`, `id_acao`, `titulo_acao`, `id_atividade`, `nome_atividade`, `tipo_atividade`, `tipo_acao`, `natureza`.
-- `campus`: multivalor `; ` → use **`campus LIKE '%Serra%'`**.
+- `campus`: multivalor `; ` → use **`('; ' || campus || '; ') LIKE '%; Serra; %'`**.
 - `id_pessoa_membro`, `nome_membro`, `vinculo` (`'Aluno'`, `'Servidor'`, `'Convidado'`).
 - `papel_membro` (caixa alta): `'ALUNO(A) VOLUNTARIO'`, `'ALUNO(A) BOLSISTA'`, `'COLABORADOR(A)'`, `'COORDENADOR(A)'`, `'ORGANIZADOR(A)'`, `'PROFESSOR(A)'`, `'INSTRUTOR(A)'`, `'ALUNO(A) EM ATIVIDADE CURRICULAR'`, `'MONITOR(A)'`, `'PALESTRANTE'`, `'EXPOSITOR(A)'`, `'COORDENADOR(A) ADJUNTO(A)'`, `'APOIO TÉCNICO'`, `'TUTOR(A)'`, `'EXTENSIONISTA'`, `'ORIENTADOR(A)'`, `'PROFESSOR(A) VOLUNTÁRIO'`, entre outros.
 - Datas: `data_inicio`, `data_fim`, `ano_inicio`.

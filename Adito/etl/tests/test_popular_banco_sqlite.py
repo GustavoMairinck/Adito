@@ -414,18 +414,18 @@ def test_curriculo_preserva_pos_doutorado_e_separa_outros_ifs_do_ifes(tmp_path):
         conn.close()
 
 
-def test_views_epic22_categoria_bolsa_natureza_e_agencia_sem_financiadora(tmp_path: Path):
+def test_views_epic23_categoria_bolsa_natureza_e_agencia_sem_financiadora(tmp_path: Path):
     """Valida US-BI-01: categoria_bolsa_produtividade, natureza em SRC e 'Sem Agência Financiadora'."""
     import importlib.util
 
     repo_root = Path(__file__).resolve().parents[2]
     script_path = repo_root / "scripts" / "popular_banco.py"
-    spec = importlib.util.spec_from_file_location("popular_banco_mod_epic22", script_path)
+    spec = importlib.util.spec_from_file_location("popular_banco_mod_epic23", script_path)
     mod = importlib.util.module_from_spec(spec)
     assert spec and spec.loader
     spec.loader.exec_module(mod)
 
-    db_path = tmp_path / "epic22_views.db"
+    db_path = tmp_path / "epic23_views.db"
     conn = mod.inicializar_banco_sqlite(db_path)
     try:
         conn.executescript(

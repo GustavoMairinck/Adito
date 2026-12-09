@@ -68,7 +68,7 @@ Nenhum ponto pendente.
 - **Sem `Co-authored-by` e sem tocar em `rules.md` antigo após migração validada:** remover `rules.md` e `sinonimos.json` do contexto `pesquisa-extensao-ifes` apenas quando `core/contexts.py` + testes estiverem verdes com a nova estrutura (mantendo retrocompatibilidade para outros contextos).
 
 ### Dependencias
-- [ ] `US-BI-01` concluída e validada manualmente no `make desktop` (colunas `natureza`, `categoria_bolsa_produtividade` e `'Sem Agência Financiadora'` já existentes no `dados.db`).
+- [x] `US-BI-01` concluída e validada manualmente no `make desktop` (colunas `natureza`, `categoria_bolsa_produtividade` e `'Sem Agência Financiadora'` já existentes no `dados.db`).
 
 ### Consideracoes de Performance
 - Nenhuma chamada adicional de LLM é introduzida nesta etapa; `rules/core.md` + `rules/<view>.md` mantêm prompt compacto (~25–35 linhas por fato).
@@ -78,30 +78,30 @@ Nenhum ponto pendente.
 ## Plano de Testes
 
 ### Testes Unitarios
-- [ ] Novo teste de integridade semântica verificando que todas as views/colunas/valores citados em `semantic_dictionary.json`, `rules/<view>.md` e `examples.json` existem no `dados.db` real e que todos os SQLs de `examples.json` passam no `sql_validator` e executam sem erro.
-- [ ] Testes unitários para `PALAVRAS_VAZIAS` (garantir que `"professor"`, `"docente"`, `"aluno"`, `"servidor"` não disparam match em `equipe_execucao.papel_membro`), `core/contexts.py` (novo layout + retrocompatibilidade) e `sql_validator.py`.
-- [ ] `make test-core` e `make test-mcp`.
+- [x] Novo teste de integridade semântica verificando que todas as views/colunas/valores citados em `semantic_dictionary.json`, `rules/<view>.md` e `examples.json` existem no `dados.db` real e que todos os SQLs de `examples.json` passam no `sql_validator` e executam sem erro.
+- [x] Testes unitários para `PALAVRAS_VAZIAS` (garantir que `"professor"`, `"docente"`, `"aluno"`, `"servidor"` não disparam match em `equipe_execucao.papel_membro`), `core/contexts.py` (novo layout + retrocompatibilidade) e `sql_validator.py`.
+- [x] `make test-core` e `make test-mcp`.
 
 ### Testes Manuais
-- [ ] Testar no `make desktop` perguntas representativas das regras `BR01`–`BR10` (projetos no campus Serra, investimento do IFES em bolsa, professor de maior relevância em IA, participação em projetos de extensão separando Público Atendido e Equipe de Execução, pesquisadores + bolsa DT, último ano vs último ano disponível).
+- [x] Testar no `make desktop` perguntas representativas das regras `BR01`–`BR10` (projetos no campus Serra, investimento do IFES em bolsa, professor de maior relevância em IA, participação em projetos de extensão separando Público Atendido e Equipe de Execução, pesquisadores + bolsa DT, último ano vs último ano disponível).
 
 ---
 
 ## Tasks (Breakdown)
 
-- [ ] **[TASK-001]** Redigir e submeter à aprovação da usuária o conteúdo exato de `rules/core.md`, dos 8 `rules/<view>.md` e de `semantic_dictionary.json`
-- [ ] **[TASK-002]** Atualizar `core/contexts.py` (suporte a `rules/` + `semantic_dictionary.json` com retrocompatibilidade) e `agents/config.py`
-- [ ] **[TASK-003]** Atualizar `value_resolver.py` (`PALAVRAS_VAZIAS`, `_MULTI_CAMPUS_VIEWS`, leitura de `semantic_dictionary.json`) e `sql_validator.py`
-- [ ] **[TASK-004]** Alinhar `examples.json`, `tool.py` (rótulos + `_HETEROGENEOUS_GROUP_COLS`) e `ExplorarDadosView.vue` (auditoria de contradições)
-- [ ] **[TASK-005]** Criar testes de integridade semântica contra `dados.db`, rodar `make test-core` e `make test-mcp` + checkpoint manual com a usuária
+- [x] **[TASK-001]** Redigir e submeter à aprovação da usuária o conteúdo exato de `rules/core.md`, dos 8 `rules/<view>.md` e de `semantic_dictionary.json`
+- [x] **[TASK-002]** Atualizar `core/contexts.py` (suporte a `rules/` + `semantic_dictionary.json` com retrocompatibilidade) e `agents/config.py`
+- [x] **[TASK-003]** Atualizar `value_resolver.py` (`PALAVRAS_VAZIAS`, `_MULTI_CAMPUS_VIEWS`, leitura de `semantic_dictionary.json`) e `sql_validator.py`
+- [x] **[TASK-004]** Alinhar `examples.json`, `tool.py` (rótulos + `_HETEROGENEOUS_GROUP_COLS`) e `ExplorarDadosView.vue` (auditoria de contradições)
+- [x] **[TASK-005]** Criar testes de integridade semântica contra `dados.db`, rodar `make test-core` e `make test-mcp` + checkpoint manual com a usuária
 
 ---
 
 ## Definition of Done Checklist
 
-- [ ] Conteúdo de `rules/core.md`, 8 `rules/<view>.md` e `semantic_dictionary.json` aprovado pela usuária
-- [ ] Codigo implementado conforme criterios de aceitacao (sem alterar ordem do grafo nem adicionar chamada de LLM)
-- [ ] Decisao sobre Spec e Contract registrada
-- [ ] Testes unitarios e de integridade semantica passando (`make test-core`, `make test-mcp`)
-- [ ] Validacao manual aprovada pela usuaria no `make desktop`
-- [ ] Commit isolado da Etapa 2A na branch `feat/acuracia-sql-rules-por-fato`
+- [x] Conteúdo de `rules/core.md`, 8 `rules/<view>.md` e `semantic_dictionary.json` aprovado pela usuária
+- [x] Codigo implementado conforme criterios de aceitacao (sem alterar ordem do grafo nem adicionar chamada de LLM)
+- [x] Decisao sobre Spec e Contract registrada
+- [x] Testes unitarios e de integridade semantica passando (`make test-core`, `make test-mcp`)
+- [x] Validacao manual aprovada pela usuaria no `make desktop`
+- [x] Commit isolado da Etapa 2A na branch `feat/acuracia-sql-rules-por-fato`

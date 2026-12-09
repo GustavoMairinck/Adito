@@ -286,7 +286,7 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
             ):
                 self.assertIn(col, row.keys())
 
-            # 7. Views equipe de execucao (17 cols) e curriculo de pesquisador (15 cols) — EPIC-21/22
+            # 7. Views equipe de execucao (17 cols) e curriculo de pesquisador (15 cols) — EPIC-21/23
             cur = conn.execute(
                 "SELECT id_membro_equipe, id_acao, titulo_acao, id_atividade, nome_atividade, "
                 "tipo_atividade, tipo_acao, natureza, campus, grande_area, id_pessoa_membro, nome_membro, "

@@ -65,7 +65,7 @@ Nenhum ponto pendente.
 - Preservar o relatório da Etapa 0 intacto em `Adito/app/data/reports/` para rastreabilidade histórica da comparação.
 
 ### Dependencias
-- [ ] Etapa 0 (baseline salvo em `Adito/app/data/reports/`) e `US-BI-01`, `US-BI-02`, `US-BI-03` e `US-BI-04` concluídas e validadas manualmente.
+- [x] Etapa 0 (baseline salvo em `Adito/app/data/reports/`) e `US-BI-01`, `US-BI-02`, `US-BI-03` e `US-BI-04` concluídas e validadas manualmente.
 
 ### Consideracoes de Performance
 - A execução do `eval_acuracia.py` consome chamadas reais do provedor LLM configurado localmente; registrar o modelo utilizado e o tempo total de execução no comparativo.
@@ -75,26 +75,26 @@ Nenhum ponto pendente.
 ## Plano de Testes
 
 ### Testes Unitarios
-- [ ] Script/teste automatizado executando 100% dos SQLs gabarito de `eval_dataset.json` no `dados.db` somente leitura.
-- [ ] `make test-core` e `make test-mcp`.
+- [x] Script/teste automatizado executando 100% dos SQLs gabarito de `eval_dataset.json` no `dados.db` somente leitura.
+- [x] `make test-core` e `make test-mcp`.
 
 ### Testes Manuais
-- [ ] Revisão conjunta com a usuária do relatório comparativo (Etapa 0 vs. Etapa 4) item a item das 13 perguntas reais e do conjunto completo do `eval_dataset.json`.
+- [x] Revisão conjunta com a usuária do relatório comparativo (Etapa 0 vs. Etapa 4) item a item das 13 perguntas reais e do conjunto completo do `eval_dataset.json`.
 
 ---
 
 ## Tasks (Breakdown)
 
-- [ ] **[TASK-001]** Revisar e alinhar os gabaritos `EVAL-01`, `EVAL-16`, `EVAL-19` e `EVAL-26` em `Adito/app/scripts/eval_dataset.json`
-- [ ] **[TASK-002]** Adicionar as 13 perguntas reais da Etapa 0 com SQL gabarito validado em `Adito/app/scripts/eval_dataset.json`
-- [ ] **[TASK-003]** Executar `eval_acuracia.py` e gerar comparativo objetivo contra o baseline da Etapa 0
-- [ ] **[TASK-004]** Apresentar relatório comparativo à usuária para revisão e aprovação antes do commit da Etapa 4
+- [x] **[TASK-001]** Revisar e alinhar os gabaritos `EVAL-01`, `EVAL-16`, `EVAL-19` e `EVAL-26` em `Adito/app/scripts/eval_dataset.json`
+- [x] **[TASK-002]** Adicionar as 13 perguntas reais da Etapa 0 com SQL gabarito validado em `Adito/app/scripts/eval_dataset.json`
+- [x] **[TASK-003]** Executar `eval_acuracia.py` e gerar comparativo objetivo contra o baseline da Etapa 0
+- [x] **[TASK-004]** Apresentar relatório comparativo à usuária para revisão e aprovação antes do commit da Etapa 4
 
 ---
 
 ## Definition of Done Checklist
 
-- [ ] `EVAL-01`, `EVAL-16`, `EVAL-19`, `EVAL-26` corrigidos e 13 perguntas reais incorporadas em `eval_dataset.json`
-- [ ] 100% dos SQLs gabarito validados contra o `dados.db` real
-- [ ] Relatorio comparativo (Etapa 0 vs Etapa 4) revisado e aprovado pela usuaria
-- [ ] Commit isolado da Etapa 4 na branch `feat/acuracia-sql-rules-por-fato`
+- [x] `EVAL-01`, `EVAL-16`, `EVAL-19`, `EVAL-26` corrigidos e 13 perguntas reais incorporadas em `eval_dataset.json`
+- [x] 100% dos SQLs gabarito validados contra o `dados.db` real
+- [x] Relatorio comparativo (Etapa 0 vs Etapa 4) revisado e aprovado pela usuaria
+- [x] Commit isolado da Etapa 4 na branch `feat/acuracia-sql-rules-por-fato`

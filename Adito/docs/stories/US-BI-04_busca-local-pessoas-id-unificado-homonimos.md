@@ -67,7 +67,7 @@ Nenhum ponto pendente.
 - **Respeito à privacidade e regras de saída:** o `id_pessoa` entra apenas em `WHERE`/`JOIN`/`GROUP BY`/`COUNT(DISTINCT ...)`, nunca no `SELECT` visível ao usuário final.
 
 ### Dependencias
-- [ ] `US-BI-03` concluída e validada manualmente no `make desktop` (para que o resultado do `value_resolver` já alimente o `context_selector`).
+- [x] `US-BI-03` concluída e validada manualmente no `make desktop` (para que o resultado do `value_resolver` já alimente o `context_selector`).
 
 ### Consideracoes de Performance
 - O índice de pessoas em memória cobre alguns milhares de registros no `dados.db` (~milissegundos para construir e < 10 ms por consulta), com custo zero de tokens de API.
@@ -77,31 +77,31 @@ Nenhum ponto pendente.
 ## Plano de Testes
 
 ### Testes Unitarios
-- [ ] Resolução exata e por sobrenome (`"giraldeli"` → `id_pessoa` único + views onde atua).
-- [ ] Resolução com erro de grafia (`"Tozato"` → `Gabriel Tozatto Zago`).
-- [ ] Desambiguação por sobrenome adicional (`"Paulo Sérgio Junior"` → `id_pessoa = 7672`).
-- [ ] Detecção de homônimos (`"Paulo Sérgio"` → retorna ambos `7672` e `7673` marcados como ambíguos/homônimos, com suas views).
-- [ ] Ausência de falsos positivos em perguntas sem nomes próprios (ex.: `"quantos projetos tem no campus serra?"`, `"quantos bolsistas tem no campus?"`).
-- [ ] `make test-core` e `make test-mcp`.
+- [x] Resolução exata e por sobrenome (`"giraldeli"` → `id_pessoa` único + views onde atua).
+- [x] Resolução com erro de grafia (`"Tozato"` → `Gabriel Tozatto Zago`).
+- [x] Desambiguação por sobrenome adicional (`"Paulo Sérgio Junior"` → `id_pessoa = 7672`).
+- [x] Detecção de homônimos (`"Paulo Sérgio"` → retorna ambos `7672` e `7673` marcados como ambíguos/homônimos, com suas views).
+- [x] Ausência de falsos positivos em perguntas sem nomes próprios (ex.: `"quantos projetos tem no campus serra?"`, `"quantos bolsistas tem no campus?"`).
+- [x] `make test-core` e `make test-mcp`.
 
 ### Testes Manuais
-- [ ] Testar no `make desktop`: `"Me mostre tudo que o Paulo Sérgio já fez"`, `"Quantos projetos e orientações o professor Paulo Sérgio Junior já teve no IFES?"`, `"qual a área de atuação do giraldeli?"` e uma consulta com erro leve de grafia em nome de pesquisador.
+- [x] Testar no `make desktop`: `"Me mostre tudo que o Paulo Sérgio já fez"`, `"Quantos projetos e orientações o professor Paulo Sérgio Junior já teve no IFES?"`, `"qual a área de atuação do giraldeli?"` e uma consulta com erro leve de grafia em nome de pesquisador.
 
 ---
 
 ## Tasks (Breakdown)
 
-- [ ] **[TASK-001]** Construir índice local cacheado de pessoas (`id_pessoa`, nome normalizado, views/colunas `id_pessoa_*`) a partir de `local_search_columns` no `dados.db` (somente leitura)
-- [ ] **[TASK-002]** Implementar detecção de nomes próprios, matching normalizado + tolerância a typo e diferenciação entre `id_pessoa` único vs homônimos em `value_resolver.py`
-- [ ] **[TASK-003]** Injetar evidências de pessoa (`id_pessoa` único ou lista de homônimos + views) no `context_selector` e no prompt do `sql_generator` (sem expor `id_*` no `SELECT`)
-- [ ] **[TASK-004]** Criar suíte de testes automatizados (único, typo, sobrenome, homônimos, sem falso positivo), rodar `make test-core` e `make test-mcp` + checkpoint manual com a usuária
+- [x] **[TASK-001]** Construir índice local cacheado de pessoas (`id_pessoa`, nome normalizado, views/colunas `id_pessoa_*`) a partir de `local_search_columns` no `dados.db` (somente leitura)
+- [x] **[TASK-002]** Implementar detecção de nomes próprios, matching normalizado + tolerância a typo e diferenciação entre `id_pessoa` único vs homônimos em `value_resolver.py`
+- [x] **[TASK-003]** Injetar evidências de pessoa (`id_pessoa` único ou lista de homônimos + views) no `context_selector` e no prompt do `sql_generator` (sem expor `id_*` no `SELECT`)
+- [x] **[TASK-004]** Criar suíte de testes automatizados (único, typo, sobrenome, homônimos, sem falso positivo), rodar `make test-core` e `make test-mcp` + checkpoint manual com a usuária
 
 ---
 
 ## Definition of Done Checklist
 
-- [ ] Codigo implementado conforme criterios de aceitacao (sem novas dependencias externas)
-- [ ] Decisao sobre Spec e Contract registrada
-- [ ] Testes unitarios e de integracao passando (`make test-core`, `make test-mcp`)
-- [ ] Validacao manual aprovada pela usuaria no `make desktop`
-- [ ] Commit isolado da Etapa 3 na branch `feat/acuracia-sql-rules-por-fato`
+- [x] Codigo implementado conforme criterios de aceitacao (sem novas dependencias externas)
+- [x] Decisao sobre Spec e Contract registrada
+- [x] Testes unitarios e de integracao passando (`make test-core`, `make test-mcp`)
+- [x] Validacao manual aprovada pela usuaria no `make desktop`
+- [x] Commit isolado da Etapa 3 na branch `feat/acuracia-sql-rules-por-fato`

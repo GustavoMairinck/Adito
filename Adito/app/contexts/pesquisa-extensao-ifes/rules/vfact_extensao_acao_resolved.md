@@ -7,7 +7,7 @@
 ## Colunas críticas
 - `tipo_acao`: `'Projeto'`, `'Curso'`, `'Evento'`, `'Programa'`, `'Programa em Rede'`, `'Prestação de Serviço'`.
 - `natureza`: `'Extensão'`, `'Ensino'`, `'Pesquisa'`, `'Desenv. Institucional'`.
-- Multivalor `; `: `campus` (use `LIKE '%Serra%'`) e `orgao_fomento` (`'FAPES'`, `'PAEX-IFES'`, `'SETEC'`, `'PRONATEC'`, `'MULHERES MIL'`, ausente `'Recurso Próprio / Sem Fomento'`).
+- Multivalor `; `: `campus` (use `('; ' || campus || '; ') LIKE '%; Serra; %'`) e `orgao_fomento` (`'FAPES'`, `'PAEX-IFES'`, `'SETEC'`, `'PRONATEC'`, `'MULHERES MIL'`, ausente `'Recurso Próprio / Sem Fomento'`).
 - `flag_relatorio_aprovado = 1`, `id_acao_pai` (ações filhas: `IS NOT NULL`; ausente `titulo_acao_pai = 'Sem Ação Vinculante'`), `data_cadastro`, `ano_cadastro`, `id_pessoa_coordenador`, `coordenador_nome`, `qtd_atividades_vinculadas`, `qtd_equipe_execucao`.
 
 ## Regras inquebráveis

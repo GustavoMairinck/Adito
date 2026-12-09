@@ -2737,19 +2737,42 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
         cavs_grp = bi_tool.detect_caveats("Produções por ano?", sql_group_ano, [])
         self.assertTrue(any("sem ano" in c.lower() for c in cavs_grp), cavs_grp)
 
-        # 2. Novos caveats: 31% sem campus no Lattes, 93 currículos e pesquisadores ativos (CNPq)
+        # 2. Novos caveats atemporais: parcela sem campus no Lattes, subconjunto de currículos e ativos (CNPq)
         sql_lattes_campus = "SELECT COUNT(DISTINCT id_producao) FROM vfact_producao_cientifica_resolved WHERE campus LIKE 'Serra'"
         cavs_lc = bi_tool.detect_caveats("Produções no campus Serra?", sql_lattes_campus, [])
-        self.assertTrue(any("31%" in c for c in cavs_lc), cavs_lc)
+        self.assertTrue(any("um terço" in c.lower() and "campus" in c.lower() for c in cavs_lc), cavs_lc)
 
         sql_curriculo_ifes = "SELECT COUNT(*) FROM vfact_pesquisador_curriculo_resolved WHERE campus NOT LIKE 'Externo%'"
         cavs_ci = bi_tool.detect_caveats("Quantos pesquisadores com currículo?", sql_curriculo_ifes, [])
-        self.assertFalse(any("31%" in c for c in cavs_ci), cavs_ci)
-        self.assertTrue(any("93 pesquisadores" in c for c in cavs_ci), cavs_ci)
+        self.assertFalse(any("um terço" in c.lower() for c in cavs_ci), cavs_ci)
+        self.assertTrue(any("subconjunto de pesquisadores com currículo lattes importado" in c.lower() for c in cavs_ci), cavs_ci)
 
         sql_curriculo_pessoa = "SELECT areas_atuacao FROM vfact_pesquisador_curriculo_resolved WHERE id_pessoa_pesquisador = 3247"
         cavs_cp = bi_tool.detect_caveats("Qual a área do Giraldeli?", sql_curriculo_pessoa, [])
-        self.assertFalse(any("93 pesquisadores" in c for c in cavs_cp), cavs_cp)
+        self.assertFalse(any("subconjunto de pesquisadores com currículo lattes importado" in c.lower() for c in cavs_cp), cavs_cp)
+
+        # 2b. _limpar_explanation_para_usuario preserva termos legítimos do domínio (ex.: pibic_em) e bloqueia SQL/colunas
+        self.assertEqual(
+            bi_tool._limpar_explanation_para_usuario("Contagem de bolsas no programa pibic_em e pibic_jr em 2024."),
+            "Contagem de bolsas no programa pibic_em e pibic_jr em 2024.",
+        )
+        self.assertEqual(
+            bi_tool._limpar_explanation_para_usuario("Filtrado em vfact_orientacao_bolsa_resolved com flag_cancelado = 0."),
+            "",
+        )
+        self.assertEqual(
+            bi_tool._limpar_explanation_para_usuario("SELECT COUNT(*) FROM projetos"),
+            "",
+        )
+
+        # 2c. split_view_rules preserva regras sem marcadores <!-- view:... --> como bloco core
+        from core.contexts import select_view_rules, split_view_rules
+
+        regras_simples = "Sempre excluir cancelados e formatar valores em reais."
+        self.assertEqual(split_view_rules(regras_simples), {"core": regras_simples})
+        core_simples, per_view_simples = select_view_rules(regras_simples, allowed_views=["vfact_a"])
+        self.assertEqual(core_simples, regras_simples)
+        self.assertEqual(per_view_simples, "")
 
         sql_ativos = "SELECT COUNT(DISTINCT id_pessoa_membro) FROM vfact_grupo_pesquisa_membro_resolved WHERE flag_ativo = 1"
         cavs_at = bi_tool.detect_caveats("Quantos pesquisadores ativos existem?", sql_ativos, [])
@@ -2974,7 +2997,7 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
         ])
         self.assertIn("orgao_fomento LIKE '%FAPES%'", bloco)
         self.assertIn("campus LIKE 'Serra'", bloco)
-        self.assertIn("campus LIKE '%Serra%'", bloco)
+        self.assertIn("('; ' || campus || '; ') LIKE '%; Serra; %'", bloco)
         self.assertIn("programa_fomento = 'pibic'", bloco)
         self.assertIn("grupos_externos LIKE '%Grupo Y%'", bloco)
         self.assertIn("instituicoes_parceiras LIKE '%Empresa Z%'", bloco)

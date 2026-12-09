@@ -7,7 +7,7 @@
 
 ## Colunas críticas
 - `id_participacao`, `id_acao`, `titulo_acao`, `id_atividade`, `nome_atividade`, `tipo_atividade`, `tipo_acao`, `natureza`.
-- `campus`: multivalor `; ` → use **`campus LIKE '%Serra%'`**.
+- `campus`: multivalor `; ` → use **`('; ' || campus || '; ') LIKE '%; Serra; %'`**.
 - `id_pessoa_participante`, `nome_participante`, `situacao_participante` (`'Aprovado'`, `'Cursando'`, `'Reprovado'`).
 - Flags e métricas: `flag_certificado = 1`, `flag_aprovado = 1`, `carga_horaria` (em horas), `data_inicio`, `data_termino`, `ano_participacao`.
 

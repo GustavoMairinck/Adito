@@ -61,7 +61,7 @@ def split_view_rules(rules_text: str) -> dict[str, str]:
         return {}
     matches = list(_VIEW_MARKER_RE.finditer(text))
     if not matches:
-        return {}
+        return {"core": text}
 
     blocks: dict[str, list[str]] = {}
     preamble = text[: matches[0].start()].strip()

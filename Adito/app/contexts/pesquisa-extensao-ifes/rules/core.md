@@ -3,7 +3,7 @@
 ## Campus
 - `"no campus"` / `"o campus"` / `"aqui"` *(sem citar outro)* → filtre **Campus Serra**. Outro campus citado → use o informado.
 - `"no IFES"` ou sem menção a campus → considere **todos os campi** (**NUNCA** filtre `campus LIKE 'Ifes'`).
-- **Multivalor `; ` (3 views do SRC):** `vfact_extensao_acao_resolved`, `vfact_extensao_equipe_execucao_resolved` e `vfact_extensao_participacao_resolved` → use **`campus LIKE '%Serra%'`**.
+- **Multivalor `; ` (3 views do SRC):** `vfact_extensao_acao_resolved`, `vfact_extensao_equipe_execucao_resolved` e `vfact_extensao_participacao_resolved` → use **`('; ' || campus || '; ') LIKE '%; Serra; %'`** (delimitado por `; ` para não capturar `'Centro-Serrano'`).
 - **Valor único (outras 5 views):** use **`campus LIKE 'Serra'`** (**NUNCA** `%`, evita `'Centro-Serrano'`).
 
 ## Expressões Temporais (3 Faixas de Estado)
@@ -22,7 +22,7 @@
 
 ## Rankings e Termos Subjetivos
 - Para `"maior relevância"`, `"maior impacto"`, `"mais se destacam"`, `"top N"`: **SEMPRE** faça `GROUP BY id_pessoa_*, nome_*` trazendo **colunas de métricas objetivas lado a lado** conforme o escopo pedido (ex.: projetos, orientações, produções, carga horária) e `ORDER BY metrica_principal DESC, metrica_secundaria DESC, nome ASC`.
-- Em rankings de **alunos em pesquisa**, **NUNCA** use `vfact_producao_cientifica_resolved` como métrica principal (o Lattes na base cobre apenas 93 currículos, majoritariamente docentes, o que zera quase todos os alunos e gera empate alfabético); use `vfact_orientacao_bolsa_resolved` (`COUNT(DISTINCT id_orientacao)` e `SUM(duracao_meses_efetiva)` com `flag_cancelado = 0`, sem filtrar apenas `BOLSISTA`) e, complementarmente, `vfact_grupo_pesquisa_membro_resolved` (`COUNT(DISTINCT id_grupo_pesquisa)` com `papel_membro LIKE 'Estudante'`).
+- Em rankings de **alunos em pesquisa**, **NUNCA** use `vfact_producao_cientifica_resolved` como métrica principal (o Lattes na base cobre apenas um subconjunto de currículos, majoritariamente docentes, o que zera quase todos os alunos e gera empate alfabético); use `vfact_orientacao_bolsa_resolved` (`COUNT(DISTINCT id_orientacao)` e `SUM(duracao_meses_efetiva)` com `flag_cancelado = 0`, sem filtrar apenas `BOLSISTA`) e, complementarmente, `vfact_grupo_pesquisa_membro_resolved` (`COUNT(DISTINCT id_grupo_pesquisa)` com `papel_membro LIKE 'Estudante'`).
 - **Proibido:** ordenar lista principal por `nome ASC LIMIT N`, inventar pontuação/score artificial ou misturar extensão quando a pergunta pedir explicitamente **pesquisa**.
 
 ## Saída, Nomenclatura Amigável e Cruzamentos
@@ -31,7 +31,7 @@
 - **Nomes amigáveis das 8 views (sem parênteses):** **Ações**, **Público Atendido**, **Equipe de Execução**, **Projetos de Pesquisa**, **Bolsas e Orientações**, **Produção Científica**, **Currículos de Pesquisadores** e **Grupos de Pesquisa**. Nunca chame `vfact_extensao_acao_resolved` (sem filtro de `natureza`) de *"Ações de Extensão"* nem `vfact_extensao_equipe_execucao_resolved` de *"Equipe de Extensão"*.
 - **Aliases em `UNION ALL`:** use rótulos naturais conforme a pergunta (`categoria` em projetos/bolsistas/panorama, `tipo_atuacao` em histórico de pessoa, `origem` ao comparar bases) em vez de `"frente"`.
 - **SQLite e cruzamentos:** **NUNCA** use `INTERSECT` ou `EXCEPT`. Ao cruzar bases diferentes, agregue/deduplique cada lado em CTE própria por `id_pessoa_*` antes do `JOIN`. Em `GROUP_CONCAT(col, '; ')`, nunca use `DISTINCT` com 2 argumentos.
-- **Armadilha dos 93 currículos:** `vfact_pesquisador_curriculo_resolved` cobre apenas 93 pessoas — **NUNCA** a use como tabela-base em `INNER JOIN` para contar/listar pessoas de outras bases (use `LEFT JOIN` partindo da base principal).
+- **Armadilha da cobertura parcial do Lattes:** `vfact_pesquisador_curriculo_resolved` cobre apenas o subconjunto de pesquisadores com currículo Lattes importado — **NUNCA** a use como tabela-base em `INNER JOIN` para contar/listar pessoas de outras bases (use `LEFT JOIN` partindo da base principal).
 - **Sigilo:** projetos sigilosos e suas orientações já estão excluídos das views.
 
 ## Consultas Multi-View (União entre Bases)

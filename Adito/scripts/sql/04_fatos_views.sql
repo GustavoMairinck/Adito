@@ -8,7 +8,7 @@
 -- vfact_extensao_equipe_execucao_resolved e vfact_pesquisador_curriculo_resolved,
 -- correcao unificada de campus/instituicao_vinculo no Lattes e remocao de
 -- area_conhecimento em SRC
--- Refinamento EPIC-22 (US-BI-01 / FORMATO = 3): agencia_financiadora ausente
+-- Refinamento EPIC-23 (US-BI-01 / FORMATO = 3): agencia_financiadora ausente
 -- renomeada para 'Sem Agência Financiadora', coluna natureza em participacao
 -- e equipe_execucao, e coluna categoria_bolsa_produtividade em curriculo.
 -- ============================================================================

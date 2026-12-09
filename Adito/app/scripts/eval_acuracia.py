@@ -246,7 +246,11 @@ def _prepare_isolated_env(banco_path: Path) -> Path:
     if DEFAULT_CONTEXT_SRC.is_dir():
         shutil.copytree(DEFAULT_CONTEXT_SRC, temp_dir / "contexts" / DEFAULT_CONTEXT_SRC.name)
 
-    user_models = Path.home() / ".local" / "share" / "br.edu.ifes.leds.adito" / "models"
+    if str(NUCLEO_DIR) not in sys.path:
+        sys.path.insert(0, str(NUCLEO_DIR))
+    from core.datastore import data_dir as _default_data_dir
+
+    user_models = _default_data_dir() / "models"
     if user_models.is_dir():
         try:
             os.symlink(user_models, temp_dir / "models")

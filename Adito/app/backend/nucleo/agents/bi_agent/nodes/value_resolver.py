@@ -81,7 +81,7 @@ def trechos(texto: str, sempre: Container[str] = frozenset()) -> list[tuple[int,
 
 
 @lru_cache(maxsize=8)
-def _dicionario_do_arquivo(caminho: str, mtime: float) -> dict:
+def _dicionario_do_arquivo(caminho: str, mtime_ns: int) -> dict:
     """Lê `semantic_dictionary.json` do contexto."""
     return json.loads(Path(caminho).read_text(encoding="utf-8"))
 
@@ -104,9 +104,9 @@ def _mapa_sinonimos(raw: dict) -> dict[str, list[dict]]:
 
 
 @lru_cache(maxsize=8)
-def _sinonimos_do_arquivo(caminho: str, mtime: float) -> dict[str, list[dict]]:
+def _sinonimos_do_arquivo(caminho: str, mtime_ns: int) -> dict[str, list[dict]]:
     """termo normalizado → [{"coluna", "valores", "views"}]."""
-    return _mapa_sinonimos(_dicionario_do_arquivo(caminho, mtime))
+    return _mapa_sinonimos(_dicionario_do_arquivo(caminho, mtime_ns))
 
 
 def _arquivo_dicionario(contexto_id) -> Path | None:
@@ -124,14 +124,14 @@ def dicionario_do_contexto(contexto_id) -> dict:
     arquivo = _arquivo_dicionario(contexto_id)
     if arquivo is None:
         return {}
-    return _dicionario_do_arquivo(str(arquivo), arquivo.stat().st_mtime)
+    return _dicionario_do_arquivo(str(arquivo), arquivo.stat().st_mtime_ns)
 
 
 def sinonimos_do_contexto(contexto_id) -> dict[str, list[dict]]:
     arquivo = _arquivo_dicionario(contexto_id)
     if arquivo is None:
         return {}
-    return _sinonimos_do_arquivo(str(arquivo), arquivo.stat().st_mtime)
+    return _sinonimos_do_arquivo(str(arquivo), arquivo.stat().st_mtime_ns)
 
 
 def detectar_papeis(textos: list[str], dicionario: dict, views: set[str] | None = None) -> list[dict]:
@@ -298,10 +298,10 @@ def bloco_valores(valores: list[dict]) -> str:
             if has_multi and has_single:
                 linhas.append(
                     f"- \"{v['termo']}\" → campus LIKE '{literal}' (views únicas) "
-                    f"ou campus LIKE '%{literal}%' (views do SRC: acao / equipe / participacao){onde}"
+                    f"ou ('; ' || campus || '; ') LIKE '%; {literal}; %' (views do SRC: acao / equipe / participacao){onde}"
                 )
             elif has_multi:
-                linhas.append(f"- \"{v['termo']}\" → campus LIKE '%{literal}%'{onde}")
+                linhas.append(f"- \"{v['termo']}\" → ('; ' || campus || '; ') LIKE '%; {literal}; %'{onde}")
             else:
                 linhas.append(f"- \"{v['termo']}\" → campus LIKE '{literal}'{onde}")
         elif col in _MULTI_VAL_COLS:

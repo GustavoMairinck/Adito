@@ -71,7 +71,7 @@ Nenhum ponto pendente.
 - **Segurança (`NFR03`):** nunca vazar stack traces, chaves de API ou detalhes internos do SQLite na mensagem de erro amigável propagada ao usuário.
 
 ### Dependencias
-- [ ] `US-BI-05` concluída e revisada com a usuária (SQLs já estabilizados e medidos contra o baseline).
+- [x] `US-BI-05` concluída e revisada com a usuária (SQLs já estabilizados e medidos contra o baseline).
 
 ### Consideracoes de Performance
 - Nenhuma chamada extra de LLM adicionada; `PREVIEW_ROWS = 15` mantém o limite rígido `MAX_MESSAGE_CHARS = 1500` para evitar crescimento excessivo de contexto em conversas longas.
@@ -81,32 +81,32 @@ Nenhum ponto pendente.
 ## Plano de Testes
 
 ### Testes Unitarios
-- [ ] `detect_caveats`: testa disparo dos novos caveats (31% sem `campus` no Lattes, 93 currículos, pesquisadores ativos CNPq) e garante que `SELECT ano FROM vfact_producao_cientifica_resolved` **não** dispara falso positivo de `ano`, enquanto `WHERE ano = 2025` ou `GROUP BY ano` dispara quando pertinente.
-- [ ] `answer_from_rows`: confirma envio do `explanation` (resumo de filtros) no contexto de síntese.
-- [ ] Diagnóstico determinístico de `0` linhas: confirma saída informativa sem invocar LLM.
-- [ ] `mcp_tool_node`: simula exceção `503 UNAVAILABLE` e confirma propagação via `llm_error_message`.
-- [ ] `PREVIEW_ROWS`: confirma até 15 linhas respeitando `MAX_MESSAGE_CHARS = 1500`.
-- [ ] `make test-core` e `make test-mcp`.
+- [x] `detect_caveats`: testa disparo dos novos caveats (31% sem `campus` no Lattes, 93 currículos, pesquisadores ativos CNPq) e garante que `SELECT ano FROM vfact_producao_cientifica_resolved` **não** dispara falso positivo de `ano`, enquanto `WHERE ano = 2025` ou `GROUP BY ano` dispara quando pertinente.
+- [x] `answer_from_rows`: confirma envio do `explanation` (resumo de filtros) no contexto de síntese.
+- [x] Diagnóstico determinístico de `0` linhas: confirma saída informativa sem invocar LLM.
+- [x] `mcp_tool_node`: simula exceção `503 UNAVAILABLE` e confirma propagação via `llm_error_message`.
+- [x] `PREVIEW_ROWS`: confirma até 15 linhas respeitando `MAX_MESSAGE_CHARS = 1500`.
+- [x] `make test-core` e `make test-mcp`.
 
 ### Testes Manuais
-- [ ] Validar no `make desktop`: consulta com `0` linhas (com sugestão útil), consulta sobre produções científicas sem filtro de `ano` (sem caveat falso positivo), ranking objetivo explicando o critério aplicado e follow-up referenciando o 8º–12º item de uma tabela anterior.
+- [x] Validar no `make desktop`: consulta com `0` linhas (com sugestão útil), consulta sobre produções científicas sem filtro de `ano` (sem caveat falso positivo), ranking objetivo explicando o critério aplicado e follow-up referenciando o 8º–12º item de uma tabela anterior.
 
 ---
 
 ## Tasks (Breakdown)
 
-- [ ] **[TASK-001]** Integrar `explanation` (resumo de filtros) ao `answer_from_rows`, adicionar novos `detect_caveats` e corrigir o falso positivo de `ano` no Lattes em `tool.py`
-- [ ] **[TASK-002]** Implementar diagnóstico determinístico de `0` linhas em `tool.py` (sem LLM extra)
-- [ ] **[TASK-003]** Corrigir propagação de erros de API/provedor (ex.: `503`) no `mcp_tool_node` (`orchestrator/graph.py`) para `llm_error_message`
-- [ ] **[TASK-004]** Ampliar `PREVIEW_ROWS` de `5` para `15` respeitando `MAX_MESSAGE_CHARS = 1500`
-- [ ] **[TASK-005]** Adicionar/atualizar testes unitários (`make test-core`, `make test-mcp`) + checkpoint manual final no `make desktop` com a usuária
+- [x] **[TASK-001]** Integrar `explanation` (resumo de filtros) ao `answer_from_rows`, adicionar novos `detect_caveats` e corrigir o falso positivo de `ano` no Lattes em `tool.py`
+- [x] **[TASK-002]** Implementar diagnóstico determinístico de `0` linhas em `tool.py` (sem LLM extra)
+- [x] **[TASK-003]** Corrigir propagação de erros de API/provedor (ex.: `503`) no `mcp_tool_node` (`orchestrator/graph.py`) para `llm_error_message`
+- [x] **[TASK-004]** Ampliar `PREVIEW_ROWS` de `5` para `15` respeitando `MAX_MESSAGE_CHARS = 1500`
+- [x] **[TASK-005]** Adicionar/atualizar testes unitários (`make test-core`, `make test-mcp`) + checkpoint manual final no `make desktop` com a usuária
 
 ---
 
 ## Definition of Done Checklist
 
-- [ ] Codigo implementado conforme criterios de aceitacao (`KD03` respeitada, zero chamada extra de LLM em `0` linhas)
-- [ ] Decisao sobre Spec e Contract registrada
-- [ ] Testes unitarios e de integracao passando (`make test-core`, `make test-mcp`)
-- [ ] Validacao manual aprovada pela usuaria no `make desktop`
-- [ ] Commit isolado da Etapa 5 na branch `feat/acuracia-sql-rules-por-fato`
+- [x] Codigo implementado conforme criterios de aceitacao (`KD03` respeitada, zero chamada extra de LLM em `0` linhas)
+- [x] Decisao sobre Spec e Contract registrada
+- [x] Testes unitarios e de integracao passando (`make test-core`, `make test-mcp`)
+- [x] Validacao manual aprovada pela usuaria no `make desktop`
+- [x] Commit isolado da Etapa 5 na branch `feat/acuracia-sql-rules-por-fato`

@@ -9,7 +9,7 @@
 - `tipo_macro_producao`: `'ARTIGO_OU_EVENTO'`, `'LIVRO_OU_CAPITULO'`, `'PATENTE_REGISTRO'`, `'TECNICA_ARTISTICA'`.
 - `subtipo_producao`: `'ARTIGO_PERIODICO'`, `'TRABALHO_COMPLETO_CONGRESSO'`, `'RESUMO_CONGRESSO'`, `'RESUMO_EXPANDIDO_CONGRESSO'`, `'LIVRO_PUBLICADO'`, `'CAPITULO_LIVRO'`, `'PATENTE'`, `'PROGRAMA_COMPUTADOR'`, `'SOFTWARE_SEM_PATENTE'`, `'TRABALHO_TECNICO'`, `'PRODUCAO_ARTISTICA_CULTURAL'`, `'OUTRA'`, `'OUTRO'`.
 - Flags: `flag_artigo_periodico = 1`, `flag_patente_software = 1`, `flag_software_sem_patente = 1`, `flag_obra_unica`.
-- `campus` (valor único → `LIKE 'Serra'`; 31% sem campus como `'Não Informado'`; externos `'Externo / Não Vinculado'`), `instituicao_vinculo`.
+- `campus` (valor único → `LIKE 'Serra'`; parcela expressiva sem campus como `'Não Informado'`; externos `'Externo / Não Vinculado'`), `instituicao_vinculo`.
 - **Não possui `grande_area`** (para cruzar produção com área de atuação do pesquisador, use `LEFT JOIN` com `vfact_pesquisador_curriculo_resolved` via `id_pessoa_autor`).
 
 ## Regras inquebráveis

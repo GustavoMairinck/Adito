@@ -3,7 +3,7 @@
 ## O que representa e grão
 - **Nome amigável:** **Currículos de Pesquisadores**.
 - **Grão:** 1 linha = 1 pesquisador com currículo Lattes baixado (`id_pessoa_pesquisador`).
-- **Cobertura limitada:** contém apenas **93 pesquisadores** (subconjunto dos pesquisadores do IFES; não cobre todos os membros do CNPq nem todos os docentes).
+- **Cobertura limitada:** contém apenas o **subconjunto de pesquisadores com currículo Lattes importado** (não cobre todos os membros do CNPq nem todos os docentes do IFES).
 
 ## Colunas críticas
 - `id_pessoa_pesquisador`, `nome_pesquisador`, `id_lattes` (nunca expor sem pedido), `data_atualizacao_cv`.
@@ -14,7 +14,7 @@
 - **Não possui coluna de ano** (para produção anual, use `vfact_producao_cientifica_resolved`).
 
 ## Regras inquebráveis
-- **PROIBIÇÃO ESTRUTURAL (Armadilha dos 93 currículos):** **NUNCA** use esta view como tabela-base em `INNER JOIN` para contar ou listar pessoas/projetos/orientações de outras bases — isso descarta silenciosamente quem não tem Lattes baixado. Para enriquecer dados com titulação/áreas/bolsa PQ-DT, use sempre **`LEFT JOIN`** a partir da base principal.
+- **PROIBIÇÃO ESTRUTURAL (Cobertura parcial do Lattes):** **NUNCA** use esta view como tabela-base em `INNER JOIN` para contar ou listar pessoas/projetos/orientações de outras bases — isso descarta silenciosamente quem não tem Lattes baixado. Para enriquecer dados com titulação/áreas/bolsa PQ-DT, use sempre **`LEFT JOIN`** a partir da base principal.
 - **Titulação:** `"Doutorado"` / `"doutores"` → **`titulacao IN ('Doutorado', 'Pós-Doutorado')`**; `"Mestrado"` / `"mestres"` → **`titulacao IN ('Mestrado', 'Mestrado profissional')`**.
 - **Bolsa PQ / DT:** filtre sempre pela coluna limpa **`categoria_bolsa_produtividade = 'DT'`** ou **`= 'PQ'`** (nunca `bolsa_produtividade = 'DT'`, que omite textos por extenso). Exiba `bolsa_produtividade` no `SELECT` quando quiser mostrar o nível detalhado.
 - **Link do Lattes** *(só quando pedido explicitamente)*: `'http://lattes.cnpq.br/' || id_lattes`.

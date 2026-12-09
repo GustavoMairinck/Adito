@@ -58,8 +58,8 @@
     {
       "view": "vfact_pesquisador_curriculo_resolved",
       "nome_amigavel": "Currículos de Pesquisadores",
-      "grao": "1 linha = 1 pesquisador com currículo Lattes baixado (id_pessoa_pesquisador; 93 pessoas)",
-      "descricao_curta": "Perfil acadêmico de 93 pesquisadores com Lattes: titulação (Doutorado/Mestrado/etc.), bolsa de produtividade (categoria PQ/DT/Apoio Técnico), áreas/linhas de pesquisa, idiomas e formações. Sem coluna de ano; usar apenas LEFT JOIN a partir de outra base.",
+      "grao": "1 linha = 1 pesquisador com currículo Lattes baixado (id_pessoa_pesquisador; subconjunto parcial da base)",
+      "descricao_curta": "Perfil acadêmico do subconjunto de pesquisadores com Lattes importado: titulação (Doutorado/Mestrado/etc.), bolsa de produtividade (categoria PQ/DT/Apoio Técnico), áreas/linhas de pesquisa, idiomas e formações. Sem coluna de ano; usar apenas LEFT JOIN a partir de outra base.",
       "termos_usuario": ["currículo", "Lattes", "titulação", "doutorado", "mestrado", "bolsa PQ", "bolsa DT", "produtividade", "área de atuação", "linha de pesquisa", "idioma", "formação acadêmica", "link Lattes"],
       "rule_file": "rules/vfact_pesquisador_curriculo_resolved.md",
       "joins_permitidos": ["Apenas LEFT JOIN por id_pessoa_pesquisador a partir de outra base"]

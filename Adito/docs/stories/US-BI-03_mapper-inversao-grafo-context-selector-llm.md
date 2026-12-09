@@ -71,7 +71,7 @@ Nenhum ponto pendente.
 - **Cancelamento cooperativo:** garantir que a nova chamada curta de LLM no `context_selector` respeita o `cancel_event` (EPIC-12) e o tratamento de erro de provedor.
 
 ### Dependencias
-- [ ] `US-BI-02` concluída e validada manualmente no `make desktop` (regras por fato `rules/core.md` + 8 `rules/<view>.md` e `semantic_dictionary.json` já prontos).
+- [x] `US-BI-02` concluída e validada manualmente no `make desktop` (regras por fato `rules/core.md` + 8 `rules/<view>.md` e `semantic_dictionary.json` já prontos).
 
 ### Consideracoes de Performance
 - A chamada curta de LLM no `context_selector` (~400–600 tokens de entrada, saída curta) é compensada pela entrega de apenas as `rules/<view>.md` relevantes ao `sql_generator` e pela redução de retries no `sql_corrector`.
@@ -81,32 +81,32 @@ Nenhum ponto pendente.
 ## Plano de Testes
 
 ### Testes Unitarios
-- [ ] Testes de ordem de execução dos nós em `bi_agent/graph.py` (`value_resolver → context_selector → query_extractor → sql_generator`).
-- [ ] Testes unitários do `context_selector` (mock do LLM): união conservadora com `padroes_multiview`, aproveitamento de evidências do `value_resolver`, preservação de views do `sql_anterior` em follow-up e fallback seguro quando o LLM retornar lista vazia/inválida.
-- [ ] Testes do `query_extractor` comprovando priorização pelas `selected_views`.
-- [ ] Testes do Orquestrador confirmando funcionamento sem `dominios` legados.
-- [ ] `make test-core` e `make test-mcp`.
+- [x] Testes de ordem de execução dos nós em `bi_agent/graph.py` (`value_resolver → context_selector → query_extractor → sql_generator`).
+- [x] Testes unitários do `context_selector` (mock do LLM): união conservadora com `padroes_multiview`, aproveitamento de evidências do `value_resolver`, preservação de views do `sql_anterior` em follow-up e fallback seguro quando o LLM retornar lista vazia/inválida.
+- [x] Testes do `query_extractor` comprovando priorização pelas `selected_views`.
+- [x] Testes do Orquestrador confirmando funcionamento sem `dominios` legados.
+- [x] `make test-core` e `make test-mcp`.
 
 ### Testes Manuais
-- [ ] Testar no `make desktop` perguntas multi-fato, mono-fato e follow-ups conversacionais, inspecionando nos logs as views selecionadas, os exemplos priorizados e a latência ponta a ponta.
+- [x] Testar no `make desktop` perguntas multi-fato, mono-fato e follow-ups conversacionais, inspecionando nos logs as views selecionadas, os exemplos priorizados e a latência ponta a ponta.
 
 ---
 
 ## Tasks (Breakdown)
 
-- [ ] **[TASK-001]** Redigir e submeter à aprovação da usuária o conteúdo exato de `mapper.json` e suporte de leitura em `core/contexts.py`
-- [ ] **[TASK-002]** Refatorar `context_selector.py` para seleção de views via LLM curto (`mapper.json` + evidências + `sql_anterior` + `padroes_multiview`) com respeito a `cancel_event` e fallback seguro
-- [ ] **[TASK-003]** Inverter o grafo em `bi_agent/graph.py` (`value_resolver → context_selector → query_extractor → sql_generator`), atualizar `query_extractor.py` (priorização por `selected_views`) e preservar expansão para 8 views no `sql_corrector`
-- [ ] **[TASK-004]** Desacoplar o Orquestrador dos `dominios` legados (`orchestrator/models.py`, `orchestrator/graph.py`, `bi_agent/tool.py`)
-- [ ] **[TASK-005]** Atualizar e expandir testes unitários/integração (`make test-core`, `make test-mcp`) + checkpoint manual com a usuária
+- [x] **[TASK-001]** Redigir e submeter à aprovação da usuária o conteúdo exato de `mapper.json` e suporte de leitura em `core/contexts.py`
+- [x] **[TASK-002]** Refatorar `context_selector.py` para seleção de views via LLM curto (`mapper.json` + evidências + `sql_anterior` + `padroes_multiview`) com respeito a `cancel_event` e fallback seguro
+- [x] **[TASK-003]** Inverter o grafo em `bi_agent/graph.py` (`value_resolver → context_selector → query_extractor → sql_generator`), atualizar `query_extractor.py` (priorização por `selected_views`) e preservar expansão para 8 views no `sql_corrector`
+- [x] **[TASK-004]** Desacoplar o Orquestrador dos `dominios` legados (`orchestrator/models.py`, `orchestrator/graph.py`, `bi_agent/tool.py`)
+- [x] **[TASK-005]** Atualizar e expandir testes unitários/integração (`make test-core`, `make test-mcp`) + checkpoint manual com a usuária
 
 ---
 
 ## Definition of Done Checklist
 
-- [ ] Conteúdo de `mapper.json` aprovado pela usuária
-- [ ] Codigo implementado conforme criterios de aceitacao (Opção B pura, sem atalhos condicionais)
-- [ ] Decisao sobre Spec e Contract registrada
-- [ ] Testes unitarios e de integracao passando (`make test-core`, `make test-mcp`)
-- [ ] Validacao manual aprovada pela usuaria no `make desktop`
-- [ ] Commit isolado da Etapa 2B na branch `feat/acuracia-sql-rules-por-fato`
+- [x] Conteúdo de `mapper.json` aprovado pela usuária
+- [x] Codigo implementado conforme criterios de aceitacao (Opção B pura, sem atalhos condicionais)
+- [x] Decisao sobre Spec e Contract registrada
+- [x] Testes unitarios e de integracao passando (`make test-core`, `make test-mcp`)
+- [x] Validacao manual aprovada pela usuaria no `make desktop`
+- [x] Commit isolado da Etapa 2B na branch `feat/acuracia-sql-rules-por-fato`

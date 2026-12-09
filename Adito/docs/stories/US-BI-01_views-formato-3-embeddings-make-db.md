@@ -67,7 +67,7 @@ Nenhum ponto pendente.
 - **Referencias do modelo de dados:** `Adito/scripts/sql/04_fatos_views.sql`.
 
 ### Dependencias
-- [ ] Execução prévia do baseline da Etapa 0 sobre `development` (sem commit).
+- [x] Execução prévia do baseline da Etapa 0 sobre `development` (sem commit).
 
 ### Consideracoes de Performance
 - `make db` passará a executar `gerar_embeddings_dados.py` em CPU (algumas dezenas de segundos); `SEM_EMBEDDINGS=1` preserva iteração rápida quando necessário.
@@ -77,29 +77,29 @@ Nenhum ponto pendente.
 ## Plano de Testes
 
 ### Testes Unitarios
-- [ ] `make test-etl` (incluindo `test_ddl_sqlite.py`, `test_popular_banco_sqlite.py` e `test_onboarding_makefile.py`)
-- [ ] `make test-core` (incluindo `test_datastore_sqlite.py` e `test_embeddings_locais.py`)
-- [ ] `make test-tauri` (testes de `FORMATO = 3` em `dados.rs`)
+- [x] `make test-etl` (incluindo `test_ddl_sqlite.py`, `test_popular_banco_sqlite.py` e `test_onboarding_makefile.py`)
+- [x] `make test-core` (incluindo `test_datastore_sqlite.py` e `test_embeddings_locais.py`)
+- [x] `make test-tauri` (testes de `FORMATO = 3` em `dados.rs`)
 
 ### Testes Manuais
-- [ ] Rodar `make db` e confirmar `adito_embedding_meta` e `adito_valor_embedding` presentes em `~/.local/share/br.edu.ifes.leds.adito/dados.db`.
-- [ ] Validar no `make desktop` perguntas de financiamento IFES (`R$ 751.068,00`), bolsistas `DT` (`4`) e ações/participações de extensão.
+- [x] Rodar `make db` e confirmar `adito_embedding_meta` e `adito_valor_embedding` presentes em `~/.local/share/br.edu.ifes.leds.adito/dados.db`.
+- [x] Validar no `make desktop` perguntas de financiamento IFES (`R$ 751.068,00`), bolsistas `DT` (`4`) e ações/participações de extensão.
 
 ---
 
 ## Tasks (Breakdown)
 
-- [ ] **[TASK-001]** Atualizar `04_fatos_views.sql` (`Sem Agência Financiadora`, `natureza`, `categoria_bolsa_produtividade`)
-- [ ] **[TASK-002]** Atualizar `views.json` e `Adito/app/src-tauri/src/dados.rs` (`FORMATO = 3`)
-- [ ] **[TASK-003]** Integrar `gerar_embeddings_dados.py` no `Makefile` (`make db`, `SEM_EMBEDDINGS=1`, `make db-embeddings`)
-- [ ] **[TASK-004]** Atualizar testes de ETL, datastore, core e Tauri + checkpoint manual com a usuária
+- [x] **[TASK-001]** Atualizar `04_fatos_views.sql` (`Sem Agência Financiadora`, `natureza`, `categoria_bolsa_produtividade`)
+- [x] **[TASK-002]** Atualizar `views.json` e `Adito/app/src-tauri/src/dados.rs` (`FORMATO = 3`)
+- [x] **[TASK-003]** Integrar `gerar_embeddings_dados.py` no `Makefile` (`make db`, `SEM_EMBEDDINGS=1`, `make db-embeddings`)
+- [x] **[TASK-004]** Atualizar testes de ETL, datastore, core e Tauri + checkpoint manual com a usuária
 
 ---
 
 ## Definition of Done Checklist
 
-- [ ] Codigo implementado conforme criterios de aceitacao
-- [ ] Decisao sobre Spec e Contract registrada
-- [ ] Testes unitarios e de integracao passando (`test-etl`, `test-core`, `test-tauri`)
-- [ ] Validacao manual aprovada pela usuaria no `make desktop`
-- [ ] Commit isolado da Etapa 1 na branch `feat/acuracia-sql-rules-por-fato`
+- [x] Codigo implementado conforme criterios de aceitacao
+- [x] Decisao sobre Spec e Contract registrada
+- [x] Testes unitarios e de integracao passando (`test-etl`, `test-core`, `test-tauri`)
+- [x] Validacao manual aprovada pela usuaria no `make desktop`
+- [x] Commit isolado da Etapa 1 na branch `feat/acuracia-sql-rules-por-fato`
