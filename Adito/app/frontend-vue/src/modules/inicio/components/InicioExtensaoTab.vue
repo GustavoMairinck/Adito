@@ -148,7 +148,7 @@ const tableFilters = computed(() => ({
 }))
 
 const chatSuggestions = computed<InicioChatSuggestion[]>(() => {
-  const escopo = props.campusLabel === 'Todos os campi' ? 'no IFES' : `no ${props.campusLabel}`
+  const escopo = `no ${props.campusLabel}`
   return [
     {
       label: 'Quais ações de extensão tiveram maior público distinto atendido?',
@@ -174,7 +174,7 @@ const chatSuggestions = computed<InicioChatSuggestion[]>(() => {
       <InicioChartCard
         test-id="inicio-chart-ext-evolucao"
         title="Evolução anual de ações e público"
-        subtitle="Ações cadastradas (por ano de cadastro) e pessoas distintas atendidas por ano."
+        :subtitle="filters.ano ? `Ações cadastradas e pessoas distintas atendidas em ${filters.ano}.` : 'Ações cadastradas (por ano de cadastro) e pessoas distintas atendidas por ano (a partir de 2015).'"
         :chart="evolucaoChart"
         default-type="line"
         :loading="loading"

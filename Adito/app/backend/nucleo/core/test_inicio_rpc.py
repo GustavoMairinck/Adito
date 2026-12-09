@@ -103,6 +103,7 @@ def _criar_banco_sintetico(path: Path) -> None:
             (501, 'p_ana', 'Artigo Coautorado em IA', 2024, 'ARTIGO_OU_EVENTO', 'ARTIGO_PERIODICO', 'Revista A', '10.1/a', '1111', 'COMPLETO', 'Ana Silva', '1234567890123456', 'Serra', 'Instituto Federal do Espírito Santo', 1, 0, 0, 1),
             (501, 'p_bruno', 'Artigo Coautorado em IA', 2024, 'ARTIGO_OU_EVENTO', 'ARTIGO_PERIODICO', 'Revista A', '10.1/a', '1111', 'COMPLETO', 'Bruno Costa', '6543210987654321', 'Serra', 'Instituto Federal do Espírito Santo', 1, 0, 0, 0),
             (502, 'p_ana', 'Software Robótica Livre', 2023, 'TECNICA_ARTISTICA', 'SOFTWARE', 'INPI', '', '', '', 'Ana Silva', '1234567890123456', 'Serra', 'Instituto Federal do Espírito Santo', 0, 1, 0, 1),
+            (504, 'p_ana', 'Artigo Histórico 2014', 2014, 'ARTIGO_OU_EVENTO', 'ARTIGO_PERIODICO', 'Revista Hist', '', '', 'COMPLETO', 'Ana Silva', '1234567890123456', 'Serra', 'Instituto Federal do Espírito Santo', 1, 0, 0, 1),
             (503, 'p_ext', 'Obra Externa Fora IFES', 2024, 'ARTIGO_OU_EVENTO', 'ARTIGO_PERIODICO', 'Revista Ext', '', '', '', 'Autor Externo', '0000000000000000', 'Externo / Não Vinculado', 'Outra Univ', 1, 0, 0, 1);
         CREATE VIEW vfact_producao_cientifica_resolved AS SELECT * FROM _prod;
 
@@ -195,8 +196,17 @@ class InicioRpcSyntheticTests(unittest.TestCase):
         # Orientações Serra = 2 (201, 202; 203 é Centro-Serrano)
         self.assertEqual(k["orientacoes_bolsas"], 2)
         self.assertEqual(k["investimento_estimado"], 8400.0)
-        # Obras únicas Serra = 2 (id_producao 501 coautorada conta 1 + 502 = 2!)
-        self.assertEqual(k["obras_unicas"], 2)
+        # Obras únicas Serra = 3 (id_producao 501 coautorada conta 1 + 502 + 504 de 2014 = 3!)
+        self.assertEqual(k["obras_unicas"], 3)
+        # Em "Todos os anos", evolucao_anual exibe série >= 2015 com aviso explícito
+        self.assertTrue(all(2015 <= row["ano"] <= 2026 for row in serra["evolucao_anual"]))
+        self.assertTrue(any("2015" in a for a in serra["avisos"]))
+
+        # Ao filtrar explicitamente um ano < 2015 (ex.: 2014), evolucao_anual NÃO fica vazia!
+        vg_2014 = inicio.visao_geral({"campus": "Serra", "ano": 2014})
+        self.assertEqual(vg_2014["kpis"]["obras_unicas"], 1)
+        self.assertEqual([r["ano"] for r in vg_2014["evolucao_anual"]], [2014])
+        self.assertEqual(vg_2014["evolucao_anual"][0]["obras_unicas"], 1)
         # Pesquisadores Lattes Serra = 2 (Ana + Bruno)
         self.assertEqual(k["pesquisadores_lattes"], 2)
         # Grupos certificados Serra = 1 (NRA; GCS é Centro-Serrano)
@@ -230,12 +240,23 @@ class InicioRpcSyntheticTests(unittest.TestCase):
         self.assertEqual(k["bolsistas_distintos"], 1)
         self.assertEqual(k["voluntarios_distintos"], 1)
         self.assertEqual(k["investimento_estimado"], 8400.0)
-        self.assertEqual(k["obras_unicas"], 2)
-        self.assertEqual(k["artigos_periodico"], 1)
+        self.assertEqual(k["obras_unicas"], 3)
+        self.assertEqual(k["artigos_periodico"], 2)
         self.assertEqual(k["softwares_patentes"], 1)
         self.assertEqual(k["bolsistas_produtividade"], 1)
         self.assertEqual(k["grupos_certificados"], 1)
         self.assertTrue(any("estimativa" in a.lower() for a in res["avisos"]))
+        self.assertTrue(any("2015" in a for a in res["avisos"]))
+
+        # Filtro por ano < 2015 (2014) retorna evolução anual não vazia em Pesquisa
+        res_2014 = inicio.pesquisa({"campus": "Serra", "ano": 2014})
+        self.assertEqual([r["ano"] for r in res_2014["evolucao_anual"]], [2014])
+        self.assertEqual(res_2014["evolucao_anual"][0]["obras_unicas"], 1)
+
+        # Filtros específicos de natureza_projeto e programa_fomento emitem avisos claros de escopo
+        res_filtros = inicio.pesquisa({"natureza_projeto": "PESQUISA_APLICADA", "programa_fomento": "pibic"})
+        self.assertTrue(any("natureza do projeto" in a.lower() for a in res_filtros["avisos"]))
+        self.assertTrue(any("programa de fomento" in a.lower() for a in res_filtros["avisos"]))
 
         # Filtro por ano exclui inferidos (ano_inicio IS NULL) e adiciona aviso
         res_2024 = inicio.pesquisa({"campus": "Serra", "ano": 2024})
@@ -270,11 +291,12 @@ class InicioRpcSyntheticTests(unittest.TestCase):
         self.assertNotIn("flag_sigilo", proj["rows"][0])
         self.assertEqual(proj["field_formats"].get("ano_inicio"), "text")
 
-        # 2. Produções deduplicadas por id_producao e busca por 1 autor preserva todos os coautores
+        # 2. Produções deduplicadas por id_producao e busca por 1 autor preserva todos os coautores separados por ", "
         prod = inicio.lista({"entidade": "producoes", "campus": "Serra", "ano": 2024, "busca": "Ana Silva"})
         self.assertEqual(prod["total"], 1)
         self.assertIn("Ana Silva", prod["rows"][0]["autores"])
         self.assertIn("Bruno Costa", prod["rows"][0]["autores"])
+        self.assertIn(", ", prod["rows"][0]["autores"])
 
         # 3. Pesquisadores monta link_lattes apenas para 16 dígitos
         pesq = inicio.lista({"entidade": "pesquisadores", "campus": "Serra"})

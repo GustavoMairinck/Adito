@@ -115,19 +115,22 @@ watch(searchInput, (val) => {
 })
 
 watch(
-  () => [selectedEntity.value, JSON.stringify(props.filterParams), props.reloadSeq ?? 0],
-  () => {
-    if (page.value !== 1) {
+  () => [
+    selectedEntity.value,
+    JSON.stringify(props.filterParams),
+    props.reloadSeq ?? 0,
+    debouncedSearch.value,
+    page.value,
+    pageSize.value,
+  ] as const,
+  (next, prev) => {
+    const scopeChanged =
+      prev !== undefined &&
+      (next[0] !== prev[0] || next[1] !== prev[1] || next[2] !== prev[2])
+    if (scopeChanged && page.value !== 1) {
       page.value = 1
       return
     }
-    void fetchLista()
-  },
-)
-
-watch(
-  () => [debouncedSearch.value, page.value, pageSize.value],
-  () => {
     void fetchLista()
   },
   { immediate: true },

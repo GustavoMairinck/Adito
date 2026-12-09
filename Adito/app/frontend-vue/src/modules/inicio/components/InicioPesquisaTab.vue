@@ -100,8 +100,8 @@ const programasChart = computed<ChatChart | null>(() => {
   return {
     categories: rows.map((r) => formatDomainLabel(r.programa)),
     series: [
-      { name: 'Bolsistas', data: rows.map((r) => r.bolsistas) },
-      { name: 'Voluntários', data: rows.map((r) => r.voluntarios) },
+      { name: 'Orientações bolsistas', data: rows.map((r) => r.bolsistas) },
+      { name: 'Orientações voluntárias', data: rows.map((r) => r.voluntarios) },
     ],
   }
 })
@@ -141,7 +141,7 @@ const tableFilters = computed(() => ({
 }))
 
 const chatSuggestions = computed<InicioChatSuggestion[]>(() => {
-  const escopo = props.campusLabel === 'Todos os campi' ? 'no IFES' : `no ${props.campusLabel}`
+  const escopo = `no ${props.campusLabel}`
   return [
     {
       label: `Quais projetos de pesquisa receberam maior investimento estimado em bolsas ${escopo}?`,
@@ -167,7 +167,7 @@ const chatSuggestions = computed<InicioChatSuggestion[]>(() => {
       <InicioChartCard
         test-id="inicio-chart-pesq-evolucao"
         title="Evolução anual de pesquisa e produção"
-        subtitle="Projetos cadastrados, orientações/bolsas e obras científicas únicas por ano."
+        :subtitle="filters.ano ? `Projetos cadastrados, orientações/bolsas e obras científicas únicas em ${filters.ano}.` : 'Projetos cadastrados, orientações/bolsas e obras científicas únicas por ano (a partir de 2015).'"
         :chart="evolucaoChart"
         default-type="line"
         :loading="loading"
@@ -177,7 +177,7 @@ const chatSuggestions = computed<InicioChatSuggestion[]>(() => {
       <InicioChartCard
         test-id="inicio-chart-pesq-programas"
         title="Orientações por programa de fomento"
-        subtitle="Distribuição entre bolsistas e voluntários nos principais programas do SigPesq."
+        subtitle="Distribuição entre orientações bolsistas e voluntárias nos principais programas do SigPesq."
         :chart="programasChart"
         default-type="horizontal_bar"
         :loading="loading"

@@ -121,7 +121,7 @@ const areasChart = computed<ChatChart | null>(() => {
 })
 
 const chatSuggestions = computed<InicioChatSuggestion[]>(() => {
-  const escopo = props.campusLabel === 'Todos os campi' ? 'no IFES' : `no ${props.campusLabel}`
+  const escopo = `no ${props.campusLabel}`
   const periodo = props.ano ? ` em ${props.ano}` : ''
   return [
     {
@@ -192,7 +192,7 @@ const chatSuggestions = computed<InicioChatSuggestion[]>(() => {
       <InicioChartCard
         test-id="inicio-chart-vg-evolucao"
         title="Evolução anual comparada"
-        subtitle="Projetos de pesquisa, ações de extensão, orientações e obras científicas únicas por ano."
+        :subtitle="ano ? `Projetos de pesquisa, ações de extensão, orientações e obras científicas únicas em ${ano}.` : 'Projetos de pesquisa, ações de extensão, orientações e obras científicas únicas por ano (a partir de 2015).'"
         :chart="evolucaoChart"
         default-type="line"
         :loading="loading"

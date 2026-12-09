@@ -10,6 +10,7 @@ from .registry import rpc
 
 EXPORT_MAX_ROWS = 5000
 CAMPUS_INICIO = "Serra"
+MIN_ANO_SERIE_HISTORICA = 2015
 MAX_ANO_INICIO = 2026
 
 _MULTI_CAMPUS_VIEWS: frozenset[str] = frozenset({
@@ -114,6 +115,14 @@ def _ano_clause(col: str, ano: int | None, alias: str = "") -> tuple[str | None,
     if ano > MAX_ANO_INICIO:
         return "1 = 0", []
     return f"{target} = ?", [ano]
+
+
+def _evolucao_ano_clause(col: str, ano: int | None, alias: str = "") -> tuple[str, list[Any]]:
+    """Mantém a série histórica a partir de 2015 em 'Todos os anos', mas respeita anos < 2015 quando selecionados."""
+    target = f"{alias}.{col}" if alias else col
+    if ano is None:
+        return f"{target} IS NOT NULL AND {target} >= ?", [MIN_ANO_SERIE_HISTORICA]
+    return f"{target} IS NOT NULL", []
 
 
 def _search_clause(columns: tuple[str, ...], busca: str | None) -> tuple[str | None, list[Any]]:
@@ -389,7 +398,7 @@ def visao_geral(params: dict) -> dict[str, Any]:
         w_p_y, p_p_y = _where([
             _campus_clause("vfact_projeto_pesquisa_resolved", campus),
             _nao_sigiloso_clause(),
-            ("ano_inicio IS NOT NULL AND ano_inicio >= 2015", []),
+            _evolucao_ano_clause("ano_inicio", ano),
             _ano_clause("ano_inicio", ano),
         ])
         _acc(
@@ -404,7 +413,7 @@ def visao_geral(params: dict) -> dict[str, Any]:
 
         w_e_y, p_e_y = _where([
             _campus_clause("vfact_extensao_acao_resolved", campus),
-            ("ano_cadastro IS NOT NULL AND ano_cadastro >= 2015", []),
+            _evolucao_ano_clause("ano_cadastro", ano),
             _ano_clause("ano_cadastro", ano),
         ])
         _acc(
@@ -419,7 +428,7 @@ def visao_geral(params: dict) -> dict[str, Any]:
 
         w_b_y, p_b_y = _where([
             _campus_clause("vfact_orientacao_bolsa_resolved", campus),
-            ("ano IS NOT NULL AND ano >= 2015", []),
+            _evolucao_ano_clause("ano", ano),
             _ano_clause("ano", ano),
         ])
         _acc(
@@ -434,7 +443,7 @@ def visao_geral(params: dict) -> dict[str, Any]:
 
         w_l_y, p_l_y = _where([
             _campus_clause("vfact_producao_cientifica_resolved", campus),
-            ("ano IS NOT NULL AND ano >= 2015", []),
+            _evolucao_ano_clause("ano", ano),
             _ano_clause("ano", ano),
         ])
         _acc(
@@ -489,7 +498,11 @@ def visao_geral(params: dict) -> dict[str, Any]:
     avisos = [
         "Valores monetários de bolsas representam estimativas calculadas a partir das datas e cotas registradas.",
     ]
-    if ano is not None:
+    if ano is None:
+        avisos.append(
+            f"O gráfico de evolução anual exibe a série histórica a partir de {MIN_ANO_SERIE_HISTORICA}; os cartões de indicadores consideram todo o histórico até {MAX_ANO_INICIO}."
+        )
+    else:
         avisos.append(
             "Currículos Lattes e grupos certificados do CNPq não filtram por ano de atuação e refletem o total do campus; projetos inferidos de orientações não têm data de início e ficam fora do filtro por ano."
         )
@@ -629,7 +642,7 @@ def pesquisa(params: dict) -> dict[str, Any]:
             _ano_clause("ano_inicio", ano),
             _eq_or_like("grande_area", grande_area),
             _eq_or_like("natureza_projeto", natureza_projeto),
-            ("ano_inicio IS NOT NULL AND ano_inicio >= 2015", []),
+            _evolucao_ano_clause("ano_inicio", ano),
         ])
         _acc_p(
             _fetchall(
@@ -646,7 +659,7 @@ def pesquisa(params: dict) -> dict[str, Any]:
             _ano_clause("ano", ano),
             _eq_or_like("grande_area", grande_area),
             _eq_or_like("programa_fomento", programa_fomento),
-            ("ano IS NOT NULL AND ano >= 2015", []),
+            _evolucao_ano_clause("ano", ano),
         ])
         _acc_p(
             _fetchall(
@@ -661,7 +674,7 @@ def pesquisa(params: dict) -> dict[str, Any]:
         w_ly, p_ly = _where([
             _campus_clause("vfact_producao_cientifica_resolved", campus),
             _ano_clause("ano", ano),
-            ("ano IS NOT NULL AND ano >= 2015", []),
+            _evolucao_ano_clause("ano", ano),
         ])
         _acc_p(
             _fetchall(
@@ -741,12 +754,20 @@ def pesquisa(params: dict) -> dict[str, Any]:
     avisos = [
         "Investimento em bolsas é uma estimativa calculada (não folha de pagamento comprovada). Projetos sigilosos e orientações vinculadas são excluídos da base analítica.",
     ]
-    if ano is not None:
+    if ano is None:
+        avisos.append(
+            f"O gráfico de evolução anual exibe a série histórica a partir de {MIN_ANO_SERIE_HISTORICA}; os cartões de indicadores consideram todo o histórico até {MAX_ANO_INICIO}."
+        )
+    else:
         avisos.append(
             "Projetos inferidos de orientações não possuem data de início e ficam fora do filtro por ano; currículos Lattes e grupos certificados do CNPq refletem o total do campus."
         )
     if grande_area:
         avisos.append("A frente de produção científica (Lattes) não possui coluna de grande área e exibe o recorte por campus/ano.")
+    if natureza_projeto:
+        avisos.append("O filtro de natureza do projeto aplica-se apenas a Projetos de Pesquisa (SigPesq).")
+    if programa_fomento:
+        avisos.append("O filtro de programa de fomento aplica-se apenas a Orientações e Bolsas.")
 
     return {
         "kpis": {
@@ -857,7 +878,7 @@ def extensao(params: dict) -> dict[str, Any]:
         series_map: dict[int, dict[str, int]] = {}
         w_ay, p_ay = _where([
             *_extensao_acao_filter_parts(campus, ano, grande_area, natureza, tipo_acao, alias="a"),
-            ("a.ano_cadastro IS NOT NULL AND a.ano_cadastro >= 2015", []),
+            _evolucao_ano_clause("ano_cadastro", ano, alias="a"),
         ])
         for r in _fetchall(
             conn,
@@ -875,7 +896,7 @@ def extensao(params: dict) -> dict[str, Any]:
             _eq_or_like("grande_area", grande_area, alias="p"),
             _eq_or_like("tipo_acao", tipo_acao, alias="p"),
             _eq_or_like("natureza", natureza, alias="a") if natureza else (None, []),
-            ("p.ano_participacao IS NOT NULL AND p.ano_participacao >= 2015", []),
+            _evolucao_ano_clause("ano_participacao", ano, alias="p"),
         ])
         for r in _fetchall(
             conn,
@@ -938,6 +959,14 @@ def extensao(params: dict) -> dict[str, Any]:
             p_eq_v,
         )
 
+    avisos_ext = [
+        "Ações de extensão não possuem valores monetários (R$) nem data de término registrada; o recorte anual utiliza ano_cadastro (ações), ano_participacao (público) e ano_inicio (equipe).",
+    ]
+    if ano is None:
+        avisos_ext.append(
+            f"O gráfico de evolução anual exibe a série histórica a partir de {MIN_ANO_SERIE_HISTORICA}; os cartões de indicadores consideram todo o histórico até {MAX_ANO_INICIO}."
+        )
+
     return {
         "kpis": {
             "total_acoes": int(acao_kpis.get("total_acoes") or 0),
@@ -955,9 +984,7 @@ def extensao(params: dict) -> dict[str, Any]:
         "acoes_por_tipo": acoes_por_tipo,
         "acoes_por_area": acoes_por_area,
         "equipe_por_vinculo": equipe_por_vinculo,
-        "avisos": [
-            "Ações de extensão não possuem valores monetários (R$) nem data de término registrada; recortes temporais utilizam o ano de cadastro.",
-        ],
+        "avisos": avisos_ext,
     }
 
 
@@ -992,7 +1019,6 @@ def _lista_query_config(
                 coordenador_nome,
                 natureza_projeto,
                 parecer_diretoria,
-                origem_registro,
                 grande_area,
                 ano_inicio,
                 campus,
@@ -1033,7 +1059,6 @@ def _lista_query_config(
                 nome_orientador,
                 programa_fomento,
                 modalidade,
-                agencia_financiadora,
                 ano,
                 ROUND(COALESCE(investimento_total_estimado, 0), 2) AS investimento_total_estimado,
                 campus
@@ -1080,7 +1105,7 @@ def _lista_query_config(
                 MAX(tipo_macro_producao) AS tipo_macro_producao,
                 MAX(subtipo_producao) AS subtipo_producao,
                 MAX(veiculo_publicacao) AS veiculo_publicacao,
-                GROUP_CONCAT(DISTINCT nome_autor) AS autores,
+                REPLACE(GROUP_CONCAT(DISTINCT nome_autor), ',', ', ') AS autores,
                 MAX(campus) AS campus
             FROM vfact_producao_cientifica_resolved{w}
             GROUP BY id_producao
@@ -1114,7 +1139,6 @@ def _lista_query_config(
                 titulacao,
                 bolsa_produtividade,
                 grandes_areas,
-                areas_atuacao,
                 linhas_pesquisa,
                 campus,
                 CASE
@@ -1164,12 +1188,11 @@ def _lista_query_config(
         data_sql = f"""
             SELECT
                 nome_grupo,
-                MAX(sigla_grupo) AS sigla_grupo,
                 MAX(situacao_grupo) AS situacao_grupo,
                 MAX(ano_formacao) AS ano_formacao,
                 MAX(grande_area) AS grande_area,
                 COUNT(DISTINCT CASE WHEN flag_ativo = 1 THEN id_pessoa_membro END) AS membros_ativos,
-                COALESCE(GROUP_CONCAT(DISTINCT CASE WHEN flag_lider = 1 THEN nome_membro END), 'Não Informado') AS lideres,
+                COALESCE(REPLACE(GROUP_CONCAT(DISTINCT CASE WHEN flag_lider = 1 THEN nome_membro END), ',', ', '), 'Não Informado') AS lideres,
                 MAX(instituicoes_parceiras) AS instituicoes_parceiras,
                 MAX(campus) AS campus
             FROM vfact_grupo_pesquisa_membro_resolved{w}
@@ -1220,7 +1243,6 @@ def _lista_query_config(
                 a.ano_cadastro,
                 a.orgao_fomento,
                 CASE WHEN a.flag_relatorio_aprovado = 1 THEN 'Aprovado' ELSE 'Pendente' END AS status_relatorio,
-                a.qtd_atividades_vinculadas,
                 a.qtd_equipe_execucao,
                 a.campus
             FROM vfact_extensao_acao_resolved a{w}
@@ -1238,7 +1260,7 @@ def _lista_query_config(
             {"key": "qtd_equipe_execucao", "label": "Equipe"},
             {"key": "campus", "label": "Campus"},
         ]
-        fmts = {"ano_cadastro": "text", "qtd_atividades_vinculadas": "integer", "qtd_equipe_execucao": "integer"}
+        fmts = {"ano_cadastro": "text", "qtd_equipe_execucao": "integer"}
         return count_sql, data_sql, p, cols, fmts
 
     # entidade == "extensionistas" (coordenadores + equipe de execução, sem público atendido — BR05)
@@ -1307,7 +1329,7 @@ def _lista_query_config(
         {cte}
         SELECT
             MAX(nome) AS nome,
-            GROUP_CONCAT(DISTINCT papel) AS papeis,
+            REPLACE(GROUP_CONCAT(DISTINCT papel), ',', ', ') AS papeis,
             COUNT(DISTINCT id_acao) AS acoes_distintas,
             COUNT(DISTINCT id_membro_equipe) AS vinculos_equipe,
             MAX(campus) AS campus
