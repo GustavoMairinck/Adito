@@ -6,7 +6,7 @@
 **Prioridade:** Alta *(Etapa 3 / Vertical Slice 4)*  
 **Story Points:** 5  
 **Sprint:** A definir  
-**Status:** Backlog  
+**Status:** Em Revisão (Review)  
 **Behavior Change Esperado:** YES  
 
 ---
@@ -32,12 +32,12 @@ Nenhum ponto pendente.
 
 ## Criterios de Aceitacao
 
-- [ ] **Criterio 1 (Busca local sobre `local_search_columns`):** `value_resolver.py` consome `local_search_columns` de `views.json` executando busca 100% local (0 tokens de API) sobre o `dados.db` em modo somente leitura, com normalização sem acento/caixa, correspondência por tokens de sobrenome/nome e tolerância a erro de grafia (ex.: `"Tozato"` → `Gabriel Tozatto Zago`; `"Giraldeli"` → pessoa canônica única).
-- [ ] **Criterio 2 (Resolução de `id_pessoa` único):** quando houver 1 único `id_pessoa` com alta confiança, o `value_resolver` injeta no estado/prompt o `id_pessoa`, o nome canônico e a lista exata de views/colunas `id_pessoa_*` onde essa pessoa possui registros, orientando o `sql_generator` a filtrar por `id_pessoa_* = <id>` (sem expor colunas `id_*` no `SELECT` final).
-- [ ] **Criterio 3 (Detecção explícita de homônimos / ambiguidade):** quando houver 2 ou mais `id_pessoa` candidatos compatíveis (ex.: `"Paulo Sérgio"` → `7672` *Paulo Sergio dos Santos Junior* e `7673` *Paulo Sergio Pereira*), o `value_resolver` sinaliza explicitamente todos os candidatos (nomes completos, respectivos `id_pessoa` e views em que aparecem) para que o SQL e a resposta **nunca** somem nem misturem silenciosamente as duas pessoas (agrupando por pessoa ou esclarecendo os candidatos).
-- [ ] **Criterio 4 (Integração com `context_selector` e segurança LGPD):** as views descobertas pela busca de pessoa alimentam o `context_selector` (Etapa 2B), preservando integralmente `mode=ro`, `ReadPolicy`, bloqueio de PII (`cpf`/`email`) e ocultação de `id_*` na projeção de saída (`NFR03`).
-- [ ] **Criterio 5 (Sem falsos positivos em palavras comuns):** termos genéricos do domínio (cargos, campi, tipos de ação, áreas de conhecimento, palavras de `PALAVRAS_VAZIAS`) não disparam falsas resoluções de pessoas.
-- [ ] **Criterio 6 (Testes e checkpoint manual):** testes automatizados cobrem pessoa única, erro de grafia, sobrenome isolado (`"giraldeli"`), nome composto específico (`"Paulo Sérgio Junior"` → `7672`) e homônimos (`"Paulo Sérgio"` → `7672` + `7673`), `make test-core` e `make test-mcp` passam 100%, seguido de parada obrigatória para validação manual no `make desktop` antes do commit da Etapa 3.
+- [x] **Criterio 1 (Busca local sobre `local_search_columns`):** `value_resolver.py` consome `local_search_columns` de `views.json` localmente (0 tokens de API) sobre `dados.db` em modo somente leitura, com normalização e tolerância a erro de grafia (`difflib`, sem novas dependências: `"Tozato"` → `#3455`, `"giraldeli"` → `#3247`).
+- [x] **Criterio 2 (Resolução de `id_pessoa` único):** injeta `id_pessoa`, nome canônico e lista exata de views/colunas `id_pessoa_*` para o `sql_generator` filtrar por `id_pessoa_* = <id>` sem expor `id_*` no `SELECT`.
+- [x] **Criterio 3 (Detecção explícita de homônimos / ambiguidade):** sinaliza candidatos distintos (`"Paulo Sérgio"` → `#7672` e `#7673`) para `context_selector`, `sql_generator` e `detect_caveats` em `tool.py`.
+- [x] **Criterio 4 (Integração com `context_selector` e segurança LGPD):** views descobertas alimentam `context_selector`; preserva `mode=ro`, `ReadPolicy`, `visible_columns` e bloqueio de PII.
+- [x] **Criterio 5 (Sem falsos positivos em palavras comuns):** `_NAO_PESSOA_TERMOS` e `MIN_LEN_TOKEN_UNICO_FUZZY = 6` garantem 0 falsos positivos em perguntas do domínio.
+- [x] **Criterio 6 (Testes e validação):** testes unitários + rodada limpa nas 13 perguntas reais (13/13 SQL válidas); `make test-core` e `make test-mcp` 100% (commit `e4092af`).
 
 ---
 

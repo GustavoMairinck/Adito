@@ -6,7 +6,7 @@
 **Prioridade:** Alta *(Etapa 4 / Vertical Slice 5)*  
 **Story Points:** 2  
 **Sprint:** A definir  
-**Status:** Backlog  
+**Status:** Em Revisão (Review)  
 **Behavior Change Esperado:** NO  
 
 ---
@@ -32,11 +32,11 @@ Nenhum ponto pendente.
 
 ## Criterios de Aceitacao
 
-- [ ] **Criterio 1 (Alinhamento dos 4 gabaritos existentes):** `EVAL-01`, `EVAL-16`, `EVAL-19` e `EVAL-26` em `Adito/app/scripts/eval_dataset.json` estão corrigidos conforme `BR01`–`BR10` e validados contra o `dados.db` atualizado (`FORMATO = 3`).
-- [ ] **Criterio 2 (Incorporação das 13 perguntas reais):** as 13 perguntas reais definidas na Etapa 0 estão registradas em `Adito/app/scripts/eval_dataset.json` com SQL de referência executável e critérios objetivos de validação.
-- [ ] **Criterio 3 (Comparativo objetivo contra o baseline da Etapa 0):** executada nova rodada do `eval_acuracia.py` (relatório salvo em `Adito/app/data/reports/`) e apresentado comparativo lado a lado (antes vs. depois) cobrindo taxa de acerto de SQL, acurácia de seleção de views, taxa de retry no `sql_corrector`, latência e consumo estimado de tokens.
-- [ ] **Criterio 4 (Regressões tratadas ou registradas):** qualquer regressão identificada na comparação é analisada e alinhada com a usuária antes de encerrar a etapa.
-- [ ] **Criterio 5 (Suíte de testes e checkpoint humano):** validação automatizada da integridade de todos os SQLs gabarito do `eval_dataset.json` contra o `dados.db` passa 100%, seguido de parada obrigatória para revisão dos resultados pela usuária antes do commit da Etapa 4.
+- [x] **Criterio 1 (Revisão completa dos gabaritos existentes):** todos os 28 casos `EVAL-01..28` em `Adito/app/scripts/eval_dataset.json` (incluindo os pares contrastivos `EVAL-01`/`EVAL-27` e `EVAL-05`/`EVAL-28`) revisados com a usuária e validados contra `dados.db` (`FORMATO = 3`).
+- [x] **Criterio 2 (Incorporação das 13 perguntas reais):** `REAL-01..13` incorporadas ao `eval_dataset.json` (total 41 casos). *(Nota transparente: `REAL-04` foi reformulada para `"Quais os 10 alunos que mais se destacaram em pesquisas na área de computação?"` porque a frase original com `"hoje, em 2026"` misturava histórico acumulado com filtro de alunos ainda ativos, sem status acadêmico de matrícula/egresso na base.)*
+- [x] **Criterio 3 (Comparativo objetivo contra o baseline da Etapa 0):** executada após `US-BI-06` (por aprovação da usuária, avaliando o sistema completo com LLM Judge): rodada cheia de 41 casos fechou em 92,7% (38/41, Judge 4,89/5, Guard 100%), com os 12 casos reais idênticos ao baseline saltando de **2/12 (16,7%) → 12/12 (100%, todos 5/5)**.
+- [x] **Criterio 4 (Regressões e desvios tratados):** os 3 casos não aprovados na rodada cheia (`EVAL-07`, `EVAL-10` regra de artigos em 2 linhas, `REAL-04` reformulada + `flag_cancelado = 0`) foram corrigidos e revalidados com **3/3 (100%, todos 5/5)**.
+- [x] **Criterio 5 (Suíte de testes e checkpoint humano):** `test_eval_dataset_gabaritos_executam_no_dados_db` valida todos os 36 gabaritos SQL contra `dados.db` no `make test-core` (199/199 OK; commit `eafde34`).
 
 ---
 

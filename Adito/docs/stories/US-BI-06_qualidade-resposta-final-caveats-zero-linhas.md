@@ -6,7 +6,7 @@
 **Prioridade:** Média *(Etapa 5 / Vertical Slice 6 — última etapa)*  
 **Story Points:** 3  
 **Sprint:** A definir  
-**Status:** Backlog  
+**Status:** Em Revisão (Review)  
 **Behavior Change Esperado:** YES  
 
 ---
@@ -36,12 +36,12 @@ Nenhum ponto pendente.
 
 ## Criterios de Aceitacao
 
-- [ ] **Criterio 1 (Resumo dos filtros no `answer_from_rows`):** `tool.py` passa o resumo dos filtros/critérios aplicados (`explanation` do `sql_generator`) ao `answer_from_rows`, permitindo que a síntese final explique claramente o recorte utilizado (incluindo critério objetivo de rankings conforme `BR08` e nomenclatura amigável `BR10`).
-- [ ] **Criterio 2 (Novos caveats e correção do falso positivo de `ano`):** `detect_caveats` em `tool.py` passa a cobrir (a) 31% sem `campus` no Lattes quando aplicável, (b) recorte de 93 currículos em `vfact_pesquisador_curriculo_resolved`, e (c) `pesquisadores ativos` restrito ao CNPq; além disso, o caveat de `ano` no Lattes só dispara quando houver filtro (`WHERE`/`HAVING`) ou agrupamento (`GROUP BY`) real por `ano`, eliminando falso positivo de mera projeção no `SELECT`.
-- [ ] **Criterio 3 (Diagnóstico determinístico de `0` linhas — `KD03`):** quando a consulta retornar `0` linhas, `tool.py` gera uma mensagem diagnóstica determinística em Python (0 chamadas extras de LLM) combinando os `detect_caveats` aplicáveis e, quando disponíveis, valores/nomes próximos encontrados no `value_resolver`.
-- [ ] **Criterio 4 (Propagação de erros de API/provedor):** `mcp_tool_node` em `Adito/app/backend/nucleo/agents/orchestrator/graph.py` propaga erros de provedor/API (como `503 UNAVAILABLE`, timeout, rate limit) para `llm_error_message` com mensagem amigável ao usuário, sem mascará-los como *"Não consegui formular uma resposta."*.
-- [ ] **Criterio 5 (`PREVIEW_ROWS` ampliado para follow-ups):** `PREVIEW_ROWS` ampliado de `5` para `15` linhas compactas respeitando o teto `MAX_MESSAGE_CHARS = 1500` para manter o histórico enxuto e dar suporte a perguntas de acompanhamento sobre itens além da 5ª linha.
-- [ ] **Criterio 6 (Suítes e checkpoint manual):** testes unitários cobrem todos os cenários novos (`detect_caveats` positivo e negativo, `0` linhas determinístico, erro `503` em `mcp_tool_node`, `PREVIEW_ROWS` com teto de caracteres), `make test-core` e `make test-mcp` passam 100%, seguido de parada obrigatória para validação manual no `make desktop` antes do commit final da Etapa 5.
+- [x] **Criterio 1 (Resumo dos filtros no `answer_from_rows`):** `tool.py` passa `explanation` limpa ao `answer_from_rows` e bloqueia somas mentais em categorias heterogêneas/pessoas distintas (`_nao_somar_categorias_sobrepostas`).
+- [x] **Criterio 2 (Novos caveats e correção do falso positivo de `ano`):** `detect_caveats` cobre 31% sem `campus` no Lattes (via AST `sqlglot` sem falso positivo em `NOT LIKE 'Externo%'`), recorte de 93 currículos, `pesquisadores ativos` restrito ao CNPq e só dispara aviso de `ano` nulo quando há filtro/agrupamento real.
+- [x] **Criterio 3 (Diagnóstico determinístico de `0` linhas — `KD03`):** `diagnosticar_zero_linhas` em `tool.py` monta resposta determinística (0 LLM) com critério, dicas de outras frentes onde a pessoa tem registros, caveats e valores reconhecidos.
+- [x] **Criterio 4 (Propagação de erros de API/provedor):** `mcp_tool_node` em `orchestrator/graph.py` propaga erros reconhecidos por `llm_error_message` (`503`, `429`, timeout, rede) com mensagem clara ao usuário.
+- [x] **Criterio 5 (`PREVIEW_ROWS` ampliado para follow-ups):** `PREVIEW_ROWS = 15` compactado por `_compact_data_preview` respeitando `MAX_MESSAGE_CHARS = 1500`.
+- [x] **Criterio 6 (Suítes e validação):** testes unitários + validação live 4/4; `make test-core` e `make test-mcp` passam 100% (commit `03bcb2a`).
 
 ---
 

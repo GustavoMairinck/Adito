@@ -6,7 +6,7 @@
 **Prioridade:** Alta *(Etapa 1 / Vertical Slice 1)*  
 **Story Points:** 3  
 **Sprint:** A definir  
-**Status:** Backlog  
+**Status:** Em Revisão (Review)  
 **Behavior Change Esperado:** YES  
 
 ---
@@ -31,13 +31,13 @@ Nenhum ponto pendente.
 
 ## Criterios de Aceitacao
 
-- [ ] **Criterio 1 (Financiamento limpo):** em `Adito/scripts/sql/04_fatos_views.sql`, `vfact_orientacao_bolsa_resolved.agencia_financiadora` usa `'Sem Agência Financiadora'` no `COALESCE` (261 voluntários) e mantém `'Instituto Federal do Espírito Santo'` (174 bolsistas, `R$ 751.068,00`).
-- [ ] **Criterio 2 (`natureza` nas views do SRC):** `vfact_extensao_equipe_execucao_resolved` e `vfact_extensao_participacao_resolved` expõem a coluna `natureza` (`COALESCE(nat.nome, 'Não Informado')` via `LEFT JOIN natureza nat ON a.id_natureza = nat.id`) mantendo a mesma contagem de linhas (zero *fan-out*).
-- [ ] **Criterio 3 (Categoria limpa `PQ`/`DT`):** `vfact_pesquisador_curriculo_resolved` expõe `categoria_bolsa_produtividade` (`'PQ'`, `'DT'`, `'Apoio Técnico'`, `'Sem Bolsa'`) mantendo `bolsa_produtividade` com o texto detalhado original; `SELECT COUNT(*) ... WHERE categoria_bolsa_produtividade = 'DT'` retorna `4`.
-- [ ] **Criterio 4 (`views.json`):** adiciona `grupos_pesquisa` e `grupos_externos` em `multi_valor_columns` de `vfact_projeto_pesquisa_resolved`, adiciona `campus` em `multi_valor_columns` de `vfact_extensao_participacao_resolved`, inclui `natureza` e `categoria_bolsa_produtividade` em `embed_columns` pertinentes e atualiza descrições usando `"Ações"` e `"Equipe de Execução"`.
-- [ ] **Criterio 5 (Versionamento desktop):** `Adito/app/src-tauri/src/dados.rs` atualiza `FORMATO` de `2` para `3` com `make test-tauri` (testes de `dados.rs`) passando.
-- [ ] **Criterio 6 (Embeddings no `make db`):** `make db` gera embeddings locais via `gerar_embeddings_dados.py` antes de copiar para `DATA_DIR` (`indice_valores().disponivel == True`), suportando `make db SEM_EMBEDDINGS=1` e alvo dedicado `make db-embeddings`.
-- [ ] **Criterio 7 (Suítes e validação manual):** `make test-etl` e `make test-core` passam 100%, seguido de parada obrigatória para validação manual no `make desktop` antes do commit da Etapa 1.
+- [x] **Criterio 1 (Financiamento limpo):** em `Adito/scripts/sql/04_fatos_views.sql`, `vfact_orientacao_bolsa_resolved.agencia_financiadora` usa `'Sem Agência Financiadora'` no `COALESCE` (261 voluntários) e mantém `'Instituto Federal do Espírito Santo'` (174 bolsistas, `R$ 751.068,00`).
+- [x] **Criterio 2 (`natureza` nas views do SRC):** `vfact_extensao_equipe_execucao_resolved` e `vfact_extensao_participacao_resolved` expõem a coluna `natureza` (`COALESCE(nat.nome, 'Não Informado')` via `LEFT JOIN natureza nat ON a.id_natureza = nat.id`) mantendo a mesma contagem de linhas (zero *fan-out*).
+- [x] **Criterio 3 (Categoria limpa `PQ`/`DT`):** `vfact_pesquisador_curriculo_resolved` expõe `categoria_bolsa_produtividade` (`'PQ'`, `'DT'`, `'Apoio Técnico'`, `'Sem Bolsa'`) mantendo `bolsa_produtividade` com o texto detalhado original; `SELECT COUNT(*) ... WHERE categoria_bolsa_produtividade = 'DT'` retorna `4`.
+- [x] **Criterio 4 (`views.json`):** adiciona `grupos_pesquisa` e `grupos_externos` em `multi_valor_columns` de `vfact_projeto_pesquisa_resolved`, adiciona `campus` em `multi_valor_columns` de `vfact_extensao_participacao_resolved`, inclui `natureza` e `categoria_bolsa_produtividade` em `embed_columns` pertinentes e atualiza descrições usando `"Ações"` e `"Equipe de Execução"`.
+- [x] **Criterio 5 (Versionamento desktop):** `Adito/app/src-tauri/src/dados.rs` atualiza `FORMATO` de `2` para `3` com `make test-tauri` (testes de `dados.rs`) passando.
+- [x] **Criterio 6 (Embeddings no `make db`):** `make db` gera embeddings locais via `gerar_embeddings_dados.py` antes de copiar para `DATA_DIR` (`indice_valores().disponivel == True`), suportando `make db SEM_EMBEDDINGS=1` e alvo dedicado `make db-embeddings`.
+- [x] **Criterio 7 (Suítes e validação manual):** `make test-etl` (DDL/carga) e `make test-core` passam 100%, validado e aprovado antes do commit `72bafd9`.
 
 ---
 

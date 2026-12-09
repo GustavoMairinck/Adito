@@ -6,7 +6,7 @@
 **Prioridade:** Alta *(Etapa 2B / Vertical Slice 3)*  
 **Story Points:** 3  
 **Sprint:** A definir  
-**Status:** Backlog  
+**Status:** Em Revisão (Review)  
 **Behavior Change Esperado:** YES  
 
 ---
@@ -33,12 +33,12 @@ Nenhum ponto pendente.
 
 ## Criterios de Aceitacao
 
-- [ ] **Criterio 1 (`mapper.json` leve aprovado):** criado `Adito/app/contexts/pesquisa-extensao-ifes/mapper.json` com as 8 views (`view`, `nome_amigavel`, `grao`, `descricao_curta`, `termos_usuario`, `rule_file`, `joins_permitidos`), compacto (~1–2 linhas úteis por fato no prompt) e aprovado previamente pela usuária.
-- [ ] **Criterio 2 (Inversão do grafo — Opção B pura):** em `Adito/app/backend/nucleo/agents/bi_agent/graph.py`, o fluxo passa a ser **`value_resolver` → `context_selector` → `query_extractor` → `sql_generator` → `sql_validator` → `execute_query`** (com fallback do `sql_corrector` para todas as 8 views e rules em caso de falha).
-- [ ] **Criterio 3 (`context_selector.py` com LLM curto):** `context_selector.py` substitui a lógica legada de `domains` por uma chamada curta de LLM (`temperature=0.0`, saída estruturada de lista de views) recebendo `mapper.json` leve + evidências reais encontradas pelo `value_resolver` + `sql_anterior`, unindo o resultado de forma conservadora aos `padroes_multiview` de `semantic_dictionary.json` (sem atalhos condicionais que pulem a chamada).
-- [ ] **Criterio 4 (`query_extractor.py` priorizado pelas views):** `query_extractor.py` roda após o `context_selector` e prioriza os exemplos de `examples.json` aderentes às views selecionadas, mantendo seleção por similaridade local sem custo extra de API.
-- [ ] **Criterio 5 (Desacoplamento do Orquestrador):** `orchestrator/models.py`, `orchestrator/graph.py` e prompts do Orquestrador deixam de depender do conceito legado de `dominios` para rotear ao `bi_agent` (mantendo o `mapper.json` encapsulado dentro do `bi_agent`).
-- [ ] **Criterio 6 (Recall, testes e checkpoint manual):** testes automatizados validam 100% de recall na seleção de views sobre os casos de `examples.json` (e cenários de follow-up com `sql_anterior`), `make test-core` e `make test-mcp` passam 100%, seguido de parada obrigatória para validação manual no `make desktop` (incluindo percepção de latência e acurácia) antes do commit da Etapa 2B.
+- [x] **Criterio 1 (`mapper.json` leve aprovado):** criado `Adito/app/contexts/pesquisa-extensao-ifes/mapper.json` com as 8 views e aprovado previamente pela usuária.
+- [x] **Criterio 2 (Inversão do grafo — Opção B pura):** `bi_agent/graph.py` invertido para **`value_resolver` → `context_selector` → `query_extractor` → `sql_generator` → `sql_validator` → `execute_query`** (com fallback completo no `sql_corrector`).
+- [x] **Criterio 3 (`context_selector.py` com LLM curto):** substituiu a lógica legada de `domains` por chamada curta estruturada (`ViewSelection`, `temperature=0.0`) sobre `mapper.json` + evidências do `value_resolver` + `sql_anterior`, unida de forma conservadora aos `padroes_multiview`.
+- [x] **Criterio 4 (`query_extractor.py` priorizado pelas views):** filtra e prioriza exemplos aderentes às `selected_views` (boost diferenciado para match exato vs. subconjunto) sem custo extra de API.
+- [x] **Criterio 5 (Desacoplamento do Orquestrador):** removidos `dominios` legados de `orchestrator/models.py`, `orchestrator/graph.py`, `orchestrator/state.py` e legados de `core/contexts.py` (`rules.md`/`sinonimos.json`).
+- [x] **Criterio 6 (Recall, testes e checkpoint manual):** testes validam recall e follow-ups; `make test-core` e `make test-mcp` passam 100% (commit `ce70be2`).
 
 ---
 

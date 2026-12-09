@@ -150,7 +150,7 @@ def get_contexto(contexto_id) -> Contexto | None:
 
 
 @lru_cache(maxsize=8)
-def _load_json_cached(caminho: str, mtime: float) -> dict:
+def _load_json_cached(caminho: str, mtime_ns: int) -> dict:
     return json.loads(Path(caminho).read_text(encoding="utf-8"))
 
 
@@ -163,7 +163,7 @@ def load_mapper(contexto_id) -> dict | None:
         arquivo = base / contexto.slug / "mapper.json"
         if arquivo.is_file():
             try:
-                data = _load_json_cached(str(arquivo), arquivo.stat().st_mtime)
+                data = _load_json_cached(str(arquivo), arquivo.stat().st_mtime_ns)
                 return data if isinstance(data, dict) else None
             except (OSError, ValueError):
                 return None

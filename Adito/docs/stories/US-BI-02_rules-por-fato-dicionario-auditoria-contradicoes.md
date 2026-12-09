@@ -6,7 +6,7 @@
 **Prioridade:** Alta *(Etapa 2A / Vertical Slice 2)*  
 **Story Points:** 5  
 **Sprint:** A definir  
-**Status:** Backlog  
+**Status:** Em Revisão (Review)  
 **Behavior Change Esperado:** YES  
 
 ---
@@ -32,13 +32,13 @@ Nenhum ponto pendente.
 
 ## Criterios de Aceitacao
 
-- [ ] **Criterio 1 (Rules modulares por fato):** `Adito/app/contexts/pesquisa-extensao-ifes/` substitui `rules.md` único por `rules/core.md` (~30–35 linhas, contendo `BR08`, `BR09` com 3 faixas temporais e trava `ano <= ano_atual`, regra de campus, nomenclatura `BR10`, proibição de `INTERSECT`/`EXCEPT` e armadilha dos 93 currículos) + 8 arquivos `rules/<view>.md` (~25–35 linhas cada, estrutura fixa: O que representa/Grão → Colunas críticas → Regras inquebráveis → Joins), aprovados pela usuária.
-- [ ] **Criterio 2 (`semantic_dictionary.json`):** criado com as 3 seções aprovadas (`padroes_multiview`, `sinonimos_valores` escopados por view/coluna incluindo masculino/feminino e plurais de `papel_membro`, `FAPES`/`mestrado`/`doutorado` escopados por view e `"ações afirmativas"` escopado em `vfact_orientacao_bolsa_resolved.programa_fomento`, e `papeis_pessoa` usando `id_pessoa_*` conforme `BR05`), aprovado pela usuária.
-- [ ] **Criterio 3 (Retrocompatibilidade em `core/contexts.py`):** `core/contexts.py` passa a ler `rules/core.md` + `rules/<view>.md` e `semantic_dictionary.json` quando presentes, mantendo suporte intacto a contextos que usem `rules.md` único ou `sinonimos.json`.
-- [ ] **Criterio 4 (`PALAVRAS_VAZIAS` no `value_resolver.py`):** cargos/papéis genéricos (`professor`, `professora`, `professores`, `docente`, `docentes`, `servidor`, `servidores`, `funcionario`, `funcionarios`, `discente`, `discentes`, `aluno`, `alunos`, `estudante`, `estudantes`, `coordenador`, `orientador`, `membro`, `participante`) entram em `PALAVRAS_VAZIAS` para impedir falso match por embedding (ex.: `"professor"` → `equipe_execucao.papel_membro='PROFESSOR(A)'`); `vfact_extensao_participacao_resolved` é adicionada a `_MULTI_CAMPUS_VIEWS`; `value_resolver.py` lê sinônimos de `semantic_dictionary.json`.
-- [ ] **Criterio 5 (`examples.json` e auditoria de contradições):** todos os exemplos de `examples.json` respeitam 100% de `BR01`–`BR10` (incluindo `GROUP BY natureza`, `categoria_bolsa_produtividade`, `COUNT(DISTINCT id_acao)` em `equipe_execucao`, `LEFT JOIN` com `pesquisador_curriculo`, participação separada Público Atendido × Equipe de Execução, papéis via `id_pessoa_*` e aliases naturais em vez de `"frente"`); auditoria completa elimina contradições em `sql_validator.py` (revisar `check_tipo_acao_projeto_guard` e remover `vfact_extensao_participacao_resolved` de `_SINGLE_CAMPUS_VIEWS`), `tool.py` (rótulos `"Ações"`/`"Equipe de Execução"` e `_HETEROGENEOUS_GROUP_COLS` com `categoria`/`tipo_atuacao`/`origem`), `agents/config.py` (`BASE_SQL_RULES`) e `ExplorarDadosView.vue` (`friendlyNames`).
-- [ ] **Criterio 6 (Grafo preservado nesta etapa):** `bi_agent/graph.py` e o Orquestrador **não** sofrem inversão de ordem nem ganham nova chamada de LLM nesta etapa (mudança isolada para `US-BI-03`).
-- [ ] **Criterio 7 (Testes de integridade semântica e checkpoint manual):** suíte automática valida todos os arquivos de `rules/`, `semantic_dictionary.json` e `examples.json` contra o `dados.db` real; `make test-core`, `make test-mcp` e testes de frontend passam 100%, seguido de parada obrigatória para validação manual no `make desktop` antes do commit da Etapa 2A.
+- [x] **Criterio 1 (Rules modulares por fato):** `Adito/app/contexts/pesquisa-extensao-ifes/` substitui `rules.md` único por `rules/core.md` + 8 arquivos `rules/<view>.md` (1 por fato), aprovados pela usuária.
+- [x] **Criterio 2 (`semantic_dictionary.json`):** criado com as 3 seções aprovadas (`padroes_multiview`, `sinonimos_valores` escopados por view/coluna incluindo masculino/feminino e plurais de `papel_membro`, `FAPES`/`mestrado`/`doutorado` escopados por view e `"ações afirmativas"` escopado em `vfact_orientacao_bolsa_resolved.programa_fomento`, e `papeis_pessoa` usando `id_pessoa_*` conforme `BR05`), aprovado pela usuária.
+- [x] **Criterio 3 (Formato único modular em `core/contexts.py`):** `core/contexts.py` lê `rules/core.md` + `rules/<view>.md` e `semantic_dictionary.json` *(nota: por decisão explícita da usuária em `US-BI-03`, o fallback legado para `rules.md`/`sinonimos.json` foi removido para manter formato único sem código morto)*.
+- [x] **Criterio 4 (`PALAVRAS_VAZIAS` no `value_resolver.py`):** cargos/papéis genéricos entram em `PALAVRAS_VAZIAS` para impedir falso match por embedding; `vfact_extensao_participacao_resolved` adicionada a `_MULTI_CAMPUS_VIEWS`; `value_resolver.py` lê sinônimos de `semantic_dictionary.json`.
+- [x] **Criterio 5 (`examples.json` e auditoria de contradições):** 43 exemplos limpos em `examples.json` respeitam 100% de `BR01`–`BR10`; contradições eliminadas em `sql_validator.py`, `tool.py`, `core/contexts.py` (`BASE_SQL_RULES`) e `ExplorarDadosView.vue` (`friendlyNames`).
+- [x] **Criterio 6 (Grafo preservado nesta etapa):** `bi_agent/graph.py` e o Orquestrador preservados nesta etapa (isolado para `US-BI-03`).
+- [x] **Criterio 7 (Testes de integridade semântica e checkpoint manual):** suíte automática valida `rules/`, `semantic_dictionary.json` e `examples.json` contra `dados.db`; `make test-core`, `make test-mcp` e frontend passam 100% (commit `a7898bb`).
 
 ---
 
