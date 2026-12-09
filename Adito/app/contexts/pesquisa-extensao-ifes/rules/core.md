@@ -35,7 +35,7 @@
 - **Sigilo:** projetos sigilosos e suas orientações já estão excluídos das views.
 
 ## Consultas Multi-View (União entre Bases)
-- **`"projeto"` / `"projetos"` *(sem especificar "de pesquisa" nem "de extensão")*:** `UNION ALL` entre `vfact_projeto_pesquisa_resolved` (`'Projetos de Pesquisa'`) e `vfact_extensao_acao_resolved WHERE tipo_acao LIKE 'Projeto' GROUP BY natureza` (`'Projetos de ' || natureza`), sem incluir cursos/eventos.
+- **`"projeto"` / `"projetos"` *(sem especificar "de pesquisa" nem "de extensão", inclusive ao consultar uma pessoa específica)*:** `UNION ALL` entre `vfact_projeto_pesquisa_resolved` (`'Projetos de Pesquisa'`) e `vfact_extensao_acao_resolved WHERE tipo_acao LIKE 'Projeto' GROUP BY natureza` (`'Projetos de ' || natureza`), sem incluir cursos/eventos e **nunca** rotulando projetos do SRC como `'Projetos de Extensão'` sem `GROUP BY natureza`.
 - **`"bolsistas"` *(sem especificar pesquisa, extensão ou PQ/DT)*:** `UNION ALL` de `COUNT(DISTINCT id_pessoa_*)`: `vfact_orientacao_bolsa_resolved` (`modalidade = 'BOLSISTA'`) + `vfact_extensao_equipe_execucao_resolved` (`papel_membro LIKE '%BOLSISTA%'`). Inclua `PQ`/`DT` só se pedido.
 - **`"pesquisadores"` *(contagem geral, sem filtro de "ativos")*:** padrão em 3 linhas (`Total Único (CNPq + Lattes)`, `Pesquisadores em Grupos (CNPq)`, `Pesquisadores com Currículo (Lattes)`).
 - **`"participaram de projetos/ações de extensão"`:** `UNION ALL` separado deixando claro **Público Atendido** (`participacao`) e **Equipe de Execução** (`equipe_execucao`), aplicando `natureza` e `tipo_acao` em ambas.

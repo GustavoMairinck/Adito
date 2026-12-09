@@ -2370,6 +2370,38 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
         self.assertEqual(views_pass, set(ALL_IFES_VIEWS))
         self.assertEqual(len(llm_pass.calls), 0)
 
+        # Contexto genérico: prompt do seletor não vaza nomes/regras do IFES e injeta selector_rules do mapper
+        mapper_generico = {
+            "selector_rules": ["Faturamento mensal usa exclusivamente vfact_vendas."],
+            "views": [
+                {"view": "vfact_vendas", "nome_amigavel": "Vendas", "descricao_curta": "Pedidos e faturamento"},
+                {"view": "vfact_clientes", "nome_amigavel": "Clientes", "descricao_curta": "Cadastro de clientes"},
+            ],
+        }
+        sys_prompts_gen: list[str] = []
+
+        from agents.bi_agent.nodes.context_selector import ViewSelection
+
+        class _CaptureSysLLM:
+            def with_structured_output(self, schema, **kwargs):
+                return self
+
+            def invoke(self, messages):
+                sys_prompts_gen.append(messages[0].content)
+                return ViewSelection(views=["vfact_vendas"])
+
+        views_gen, mode_gen = select_views_with_mapper(
+            "Qual o faturamento mensal?",
+            {"vfact_vendas", "vfact_clientes"},
+            mapper_generico,
+            _CaptureSysLLM(),
+        )
+        self.assertEqual(mode_gen, "modular")
+        self.assertEqual(views_gen, {"vfact_vendas"})
+        self.assertIn("Faturamento mensal usa exclusivamente vfact_vendas.", sys_prompts_gen[0])
+        self.assertNotIn("vfact_projeto_pesquisa_resolved", sys_prompts_gen[0])
+        self.assertNotIn("vfact_grupo_pesquisa_membro_resolved", sys_prompts_gen[0])
+
         # Colisão de índices em follow-up no value_resolver (3C)
         indice_falso = IndiceValores(False, "sem vetores")
         sinonimos_teste = {
@@ -2667,6 +2699,16 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
             )
             self.assertIn("Pessoas identificadas na base:", captured_selector[0])
             self.assertIn("Paulo Sergio dos Santos Junior", captured_selector[0])
+            # bloco_pessoas permanece agnóstico ao contexto (sem views do IFES hardcoded na instrução)
+            self.assertNotIn("tipo_acao LIKE 'Projeto'", bloco_pessoas(r_psj))
+
+            # Perguntas sem nomes próprios (mesmo offline, sem dados.db) não disparam falso positivo
+            for q_sem_nome in (
+                "quantos projetos sobre agricultura",
+                "quais ações de robótica tiveram certificado?",
+                "quantos artigos sobre educação existem?",
+            ):
+                self.assertEqual(resolver_pessoas([q_sem_nome], ind), [], q_sem_nome)
 
             # Caveat de homônimos no tool.detect_caveats (e sem falso positivo de cruzamento indireto em IN (7672, 7673))
             from agents.bi_agent import tool as bi_tool
@@ -2704,6 +2746,7 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
             self.assertEqual({c["id_pessoa"] for c in res_ps[0]["candidatos"]}, {7672, 7673})
 
             for q_nao_pessoa in (
+                "quantos projetos sobre agricultura",
                 "quantos projetos tem no campus serra?",
                 "quantos reais o ifes investiu em bolsa?",
                 "qual o professor que tem maior relevância na área de inteligencia artificial no campus serra?",

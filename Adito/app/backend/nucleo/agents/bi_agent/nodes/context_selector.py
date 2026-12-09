@@ -37,14 +37,12 @@ Sua única tarefa é escolher os nomes técnicos exatos das views do catálogo n
 Regras:
 1. Retorne APENAS nomes técnicos exatos listados no catálogo abaixo.
 2. Seja conservador na dúvida: inclua a view se houver chance real de ela ser necessária (omitir uma view relevante causa erro ou resposta incompleta).
-3. Termos gerais sem especificar uma única base (ex.: "projetos" sem "de pesquisa"/"de extensão", "bolsistas", "pesquisadores" sem "ativos", "coordenadores", "voluntários", "parcerias", "participação em extensão", "panorama geral") exigem TODAS as views correspondentes.
-4. "projeto de pesquisa" / "projetos de pesquisa" usa apenas vfact_projeto_pesquisa_resolved (não adicione vfact_extensao_acao_resolved, salvo se o usuário também pedir extensão/SRC).
-5. "pesquisadores ativos" refere-se a vfact_grupo_pesquisa_membro_resolved; "pesquisadores" (geral) exige vfact_grupo_pesquisa_membro_resolved e vfact_pesquisador_curriculo_resolved.
-6. Quando houver pessoas identificadas na base (`Pessoas identificadas na base`), priorize as views onde essas pessoas realmente têm registros e que atendem ao tema pedido (por exemplo, se a pergunta pede projetos de uma pessoa que atua em `vfact_extensao_acao_resolved` ou `vfact_extensao_equipe_execucao_resolved`, inclua essas views; se pede histórico completo ou "tudo que X fez", inclua todas as views onde os candidatos têm registros).
-7. Quando houver papel genérico detectado (ex.: professor/docente, servidor, discente) combinado com tema, ranking ou relevância, inclua as views mapeadas relevantes ao pedido.
-8. Em perguntas de continuação com views da consulta anterior, mantenha as views anteriores e acrescente novas apenas se o pedido exigir.
-9. Valores globais presentes em todas as views (como nome de campus) servem de filtro e NÃO obrigam a selecionar todas as views sozinhos.
-
+3. Termos gerais que possam abranger múltiplas bases do catálogo exigem TODAS as views correspondentes.
+4. Quando houver pessoas identificadas na base (`Pessoas identificadas na base`), priorize as views onde essas pessoas realmente têm registros e que atendem ao tema pedido (se a pergunta pedir histórico completo ou tudo que a pessoa fez, inclua todas as views onde os candidatos têm registros).
+5. Quando houver papel genérico detectado combinado com tema, ranking ou relevância, inclua as views mapeadas relevantes ao pedido.
+6. Em perguntas de continuação com views da consulta anterior, mantenha as views anteriores e acrescente novas apenas se o pedido exigir.
+7. Valores globais presentes em todas as views (como uma dimensão institucional compartilhada) servem de filtro e NÃO obrigam a selecionar todas as views sozinhos.
+{context_rules}
 CATÁLOGO DE VIEWS:
 {catalog}"""
 
@@ -52,10 +50,7 @@ CATÁLOGO DE VIEWS:
 class ViewSelection(BaseModel):
     views: list[str] = Field(
         default_factory=list,
-        description=(
-            "Lista exata dos nomes técnicos das views do catálogo necessárias para responder à pergunta "
-            "(ex.: ['vfact_projeto_pesquisa_resolved'])."
-        ),
+        description="Lista exata dos nomes técnicos das views do catálogo necessárias para responder à pergunta.",
     )
 
 
@@ -210,6 +205,14 @@ def _build_selector_human_prompt(
     return "\n\n".join(partes)
 
 
+def format_mapper_selector_rules(mapper: dict) -> str:
+    """Formata regras opcionais (`selector_rules`) definidas pelo contexto no `mapper.json`."""
+    regras = [str(r).strip() for r in (mapper.get("selector_rules") or []) if str(r).strip()]
+    if not regras:
+        return ""
+    return "\nREGRAS ESPECÍFICAS DO CONTEXTO:\n" + "\n".join(f"- {r}" for r in regras) + "\n"
+
+
 def select_views_with_mapper(
     question: str,
     available_views: Iterable[str] | None,
@@ -232,7 +235,10 @@ def select_views_with_mapper(
     if not catalog or llm_model is None:
         return available, "fallback_all"
 
-    system_prompt = SELECTOR_SYSTEM_PROMPT.format(catalog=catalog)
+    system_prompt = SELECTOR_SYSTEM_PROMPT.format(
+        catalog=catalog,
+        context_rules=format_mapper_selector_rules(mapper),
+    )
     human_prompt = _build_selector_human_prompt(
         question,
         available,

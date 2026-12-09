@@ -642,7 +642,7 @@ def bloco_pessoas(pessoas: list[dict]) -> str:
                 f"- \"{termo}\" → UNIQUE PERSON: {c['nome_canonico']} (id_pessoa = {pid}). "
                 f"Has records ONLY in: {onde}. "
                 f"Filter by exact id_pessoa_* = {pid} (do NOT guess LIKE on names, and do NOT expose id_pessoa_* in SELECT). "
-                f"Check EVERY relevant view listed above where this person actually has records (e.g., for 'projetos' without specifying only research, include vfact_extensao_acao_resolved with tipo_acao LIKE 'Projeto' GROUP BY natureza alongside vfact_projeto_pesquisa_resolved)."
+                f"Check EVERY relevant view listed above where this person actually has records, following the context business rules."
             )
         else:
             detalhes = []

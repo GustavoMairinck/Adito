@@ -1,5 +1,10 @@
 {
   "_sobre": "Índice leve das 8 views do contexto pesquisa-extensao-ifes, lido exclusivamente pelo context_selector dentro do bi_agent.",
+  "selector_rules": [
+    "Termos gerais sem especificar uma única base (ex.: \"projetos\" sem \"de pesquisa\"/\"de extensão\", \"bolsistas\", \"pesquisadores\" sem \"ativos\", \"coordenadores\", \"voluntários\", \"parcerias\", \"participação em extensão\", \"panorama geral\") exigem TODAS as views correspondentes.",
+    "\"projeto de pesquisa\" / \"projetos de pesquisa\" usa apenas vfact_projeto_pesquisa_resolved (não adicione vfact_extensao_acao_resolved, salvo se o usuário também pedir extensão/SRC).",
+    "\"pesquisadores ativos\" refere-se a vfact_grupo_pesquisa_membro_resolved; \"pesquisadores\" (geral) exige vfact_grupo_pesquisa_membro_resolved e vfact_pesquisador_curriculo_resolved."
+  ],
   "views": [
     {
       "view": "vfact_extensao_acao_resolved",
