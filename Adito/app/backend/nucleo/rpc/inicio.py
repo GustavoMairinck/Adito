@@ -1010,7 +1010,7 @@ def _lista_query_config(
             {"key": "campus", "label": "Campus"},
             {"key": "parceiros_demandantes", "label": "Parceiros demandantes"},
         ]
-        fmts = {"ano_inicio": "integer"}
+        fmts = {"ano_inicio": "text"}
         return count_sql, data_sql, p, cols, fmts
 
     if entidade == "bolsas":
@@ -1051,7 +1051,7 @@ def _lista_query_config(
             {"key": "investimento_total_estimado", "label": "Investimento estimado (R$)"},
             {"key": "campus", "label": "Campus"},
         ]
-        fmts = {"ano": "integer", "investimento_total_estimado": "currency"}
+        fmts = {"ano": "text", "investimento_total_estimado": "currency"}
         return count_sql, data_sql, p, cols, fmts
 
     if entidade == "producoes":
@@ -1095,7 +1095,7 @@ def _lista_query_config(
             {"key": "autores", "label": "Autores"},
             {"key": "campus", "label": "Campus"},
         ]
-        fmts = {"ano": "integer"}
+        fmts = {"ano": "text"}
         return count_sql, data_sql, p, cols, fmts
 
     if entidade == "pesquisadores":
@@ -1186,7 +1186,7 @@ def _lista_query_config(
             {"key": "instituicoes_parceiras", "label": "Instituições parceiras"},
             {"key": "campus", "label": "Campus"},
         ]
-        fmts = {"ano_formacao": "integer", "membros_ativos": "integer"}
+        fmts = {"ano_formacao": "text", "membros_ativos": "integer"}
         return count_sql, data_sql, p, cols, fmts
 
     if entidade in ("acoes", "fomento", "pendencias", "sem_participacao"):
@@ -1238,7 +1238,7 @@ def _lista_query_config(
             {"key": "qtd_equipe_execucao", "label": "Equipe"},
             {"key": "campus", "label": "Campus"},
         ]
-        fmts = {"ano_cadastro": "integer", "qtd_atividades_vinculadas": "integer", "qtd_equipe_execucao": "integer"}
+        fmts = {"ano_cadastro": "text", "qtd_atividades_vinculadas": "integer", "qtd_equipe_execucao": "integer"}
         return count_sql, data_sql, p, cols, fmts
 
     # entidade == "extensionistas" (coordenadores + equipe de execução, sem público atendido — BR05)
@@ -1257,7 +1257,7 @@ def _lista_query_config(
     ]
     w_coord, p_coord = _where(coord_base_parts)
     w_eq, p_eq = _where(eq_base_parts)
-    coord_search = _search_clause(("a.coordenador_nome", "a.titulo_acao"), busca)
+    coord_search = _search_clause(("a.coordenador_nome", "a.titulo_acao", "'Coordenador(a)'"), busca)
     eq_search = _search_clause(("e.nome_membro", "e.vinculo", "e.papel_membro", "e.titulo_acao"), busca)
 
     pessoas_cte = f"""

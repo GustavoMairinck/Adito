@@ -263,11 +263,12 @@ class InicioRpcSyntheticTests(unittest.TestCase):
     def test_lista_todas_entidades_busca_sem_acento_link_lattes_e_rejeicao_invalida(self) -> None:
         from rpc import inicio
 
-        # 1. Projetos nunca expõe flag_sigilo
+        # 1. Projetos nunca expõe flag_sigilo e ano_inicio usa formato text (sem separador de milhar)
         proj = inicio.lista({"entidade": "projetos", "campus": "Serra", "busca": "industria"})
         self.assertEqual(proj["total"], 1)
         self.assertEqual(proj["rows"][0]["titulo_projeto"], "IA na Indústria")
         self.assertNotIn("flag_sigilo", proj["rows"][0])
+        self.assertEqual(proj["field_formats"].get("ano_inicio"), "text")
 
         # 2. Produções deduplicadas por id_producao e busca por 1 autor preserva todos os coautores
         prod = inicio.lista({"entidade": "producoes", "campus": "Serra", "ano": 2024, "busca": "Ana Silva"})
@@ -310,6 +311,12 @@ class InicioRpcSyntheticTests(unittest.TestCase):
         self.assertIn("Ana Silva", by_ext)
         # Ana Silva coordena ação 1 (Robótica) e ação 3 (Projeto Ensino Serra) — busca por Robótica preserva total=2 ações!
         self.assertEqual(by_ext["Ana Silva"]["acoes_distintas"], 2)
+
+        # Busca por papel "Coordenador" encontra também quem só coordena ação (Bruno Costa não está em equipe_execucao)
+        ext_coord = inicio.lista({"entidade": "extensionistas", "campus": "Serra", "busca": "Coordenador"})
+        nomes_coord = {r["nome"] for r in ext_coord["rows"]}
+        self.assertIn("Bruno Costa", nomes_coord)
+        self.assertIn("Ana Silva", nomes_coord)
 
         # 6. Exportação respeita flag truncated
         with patch.object(inicio, "EXPORT_MAX_ROWS", 1):

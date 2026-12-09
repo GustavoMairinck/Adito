@@ -14,6 +14,7 @@ import {
 } from 'lucide-vue-next'
 import { call } from '@/common/api/core'
 import { exportarTabela } from '@/common/api/export'
+import { isTimeKey } from '@/common/utils/chartKeys'
 import type { ExportFormat } from '@/common/utils/exportData'
 import AppSelect, { type AppSelectOption } from '@/common/components/AppSelect.vue'
 import { useToast } from '@/common/composables/useToast'
@@ -106,6 +107,7 @@ async function fetchLista() {
 
 watch(searchInput, (val) => {
   if (debounceTimer) clearTimeout(debounceTimer)
+  if (val.trim() === debouncedSearch.value) return
   debounceTimer = setTimeout(() => {
     debouncedSearch.value = val.trim()
     page.value = 1
@@ -150,6 +152,7 @@ function clearSearch() {
 function formatCell(key: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return '—'
   const fmt = data.value?.field_formats?.[key]
+  if (fmt === 'text' || isTimeKey(key)) return String(value)
   if (fmt === 'currency') return formatBrl(Number(value))
   if (fmt === 'integer') return formatInt(Number(value))
   return formatDomainLabel(value)
@@ -172,7 +175,7 @@ async function handleExport(format: ExportFormat) {
         const label = colLabelByKey.get(col.key) || col.key
         const raw = row[col.key]
         out[label] =
-          col.key === 'link_lattes' || exported.field_formats?.[col.key]
+          col.key === 'link_lattes' || exported.field_formats?.[col.key] || isTimeKey(col.key)
             ? raw
             : formatDomainLabel(raw)
       }
@@ -181,7 +184,12 @@ async function handleExport(format: ExportFormat) {
     const labeledFormats: Record<string, string> = {}
     for (const [key, fmt] of Object.entries(exported.field_formats || {})) {
       const label = colLabelByKey.get(key)
-      if (label) labeledFormats[label] = fmt
+      if (label) labeledFormats[label] = isTimeKey(key) ? 'text' : fmt
+    }
+    for (const col of exported.columns) {
+      if (isTimeKey(col.key) && !labeledFormats[col.label]) {
+        labeledFormats[col.label] = 'text'
+      }
     }
 
     const res = await exportarTabela(labeledRows, format, {

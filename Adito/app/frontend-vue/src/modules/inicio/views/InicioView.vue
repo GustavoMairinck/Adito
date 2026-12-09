@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   AlertCircle,
@@ -23,6 +23,8 @@ const route = useRoute()
 const router = useRouter()
 const { user } = useAuth()
 const { dadosReloadSeq } = useAtualizacoes()
+const manualReloadSeq = ref(0)
+const effectiveReloadSeq = computed(() => dadosReloadSeq.value + manualReloadSeq.value)
 
 const llmConfigured = computed(() => Boolean(user.value?.llm_configured))
 
@@ -85,6 +87,11 @@ function handleResetFilters() {
   void fetchActiveTab()
 }
 
+function handleRefresh() {
+  manualReloadSeq.value += 1
+  void init()
+}
+
 const campusLabel = 'Campus Serra'
 
 const activeAvisos = computed<string[]>(() => {
@@ -111,9 +118,10 @@ const activeAvisos = computed<string[]>(() => {
 
         <button
           type="button"
+          data-testid="inicio-atualizar-btn"
           :disabled="loadingTab"
           class="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-3 py-2 text-xs font-medium text-text-secondary shadow-xs transition-colors hover:bg-surface-elevated hover:text-text-primary disabled:opacity-50"
-          @click="fetchActiveTab"
+          @click="handleRefresh"
         >
           <RefreshCw :class="['h-3.5 w-3.5', { 'animate-spin': loadingTab }]" />
           Atualizar
@@ -195,7 +203,7 @@ const activeAvisos = computed<string[]>(() => {
         :filters="filters"
         :campus-label="campusLabel"
         :llm-configured="llmConfigured"
-        :reload-seq="dadosReloadSeq"
+        :reload-seq="effectiveReloadSeq"
       />
 
       <InicioExtensaoTab
@@ -205,7 +213,7 @@ const activeAvisos = computed<string[]>(() => {
         :filters="filters"
         :campus-label="campusLabel"
         :llm-configured="llmConfigured"
-        :reload-seq="dadosReloadSeq"
+        :reload-seq="effectiveReloadSeq"
       />
 
       <!-- Notas técnicas discretas sobre limites da base -->

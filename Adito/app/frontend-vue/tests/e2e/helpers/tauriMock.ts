@@ -421,10 +421,6 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
               { natureza: 'PESQUISA_APLICADA', total: 145 },
               { natureza: 'PESQUISA_BASICA', total: 30 },
             ],
-            projetos_por_parecer: [
-              { parecer: 'APROVADO', total: 168 },
-              { parecer: 'SALVO', total: 7 },
-            ],
             avisos: [
               'Investimento em bolsas é uma estimativa calculada (não folha de pagamento comprovada). Projetos sigilosos e orientações vinculadas são excluídos da base analítica.',
             ],
@@ -453,10 +449,6 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
               { tipo_acao: 'Curso', total: 66 },
               { tipo_acao: 'Evento', total: 57 },
             ],
-            acoes_por_natureza: [
-              { natureza: 'Extensão', total: 164 },
-              { natureza: 'Ensino', total: 43 },
-            ],
             acoes_por_area: [
               { grande_area: 'Engenharias', total: 70 },
               { grande_area: 'Ciências Humanas', total: 48 },
@@ -465,10 +457,6 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
               { vinculo: 'Aluno', vinculos: 1120, pessoas_distintas: 240 },
               { vinculo: 'Servidor', vinculos: 640, pessoas_distintas: 115 },
               { vinculo: 'Convidado', vinculos: 267, pessoas_distintas: 30 },
-            ],
-            fomento_externo: [
-              { orgao_fomento: 'FAPES', total_acoes: 18 },
-              { orgao_fomento: 'CNPq', total_acoes: 16 },
             ],
             avisos: [
               'Ações de extensão não possuem valores monetários (R$) nem data de término registrada; recortes temporais utilizam o ano de cadastro.',
@@ -487,7 +475,7 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
                 { key: 'ano_inicio', label: 'Ano' },
                 { key: 'campus', label: 'Campus' },
               ],
-              field_formats: { ano_inicio: 'integer' },
+              field_formats: { ano_inicio: 'text' },
               rows: [
                 { titulo_projeto: 'Monitoramento Inteligente de Redes', coordenador_nome: 'Cristina Dominicini', natureza_projeto: 'PESQUISA_APLICADA', ano_inicio: 2024, campus: 'Serra' },
                 { titulo_projeto: 'Visão Computacional no Campus Serra', coordenador_nome: 'Gabriel Zago', natureza_projeto: 'PESQUISA_BASICA', ano_inicio: 2023, campus: 'Serra' },

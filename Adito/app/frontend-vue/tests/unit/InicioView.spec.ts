@@ -144,6 +144,14 @@ describe('modules/inicio/views/InicioView.vue', () => {
     await flushPromises()
     expect(wrapper.find('[data-testid="inicio-tab-extensao"]').exists()).toBe(true)
     expect(callMock).toHaveBeenCalledWith('inicio.extensao', expect.objectContaining({ campus: 'Serra' }), expect.any(Object))
+
+    // Botão Atualizar recarrega filtros, indicadores da aba ativa e tabela do diretório
+    callMock.mockClear()
+    await wrapper.find('[data-testid="inicio-atualizar-btn"]').trigger('click')
+    await flushPromises()
+    expect(callMock).toHaveBeenCalledWith('inicio.filtros', {}, expect.any(Object))
+    expect(callMock).toHaveBeenCalledWith('inicio.extensao', expect.objectContaining({ campus: 'Serra' }), expect.any(Object))
+    expect(callMock).toHaveBeenCalledWith('inicio.lista', expect.objectContaining({ entidade: 'acoes' }), expect.any(Object))
   })
 
   it('orienta para Configurações ao clicar em Aprofundar no Chat sem IA, e navega direto com IA configurada', async () => {

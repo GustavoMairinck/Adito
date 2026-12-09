@@ -38,9 +38,12 @@ describe('modules/inicio/components/InicioEntityTable.vue', () => {
       }
       return Promise.resolve({
         entidade: 'projetos',
-        columns: [{ key: 'titulo_projeto', label: 'Título do projeto' }],
-        field_formats: {},
-        rows: [{ titulo_projeto: 'IA na Indústria' }],
+        columns: [
+          { key: 'titulo_projeto', label: 'Título do projeto' },
+          { key: 'ano_inicio', label: 'Ano' },
+        ],
+        field_formats: { ano_inicio: 'text' },
+        rows: [{ titulo_projeto: 'IA na Indústria', ano_inicio: 2024 }],
         total: 1,
         page: 1,
         page_size: 10,
@@ -64,6 +67,9 @@ describe('modules/inicio/components/InicioEntityTable.vue', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('IA na Indústria')
+    // Ano nunca deve ser exibido com separador de milhar ("2.024")
+    expect(wrapper.text()).toContain('2024')
+    expect(wrapper.text()).not.toContain('2.024')
 
     await wrapper.find('[data-testid="inicio-entidade-pesquisadores"]').trigger('click')
     await flushPromises()
