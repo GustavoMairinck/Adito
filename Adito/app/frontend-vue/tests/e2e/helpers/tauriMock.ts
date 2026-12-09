@@ -157,6 +157,7 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
         ano: 2023 + (i % 2),
         campus: i % 3 ? 'Serra' : 'Vitória',
         natureza_projeto: i % 4 ? 'PESQUISA_APLICADA' : 'PESQUISA_BASICA',
+        parecer_diretoria: i % 7 === 3 ? 'RECUSADO' : 'APROVADO',
       })),
       vfact_orientacao_bolsa_resolved: [
         { id_orientacao: 1, modalidade: 'PIBIC', ano: 2024 },

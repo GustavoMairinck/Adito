@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { BarChart2, Calendar, Check, ChevronRight, Folder, FolderOpen, Hash, Info, Link2, Loader2, Pin, Sigma, Sparkles, Type, X } from 'lucide-vue-next'
+import { BarChart2, Calendar, Check, ChevronRight, Copy, Folder, FolderOpen, Hash, Info, Link2, Loader2, Pin, Sigma, Sparkles, Type, X } from 'lucide-vue-next'
 import { CoreError, call } from '@/common/api/core'
 import { isIdKey, isTimeKey } from '@/common/utils/chartKeys'
 import ChatPinModal from '@/modules/chat/components/ChatPinModal.vue'
@@ -48,7 +48,7 @@ const KINDS: Array<{ value: Kind; label: string }> = [
 const STEPS: Array<{ id: Area; label: string; hint: string }> = [
   { id: 'values', label: 'O que medir?', hint: 'Uma quantidade, ou uma coluna para somar, tirar média…' },
   { id: 'x', label: 'Uma barra para cada…', hint: 'A coluna que separa os grupos, como campus ou ano.' },
-  { id: 'legend', label: 'Dividir cada barra por… (opcional)', hint: 'Outra coluna; cada valor dela ganha uma cor.' },
+  { id: 'legend', label: 'Comparar com… (opcional)', hint: 'Outra medida, ou uma coluna em que cada valor ganha uma cor.' },
   { id: 'filters', label: 'Só considerar… (opcional)', hint: 'Entram só as linhas que atendem a todos.' }
 ]
 const P = 'vfact_projeto_pesquisa_resolved'
@@ -73,7 +73,7 @@ const dragged = ref<Field | null>(null)
 const dropTarget = ref<Area | ''>('')
 const highlighted = ref<Area | ''>('')
 const chosenKind = ref<Kind | ''>('')
-const limit = ref('12')
+const limit = ref(12)
 const sort = ref<'value' | 'label'>('value')
 const result = ref<ChartResult | null>(null)
 const loading = ref(false)
@@ -152,12 +152,37 @@ function add(field: Field, area: Area) {
   if (area === 'x') {
     x.value = base
     sort.value = time ? 'label' : 'value'
-  } else if (area === 'legend') legend.value = base
-  else if (area === 'values') values.value = [...values.value, { ...base, agg: count ? 'count_distinct' : numeric ? 'sum' : 'count_distinct' }]
+    void loadSamples(base)
+  } else if (area === 'legend') {
+    legend.value = base
+    void loadSamples(base)
+  }
+  else if (area === 'values') {
+    values.value = [...values.value, { ...base, agg: count ? 'count_distinct' : numeric ? 'sum' : 'count_distinct' }]
+    void addDefaultFilter(view)
+  }
   else {
     filters.value = [...filters.value, { ...base, op: 'eq', value: '', value2: '', values: [], search: '' }]
     void loadSamples(base)
   }
+}
+
+// Filtro com que cada tabela abre, conforme as rules do contexto; fica visível no passo 4 e sai com um clique.
+const DEFAULT_FILTERS: { [view: string]: { column: string; keep: (value: string) => boolean } } = {
+  vfact_projeto_pesquisa_resolved: { column: 'parecer_diretoria', keep: value => value === 'APROVADO' },
+  vfact_orientacao_bolsa_resolved: { column: 'flag_cancelado', keep: value => value === '0' },
+  vfact_grupo_pesquisa_membro_resolved: { column: 'situacao_grupo', keep: value => value !== 'EXCLUIDO' }
+}
+
+async function addDefaultFilter(view: string) {
+  const preset = DEFAULT_FILTERS[view]
+  const field = preset && allFields.value.find(item => item.view === view && item.column === preset.column && !item.count)
+  if (!field || filters.value.some(item => item.view === view && item.column === preset.column)) return
+  const filter: FilterField = { ...field, op: 'eq', value: '', value2: '', values: [], search: '' }
+  filters.value = [...filters.value, filter]
+  await loadSamples(field)
+  const current = filters.value.find(item => item.view === view && item.column === preset.column)
+  if (current) current.values = samplesOf(field).map(item => String(item.value)).filter(preset.keep)
 }
 
 function addFromSelect(key: string, area: Area) {
@@ -173,8 +198,11 @@ function onPick(field: Field) {
   }
 }
 
+// No passo "Comparar com…", uma quantidade vira outra medida; uma coluna, as cores.
+const dropArea = (field: Field, area: Area): Area => (area === 'legend' && field.count ? 'values' : area)
+
 function onDrop(area: Area) {
-  if (dragged.value) add(dragged.value, area)
+  if (dragged.value) add(dragged.value, dropArea(dragged.value, area))
   dragged.value = null
   dropTarget.value = ''
 }
@@ -215,6 +243,18 @@ const filterChoices = (filter: FilterField) => samplesOf(filter)
   .map(item => String(item.value))
   .filter(item => item.toLocaleLowerCase('pt-BR').includes(filter.search.toLocaleLowerCase('pt-BR')))
 
+/** "Só estes valores" da coluna comparada: é um filtro "é um destes" nessa coluna. */
+const onlyFilter = (field: Field) => filters.value.find(item => item.view === field.view && item.column === field.column && item.op === 'eq')
+function toggleOnly(field: Field, item: string) {
+  const filter = onlyFilter(field)
+  if (!filter) {
+    filters.value = [...filters.value, { ...field, op: 'eq', value: '', value2: '', values: [item], search: '' }]
+    return
+  }
+  toggleFilterValue(filter, item)
+  if (!filter.values.length && !filter.value) filters.value = filters.value.filter(other => other !== filter)
+}
+
 function toggleFilterValue(filter: FilterField, item: string) {
   filter.values = filter.values.includes(item) ? filter.values.filter(value => value !== item) : [...filter.values, item]
 }
@@ -228,7 +268,10 @@ function applyExample(example: Example) {
   chosenKind.value = ''
   for (const item of example.values) {
     const field = find(item.view, item.column)
-    if (field) values.value = [...values.value, { ...field, agg: item.agg ?? 'count_distinct' }]
+    if (field) {
+      values.value = [...values.value, { ...field, agg: item.agg ?? 'count_distinct' }]
+      void addDefaultFilter(field.view)
+    }
   }
   const xField = find(...example.x)
   if (xField) add(xField, 'x')
@@ -326,8 +369,12 @@ const kind = computed<Kind>(() => {
   return defaultChartType(result.value?.rows as Record<string, any>[])
 })
 const apexType = computed(() => kind.value.replace('_stacked', '') as ChatChartType)
+const comparing = computed(() => (chart.value?.series.length ?? 0) > 1 && ['bar', 'horizontal_bar'].includes(apexType.value))
+const compareField = computed(() => legend.value ?? (values.value.length > 1 ? x.value : null))
 const tableColumns = computed(() => result.value?.columns.map(name => ({ name, type: '' })) ?? [])
-const limitOptions = [{ value: '12', label: '12 primeiros' }, { value: '25', label: '25 primeiros' }, { value: 'all', label: 'Todos' }]
+// Pizza com muitas fatias fica ilegível: entram as maiores e o resto vira "Outros".
+const PIE_MAX = 8
+const shown = computed(() => Math.max(1, kind.value === 'pie' ? Math.min(limit.value || 1, PIE_MAX) : limit.value || 1))
 const sortOptions = [{ value: 'value', label: 'Maior valor' }, { value: 'label', label: 'Ordem do grupo' }]
 const formatCard = (value: DataValue) => (typeof value === 'number' ? value.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : String(value ?? '—'))
 
@@ -350,6 +397,27 @@ const sentence = computed(() => {
 const crossesViews = computed(() => new Set([...measureViews.value, ...dims.value.map(dim => dim.view)]).size > 1)
 const showsNoValue = computed(() => !!chart.value?.categories.includes('Sem valor'))
 
+const sqlCopied = ref(false)
+async function copySql() {
+  const sql = result.value?.sql
+  if (!sql) return
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(sql)
+  } else {
+    // mesmo truque de textarea escondida do copySqlToClipboard (ChatMessageBubble.vue), para contexto não seguro
+    const textArea = document.createElement('textarea')
+    textArea.value = sql
+    textArea.style.position = 'absolute'
+    textArea.style.left = '-999999px'
+    document.body.appendChild(textArea)
+    textArea.select()
+    document.execCommand('copy')
+    textArea.remove()
+  }
+  sqlCopied.value = true
+  setTimeout(() => { sqlCopied.value = false }, 2000)
+}
+
 function openPin() {
   pinTitle.value = sentence.value.map(part => part.text).join('').slice(0, 80)
   pinOpen.value = true
@@ -367,7 +435,7 @@ async function savePin() {
       sql_validated: result.value.sql,
       contexto: props.contextoId,
       chart_type: type,
-      limit_rows: limit.value === 'all' ? 0 : Number(limit.value),
+      limit_rows: shown.value,
       grid_w: type === 'metric_card' ? 4 : 6,
       grid_h: type === 'metric_card' ? 6 : type === 'table' ? 8 : 12,
       grid_x: 0,
@@ -485,12 +553,17 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
             />
             <template v-if="x && kind !== 'card'">
               <ExplorerSelect id="builder-sort" :model-value="sort" :options="sortOptions" size="sm" class="w-40" @update:model-value="sort = $event as 'value' | 'label'" />
-              <ExplorerSelect v-if="kind !== 'matrix'" id="builder-limit" v-model="limit" :options="limitOptions" size="sm" class="w-36" />
+              <label class="flex items-center gap-1.5 whitespace-nowrap text-xs text-text-secondary">
+                Mostrar
+                <input id="builder-limit" v-model.number="limit" type="number" min="1" :max="result.rows.length" :class="[inputClass, 'w-16 text-center']" />
+                de {{ result.rows.length.toLocaleString('pt-BR') }}
+                <button type="button" class="rounded-md px-1.5 py-1 hover:bg-[var(--conv-hover)] hover:text-text-primary" @click="limit = result.rows.length">todos</button>
+              </label>
             </template>
             <button type="button" class="btn-secondary flex items-center gap-1.5 text-xs" :disabled="pinned || !result.rows.length" @click="openPin">
               <Check v-if="pinned" :size="14" aria-hidden="true" />
               <Pin v-else :size="14" aria-hidden="true" />
-              {{ pinned ? 'Fixado no painel' : 'Fixar no painel' }}
+              {{ pinned ? 'Fixado no Dashboard' : 'Fixar no Dashboard' }}
             </button>
           </div>
         </div>
@@ -528,14 +601,17 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
             <p class="mt-2 font-mono text-4xl font-semibold tabular-nums text-text-primary">{{ formatCard(result.rows[0][column]) }}</p>
           </div>
         </div>
-        <DataTable v-else-if="kind === 'matrix'" :rows="result.rows" :columns="tableColumns" />
+        <DataTable v-else-if="kind === 'matrix'" :rows="result.rows.slice(0, shown)" :columns="tableColumns" />
         <div v-else-if="chart" class="p-4">
           <ChatResultChart
             :chart="chart"
             :type="apexType"
             :stacked="kind.endsWith('_stacked')"
-            :row-limit="limit === 'all' ? 'all' : Number(limit)"
+            :row-limit="shown"
           />
+          <p v-if="kind === 'pie' && result.rows.length > PIE_MAX" class="mt-2 text-xs text-text-muted">
+            Na pizza entram as {{ PIE_MAX }} maiores fatias; o resto vira “Outros”. Para ver todos, use barras.
+          </p>
         </div>
         <p v-if="showsNoValue" class="flex items-start gap-1.5 border-t border-border-subtle px-4 py-3 text-xs text-text-muted">
           <Info :size="14" class="mt-px shrink-0" aria-hidden="true" />
@@ -543,6 +619,17 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
             “Sem valor” reúne os registros sem {{ x?.label.toLowerCase() }}{{ crossesViews ? ', inclusive os que não se ligam à tabela dessa coluna' : '' }}.
           </span>
         </p>
+        <div v-if="result.sql" class="border-t border-border-subtle px-4 py-3">
+          <div class="mb-1.5 flex items-center justify-between gap-2">
+            <p class="eyebrow">SQL desta consulta</p>
+            <button type="button" class="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-text-secondary transition-colors hover:bg-[var(--conv-hover)] hover:text-text-primary" @click="copySql">
+              <Check v-if="sqlCopied" :size="13" aria-hidden="true" />
+              <Copy v-else :size="13" aria-hidden="true" />
+              {{ sqlCopied ? 'Copiado' : 'Copiar SQL' }}
+            </button>
+          </div>
+          <pre class="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface-elevated p-3 font-mono text-[11px] text-text-secondary">{{ result.sql }}</pre>
+        </div>
       </div>
     </section>
 
@@ -570,7 +657,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
         ]"
         role="group"
         :aria-label="step.label"
-        @dragover.prevent="dropTarget = dragged && canAdd(dragged, step.id) ? step.id : ''"
+        @dragover.prevent="dropTarget = dragged && canAdd(dragged, dropArea(dragged, step.id)) ? step.id : ''"
         @dragleave="dropTarget = ''"
         @drop.prevent="onDrop(step.id)"
       >
@@ -581,7 +668,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
         <p class="mb-2 mt-0.5 pl-7 text-[11px] text-text-muted">{{ step.hint }}</p>
 
         <div v-if="step.id === 'values'" class="space-y-1.5">
-          <div v-for="(value, position) in values" :key="position" :class="[chipClass, 'flex-col']">
+          <div v-for="(value, position) in values.slice(0, 1)" :key="position" :class="[chipClass, 'flex-col']">
             <div class="flex w-full items-start gap-2">
               <span class="min-w-0 flex-1 break-words">
                 {{ value.label }}
@@ -599,7 +686,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
               @update:model-value="value.agg = $event as Agg"
             />
           </div>
-          <div class="flex flex-wrap gap-1.5">
+          <div v-if="!values.length" class="flex flex-wrap gap-1.5">
             <button
               v-for="folder in folders.filter(item => canAdd(item.fields[0], 'values'))"
               :key="folder.name"
@@ -610,7 +697,6 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
               + {{ folder.fields[0].label.replace('Quantidade de ', '') }}
             </button>
           </div>
-          <p v-if="values.length === 1 && !legend" class="text-[11px] text-text-muted">Para comparar, adicione outra medida aqui (pode ser de outra tabela).</p>
         </div>
 
         <template v-else-if="step.id === 'x'">
@@ -621,14 +707,69 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
           <ExplorerSelect v-else-if="values.length" id="builder-pick-x" model-value="" :options="optionsFor('x')" placeholder="Escolha a coluna" size="sm" @update:model-value="addFromSelect($event, 'x')" />
         </template>
 
-        <template v-else-if="step.id === 'legend'">
+        <div v-else-if="step.id === 'legend'" class="space-y-1.5">
+          <div v-for="(value, position) in values.slice(1)" :key="position" :class="[chipClass, 'flex-col']">
+            <div class="flex w-full items-start gap-2">
+              <span class="min-w-0 flex-1 break-words">
+                {{ value.label }}
+                <span class="block text-[11px] text-text-muted">{{ folderLabel(value.view) }}</span>
+              </span>
+              <button type="button" :class="removeClass" :aria-label="`Remover ${valueLabel(value)}`" @click="removeValue(position + 1)"><X :size="13" aria-hidden="true" /></button>
+            </div>
+            <ExplorerSelect
+              v-if="!value.count"
+              :id="`builder-agg-${position + 1}`"
+              :model-value="value.agg"
+              :options="aggOptions(value)"
+              size="sm"
+              class="w-full"
+              @update:model-value="value.agg = $event as Agg"
+            />
+          </div>
           <div v-if="legend" :class="chipClass">
             <span class="min-w-0 flex-1 break-words">{{ legend.label }}<span class="block text-[11px] text-text-muted">{{ folderLabel(legend.view) }}</span></span>
             <button type="button" :class="removeClass" :aria-label="`Remover ${legend.label}`" @click="legend = null"><X :size="13" aria-hidden="true" /></button>
           </div>
-          <p v-else-if="values.length > 1" class="text-[11px] text-text-muted">Com mais de uma medida, cada medida já tem sua cor.</p>
-          <ExplorerSelect v-else-if="x" id="builder-pick-legend" model-value="" :options="optionsFor('legend')" placeholder="Escolha a coluna" size="sm" @update:model-value="addFromSelect($event, 'legend')" />
-        </template>
+          <template v-else-if="x">
+            <p class="text-[11px] text-text-muted">Outra medida (pode ser de outra tabela):</p>
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                v-for="folder in folders.filter(item => canAdd(item.fields[0], 'values'))"
+                :key="folder.name"
+                type="button"
+                class="rounded-full border border-border-subtle px-2.5 py-1 text-xs text-text-secondary transition-colors hover:border-[var(--brand-primary)]/50 hover:text-text-primary"
+                @click="add(folder.fields[0], 'values')"
+              >
+                + {{ folder.fields[0].label.replace('Quantidade de ', '') }}
+              </button>
+            </div>
+            <template v-if="values.length === 1">
+              <p class="text-[11px] text-text-muted">Ou uma coluna:</p>
+              <ExplorerSelect id="builder-pick-legend" model-value="" :options="optionsFor('legend')" placeholder="Escolha a coluna" size="sm" @update:model-value="addFromSelect($event, 'legend')" />
+            </template>
+          </template>
+          <template v-if="compareField && samplesOf(compareField).length">
+            <p class="pt-1 text-[11px] text-text-muted">Só estes valores de {{ compareField.label.toLowerCase() }} (nenhum marcado = todos):</p>
+            <div class="max-h-36 space-y-0.5 overflow-y-auto">
+              <label v-for="item in samplesOf(compareField).map(sample => String(sample.value))" :key="item" class="flex cursor-pointer items-start gap-2 rounded px-1 py-0.5 text-xs text-text-secondary hover:bg-surface">
+                <input type="checkbox" class="mt-0.5 accent-[var(--brand-primary)]" :checked="!!onlyFilter(compareField)?.values.includes(item)" @change="toggleOnly(compareField, item)" />
+                <span class="min-w-0 break-words">{{ item }}</span>
+              </label>
+            </div>
+          </template>
+          <div v-if="comparing" class="flex gap-1 rounded-lg bg-surface-elevated p-1" role="group" aria-label="Como comparar">
+            <button
+              v-for="option in [{ stacked: false, label: 'Lado a lado' }, { stacked: true, label: 'Empilhado' }]"
+              :key="option.label"
+              type="button"
+              :aria-pressed="kind.endsWith('_stacked') === option.stacked"
+              :class="['flex-1 rounded-md px-2 py-1 text-xs transition-colors', kind.endsWith('_stacked') === option.stacked ? 'bg-surface text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary']"
+              @click="chosenKind = (option.stacked ? `${apexType}_stacked` : apexType) as Kind"
+            >
+              {{ option.label }}
+            </button>
+          </div>
+        </div>
 
         <div v-else class="space-y-2">
           <div v-for="(filter, position) in filters" :key="position" class="space-y-1.5 rounded-lg border border-border-subtle bg-surface-elevated p-2">
