@@ -2524,6 +2524,199 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
                 {"vfact_orientacao_bolsa_resolved", "vfact_extensao_acao_resolved"},
             )
 
+    def test_busca_local_pessoas_id_unificado_typo_homonimos_e_integracao(self) -> None:
+        from agents.bi_agent.nodes.context_selector import ViewSelection, select_views_with_mapper
+        from agents.bi_agent.nodes.sql_generator import contexto_do_prompt
+        from agents.bi_agent.nodes.value_resolver import (
+            bloco_pessoas,
+            carregar_indice_pessoas,
+            invalidar_indice_pessoas,
+            resolver_pessoas,
+        )
+
+        # 1. Teste determinístico em SQLite sintético (não depende do dados.db real)
+        _, tenant = session.current()
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "pessoas_teste.db"
+            conn = sqlite3.connect(db_path)
+            conn.executescript(
+                """
+                CREATE TABLE vfact_extensao_acao_resolved (
+                    id_acao INTEGER, id_pessoa_coordenador INTEGER, coordenador_nome TEXT, titulo_acao TEXT
+                );
+                CREATE TABLE vfact_extensao_participacao_resolved (
+                    id_participacao INTEGER, id_pessoa_participante INTEGER, nome_participante TEXT
+                );
+                CREATE TABLE vfact_orientacao_bolsa_resolved (
+                    id_orientacao INTEGER, id_pessoa_orientador INTEGER, nome_orientador TEXT
+                );
+                CREATE TABLE vfact_pesquisador_curriculo_resolved (
+                    id_pessoa_pesquisador INTEGER, nome_pesquisador TEXT
+                );
+                INSERT INTO vfact_extensao_acao_resolved VALUES
+                    (1, 7672, 'Paulo Sergio dos Santos Junior', 'Ação A'),
+                    (2, 3455, 'Gabriel Tozatto Zago', 'Ação B');
+                INSERT INTO vfact_extensao_participacao_resolved VALUES
+                    (10, 7672, 'Paulo Sergio dos Santos Junior'),
+                    (11, 7673, 'Paulo Sergio Pereira'),
+                    (12, 9, 'Acsa Emanuele Lopes Serra'),
+                    (13, 2098, 'Davi Gilson Peixoto Cont');
+                INSERT INTO vfact_orientacao_bolsa_resolved VALUES
+                    (20, 7672, 'Paulo Sergio dos Santos Junior'),
+                    (21, 3455, 'Gabriel Tozatto Zago');
+                INSERT INTO vfact_pesquisador_curriculo_resolved VALUES
+                    (3247, 'Flávio Giraldeli Bianca'),
+                    (7672, 'Paulo Sergio dos Santos Junior');
+                """
+            )
+            conn.commit()
+            conn.close()
+
+            ctx = Contexto(
+                tenant_id=tenant.id,
+                slug="ctx-pessoas-teste",
+                name="Teste Pessoas",
+                views=[
+                    {"name": "vfact_extensao_acao_resolved", "local_search_columns": ["coordenador_nome", "titulo_acao"]},
+                    {"name": "vfact_extensao_participacao_resolved", "local_search_columns": ["nome_participante"]},
+                    {"name": "vfact_orientacao_bolsa_resolved", "local_search_columns": ["nome_orientador"]},
+                    {"name": "vfact_pesquisador_curriculo_resolved", "local_search_columns": ["nome_pesquisador"]},
+                ],
+            ).insert()
+
+            invalidar_indice_pessoas()
+            ind = carregar_indice_pessoas(ctx, dados_path=db_path)
+            self.assertEqual(len(ind), 6)
+
+            # Sobrenome isolado único
+            r_gir = resolver_pessoas(["qual a área de atuação do giraldeli?"], ind)
+            self.assertEqual(len(r_gir), 1)
+            self.assertEqual(r_gir[0]["status"], "unico")
+            self.assertEqual(r_gir[0]["candidatos"][0]["id_pessoa"], 3247)
+            self.assertEqual(r_gir[0]["candidatos"][0]["views"], ["vfact_pesquisador_curriculo_resolved"])
+
+            # Erro de grafia isolado e composto ("Tozato" -> "Gabriel Tozatto Zago")
+            for q_typo in ("O que o Tozato publicou?", "Quantos projetos o Gabriel Tozato coordenou?"):
+                r_toz = resolver_pessoas([q_typo], ind)
+                self.assertEqual(len(r_toz), 1, q_typo)
+                self.assertEqual(r_toz[0]["status"], "unico", q_typo)
+                self.assertEqual(r_toz[0]["candidatos"][0]["id_pessoa"], 3455, q_typo)
+
+            # Nome composto desambigua homônimos ("Paulo Sérgio Junior" -> único 7672)
+            r_psj = resolver_pessoas(["Quantos projetos e orientações o professor Paulo Sérgio Junior já teve?"], ind)
+            self.assertEqual(len(r_psj), 1)
+            self.assertEqual(r_psj[0]["status"], "unico")
+            self.assertEqual(r_psj[0]["candidatos"][0]["id_pessoa"], 7672)
+            self.assertIn("vfact_extensao_acao_resolved", r_psj[0]["candidatos"][0]["views"])
+            self.assertIn("vfact_orientacao_bolsa_resolved", r_psj[0]["candidatos"][0]["views"])
+
+            # Homônimos explícitos ("Paulo Sérgio" -> 7672 e 7673)
+            r_hom = resolver_pessoas(["Me mostre tudo que o Paulo Sérgio já fez"], ind)
+            self.assertEqual(len(r_hom), 1)
+            self.assertEqual(r_hom[0]["status"], "homonimos")
+            self.assertEqual({c["id_pessoa"] for c in r_hom[0]["candidatos"]}, {7672, 7673})
+
+            # Sem falsos positivos em palavras comuns, campus ("Serra") ou verbo ("conte")
+            for q_sem in (
+                "quantos projetos tem no campus serra?",
+                "quantos bolsistas tem no campus?",
+                "desconsidere as orientações canceladas e conte quantas existem em 2024",
+            ):
+                self.assertEqual(resolver_pessoas([q_sem], ind, termos_bloqueados={"serra"}), [], q_sem)
+
+            # Formatação de bloco_pessoas e integração com sql_generator e context_selector
+            bloco_unico = bloco_pessoas(r_psj)
+            self.assertIn("UNIQUE PERSON", bloco_unico)
+            self.assertIn("id_pessoa = 7672", bloco_unico)
+            self.assertIn("NEVER in the final SELECT", bloco_unico)
+
+            bloco_hom = bloco_pessoas(r_hom)
+            self.assertIn("HOMONYMS DETECTED", bloco_hom)
+            self.assertIn("IN (7672, 7673)", bloco_hom)
+            self.assertIn("Paulo Sergio dos Santos Junior", bloco_hom)
+            self.assertIn("Paulo Sergio Pereira", bloco_hom)
+
+            prompt_gen = contexto_do_prompt({
+                "system_prompt": "SYS",
+                "retrieved_schema": "EX",
+                "papeis_reais": [],
+                "pessoas_reais": r_hom,
+                "valores_reais": [],
+            })
+            self.assertIn("HOMONYMS DETECTED", prompt_gen)
+
+            ctx_dir = RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes"
+            mapper = json.loads((ctx_dir / "mapper.json").read_text(encoding="utf-8"))
+            captured_selector: list[str] = []
+
+            class _FakeSelLLM:
+                def with_structured_output(self, schema, **kwargs):
+                    class _Bound:
+                        def invoke(self, messages):
+                            captured_selector.append(messages[1].content)
+                            return ViewSelection(views=["vfact_extensao_acao_resolved", "vfact_orientacao_bolsa_resolved"])
+
+                    return _Bound()
+
+            select_views_with_mapper(
+                "Quantos projetos e orientações o professor Paulo Sérgio Junior já teve?",
+                frozenset(FATOS_NOMES),
+                mapper,
+                _FakeSelLLM(),
+                pessoas_reais=r_psj,
+            )
+            self.assertIn("Pessoas identificadas na base:", captured_selector[0])
+            self.assertIn("Paulo Sergio dos Santos Junior", captured_selector[0])
+
+            # Caveat de homônimos no tool.detect_caveats (e sem falso positivo de cruzamento indireto em IN (7672, 7673))
+            from agents.bi_agent import tool as bi_tool
+
+            sql_hom = (
+                "SELECT 'Produção' AS tipo, nome_autor AS pessoa FROM vfact_producao_cientifica_resolved WHERE id_pessoa_autor IN (7672, 7673) "
+                "UNION ALL SELECT 'Grupo' AS tipo, nome_membro AS pessoa FROM vfact_grupo_pesquisa_membro_resolved WHERE id_pessoa_membro IN (7672, 7673)"
+            )
+            cavs_hom = bi_tool.detect_caveats("Me mostre tudo que o Paulo Sérgio já fez", sql_hom, [], pessoas_reais=r_hom)
+            self.assertTrue(any("homônimos" in c.lower() and "Paulo Sergio Pereira" in c for c in cavs_hom), cavs_hom)
+            self.assertFalse(any("indireto" in c.lower() for c in cavs_hom), cavs_hom)
+
+        # 2. Validação contra o dados.db real quando disponível
+        if DEFAULT_REPO_SQLITE.exists():
+            ctx_dir = RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes"
+            ctx_real, _, errors = load_context_dir(ctx_dir, tenant, dados_path=DEFAULT_REPO_SQLITE)
+            self.assertEqual(errors, [])
+            ind_real = carregar_indice_pessoas(ctx_real, dados_path=DEFAULT_REPO_SQLITE)
+            self.assertGreater(len(ind_real), 1000)
+
+            res_gir = resolver_pessoas(["qual a área de atuação do giraldeli?"], ind_real)
+            self.assertEqual(res_gir[0]["status"], "unico")
+            self.assertEqual(res_gir[0]["candidatos"][0]["id_pessoa"], 3247)
+
+            res_toz = resolver_pessoas(["O que o Tozato publicou?"], ind_real)
+            self.assertEqual(res_toz[0]["status"], "unico")
+            self.assertEqual(res_toz[0]["candidatos"][0]["id_pessoa"], 3455)
+
+            res_psj = resolver_pessoas(["Quantos projetos e orientações o professor Paulo Sérgio Junior já teve no IFES?"], ind_real)
+            self.assertEqual(res_psj[0]["status"], "unico")
+            self.assertEqual(res_psj[0]["candidatos"][0]["id_pessoa"], 7672)
+
+            res_ps = resolver_pessoas(["Me mostre tudo que o Paulo Sérgio já fez"], ind_real)
+            self.assertEqual(res_ps[0]["status"], "homonimos")
+            self.assertEqual({c["id_pessoa"] for c in res_ps[0]["candidatos"]}, {7672, 7673})
+
+            for q_nao_pessoa in (
+                "quantos projetos tem no campus serra?",
+                "quantos reais o ifes investiu em bolsa?",
+                "qual o professor que tem maior relevância na área de inteligencia artificial no campus serra?",
+                "quais os 10 alunos que mais se destacam hoje, em 2026, em pesquisas na área de computação",
+                "quantos bolsistas tem no campus?",
+                "quais os participantes com maior numero de horas participadas?",
+                "Quantas pessoas participaram de projetos de extensão no IFES?",
+                "Quantos pesquisadores existem no IFES e quantos possuem bolsa DT?",
+                "Quantas produções científicas foram publicadas no último ano?",
+                "Quantas produções científicas foram publicadas no último ano disponível?",
+            ):
+                self.assertEqual(resolver_pessoas([q_nao_pessoa], ind_real), [], q_nao_pessoa)
+
     def test_sql_corrector_expande_para_full_system_prompt(self) -> None:
         from agents.bi_agent.config import SQLResponse
         from agents.bi_agent.nodes.sql_corrector import sql_corrector
@@ -3086,7 +3279,7 @@ class ChatCancelamentoTests(AppDbTestCase):
             cancel_event.set()
             return {"extracted_context": "ctx"}
 
-        def fake_resolver(state, llm_model=None, embedder=None):
+        def fake_resolver(state, llm_model=None, embedder=None, dados_path=None):
             chamadas.append("value_resolver")
             return {}
 
@@ -3314,7 +3507,7 @@ class ChatCancelamentoTests(AppDbTestCase):
             allow_extractor_finish.wait(timeout=3)
             return {"extracted_context": "ctx"}
 
-        def fake_resolver(state, llm_model=None, embedder=None):
+        def fake_resolver(state, llm_model=None, embedder=None, dados_path=None):
             etapas_chamadas.append("value_resolver")
             return {}
 

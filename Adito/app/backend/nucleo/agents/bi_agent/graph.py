@@ -60,7 +60,7 @@ def build_graph(
 ):
     workflow = StateGraph(BiAgentState)
 
-    workflow.add_node("value_resolver", _cancellable(partial(value_resolver, embedder=embedder)))
+    workflow.add_node("value_resolver", _cancellable(partial(value_resolver, embedder=embedder, dados_path=dados_path)))
     workflow.add_node(
         "context_selector",
         _cancellable(partial(context_selector, llm_model=llm_model, dados_path=dados_path)),

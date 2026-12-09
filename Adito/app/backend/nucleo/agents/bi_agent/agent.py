@@ -119,6 +119,7 @@ class BIAgent:
                 "exemplos_modo": "",
                 "valores_reais": [],
                 "papeis_reais": [],
+                "pessoas_reais": [],
                 "context_expanded": False,
                 "heuristics_checked": False,
             }
@@ -159,7 +160,8 @@ class BIAgent:
                 "valid": valid,
                 "explanation": output.get("final_response"),
                 "data": data,
-                "field_formats": output.get("field_formats", {})
+                "field_formats": output.get("field_formats", {}),
+                "pessoas_reais": output.get("pessoas_reais", []),
             }
         finally:
             if token is not None:

@@ -40,7 +40,7 @@ Regras:
 3. Termos gerais sem especificar uma única base (ex.: "projetos" sem "de pesquisa"/"de extensão", "bolsistas", "pesquisadores" sem "ativos", "coordenadores", "voluntários", "parcerias", "participação em extensão", "panorama geral") exigem TODAS as views correspondentes.
 4. "projeto de pesquisa" / "projetos de pesquisa" usa apenas vfact_projeto_pesquisa_resolved (não adicione vfact_extensao_acao_resolved, salvo se o usuário também pedir extensão/SRC).
 5. "pesquisadores ativos" refere-se a vfact_grupo_pesquisa_membro_resolved; "pesquisadores" (geral) exige vfact_grupo_pesquisa_membro_resolved e vfact_pesquisador_curriculo_resolved.
-6. Quando a pergunta citar uma pessoa específica sem restringir a uma única base (ex.: histórico, atuações, "tudo que X fez", "em quais projetos X participa"), inclua todas as views pertinentes onde pessoas atuam.
+6. Quando houver pessoas identificadas na base (`Pessoas identificadas na base`), priorize as views onde essas pessoas realmente têm registros e que atendem ao tema pedido (por exemplo, se a pergunta pede projetos de uma pessoa que atua em `vfact_extensao_acao_resolved` ou `vfact_extensao_equipe_execucao_resolved`, inclua essas views; se pede histórico completo ou "tudo que X fez", inclua todas as views onde os candidatos têm registros).
 7. Quando houver papel genérico detectado (ex.: professor/docente, servidor, discente) combinado com tema, ranking ou relevância, inclua as views mapeadas relevantes ao pedido.
 8. Em perguntas de continuação com views da consulta anterior, mantenha as views anteriores e acrescente novas apenas se o pedido exigir.
 9. Valores globais presentes em todas as views (como nome de campus) servem de filtro e NÃO obrigam a selecionar todas as views sozinhos.
@@ -138,6 +138,7 @@ def _build_selector_human_prompt(
     pergunta_original: str = "",
     valores_reais: list[dict[str, Any]] | None = None,
     papeis_reais: list[dict[str, Any]] | None = None,
+    pessoas_reais: list[dict[str, Any]] | None = None,
     sql_anterior: str = "",
 ) -> str:
     partes: list[str] = [f"Pergunta: {(question or '').strip()}"]
@@ -164,6 +165,25 @@ def _build_selector_human_prompt(
             linhas_papeis.append(f"- {papel.get('papel', '')}: {detalhe}")
         if linhas_papeis:
             partes.append("Papéis detectados:\n" + "\n".join(linhas_papeis))
+
+    if pessoas_reais:
+        linhas_pessoas: list[str] = []
+        for pessoa in pessoas_reais:
+            status = "homônimos" if pessoa.get("status") == "homonimos" else "pessoa única"
+            termo = pessoa.get("termo", "")
+            for cand in pessoa.get("candidatos") or []:
+                v_cand = sorted({
+                    str(v).strip().lower()
+                    for v in (cand.get("views") or [])
+                    if str(v).strip().lower() in available_views
+                })
+                onde = ", ".join(v_cand) if v_cand else "nenhuma view permitida"
+                linhas_pessoas.append(
+                    f"- \"{termo}\" ({status}) -> {cand.get('nome_canonico', '')} (id_pessoa={cand.get('id_pessoa')}); "
+                    f"possui registros em: {onde}"
+                )
+        if linhas_pessoas:
+            partes.append("Pessoas identificadas na base:\n" + "\n".join(linhas_pessoas))
 
     if valores_reais:
         linhas_val: list[str] = []
@@ -200,6 +220,7 @@ def select_views_with_mapper(
     dicionario: dict | None = None,
     valores_reais: list[dict[str, Any]] | None = None,
     papeis_reais: list[dict[str, Any]] | None = None,
+    pessoas_reais: list[dict[str, Any]] | None = None,
     sql_anterior: str = "",
 ) -> tuple[set[str], str]:
     """Seleciona `(selected_views, mode)` via chamada curta de LLM sobre `mapper.json` + união conservadora."""
@@ -218,6 +239,7 @@ def select_views_with_mapper(
         pergunta_original=pergunta_original,
         valores_reais=valores_reais,
         papeis_reais=papeis_reais,
+        pessoas_reais=pessoas_reais,
         sql_anterior=sql_anterior,
     )
 
@@ -274,6 +296,7 @@ def context_selector(
         dicionario=dicionario,
         valores_reais=state.get("valores_reais") or [],
         papeis_reais=state.get("papeis_reais") or [],
+        pessoas_reais=state.get("pessoas_reais") or [],
         sql_anterior=state.get("sql_anterior") or "",
     )
 

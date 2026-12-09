@@ -104,6 +104,17 @@ def run_bi_agent(
         nonlocal emitted_sql
         if node_name == "value_resolver":
             valores = update.get("valores_reais") or []
+            pessoas = update.get("pessoas_reais") or []
+            if pessoas:
+                for p in pessoas:
+                    cands = [c.get("nome_canonico", "") for c in (p.get("candidatos") or []) if c.get("nome_canonico")]
+                    if p.get("status") == "homonimos" and len(cands) >= 2:
+                        detalhe = f"Homônimos identificados na base ({len(cands)}): {', '.join(cands)}."
+                    elif cands:
+                        detalhe = f"Pessoa identificada na base: {cands[0]}."
+                    else:
+                        continue
+                    _emit_trace("step_detail", {"step_id": "query", "detail": detalhe})
             if valores:
                 _emit_trace("step_detail", {
                     "step_id": "query",
@@ -222,7 +233,12 @@ def run_bi_agent(
         if pergunta_original and pergunta_original.strip() != instruction.strip():
             pergunta = f"{pergunta_original}\n(Pedido completo, com o contexto da conversa: {instruction})"
         sql_usada = result.get("sql") or ""
-        caveats = detect_caveats(pergunta, sql_usada, data_rows)
+        caveats = detect_caveats(
+            pergunta,
+            sql_usada,
+            data_rows,
+            pessoas_reais=result.get("pessoas_reais") or [],
+        )
         text_resp = answer_from_rows(pergunta, data_rows, limit, caveats=caveats, sql=sql_usada) or text_resp
         check_cancelled()
 
@@ -259,11 +275,27 @@ def _norm_caveat(text: str) -> str:
     return re.sub(r"\s+", " ", ascii_text.lower()).strip()
 
 
-def detect_caveats(question: str, sql: str, rows: list[dict]) -> list[str]:
+def detect_caveats(
+    question: str,
+    sql: str,
+    rows: list[dict],
+    *,
+    pessoas_reais: list[dict] | None = None,
+) -> list[str]:
     """Identifica avisos determinísticos sobre limites da base aplicáveis à consulta executada."""
     q = _norm_caveat(question)
     s = (sql or "").lower()
     caveats: list[str] = []
+
+    for p in pessoas_reais or []:
+        cands = p.get("candidatos") or []
+        if p.get("status") == "homonimos" and len(cands) >= 2:
+            nomes = ", ".join(c.get("nome_canonico", "") for c in cands if c.get("nome_canonico"))
+            caveats.append(
+                f"Foram encontradas {len(cands)} pessoas distintas (homônimos) compatíveis com '{p.get('termo', '')}': "
+                f"{nomes}. Apresente os resultados separadamente para cada pessoa e deixe explícito que se trata de pessoas diferentes "
+                f"(nunca some nem misture os registros como se fossem uma única pessoa)."
+            )
 
     if re.search(r"\b(?:professor(?:es|a|as)?|docentes?|servidor(?:es|a|as)?)\b", q):
         only_equipe_servidor = (
@@ -343,7 +375,7 @@ def detect_caveats(question: str, sql: str, rows: list[dict]) -> list[str]:
     if (
         "vfact_producao_cientifica_resolved" in s
         and ("vfact_grupo_pesquisa_membro_resolved" in s or "vfact_projeto_pesquisa_resolved" in s)
-        and re.search(r"\bjoin\b|\bin\s*\(", s)
+        and re.search(r"\bjoin\b|\bin\s*\(\s*select\b", s)
     ):
         caveats.append(
             "O cruzamento entre grupos/projetos e produções científicas é indireto (pelas pessoas vinculadas), "

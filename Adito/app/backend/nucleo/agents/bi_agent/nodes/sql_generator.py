@@ -7,7 +7,7 @@ from core.rich_logging import log_node_end, log_node_start, log_panel
 from ..config import SQLResponse
 from ..state import BiAgentState
 from .field_formats import field_formats_as_strings
-from .value_resolver import bloco_papeis, bloco_valores
+from .value_resolver import bloco_papeis, bloco_pessoas, bloco_valores
 
 
 def pergunta_para_o_modelo(state: BiAgentState) -> str:
@@ -40,6 +40,9 @@ def contexto_do_prompt(state: BiAgentState) -> str:
     papeis = bloco_papeis(state.get("papeis_reais") or [])
     if papeis:
         partes.append(papeis)
+    pessoas = bloco_pessoas(state.get("pessoas_reais") or [])
+    if pessoas:
+        partes.append(pessoas)
     valores = bloco_valores(state.get("valores_reais") or [])
     if valores:
         partes.append(valores)

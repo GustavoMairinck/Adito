@@ -23,6 +23,8 @@ class AgentState(TypedDict):
     valores_reais: list[dict[str, Any]]
     # papéis de pessoa detectados via semantic_dictionary.json (nodes/value_resolver.py)
     papeis_reais: list[dict[str, Any]]
+    # pessoas resolvidas localmente via local_search_columns → id_pessoa (nodes/value_resolver.py)
+    pessoas_reais: list[dict[str, Any]]
     # SQL generation
     generated_sql: str
     field_formats: dict[str, str]
