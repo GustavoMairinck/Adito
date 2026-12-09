@@ -344,7 +344,8 @@ class AdminContextosESistemaTests(AppDbTestCase):
         (self.folder / "views.json").write_text(json.dumps({
             "contexto": "ctx-teste", "nome": "Contexto teste", "views": [{"name": "t", "description": "Tabela."}],
         }), encoding="utf-8")
-        (self.folder / "rules.md").write_text("Total: COUNT(*)\n", encoding="utf-8")
+        (self.folder / "rules").mkdir(parents=True, exist_ok=True)
+        (self.folder / "rules" / "core.md").write_text("Total: COUNT(*)\n", encoding="utf-8")
         (self.folder / "examples.json").write_text(json.dumps([
             {"question": "Total por ano?", "sql": "SELECT ano, COUNT(*) FROM t GROUP BY ano"},
             {"question": "Total por área?", "sql": "SELECT area, COUNT(*) FROM t GROUP BY area"},
@@ -2095,7 +2096,7 @@ class QaAccuracyGuardsTests(unittest.TestCase):
 
 
 class ModularRulesAndContextSelectorTests(AppDbTestCase):
-    """Garante modularização de rules.md, context_selector, fallback no corrector, caveats e multivalor."""
+    """Garante modularização de rules/, context_selector (Opção B), fallback no corrector, caveats e multivalor."""
 
     def test_contagens_por_categoria_usam_todas_as_linhas(self) -> None:
         from agents.bi_agent import tool
@@ -2106,44 +2107,31 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
         self.assertIn("Engenharias: 124", bloco)
         self.assertNotIn("titulo", bloco)
 
-    def test_dominios_do_orquestrador_so_acrescentam(self) -> None:
-        from agents.bi_agent.nodes.context_selector import ALL_IFES_VIEWS, select_domains_and_views
+    def test_orquestrador_desacoplado_de_dominios(self) -> None:
+        from langchain_core.messages import HumanMessage
+        from agents.orchestrator.graph import route_from_orchestrator
+        from agents.orchestrator.models import AgentCall
 
-        q = "Compare extensão e pesquisa por campus em 2024"
-        doms, views, mode = select_domains_and_views(q, ALL_IFES_VIEWS, pergunta_original=q,
-                                                     dominios_sugeridos=["pesquisa", "inventado"])
-        self.assertEqual(mode, "modular")
-        self.assertTrue({"extensao", "pesquisa"} <= doms)
-        self.assertNotIn("inventado", doms)
-        self.assertIn("vfact_projeto_pesquisa_resolved", views)
+        self.assertNotIn("dominios", AgentCall.model_fields)
+        call = AgentCall(intent="bi_agent", delegation_instruction="Quantos projetos de pesquisa existem?")
+        self.assertTrue(call.continua_anterior)
 
-        # Pergunta de domínio único + sugestão válida do orquestrador acrescenta o domínio sugerido.
-        q_ext = "Quantos certificados foram emitidos em extensão?"
-        doms_ext, views_ext, mode_ext = select_domains_and_views(
-            q_ext,
-            ALL_IFES_VIEWS,
-            pergunta_original=q_ext,
-            dominios_sugeridos=["lattes", "inventado"],
-        )
-        self.assertEqual(mode_ext, "modular")
-        self.assertIn("extensao", doms_ext)
-        self.assertIn("lattes", doms_ext)
-        self.assertNotIn("inventado", doms_ext)
-        self.assertIn("vfact_producao_cientifica_resolved", views_ext)
+        sends = route_from_orchestrator({
+            "messages": [HumanMessage(content="Quantos projetos de pesquisa existem?")],
+            "user_input": "Quantos projetos de pesquisa existem?",
+            "calls": [call.model_dump()],
+            "tenant_id": "t1",
+            "contexto_id": "c1",
+            "thread_id": "th1",
+        })
+        self.assertEqual(len(sends), 1)
+        self.assertEqual(sends[0].node, "mcp_tool_node")
+        self.assertNotIn("dominios", sends[0].arg)
 
-        # Sem detecção própria, a sugestão não troca o fallback completo por um recorte.
-        _, views_fb, mode_fb = select_domains_and_views("Quem mais publicou?", ALL_IFES_VIEWS,
-                                                        pergunta_original="Quem mais publicou?",
-                                                        dominios_sugeridos=["lattes"])
-        self.assertEqual(mode_fb, "fallback_all")
-        self.assertEqual(views_fb, set(ALL_IFES_VIEWS))
-
-    def test_split_e_select_rules_modules(self) -> None:
+    def test_split_e_select_view_rules(self) -> None:
         from core.contexts import (
             load_rules_from_dir,
-            select_rules_modules,
             select_view_rules,
-            split_rules_modules,
             split_view_rules,
         )
 
@@ -2161,14 +2149,6 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
         self.assertNotIn("<!-- view:", core_txt + pesq_txt)
         self.assertNotIn("vfact_grupo_pesquisa_membro_resolved", pesq_txt)
 
-        # Retrocompatibilidade com rules.md legado por <!-- domain:... --> e sem marcadores
-        legado_dom = "<!-- domain:core -->\nRegra core\n<!-- domain:pesquisa -->\nRegra pesquisa\n<!-- domain:cnpq -->\nRegra cnpq"
-        self.assertEqual(set(split_rules_modules(legado_dom).keys()), {"core", "pesquisa", "cnpq"})
-        self.assertNotIn("Regra cnpq", select_rules_modules(legado_dom, ["pesquisa"]))
-        legado_simples = "Regra única sem marcadores."
-        self.assertEqual(split_rules_modules(legado_simples), {"__all__": legado_simples})
-        self.assertEqual(select_rules_modules(legado_simples, ["pesquisa"]), legado_simples)
-
     def test_integridade_semantica_rules_e_dicionario_contra_dados_db(self) -> None:
         from core.datastore import connect_dados
 
@@ -2180,6 +2160,17 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
 
         dic = json.loads((ctx_dir / "semantic_dictionary.json").read_text(encoding="utf-8"))
         self.assertEqual(set(dic.keys()) - {"_sobre"}, {"padroes_multiview", "sinonimos_valores", "papeis_pessoa"})
+
+        mapper = json.loads((ctx_dir / "mapper.json").read_text(encoding="utf-8"))
+        mapper_views = mapper.get("views") or []
+        self.assertEqual({v["view"] for v in mapper_views}, set(FATOS_NOMES))
+        for entry in mapper_views:
+            self.assertTrue(entry.get("nome_amigavel"))
+            self.assertNotIn("(", entry["nome_amigavel"], f"Nome amigável não deve conter parênteses: {entry}")
+            self.assertTrue(entry.get("grao"))
+            self.assertTrue(entry.get("descricao_curta"))
+            self.assertTrue(entry.get("termos_usuario"))
+            self.assertTrue((ctx_dir / entry["rule_file"]).is_file(), f"rule_file ausente: {entry['rule_file']}")
 
         dados_real = RAIZ_REPO / "Adito" / "app" / "data" / "dados.db"
         if not dados_real.is_file():
@@ -2215,83 +2206,171 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
                     self.assertIn(c["coluna_id"], cols_by_view[c["view"]])
                     self.assertIn(c["coluna_nome"], cols_by_view[c["view"]])
 
-    def test_context_selector_dominios_e_reducao_de_prompt(self) -> None:
-        from agents.bi_agent.nodes.context_selector import ALL_IFES_VIEWS, select_domains_and_views
+    def test_context_selector_opcao_b_uniao_conservadora_e_reducao_de_prompt(self) -> None:
+        from agents.bi_agent.cancellation import BIAgentCancelled
+        from agents.bi_agent.nodes.context_selector import (
+            ViewSelection,
+            select_views_with_mapper,
+        )
+        from agents.bi_agent.nodes.value_resolver import resolver_valores
+        from analytics_index.valores import IndiceValores
         from core.contexts import build_system_prompt, load_context_dir
+
+        ALL_IFES_VIEWS = frozenset(FATOS_NOMES)
+
+        ctx_dir = RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes"
+        mapper = json.loads((ctx_dir / "mapper.json").read_text(encoding="utf-8"))
+        dic = json.loads((ctx_dir / "semantic_dictionary.json").read_text(encoding="utf-8"))
+
+        class _FakeSelectorLLM:
+            def __init__(self, views_to_return=None, exc=None):
+                self.views_to_return = views_to_return
+                self.exc = exc
+                self.calls = []
+
+            def with_structured_output(self, schema, **kwargs):
+                assert schema is ViewSelection
+                outer = self
+
+                class _Bound:
+                    def invoke(self, messages):
+                        outer.calls.append(messages)
+                        if outer.exc is not None:
+                            raise outer.exc
+                        return ViewSelection(views=list(outer.views_to_return or []))
+
+                return _Bound()
 
         _, tenant = session.current()
         with tempfile.TemporaryDirectory() as tmp:
             synthetic_sqlite = Path(tmp) / "sintetico.db"
             _criar_sqlite_sintetico(synthetic_sqlite)
-            ctx, _, errors = load_context_dir(
-                RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes",
-                tenant,
-                dados_path=synthetic_sqlite,
-            )
+            ctx, _, errors = load_context_dir(ctx_dir, tenant, dados_path=synthetic_sqlite)
             self.assertEqual(errors, [])
 
-            # 1 domínio isolado reduz >45% o prompt completo
             full_prompt = build_system_prompt(ctx, dados_path=synthetic_sqlite)
-            for q, expected_dom, expected_views in (
-                ("Quantas bolsas PIBIC vigentes existem hoje?", "pesquisa", {"vfact_projeto_pesquisa_resolved", "vfact_orientacao_bolsa_resolved"}),
-                ("Quais os 10 periódicos com mais artigos publicados?", "lattes", {"vfact_producao_cientifica_resolved", "vfact_pesquisador_curriculo_resolved"}),
-                ("Quantos grupos de pesquisa certificados existem?", "cnpq", {"vfact_grupo_pesquisa_membro_resolved"}),
-                ("Quantos certificados foram emitidos em extensão?", "extensao", {"vfact_extensao_acao_resolved", "vfact_extensao_equipe_execucao_resolved", "vfact_extensao_participacao_resolved"}),
-            ):
-                doms, views, mode = select_domains_and_views(q, ALL_IFES_VIEWS)
-                self.assertEqual(mode, "modular", q)
-                self.assertEqual(doms, {"core", expected_dom}, q)
-                self.assertEqual(views, expected_views, q)
-                mod_prompt = build_system_prompt(
-                    ctx,
-                    dados_path=synthetic_sqlite,
-                    allowed_views=views,
-                    active_domains=doms,
-                )
-                self.assertLess(len(mod_prompt), len(full_prompt) * 0.55, q)
+            llm_pesq = _FakeSelectorLLM(["vfact_projeto_pesquisa_resolved"])
+            views, mode = select_views_with_mapper(
+                "Quantos projetos de pesquisa existem no Ifes?",
+                ALL_IFES_VIEWS,
+                mapper,
+                llm_pesq,
+                dicionario=dic,
+            )
+            self.assertEqual(len(llm_pesq.calls), 1)
+            self.assertEqual(mode, "modular")
+            self.assertEqual(views, {"vfact_projeto_pesquisa_resolved"})
+            mod_prompt = build_system_prompt(ctx, dados_path=synthetic_sqlite, allowed_views=views)
+            self.assertLess(len(mod_prompt), len(full_prompt) * 0.55)
+            # Prefix caching: abertura até CONTEXT deve ser idêntica entre prompt completo e modular
+            self.assertEqual(full_prompt.split("CONTEXT:")[0], mod_prompt.split("CONTEXT:")[0])
 
-        # Padrões multi-view e projetos de pesquisa (BR01)
-        for q, req_doms in (
-            ("Quantos projetos existem no campus?", {"core", "pesquisa", "extensao", "transversal"}),
-            ("Quantos projetos de pesquisa existem no Ifes?", {"core", "pesquisa"}),
-            ("Quantos bolsistas existem no campus?", {"core", "pesquisa", "extensao", "transversal"}),
-            ("Quantos voluntários existem no campus?", {"core", "pesquisa", "extensao", "transversal"}),
-            ("Quem são os coordenadores no Ifes?", {"core", "pesquisa", "extensao", "transversal"}),
-            ("Quais empresas parceiras atuam com o campus?", {"core", "pesquisa", "cnpq", "transversal"}),
+        # União conservadora com padroes_multiview mesmo quando o LLM retorna apenas 1 view
+        for q, llm_out, expected_subset in (
+            (
+                "Quantos projetos existem no campus?",
+                ["vfact_projeto_pesquisa_resolved"],
+                {"vfact_projeto_pesquisa_resolved", "vfact_extensao_acao_resolved"},
+            ),
+            (
+                "Quantos bolsistas existem no campus?",
+                ["vfact_orientacao_bolsa_resolved"],
+                {"vfact_orientacao_bolsa_resolved", "vfact_extensao_equipe_execucao_resolved"},
+            ),
+            (
+                "Quantas pessoas participaram de projetos de extensão no último ano?",
+                ["vfact_extensao_participacao_resolved"],
+                {"vfact_extensao_participacao_resolved", "vfact_extensao_equipe_execucao_resolved"},
+            ),
+            (
+                "Quantos pesquisadores existem na base?",
+                ["vfact_grupo_pesquisa_membro_resolved"],
+                {"vfact_grupo_pesquisa_membro_resolved", "vfact_pesquisador_curriculo_resolved"},
+            ),
         ):
-            doms, _, mode = select_domains_and_views(q, ALL_IFES_VIEWS)
+            llm_fake = _FakeSelectorLLM(llm_out)
+            views, mode = select_views_with_mapper(q, ALL_IFES_VIEWS, mapper, llm_fake, dicionario=dic)
+            self.assertEqual(len(llm_fake.calls), 1, q)
             self.assertEqual(mode, "modular", q)
-            self.assertEqual(doms, req_doms, q)
+            self.assertTrue(expected_subset <= views, f"{q}: esperado {expected_subset}, obtido {views}")
 
-        # Panorama geral
-        doms_pan, views_pan, mode_pan = select_domains_and_views(
-            "Qual o panorama geral do campus de 2023 até 2025?", ALL_IFES_VIEWS
+        # "pesquisadores ativos" NÃO força pesquisador_curriculo via padroes_multiview
+        llm_ativos = _FakeSelectorLLM(["vfact_grupo_pesquisa_membro_resolved"])
+        views_ativos, mode_ativos = select_views_with_mapper(
+            "Quantos pesquisadores ativos existem?",
+            ALL_IFES_VIEWS,
+            mapper,
+            llm_ativos,
+            dicionario=dic,
         )
-        self.assertEqual(mode_pan, "panorama")
-        self.assertEqual(doms_pan, {"core", "transversal", "extensao", "pesquisa", "lattes", "cnpq"})
-        self.assertEqual(views_pan, ALL_IFES_VIEWS)
+        self.assertEqual(mode_ativos, "modular")
+        self.assertEqual(views_ativos, {"vfact_grupo_pesquisa_membro_resolved"})
 
-        # Gatilhos novos de domínio único e tema aberto (evitam fallback_all desnecessário)
-        for q_esp, dom_esp in (
-            ("Qual a quantidade de pessoas com vínculo de Convidado nas equipes?", {"core", "extensao"}),
-            ("Quantas produções técnicas ou artísticas foram registradas?", {"core", "lattes"}),
-            ("Quantos membros estão cadastrados como Estudante ou Técnico nos grupos?", {"core", "cnpq"}),
-        ):
-            doms_esp, _, mode_esp = select_domains_and_views(q_esp, ALL_IFES_VIEWS)
-            self.assertEqual(mode_esp, "modular", q_esp)
-            self.assertEqual(doms_esp, dom_esp, q_esp)
-
-        doms_tema, views_tema, mode_tema = select_domains_and_views(
-            "Quais professores pesquisam sobre Robótica ou IoT?", ALL_IFES_VIEWS
+        # Evidência de campus presente em todas as views não força todas as 8 views automaticamente
+        llm_serra = _FakeSelectorLLM(["vfact_projeto_pesquisa_resolved"])
+        views_serra, mode_serra = select_views_with_mapper(
+            "Quantos projetos de pesquisa existem no Campus Serra?",
+            ALL_IFES_VIEWS,
+            mapper,
+            llm_serra,
+            dicionario=dic,
+            valores_reais=[{"termo": "serra", "coluna": "campus", "valor": "Serra", "views": sorted(ALL_IFES_VIEWS)}],
         )
-        self.assertEqual(mode_tema, "modular")
-        self.assertEqual(doms_tema, {"core", "transversal", "extensao", "pesquisa", "lattes", "cnpq"})
-        self.assertEqual(views_tema, ALL_IFES_VIEWS)
+        self.assertEqual(mode_serra, "modular")
+        self.assertEqual(views_serra, {"vfact_projeto_pesquisa_resolved"})
+        self.assertIn("presente em todas as views", llm_serra.calls[0][1].content)
+
+        # Follow-up com sql_anterior preserva as views anteriores por união conservadora
+        llm_follow = _FakeSelectorLLM(["vfact_projeto_pesquisa_resolved"])
+        views_follow, _ = select_views_with_mapper(
+            "E em 2025?",
+            ALL_IFES_VIEWS,
+            mapper,
+            llm_follow,
+            dicionario=dic,
+            sql_anterior="SELECT COUNT(*) FROM vfact_grupo_pesquisa_membro_resolved",
+        )
+        self.assertEqual(views_follow, {"vfact_projeto_pesquisa_resolved", "vfact_grupo_pesquisa_membro_resolved"})
+
+        # Fallback seguro para todas as views em erro ou lista vazia/inválida
+        views_err, mode_err = select_views_with_mapper(
+            "Qualquer pergunta",
+            ALL_IFES_VIEWS,
+            mapper,
+            _FakeSelectorLLM(exc=RuntimeError("503")),
+            dicionario=dic,
+        )
+        self.assertEqual(mode_err, "fallback_all")
+        self.assertEqual(views_err, set(ALL_IFES_VIEWS))
+
+        views_empty, mode_empty = select_views_with_mapper(
+            "Qualquer pergunta",
+            ALL_IFES_VIEWS,
+            mapper,
+            _FakeSelectorLLM(["view_inexistente"]),
+            dicionario=dic,
+        )
+        self.assertEqual(mode_empty, "fallback_all")
+        self.assertEqual(views_empty, set(ALL_IFES_VIEWS))
+
+        # Cancelamento cooperativo nunca é engolido pelo fallback
+        with self.assertRaises(BIAgentCancelled):
+            select_views_with_mapper(
+                "Qualquer pergunta",
+                ALL_IFES_VIEWS,
+                mapper,
+                _FakeSelectorLLM(exc=BIAgentCancelled("cancelado")),
+                dicionario=dic,
+            )
+
+        # Sem mapper.json: passthrough sem chamar LLM
+        llm_pass = _FakeSelectorLLM(["vfact_projeto_pesquisa_resolved"])
+        views_pass, mode_pass = select_views_with_mapper("Pergunta", ALL_IFES_VIEWS, None, llm_pass)
+        self.assertEqual(mode_pass, "passthrough")
+        self.assertEqual(views_pass, set(ALL_IFES_VIEWS))
+        self.assertEqual(len(llm_pass.calls), 0)
 
         # Colisão de índices em follow-up no value_resolver (3C)
-        from agents.bi_agent.nodes.value_resolver import resolver_valores
-        from analytics_index.valores import IndiceValores
-
         indice_falso = IndiceValores(False, "sem vetores")
         sinonimos_teste = {
             "pibic": [{"coluna": "programa_fomento", "valores": ["pibic"]}],
@@ -2313,67 +2392,136 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
         )
         self.assertEqual([a["valor"] for a in achados_dedup], ["pibic"])
 
-        # Fallback vago
-        doms_fb, views_fb, mode_fb = select_domains_and_views("Mostre os números gerais", ALL_IFES_VIEWS)
-        self.assertEqual(mode_fb, "fallback_all")
-        self.assertEqual(views_fb, ALL_IFES_VIEWS)
-        self.assertIn("transversal", doms_fb)
-
-        # Follow-up com sql_anterior e evidência de valores_reais
-        doms_follow, _, _ = select_domains_and_views(
-            "E em 2025?",
-            ALL_IFES_VIEWS,
-            sql_anterior="SELECT COUNT(*) FROM vfact_grupo_pesquisa_membro_resolved",
+    def test_grafo_bi_agent_ordem_opcao_b_e_extrator_priorizado_por_views(self) -> None:
+        from langchain_core.messages import HumanMessage
+        from agents.bi_agent.config import SQLResponse
+        from agents.bi_agent.graph import build_graph
+        from agents.bi_agent.nodes.context_selector import ViewSelection
+        from agents.bi_agent.nodes.query_extractor import (
+            _exemplos_do_arquivo,
+            escolher_exemplos_lexicos,
+            filtrar_exemplos_por_views,
         )
-        self.assertIn("cnpq", doms_follow)
 
-        doms_val, _, _ = select_domains_and_views(
-            "Mostre os dados de Robótica",
-            ALL_IFES_VIEWS,
-            valores_reais=[{"views": ["vfact_grupo_pesquisa_membro_resolved"]}],
-        )
-        self.assertIn("cnpq", doms_val)
+        ALL_IFES_VIEWS = frozenset(FATOS_NOMES)
 
-    def test_context_selector_cobre_todos_exemplos_e_evita_cortes(self) -> None:
-        import re
-        from agents.bi_agent.nodes.context_selector import ALL_IFES_VIEWS, select_domains_and_views
+        # 1. Ordem real de execução do grafo: value_resolver -> context_selector -> extractor -> generator -> validator -> formatter
+        _, tenant = session.current()
+        ctx_dir = RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes"
+        with tempfile.TemporaryDirectory() as tmp:
+            synthetic_sqlite = Path(tmp) / "sintetico_ordem.db"
+            _criar_sqlite_sintetico(synthetic_sqlite)
+            ctx, _, _ = load_context_dir(ctx_dir, tenant, dados_path=synthetic_sqlite)
 
-        # 1. Extensão + pesquisa combinados (sem vazar "pesquisa" em "grupos de pesquisa")
-        doms_comp, _, mode_comp = select_domains_and_views(
-            "Compare extensão e pesquisa por campus em 2024", ALL_IFES_VIEWS
-        )
-        self.assertEqual(mode_comp, "modular")
-        self.assertEqual(doms_comp, {"core", "extensao", "pesquisa", "transversal"})
+            class _FakePipelineLLM:
+                def with_structured_output(self, schema, **kwargs):
+                    class _Bound:
+                        def invoke(self, messages):
+                            if schema is ViewSelection:
+                                return ViewSelection(views=["vfact_projeto_pesquisa_resolved"])
+                            if schema is SQLResponse:
+                                return SQLResponse(
+                                    sql="SELECT COUNT(*) AS total FROM vfact_projeto_pesquisa_resolved",
+                                    explanation="Contagem de projetos de pesquisa.",
+                                    reasoning="ok",
+                                )
+                            raise AssertionError(f"Schema inesperado: {schema}")
 
-        doms_grp_ext, _, _ = select_domains_and_views(
-            "Quais grupos de pesquisa fazem extensão?", ALL_IFES_VIEWS
-        )
-        self.assertEqual(doms_grp_ext, {"core", "cnpq", "extensao", "transversal"})
+                    return _Bound()
 
-        # 2. "projetos de pesquisa" fica restrito ao domínio pesquisa (BR01)
-        doms_lista, _, _ = select_domains_and_views(
-            "Quero uma lista completa de projetos de pesquisa no campus Serra", ALL_IFES_VIEWS
-        )
-        self.assertEqual(doms_lista, {"core", "pesquisa"})
-
-        doms_cad, _, _ = select_domains_and_views(
-            "Projetos de pesquisa com cadastro completo no SigPesq", ALL_IFES_VIEWS
-        )
-        self.assertEqual(doms_cad, {"core", "pesquisa"})
-
-        # 3. Todos os exemplos de examples.json devem manter 100% das views do SQL gabarito
-        examples = json.loads(
-            (RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes" / "examples.json").read_text(
-                encoding="utf-8"
+            workflow = build_graph(
+                dados_path=str(synthetic_sqlite),
+                llm_model=_FakePipelineLLM(),
+                embedder=None,
+                dialect="sqlite",
+                validate_sql=True,
+                max_attempts=1,
             )
-        )
-        view_re = re.compile(r"\bvfact_[a-z_]+_resolved\b")
-        for idx, ex in enumerate(examples, start=1):
-            sql_views = set(view_re.findall(ex["sql"].lower()))
-            _, selected_views, _ = select_domains_and_views(ex["question"], ALL_IFES_VIEWS)
-            self.assertTrue(
-                sql_views <= selected_views,
-                f"Exemplo #{idx} teve views cortadas ({sorted(sql_views - selected_views)}): {ex['question']}",
+            app = workflow.compile()
+            ordem_nos: list[str] = []
+            state_in = {
+                "user_input": "Quantos projetos de pesquisa existem no Ifes?",
+                "pergunta_original": "Quantos projetos de pesquisa existem no Ifes?",
+                "sql_anterior": "",
+                "tenant_id": str(tenant.id),
+                "contexto_id": str(ctx.id),
+                "allowed_views": ctx.view_names(),
+                "selected_views": [],
+                "messages": [HumanMessage(content="Quantos projetos de pesquisa existem no Ifes?")],
+                "system_prompt": "",
+                "full_system_prompt": "",
+                "extra_system_prompt": "",
+                "exemplos_modo": "",
+                "valores_reais": [],
+                "papeis_reais": [],
+                "context_expanded": False,
+                "heuristics_checked": False,
+            }
+            for chunk in app.stream(state_in, stream_mode="updates"):
+                ordem_nos.extend(chunk.keys())
+            self.assertEqual(
+                ordem_nos,
+                ["value_resolver", "context_selector", "extractor", "generator", "validator", "formatter"],
+            )
+
+            # 2. Filtragem de exemplos por selected_views restringe pool às views compatíveis
+            exemplos = _exemplos_do_arquivo(ctx.id)
+            filtrados, ativo = filtrar_exemplos_por_views(
+                exemplos,
+                ["vfact_projeto_pesquisa_resolved"],
+                ALL_IFES_VIEWS,
+            )
+            self.assertTrue(ativo)
+            self.assertGreaterEqual(len(filtrados), 2)
+            self.assertLess(len(filtrados), len(exemplos))
+            for ex in filtrados:
+                self.assertIn("vfact_projeto_pesquisa_resolved", ex["views"])
+
+            # Todas as views selecionadas não filtram o pool
+            todos, ativo_all = filtrar_exemplos_por_views(exemplos, ALL_IFES_VIEWS, ALL_IFES_VIEWS)
+            self.assertFalse(ativo_all)
+            self.assertEqual(len(todos), len(exemplos))
+
+            # Fallback quando menos de MIN_EXEMPLOS casam
+            poucos, ativo_few = filtrar_exemplos_por_views(
+                exemplos,
+                ["vfact_view_sem_exemplos_resolved"],
+                ALL_IFES_VIEWS,
+            )
+            self.assertFalse(ativo_few)
+            self.assertEqual(len(poucos), len(exemplos))
+
+            # Boost léxico prioriza exemplo contido em selected_views em empate de termos
+            ex_teste = [
+                {
+                    "pergunta": "Quantas bolsas de pesquisa por programa?",
+                    "texto": "SQL: SELECT 1 FROM vfact_orientacao_bolsa_resolved JOIN vfact_extensao_acao_resolved",
+                    "views": ["vfact_orientacao_bolsa_resolved", "vfact_extensao_acao_resolved"],
+                },
+                {
+                    "pergunta": "Quantas bolsas de pesquisa por programa?",
+                    "texto": "SQL: SELECT 1 FROM vfact_orientacao_bolsa_resolved",
+                    "views": ["vfact_orientacao_bolsa_resolved"],
+                },
+            ]
+            top_lex = escolher_exemplos_lexicos(
+                "Quantas bolsas de pesquisa por programa?",
+                ex_teste,
+                limite=1,
+                selected_views=["vfact_orientacao_bolsa_resolved"],
+            )
+            self.assertEqual(top_lex[0]["views"], ["vfact_orientacao_bolsa_resolved"])
+
+            # Quando 2 views estão selecionadas, exemplo que cobre exatamente ambas vence o parcial
+            top_multi = escolher_exemplos_lexicos(
+                "Quantas bolsas de pesquisa por programa?",
+                ex_teste,
+                limite=1,
+                selected_views=["vfact_orientacao_bolsa_resolved", "vfact_extensao_acao_resolved"],
+            )
+            self.assertEqual(
+                set(top_multi[0]["views"]),
+                {"vfact_orientacao_bolsa_resolved", "vfact_extensao_acao_resolved"},
             )
 
     def test_sql_corrector_expande_para_full_system_prompt(self) -> None:
@@ -2501,18 +2649,32 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
 
     def test_contexto_entre_turnos_lexico_caveats_e_somas(self) -> None:
         from agents.bi_agent import tool
-        from agents.bi_agent.nodes.context_selector import ALL_IFES_VIEWS, select_domains_and_views
+        from agents.bi_agent.nodes.context_selector import ViewSelection, select_views_with_mapper
         from agents.bi_agent.nodes.query_extractor import _exemplos_do_arquivo, escolher_exemplos_lexicos
         from agents.bi_agent.nodes.sql_generator import pergunta_para_o_modelo
 
+        ALL_IFES_VIEWS = frozenset(FATOS_NOMES)
+
+        ctx_dir = RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes"
+        mapper = json.loads((ctx_dir / "mapper.json").read_text(encoding="utf-8"))
+
+        class _FakeFollowLLM:
+            def with_structured_output(self, schema, **kwargs):
+                class _Bound:
+                    def invoke(self, messages):
+                        return ViewSelection(views=["vfact_orientacao_bolsa_resolved"])
+
+                return _Bound()
+
         # 1. Pergunta curta de continuação mantém as views e o SQL do turno anterior (ADR-0010)
-        doms, views, _ = select_domains_and_views(
+        views, _ = select_views_with_mapper(
             "Quantos projetos de pesquisa da Serra são de Engenharias?",
             ALL_IFES_VIEWS,
+            mapper,
+            _FakeFollowLLM(),
             pergunta_original="Quais são de Engenharias?",
             sql_anterior="SELECT COUNT(*) FROM vfact_projeto_pesquisa_resolved WHERE campus LIKE 'Serra'",
         )
-        self.assertIn("pesquisa", doms)
         self.assertIn("vfact_projeto_pesquisa_resolved", views)
 
         prompt = pergunta_para_o_modelo({
@@ -2949,7 +3111,7 @@ class ChatCancelamentoTests(AppDbTestCase):
                     cancel_event=cancel_event,
                 )
 
-        self.assertEqual(chamadas, ["extractor"])
+        self.assertEqual(chamadas, ["value_resolver", "extractor"])
 
     def test_chat_stream_cancel_retorna_499_nao_persiste_assistente_e_preserva_checkpointer(self) -> None:
         import asyncio
@@ -3197,8 +3359,8 @@ class ChatCancelamentoTests(AppDbTestCase):
             reply = next(m for m in lines if m.get("id") == 301 and "ok" in m)
             self.assertFalse(reply["ok"])
             self.assertEqual(reply["error"]["status"], 499)
-            # Propagação real via ContextVar interrompeu após extractor sem disparar os nós seguintes
-            self.assertEqual(etapas_chamadas, ["extractor"])
+            # Propagação real via ContextVar interrompeu após extractor sem disparar generator
+            self.assertEqual(etapas_chamadas, ["value_resolver", "extractor"])
             # Nenhuma mensagem assistant nem QueryExecution persistida no app.db
             conv_id = next(
                 m["data"]["conversation_id"]

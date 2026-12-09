@@ -88,7 +88,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m core.cli", description="Manutenção do Adito.")
     sub = parser.add_subparsers(dest="comando", required=True)
 
-    p = sub.add_parser("load-context", help="Carrega e valida um contexto (views.json, rules.md, examples.json).")
+    p = sub.add_parser("load-context", help="Carrega e valida um contexto (views.json, rules/, mapper.json, semantic_dictionary.json, examples.json).")
     p.add_argument("pasta")
     p.add_argument("--index", action="store_true", help="Refaz a Base de conhecimento do contexto (sem API).")
     p.set_defaults(fn=load_context)

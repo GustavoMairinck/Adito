@@ -4,17 +4,18 @@ montam a política de leitura e o prompt do agente, e geram o RAG do contexto.
 
 Pasta de um contexto:
     views.json               obrigatório: {"contexto", "nome", "descricao", "ativo": true, "views": [...], "llm_row_limit"}
-    rules/                   opcional (preferido): core.md + <view>.md (regras modulares por fato)
-    rules.md                 opcional (legado/retrocompatível): regras de negócio e métricas
+    rules/                   opcional: core.md + <view>.md (regras modulares por fato)
+    mapper.json              opcional: índice leve das views para seleção de contexto no bi_agent
     semantic_dictionary.json opcional: padrões multi-view, sinônimos de valores e papéis de pessoa
     examples.json            opcional: [{"question": "...", "sql": "..."}]
 """
+from collections.abc import Collection, Iterable
+from functools import lru_cache
 import json
 import re
 import shutil
 import sqlite3
 import threading
-from collections.abc import Collection, Iterable
 from pathlib import Path
 
 from . import db
@@ -45,15 +46,12 @@ Rules:
 11. When the user specifies an explicit tie-breaker (e.g. "desempate pelo nome do campus"), strictly follow that exact column order in ORDER BY.
 """
 
-RULE_DOMAIN_ORDER: tuple[str, ...] = ("core", "extensao", "pesquisa", "lattes", "cnpq", "transversal")
-_DOMAIN_MARKER_RE = re.compile(r"<!--\s*domain:([a-z0-9_-]+)\s*-->", re.IGNORECASE)
 _VIEW_MARKER_RE = re.compile(r"<!--\s*view:([a-z0-9_.-]+)\s*-->", re.IGNORECASE)
 
 
 def has_modular_rules(rules_text: str) -> bool:
-    """Indica se `rules_text` usa marcadores modulares por view (`<!-- view:... -->`) ou domínio legado."""
-    low = (rules_text or "").lower()
-    return "<!-- view:" in low or "<!-- domain:" in low
+    """Indica se `rules_text` usa marcadores modulares por view (`<!-- view:... -->`)."""
+    return "<!-- view:" in (rules_text or "").lower()
 
 
 def split_view_rules(rules_text: str) -> dict[str, str]:
@@ -96,90 +94,43 @@ def select_view_rules(rules_text: str, allowed_views: Collection[str] | None = N
 
 
 def load_rules_from_dir(folder: Path, view_names: Iterable[str] = ()) -> str:
-    """Carrega regras de `rules/` (core.md + <view>.md) ou faz fallback para `rules.md` único."""
+    """Carrega regras modulares de `rules/` (`core.md` + `<view>.md`)."""
     rules_dir = folder / "rules"
-    if rules_dir.is_dir():
-        parts: list[str] = []
-        core_file = rules_dir / "core.md"
-        if core_file.is_file():
-            core_text = core_file.read_text(encoding="utf-8").strip()
-            if core_text:
-                parts.append(f"<!-- view:core -->\n{core_text}")
+    if not rules_dir.is_dir():
+        return ""
 
-        seen: set[str] = {"core"}
-        ordered_views = [v.strip() for v in view_names if v and v.strip()]
-        for view_name in ordered_views:
-            stem = view_name.lower()
-            if stem in seen:
-                continue
-            cand = rules_dir / f"{view_name}.md"
-            if not cand.is_file():
-                cand = rules_dir / f"{stem}.md"
-            if cand.is_file():
-                body = cand.read_text(encoding="utf-8").strip()
-                if body:
-                    parts.append(f"<!-- view:{stem} -->\n{body}")
-                seen.add(stem)
+    parts: list[str] = []
+    core_file = rules_dir / "core.md"
+    if core_file.is_file():
+        core_text = core_file.read_text(encoding="utf-8").strip()
+        if core_text:
+            parts.append(f"<!-- view:core -->\n{core_text}")
 
-        for md_file in sorted(rules_dir.glob("*.md")):
-            stem = md_file.stem.lower()
-            if stem in seen:
-                continue
-            body = md_file.read_text(encoding="utf-8").strip()
+    seen: set[str] = {"core"}
+    ordered_views = [v.strip() for v in view_names if v and v.strip()]
+    for view_name in ordered_views:
+        stem = view_name.lower()
+        if stem in seen:
+            continue
+        cand = rules_dir / f"{view_name}.md"
+        if not cand.is_file():
+            cand = rules_dir / f"{stem}.md"
+        if cand.is_file():
+            body = cand.read_text(encoding="utf-8").strip()
             if body:
                 parts.append(f"<!-- view:{stem} -->\n{body}")
             seen.add(stem)
 
-        return "\n\n".join(parts)
-
-    rules_file = folder / "rules.md"
-    return rules_file.read_text(encoding="utf-8") if rules_file.is_file() else ""
-
-
-def split_rules_modules(rules_text: str) -> dict[str, str]:
-    """Divide `rules.md` por marcadores `<!-- domain:<nome> -->`, mantendo compatibilidade sem marcadores."""
-    text = (rules_text or "").strip()
-    if not text:
-        return {}
-    matches = list(_DOMAIN_MARKER_RE.finditer(text))
-    if not matches:
-        return {"__all__": text}
-
-    modules: dict[str, list[str]] = {}
-    preamble = text[: matches[0].start()].strip()
-    if preamble:
-        modules.setdefault("core", []).append(preamble)
-
-    for idx, match in enumerate(matches):
-        domain = match.group(1).strip().lower()
-        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(text)
-        body = text[match.end() : end].strip()
+    for md_file in sorted(rules_dir.glob("*.md")):
+        stem = md_file.stem.lower()
+        if stem in seen:
+            continue
+        body = md_file.read_text(encoding="utf-8").strip()
         if body:
-            modules.setdefault(domain, []).append(body)
+            parts.append(f"<!-- view:{stem} -->\n{body}")
+        seen.add(stem)
 
-    return {domain: "\n\n".join(chunks) for domain, chunks in modules.items()}
-
-
-def select_rules_modules(rules_text: str, active_domains: Iterable[str] | None = None) -> str:
-    """Seleciona os blocos de regras ativos preservando a ordem canônica (sem marcadores HTML)."""
-    if not rules_text or not rules_text.strip():
-        return ""
-    modules = split_rules_modules(rules_text)
-    if "__all__" in modules:
-        return modules["__all__"]
-
-    if active_domains is None:
-        ordered_keys = [k for k in RULE_DOMAIN_ORDER if k in modules] + [
-            k for k in modules if k not in RULE_DOMAIN_ORDER
-        ]
-    else:
-        requested = {d.strip().lower() for d in active_domains if d and d.strip()}
-        requested.add("core")
-        ordered_keys = [k for k in RULE_DOMAIN_ORDER if k in requested and k in modules] + [
-            k for k in modules if k in requested and k not in RULE_DOMAIN_ORDER
-        ]
-
-    return "\n\n".join(modules[k] for k in ordered_keys if modules.get(k))
+    return "\n\n".join(parts)
 
 
 # ── Consulta ────────────────────────────────────────────────────────────────
@@ -196,6 +147,43 @@ def get_contexto(contexto_id) -> Contexto | None:
         return None
     cid = _db_id(contexto_id)
     return Contexto.first("id = ? AND is_active = 1", [cid]) if cid else None
+
+
+@lru_cache(maxsize=8)
+def _load_json_cached(caminho: str, mtime: float) -> dict:
+    return json.loads(Path(caminho).read_text(encoding="utf-8"))
+
+
+def load_mapper(contexto_id) -> dict | None:
+    """Carrega `mapper.json` do contexto (pasta de dados do usuário tem prioridade sobre o repositório)."""
+    contexto = get_contexto(contexto_id)
+    if contexto is None:
+        return None
+    for base in (data_dir() / "contexts", REPO_APP_DIR / "contexts"):
+        arquivo = base / contexto.slug / "mapper.json"
+        if arquivo.is_file():
+            try:
+                data = _load_json_cached(str(arquivo), arquivo.stat().st_mtime)
+                return data if isinstance(data, dict) else None
+            except (OSError, ValueError):
+                return None
+    return None
+
+
+def view_friendly_names(contexto_id) -> dict[str, str]:
+    """Mapa `view_tecnica -> nome_amigavel` a partir do `mapper.json` do contexto."""
+    mapper = load_mapper(contexto_id)
+    if not mapper:
+        return {}
+    out: dict[str, str] = {}
+    for entry in mapper.get("views") or []:
+        if not isinstance(entry, dict):
+            continue
+        view = str(entry.get("view") or "").strip().lower()
+        nome = str(entry.get("nome_amigavel") or "").strip()
+        if view and nome:
+            out[view] = nome
+    return out
 
 
 def active_contextos(tenant_id) -> list[Contexto]:
@@ -281,40 +269,25 @@ def build_system_prompt(
     dados_path=None,
     *,
     allowed_views: Collection[str] | None = None,
-    active_domains: Iterable[str] | None = None,
 ) -> str:
     if contexto is None:
         return BASE_SQL_RULES + "\nNo context selected: do not generate SQL; ask the user to choose a context."
 
-    view_blocks = split_view_rules(contexto.rules) if contexto.rules else {}
-    if view_blocks:
-        # Prefix caching (NFR01): [BASE_SQL_RULES + rules/core.md] abre o prompt de forma estável.
-        core_rules, per_view_rules = select_view_rules(contexto.rules, allowed_views=allowed_views)
-        parts = [BASE_SQL_RULES]
-        if core_rules:
-            parts.append("CORE BUSINESS RULES:\n" + core_rules)
-        parts.append(f"CONTEXT: {contexto.name}")
-        if contexto.description:
-            parts.append(contexto.description)
-        parts.append(
-            "ALLOWED VIEWS (only these, only these columns):\n"
-            + describe_views(contexto, dados_path, allowed_views=allowed_views)
-        )
-        if per_view_rules:
-            parts.append("VIEW-SPECIFIC BUSINESS RULES:\n" + per_view_rules)
-        return "\n\n".join(parts)
-
-    parts = [BASE_SQL_RULES, f"CONTEXT: {contexto.name}"]
+    # Prefix caching (NFR01): [BASE_SQL_RULES + rules/core.md] abre o prompt de forma estável.
+    core_rules, per_view_rules = select_view_rules(contexto.rules, allowed_views=allowed_views) if contexto.rules else ("", "")
+    parts = [BASE_SQL_RULES]
+    if core_rules:
+        parts.append("CORE BUSINESS RULES:\n" + core_rules)
+    parts.append(f"CONTEXT: {contexto.name}")
     if contexto.description:
         parts.append(contexto.description)
     parts.append(
         "ALLOWED VIEWS (only these, only these columns):\n"
         + describe_views(contexto, dados_path, allowed_views=allowed_views)
     )
-    selected_rules = select_rules_modules(contexto.rules, active_domains=active_domains) if contexto.rules else ""
-    if selected_rules:
-        parts.append("BUSINESS RULES AND METRICS:\n" + selected_rules)
-    return "\n".join(parts) if len(parts) == 1 else "\n\n".join(parts)
+    if per_view_rules:
+        parts.append("VIEW-SPECIFIC BUSINESS RULES:\n" + per_view_rules)
+    return "\n\n".join(parts)
 
 
 # ── Carga e validação ───────────────────────────────────────────────────────

@@ -19,7 +19,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.tools import StructuredTool
 
 from agents.config import get_active_llm_config, get_chat_llm, get_embeddings, langfuse_callbacks
-from core.contexts import row_limit_for
+from core.contexts import row_limit_for, view_friendly_names
 
 from .agent import BIAgent, BIAgentCancelled, check_cancelled
 
@@ -92,22 +92,17 @@ def run_bi_agent(
     thread_id: str = "default_session",
     pergunta_original: str = "",
     sql_anterior: str = "",
-    dominios: list[str] | None = None,
 ) -> str:
     check_cancelled()
     print(f"[BI Agent] tenant={tenant_id!r} contexto={contexto_id!r} | instrução={instruction[:80]!r}")
 
     has_sink = _TRACE_SINK.get() is not None
     emitted_sql = False
+    friendly_map = view_friendly_names(contexto_id) if has_sink else {}
 
     def _on_progress(node_name: str, update: dict) -> None:
         nonlocal emitted_sql
-        if node_name == "extractor":
-            _emit_trace("step_detail", {
-                "step_id": "query",
-                "detail": "Identificando views, regras e colunas relevantes da base do IFES.",
-            })
-        elif node_name == "value_resolver":
+        if node_name == "value_resolver":
             valores = update.get("valores_reais") or []
             if valores:
                 _emit_trace("step_detail", {
@@ -115,12 +110,18 @@ def run_bi_agent(
                     "detail": f"Mapeando {len(valores)} valor(es) real(is) nas colunas da base.",
                 })
         elif node_name == "context_selector":
-            doms = [d for d in (update.get("active_domains") or []) if d != "core"]
-            if doms:
+            views = update.get("selected_views") or []
+            if views:
+                rotulos = [friendly_map.get(str(v).lower(), str(v)) for v in views]
                 _emit_trace("step_detail", {
                     "step_id": "query",
-                    "detail": f"Selecionando regras e views dos domínios: {', '.join(doms)}.",
+                    "detail": f"Selecionando views relevantes: {', '.join(rotulos)}.",
                 })
+        elif node_name == "extractor":
+            _emit_trace("step_detail", {
+                "step_id": "query",
+                "detail": "Selecionando exemplos de consulta compatíveis com as views escolhidas.",
+            })
         elif node_name == "generator":
             _emit_trace("step_detail", {
                 "step_id": "query",
@@ -169,7 +170,6 @@ def run_bi_agent(
         "execute": True,
         "pergunta_original": pergunta_original or instruction,
         "sql_anterior": sql_anterior,
-        "dominios": dominios or [],
     }
     if has_sink:
         ask_kwargs["on_progress"] = _on_progress
@@ -481,11 +481,10 @@ async def _arun_bi_agent(
     thread_id: str = "default_session",
     pergunta_original: str = "",
     sql_anterior: str = "",
-    dominios: list[str] | None = None,
 ) -> str:
     # .ask() é síncrono (LLM + sqlite3); fora do loop para não travar o streaming SSE.
     return await asyncio.to_thread(
-        run_bi_agent, instruction, tenant_id, contexto_id, thread_id, pergunta_original, sql_anterior, dominios
+        run_bi_agent, instruction, tenant_id, contexto_id, thread_id, pergunta_original, sql_anterior
     )
 
 

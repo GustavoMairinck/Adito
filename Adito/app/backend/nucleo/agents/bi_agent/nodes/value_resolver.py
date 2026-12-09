@@ -5,7 +5,7 @@ entram no prompt do gerador como um bloco à parte, e o modelo decide se usa.
 
 Passos, todos locais e determinísticos:
 1. quebra a pergunta em trechos de 1 a 4 palavras (sem números e sem palavras de métrica nas pontas);
-2. sinônimos e siglas do contexto (`semantic_dictionary.json`, com fallback para `sinonimos.json`), por texto normalizado;
+2. sinônimos e siglas do contexto (`semantic_dictionary.json`), por texto normalizado;
 3. valor idêntico ao do catálogo (sem acento e sem caixa);
 4. o resto vai num lote só para o modelo local e é comparado por cosseno com os vetores do dados.db.
 Trechos que se sobrepõem ficam com o de maior similaridade.
@@ -79,15 +79,13 @@ def trechos(texto: str, sempre: Container[str] = frozenset()) -> list[tuple[int,
 
 @lru_cache(maxsize=8)
 def _dicionario_do_arquivo(caminho: str, mtime: float) -> dict:
-    """Lê `semantic_dictionary.json` ou `sinonimos.json` legado."""
+    """Lê `semantic_dictionary.json` do contexto."""
     return json.loads(Path(caminho).read_text(encoding="utf-8"))
 
 
 def _mapa_sinonimos(raw: dict) -> dict[str, list[dict]]:
     """termo normalizado → [{"coluna", "valores", "views"}]."""
-    entradas = raw.get("sinonimos_valores")
-    if entradas is None:
-        entradas = raw.get("sinonimos", [])
+    entradas = raw.get("sinonimos_valores") or []
     mapa: dict[str, list[dict]] = {}
     for entrada in entradas:
         raw_views: list[str] = []
@@ -113,10 +111,9 @@ def _arquivo_dicionario(contexto_id) -> Path | None:
     if contexto is None:
         return None
     for base in (data_dir() / "contexts", REPO_APP_DIR / "contexts"):
-        for nome in ("semantic_dictionary.json", "sinonimos.json"):
-            arquivo = base / contexto.slug / nome
-            if arquivo.exists():
-                return arquivo
+        arquivo = base / contexto.slug / "semantic_dictionary.json"
+        if arquivo.exists():
+            return arquivo
     return None
 
 
