@@ -172,9 +172,9 @@ function scheduleRows(delay = 0) {
 }
 
 function toggleColumn(name: string) {
-  if (shownColumns.value.includes(name)) {
-    if (shownColumns.value.length > 1) shownColumns.value = shownColumns.value.filter(column => column !== name)
-  } else shownColumns.value = [...shownColumns.value, name]
+  shownColumns.value = shownColumns.value.includes(name)
+    ? shownColumns.value.filter(column => column !== name)
+    : [...shownColumns.value, name]
 }
 
 function changeSort(column: string) {
@@ -425,6 +425,14 @@ onBeforeUnmount(() => {
                   Colunas visíveis
                   <span class="font-normal normal-case tracking-normal">{{ shownColumns.length }}/{{ currentTable.columns.length }}</span>
                 </legend>
+                <!-- A lista rola: sem este atalho, as marcadas lá embaixo passam despercebidas. -->
+                <button
+                  type="button"
+                  class="mb-1 rounded-md px-2 py-1 text-xs text-text-secondary transition-colors hover:bg-[var(--conv-hover)] hover:text-text-primary"
+                  @click="shownColumns = shownColumns.length ? [] : currentTable.columns.map(column => column.name)"
+                >
+                  {{ shownColumns.length ? 'Desmarcar todas' : 'Marcar todas' }}
+                </button>
                 <div class="max-h-[50vh] space-y-0.5 overflow-y-auto pr-1">
                   <label
                     v-for="column in currentTable.columns"
@@ -435,7 +443,6 @@ onBeforeUnmount(() => {
                       type="checkbox"
                       class="peer sr-only"
                       :checked="shownColumns.includes(column.name)"
-                      :disabled="shownColumns.length === 1 && shownColumns.includes(column.name)"
                       @change="toggleColumn(column.name)"
                     />
                     <span
@@ -470,7 +477,11 @@ onBeforeUnmount(() => {
                 Carregando dados…
               </div>
               <div v-else-if="result" :aria-busy="loading" :class="['transition-opacity', loading ? 'opacity-60' : '']">
+                <p v-if="!visibleColumns.length" class="py-12 text-center text-sm text-text-muted">
+                  Marque ao menos uma coluna em "Colunas visíveis" para ver os registros.
+                </p>
                 <DataTable
+                  v-else
                   :rows="result.rows"
                   :columns="visibleColumns"
                   :sort="sort"
