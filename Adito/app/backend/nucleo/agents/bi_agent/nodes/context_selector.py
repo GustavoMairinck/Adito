@@ -1,7 +1,7 @@
 """Seleciona apenas os domínios e views relevantes para a pergunta antes do `sql_generator`.
 
 Opera de forma puramente determinística em 3 camadas (regra de UNIÃO + fallback):
-1. Gatilhos léxicos (modo panorama, termos guarda-chuva, domínios diretos e pessoa/tema).
+1. Gatilhos léxicos (modo panorama, padrões multi-view, domínios diretos e pessoa/tema).
 2. Evidências reais do pipeline (`valores_reais`, views dos exemplos quando em modo local, `sql_anterior`).
 3. Fallback seguro para todas as views/módulos quando nenhum domínio específico é identificado.
 """
@@ -12,7 +12,7 @@ import unicodedata
 from collections.abc import Iterable
 from typing import Any
 
-from core.contexts import build_system_prompt, get_contexto
+from core.contexts import build_system_prompt, get_contexto, has_modular_rules
 from core.rich_logging import log_kv, log_node_end, log_node_start
 
 from ..state import BiAgentState
@@ -52,16 +52,14 @@ _HISTORICO_PESSOA_RE = re.compile(
 
 _PROJETO_EXTENSAO_RE = re.compile(r"\bprojetos?\s+de\s+extensao\b")
 _PROJETO_PESQUISA_RE = re.compile(r"\bprojetos?\s+de\s+pesquisa\b")
-_PROJETO_SOLTO_RE = re.compile(r"\b(?:projetos?|iniciativas?)\b")
-_SIGPESQ_EXCLUSIVO_RE = re.compile(
-    r"\b(?:parecer|aplicada|basica|parceir\w*|bolsas?|orienta\w*|planos?\s+de\s+trabalho|"
-    r"inferid\w*|cadastros?\s+completos?|investiment\w*|fomento\s+em\s+bolsas|duracao)\b"
-)
+_PROJETO_GERAL_RE = re.compile(r"\b(?:projetos?|iniciativas?)\b")
 
 _BOLSISTA_RE = re.compile(r"\bbolsistas?\b")
 _BOLSISTA_PESQ_RE = re.compile(r"\bbolsistas?\s+de\s+pesquisa\b|\bic\b|\bpibic\w*|\bpibiti\b|\bpivic\w*|\bpiviti\b")
 _BOLSISTA_EXT_RE = re.compile(r"\bbolsistas?\s+de\s+extensao\b")
-_PRODUTIVIDADE_RE = re.compile(r"\b(?:produtividade|pq)\b")
+_PRODUTIVIDADE_RE = re.compile(r"\b(?:produtividade|pq|dt)\b")
+_PESQUISADOR_RE = re.compile(r"\bpesquisador(?:es|a|as)?\b")
+_PESQUISADOR_ATIVO_RE = re.compile(r"\bpesquisador(?:es|a|as)?\s+ativ[oa]s?\b")
 
 _VOLUNTARIO_RE = re.compile(r"\bvoluntari[oa]s?\b")
 _VOLUNTARIO_PESQ_RE = re.compile(r"\bvoluntari[oa]s?\s+de\s+pesquisa\b")
@@ -98,7 +96,7 @@ _DOMAIN_TRIGGERS: dict[str, re.Pattern[str]] = {
         r"titulac(?:ao|oes)|doutor\w*|mestre\w*|idiomas?|formac(?:ao|oes)\s+academic\w*|"
         r"produc(?:ao|oes)\s+(?:tecnic\w*|artistic\w*)|"
         r"linhas?\s+de\s+atuacao|areas?\s+de\s+atuacao|veiculo\s+de\s+publicacao|"
-        r"produtividade|pq|doi|issn|isbn)\b"
+        r"produtividade|pq|dt|doi|issn|isbn)\b"
     ),
     "cnpq": re.compile(
         r"\b(?:cnpq|dgp|grupos?\s+de\s+pesquisa|grupos?\s+certificados?|grupos?\s+excluidos?|"
@@ -169,19 +167,19 @@ def select_domains_and_views(
 
     domains: set[str] = set()
 
-    # Camada 1A — Termos guarda-chuva obrigatórios
-    if _PROJETO_SOLTO_RE.search(q):
+    # Camada 1A — Padrões multi-view obrigatórios
+    if _PROJETO_GERAL_RE.search(q):
         has_ext = bool(_PROJETO_EXTENSAO_RE.search(q))
         has_pesq = bool(_PROJETO_PESQUISA_RE.search(q))
         if has_ext and not has_pesq:
             domains.add("extensao")
         elif has_pesq and not has_ext:
-            if _SIGPESQ_EXCLUSIVO_RE.search(q):
-                domains.add("pesquisa")
-            else:
-                domains.update({"pesquisa", "extensao", "transversal"})
+            domains.add("pesquisa")
         else:
             domains.update({"pesquisa", "extensao", "transversal"})
+
+    if _PESQUISADOR_RE.search(q) and not _PESQUISADOR_ATIVO_RE.search(q):
+        domains.update({"cnpq", "lattes", "transversal"})
 
     if _BOLSISTA_RE.search(q):
         if _PRODUTIVIDADE_RE.search(q):
@@ -278,7 +276,7 @@ def select_domains_and_views(
 def context_selector(state: BiAgentState, dados_path: str | None = None) -> dict[str, Any]:
     """Monta o `system_prompt` modular para o `sql_generator` mantendo fallback seguro."""
     contexto = get_contexto(state.get("contexto_id"))
-    if contexto is None or not contexto.rules or "<!-- domain:" not in contexto.rules.lower():
+    if contexto is None or not contexto.rules or not has_modular_rules(contexto.rules):
         return {}
 
     log_node_start("context_selector", f"pergunta={state.get('user_input', '')[:100]!r}")

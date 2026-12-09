@@ -1,0 +1,221 @@
+{
+  "_sobre": "Dicionário semântico canônico do contexto pesquisa-extensao-ifes: padrões multi-view, sinônimos de valores escopados por view/coluna e matriz de papéis de pessoa por id_pessoa_*. Regras temporais ficam exclusivamente em rules/core.md.",
+  "padroes_multiview": [
+    {
+      "id": "projetos_geral",
+      "termos": ["projeto", "projetos", "iniciativa", "iniciativas"],
+      "excluir_se_contem": ["projeto de pesquisa", "projetos de pesquisa", "projeto de extensao", "projetos de extensao"],
+      "views": ["vfact_projeto_pesquisa_resolved", "vfact_extensao_acao_resolved"],
+      "orientacao": "UNION ALL de vfact_projeto_pesquisa_resolved ('Projetos de Pesquisa') + vfact_extensao_acao_resolved WHERE tipo_acao LIKE 'Projeto' GROUP BY natureza."
+    },
+    {
+      "id": "bolsistas_geral",
+      "termos": ["bolsista", "bolsistas"],
+      "excluir_se_contem": ["bolsista de pesquisa", "bolsistas de pesquisa", "bolsista de extensao", "bolsistas de extensao", "bolsa pq", "bolsa dt", "produtividade"],
+      "views": ["vfact_orientacao_bolsa_resolved", "vfact_extensao_equipe_execucao_resolved"],
+      "orientacao": "UNION ALL de COUNT(DISTINCT id_pessoa_*) em orientacao_bolsa (modalidade='BOLSISTA') e equipe_execucao (papel_membro LIKE '%BOLSISTA%')."
+    },
+    {
+      "id": "pesquisadores_geral",
+      "termos": ["pesquisador", "pesquisadores", "pesquisadora", "pesquisadoras"],
+      "excluir_se_contem": ["pesquisadores ativos", "pesquisador ativo"],
+      "views": ["vfact_grupo_pesquisa_membro_resolved", "vfact_pesquisador_curriculo_resolved"],
+      "orientacao": "Padrão em 3 linhas: Total Único (CNPq + Lattes), Pesquisadores em Grupos (CNPq) e Pesquisadores com Currículo (Lattes)."
+    },
+    {
+      "id": "participacao_extensao",
+      "termos": ["participaram de projetos de extensao", "participaram de acoes de extensao", "participam de projetos de extensao", "participam de acoes de extensao", "participacao em projetos de extensao", "participacao em extensao"],
+      "views": ["vfact_extensao_participacao_resolved", "vfact_extensao_equipe_execucao_resolved"],
+      "orientacao": "Mostrar separado via UNION ALL: Público Atendido (participacao) e Equipe de Execução (equipe_execucao), com filtro de natureza e tipo_acao em ambas."
+    },
+    {
+      "id": "coordenadores_geral",
+      "termos": ["coordenador", "coordenadores", "coordenadora", "coordenadoras"],
+      "excluir_se_contem": ["coordenador de pesquisa", "coordenadores de pesquisa", "coordenador de extensao", "coordenadores de extensao"],
+      "views": ["vfact_projeto_pesquisa_resolved", "vfact_extensao_acao_resolved"],
+      "orientacao": "UNION ALL rotulado de coordenadores em Projetos de Pesquisa e em Ações."
+    },
+    {
+      "id": "voluntarios_geral",
+      "termos": ["voluntario", "voluntarios", "voluntaria", "voluntarias"],
+      "excluir_se_contem": ["voluntario de pesquisa", "voluntarios de pesquisa", "voluntario de extensao", "voluntarios de extensao"],
+      "views": ["vfact_orientacao_bolsa_resolved", "vfact_extensao_equipe_execucao_resolved"],
+      "orientacao": "UNION ALL de orientacao_bolsa (modalidade='VOLUNTARIO') e equipe_execucao (papel_membro LIKE '%VOLUNTARIO%')."
+    },
+    {
+      "id": "parcerias",
+      "termos": ["parceria", "parcerias", "empresa parceira", "empresas parceiras", "instituicao parceira", "instituicoes parceiras"],
+      "views": ["vfact_projeto_pesquisa_resolved", "vfact_grupo_pesquisa_membro_resolved"],
+      "orientacao": "UNION ALL rotulado de parceiros_demandantes (projeto_pesquisa) e instituicoes_parceiras (grupo_pesquisa_membro), excluindo rótulos de ausência."
+    },
+    {
+      "id": "panorama",
+      "termos": ["panorama", "visao geral", "resumo geral"],
+      "views": [
+        "vfact_extensao_acao_resolved",
+        "vfact_extensao_equipe_execucao_resolved",
+        "vfact_extensao_participacao_resolved",
+        "vfact_projeto_pesquisa_resolved",
+        "vfact_orientacao_bolsa_resolved",
+        "vfact_producao_cientifica_resolved",
+        "vfact_pesquisador_curriculo_resolved",
+        "vfact_grupo_pesquisa_membro_resolved"
+      ],
+      "orientacao": "UNION ALL com 1 métrica por categoria e mesmo filtro de campus."
+    },
+    {
+      "id": "historico_pessoa",
+      "termos": ["tudo que", "historico de", "atuacoes de", "ja fez", "participou de quais"],
+      "views": [
+        "vfact_extensao_acao_resolved",
+        "vfact_extensao_equipe_execucao_resolved",
+        "vfact_extensao_participacao_resolved",
+        "vfact_projeto_pesquisa_resolved",
+        "vfact_orientacao_bolsa_resolved",
+        "vfact_producao_cientifica_resolved",
+        "vfact_pesquisador_curriculo_resolved",
+        "vfact_grupo_pesquisa_membro_resolved"
+      ],
+      "orientacao": "Consolidar todas as atuações da pessoa usando id_pessoa_* (ou agrupando por pessoa se houver homônimos)."
+    },
+    {
+      "id": "quem_trabalha_tema",
+      "termos": ["quem trabalha", "quem pesquisa", "quem atua", "especialistas em", "maior relevancia", "mais se destacam"],
+      "views": [
+        "vfact_pesquisador_curriculo_resolved",
+        "vfact_projeto_pesquisa_resolved",
+        "vfact_grupo_pesquisa_membro_resolved",
+        "vfact_producao_cientifica_resolved",
+        "vfact_orientacao_bolsa_resolved",
+        "vfact_extensao_acao_resolved"
+      ],
+      "orientacao": "Cruzar por id_pessoa_* nas views aderentes ao tema/papel pedido com métricas objetivas lado a lado (sem score inventado nem ordem alfabética)."
+    }
+  ],
+  "sinonimos_valores": [
+    {"termos": ["iniciacao cientifica", "ic"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "programa_fomento", "valores": ["pibic", "pibic_em", "pibic_jr", "pibic_af", "pivic"]},
+    {"termos": ["iniciacao tecnologica", "it"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "programa_fomento", "valores": ["pibiti", "piviti"]},
+    {"termos": ["iniciacao voluntaria", "ic voluntaria", "it voluntaria"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "programa_fomento", "valores": ["pivic", "piviti"]},
+    {"termos": ["acoes afirmativas", "acao afirmativa", "pibic af", "pibic-af"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "programa_fomento", "valores": ["pibic_af"]},
+    {"termos": ["pibic em", "pibic-em", "pibic ensino medio"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "programa_fomento", "valores": ["pibic_em"]},
+    {"termos": ["pibic jr", "pibic-jr", "pibic junior"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "programa_fomento", "valores": ["pibic_jr"]},
+
+    {"termos": ["financiado pelo ifes", "financiadas pelo ifes", "pago pelo ifes", "pagas pelo ifes", "agencia ifes", "bolsa do ifes", "bolsas do ifes", "ifes investiu"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "agencia_financiadora", "valores": ["Instituto Federal do Espírito Santo"]},
+    {"termos": ["sem agencia", "sem agencia financiadora", "sem financiador"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "agencia_financiadora", "valores": ["Sem Agência Financiadora"]},
+    {"termos": ["fundacao de amparo", "fapes"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "agencia_financiadora", "valores": ["FAPES"]},
+    {"termos": ["fundacao de amparo", "fapes"], "view": "vfact_extensao_acao_resolved", "coluna": "orgao_fomento", "valores": ["FAPES"]},
+    {"termos": ["paex", "paex ifes", "paex-ifes"], "view": "vfact_extensao_acao_resolved", "coluna": "orgao_fomento", "valores": ["PAEX-IFES"]},
+    {"termos": ["recurso proprio", "recursos proprios", "sem fomento", "sem financiamento"], "view": "vfact_extensao_acao_resolved", "coluna": "orgao_fomento", "valores": ["Recurso Próprio / Sem Fomento"]},
+    {"termos": ["desenvolvimento institucional"], "coluna": "natureza", "valores": ["Desenv. Institucional"]},
+
+    {"termos": ["doutorado", "doutor", "doutores", "doutora", "doutoras"], "view": "vfact_pesquisador_curriculo_resolved", "coluna": "titulacao", "valores": ["Doutorado", "Pós-Doutorado"]},
+    {"termos": ["doutorado", "doutor", "doutores", "doutora", "doutoras"], "view": "vfact_projeto_pesquisa_resolved", "coluna": "titulacao_coordenador", "valores": ["Doutorado", "Pós-Doutorado"]},
+    {"termos": ["doutorado", "doutor", "doutores", "doutora", "doutoras"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "titulacao_orientador", "valores": ["Doutorado", "Pós-Doutorado"]},
+    {"termos": ["doutorado", "doutor", "doutores", "doutora", "doutoras"], "view": "vfact_grupo_pesquisa_membro_resolved", "coluna": "titulacao_membro", "valores": ["Doutorado", "Pós-Doutorado"]},
+    {"termos": ["pos-doutorado", "pos doutorado", "pos-doutor", "pos doutor"], "view": "vfact_pesquisador_curriculo_resolved", "coluna": "titulacao", "valores": ["Pós-Doutorado"]},
+    {"termos": ["pos-doutorado", "pos doutorado", "pos-doutor", "pos doutor"], "view": "vfact_grupo_pesquisa_membro_resolved", "coluna": "titulacao_membro", "valores": ["Pós-Doutorado"]},
+    {"termos": ["mestrado", "mestre", "mestres", "mestra", "mestras"], "view": "vfact_pesquisador_curriculo_resolved", "coluna": "titulacao", "valores": ["Mestrado", "Mestrado profissional"]},
+    {"termos": ["mestrado", "mestre", "mestres", "mestra", "mestras"], "view": "vfact_projeto_pesquisa_resolved", "coluna": "titulacao_coordenador", "valores": ["Mestrado", "Mestrado profissional"]},
+    {"termos": ["mestrado", "mestre", "mestres", "mestra", "mestras"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "titulacao_orientador", "valores": ["Mestrado"]},
+    {"termos": ["mestrado", "mestre", "mestres", "mestra", "mestras"], "view": "vfact_grupo_pesquisa_membro_resolved", "coluna": "titulacao_membro", "valores": ["Mestrado", "Mestrado profissional"]},
+    {"termos": ["mestrado"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "nivel_treinamento_aluno", "valores": ["MESTRADO"]},
+    {"termos": ["graduacao"], "view": "vfact_pesquisador_curriculo_resolved", "coluna": "titulacao", "valores": ["Graduação"]},
+    {"termos": ["graduacao"], "view": "vfact_grupo_pesquisa_membro_resolved", "coluna": "titulacao_membro", "valores": ["Graduação"]},
+    {"termos": ["especializacao"], "view": "vfact_pesquisador_curriculo_resolved", "coluna": "titulacao", "valores": ["Especialização"]},
+    {"termos": ["especializacao"], "view": "vfact_grupo_pesquisa_membro_resolved", "coluna": "titulacao_membro", "valores": ["Especialização"]},
+
+    {"termos": ["bolsa dt", "bolsas dt", "bolsista dt", "bolsistas dt", "desenvolvimento tecnologico e extensao inovadora"], "view": "vfact_pesquisador_curriculo_resolved", "coluna": "categoria_bolsa_produtividade", "valores": ["DT"]},
+    {"termos": ["bolsa pq", "bolsas pq", "bolsista pq", "bolsistas pq", "produtividade em pesquisa"], "view": "vfact_pesquisador_curriculo_resolved", "coluna": "categoria_bolsa_produtividade", "valores": ["PQ"]},
+    {"termos": ["apoio tecnico produtividade", "bolsa de apoio tecnico"], "view": "vfact_pesquisador_curriculo_resolved", "coluna": "categoria_bolsa_produtividade", "valores": ["Apoio Técnico"]},
+
+    {"termos": ["pesquisa aplicada"], "view": "vfact_projeto_pesquisa_resolved", "coluna": "natureza_projeto", "valores": ["PESQUISA_APLICADA"]},
+    {"termos": ["pesquisa basica"], "view": "vfact_projeto_pesquisa_resolved", "coluna": "natureza_projeto", "valores": ["PESQUISA_BASICA"]},
+    {"termos": ["cadastro completo", "cadastros completos"], "view": "vfact_projeto_pesquisa_resolved", "coluna": "origem_registro", "valores": ["CADASTRO_COMPLETO_SIGPESQ"]},
+    {"termos": ["inferido de orientacao", "inferidos de orientacao", "projetos inferidos"], "view": "vfact_projeto_pesquisa_resolved", "coluna": "origem_registro", "valores": ["INFERIDO_DE_ORIENTACAO"]},
+    {"termos": ["em analise", "aprovacao solicitada"], "view": "vfact_projeto_pesquisa_resolved", "coluna": "parecer_diretoria", "valores": ["APROVACAO_SOLICITADA"]},
+    {"termos": ["parecer favoravel"], "view": "vfact_projeto_pesquisa_resolved", "coluna": "parecer_diretoria", "valores": ["APROVADO"]},
+    {"termos": ["recusado", "recusados", "indeferido", "indeferidos"], "view": "vfact_projeto_pesquisa_resolved", "coluna": "parecer_diretoria", "valores": ["RECUSADO"]},
+    {"termos": ["rascunho", "rascunhos", "em rascunho", "parecer salvo", "projetos salvos"], "view": "vfact_projeto_pesquisa_resolved", "coluna": "parecer_diretoria", "valores": ["SALVO"]},
+
+    {"termos": ["reitoria", "gerenciamento reitoria"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "gerenciamento", "valores": ["REITORIA"]},
+    {"termos": ["independente", "fluxo continuo"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "gerenciamento", "valores": ["INDEPENDENTE"]},
+    {"termos": ["bolsista de pesquisa", "bolsistas de pesquisa"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "modalidade", "valores": ["BOLSISTA"]},
+    {"termos": ["voluntario de pesquisa", "voluntarios de pesquisa", "voluntaria de pesquisa", "voluntarias de pesquisa"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "modalidade", "valores": ["VOLUNTARIO"]},
+    {"termos": ["graduacao", "ensino superior", "nivel superior", "graduando", "graduandos", "graduanda", "graduandas"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "nivel_treinamento_aluno", "valores": ["GRADUACAO"]},
+    {"termos": ["ensino medio", "ensino tecnico", "nivel medio", "nivel tecnico"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "nivel_treinamento_aluno", "valores": ["ENSINO_MEDIO_2O_GRAU"]},
+    {"termos": ["pos-graduacao", "pos graduacao"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "nivel_treinamento_aluno", "valores": ["ESPECIALIZACAO", "MESTRADO"]},
+    {"termos": ["especializacao"], "view": "vfact_orientacao_bolsa_resolved", "coluna": "nivel_treinamento_aluno", "valores": ["ESPECIALIZACAO"]},
+
+    {"termos": ["bolsista de extensao", "bolsistas de extensao"], "view": "vfact_extensao_equipe_execucao_resolved", "coluna": "papel_membro", "valores": ["ALUNO(A) BOLSISTA"]},
+    {"termos": ["voluntario de extensao", "voluntarios de extensao", "voluntaria de extensao", "voluntarias de extensao"], "view": "vfact_extensao_equipe_execucao_resolved", "coluna": "papel_membro", "valores": ["ALUNO(A) VOLUNTARIO", "PROFESSOR(A) VOLUNTÁRIO"]},
+    {"termos": ["curricularizacao", "atividade curricular", "atividades curriculares", "extensao curricular"], "view": "vfact_extensao_equipe_execucao_resolved", "coluna": "papel_membro", "valores": ["ALUNO(A) EM ATIVIDADE CURRICULAR"]},
+    {"termos": ["monitor", "monitora", "monitores", "monitoras"], "view": "vfact_extensao_equipe_execucao_resolved", "coluna": "papel_membro", "valores": ["MONITOR(A)"]},
+    {"termos": ["palestrante", "palestrantes"], "view": "vfact_extensao_equipe_execucao_resolved", "coluna": "papel_membro", "valores": ["PALESTRANTE"]},
+    {"termos": ["instrutor", "instrutora", "instrutores", "instrutoras"], "view": "vfact_extensao_equipe_execucao_resolved", "coluna": "papel_membro", "valores": ["INSTRUTOR(A)"]},
+    {"termos": ["organizador", "organizadora", "organizadores", "organizadoras"], "view": "vfact_extensao_equipe_execucao_resolved", "coluna": "papel_membro", "valores": ["ORGANIZADOR(A)"]},
+    {"termos": ["colaborador", "colaboradora", "colaboradores", "colaboradoras"], "view": "vfact_extensao_equipe_execucao_resolved", "coluna": "papel_membro", "valores": ["COLABORADOR(A)"]},
+    {"termos": ["tutor", "tutora", "tutores", "tutoras"], "view": "vfact_extensao_equipe_execucao_resolved", "coluna": "papel_membro", "valores": ["TUTOR(A)"]},
+    {"termos": ["expositor", "expositora", "expositores", "expositoras"], "view": "vfact_extensao_equipe_execucao_resolved", "coluna": "papel_membro", "valores": ["EXPOSITOR(A)"]},
+    {"termos": ["cursando", "em curso"], "view": "vfact_extensao_participacao_resolved", "coluna": "situacao_participante", "valores": ["Cursando"]},
+    {"termos": ["reprovado", "reprovados", "reprovada", "reprovadas"], "view": "vfact_extensao_participacao_resolved", "coluna": "situacao_participante", "valores": ["Reprovado"]},
+
+    {"termos": ["producao bibliografica", "producoes bibliograficas"], "view": "vfact_producao_cientifica_resolved", "coluna": "tipo_macro_producao", "valores": ["ARTIGO_OU_EVENTO", "LIVRO_OU_CAPITULO"]},
+    {"termos": ["artigo em periodico", "artigos em periodicos", "artigo de periodico", "artigos de periodicos"], "view": "vfact_producao_cientifica_resolved", "coluna": "subtipo_producao", "valores": ["ARTIGO_PERIODICO"]},
+    {"termos": ["trabalho em congresso", "trabalhos em congressos", "trabalhos em eventos", "artigo em evento", "artigos em eventos"], "view": "vfact_producao_cientifica_resolved", "coluna": "subtipo_producao", "valores": ["TRABALHO_COMPLETO_CONGRESSO", "RESUMO_CONGRESSO", "RESUMO_EXPANDIDO_CONGRESSO"]},
+    {"termos": ["software", "softwares", "programa de computador", "programas de computador"], "view": "vfact_producao_cientifica_resolved", "coluna": "subtipo_producao", "valores": ["PROGRAMA_COMPUTADOR", "SOFTWARE_SEM_PATENTE"]},
+    {"termos": ["software registrado", "softwares registrados", "registro de software", "registros de software"], "view": "vfact_producao_cientifica_resolved", "coluna": "subtipo_producao", "valores": ["PROGRAMA_COMPUTADOR"]},
+    {"termos": ["patente", "patentes"], "view": "vfact_producao_cientifica_resolved", "coluna": "subtipo_producao", "valores": ["PATENTE"]},
+    {"termos": ["livro publicado", "livros publicados"], "view": "vfact_producao_cientifica_resolved", "coluna": "subtipo_producao", "valores": ["LIVRO_PUBLICADO"]},
+    {"termos": ["capitulo de livro", "capitulos de livro"], "view": "vfact_producao_cientifica_resolved", "coluna": "subtipo_producao", "valores": ["CAPITULO_LIVRO"]},
+    {"termos": ["livro", "livros", "livros e capitulos"], "view": "vfact_producao_cientifica_resolved", "coluna": "tipo_macro_producao", "valores": ["LIVRO_OU_CAPITULO"]},
+
+    {"termos": ["grupos certificados", "grupo certificado"], "view": "vfact_grupo_pesquisa_membro_resolved", "coluna": "situacao_grupo", "valores": ["CERTIFICADO", "CERTIFICADO_NAO_ATUALIZADO"]},
+    {"termos": ["em preenchimento"], "view": "vfact_grupo_pesquisa_membro_resolved", "coluna": "situacao_grupo", "valores": ["EM_PREENCHIMENTO"]},
+    {"termos": ["egresso", "egressos", "egressa", "egressas"], "view": "vfact_grupo_pesquisa_membro_resolved", "coluna": "status_participacao", "valores": ["EGRESSO"]}
+  ],
+  "papeis_pessoa": {
+    "professor_docente": {
+      "termos": ["professor", "professora", "professores", "professoras", "docente", "docentes"],
+      "regra_id": "Identificar docentes via id_pessoa_* nas views de mapeamento abaixo (WHERE/JOIN/GROUP BY/COUNT(DISTINCT)); colunas de nome apenas para exibição no SELECT. Usar producao_cientifica somente como métrica complementar cruzada via id_pessoa_autor (nunca isolada, para não incluir alunos coautores).",
+      "mapeamento": [
+        {"view": "vfact_projeto_pesquisa_resolved", "coluna_id": "id_pessoa_coordenador", "coluna_nome": "coordenador_nome", "filtro_extra": null},
+        {"view": "vfact_orientacao_bolsa_resolved", "coluna_id": "id_pessoa_orientador", "coluna_nome": "nome_orientador", "filtro_extra": null},
+        {"view": "vfact_extensao_acao_resolved", "coluna_id": "id_pessoa_coordenador", "coluna_nome": "coordenador_nome", "filtro_extra": null},
+        {"view": "vfact_grupo_pesquisa_membro_resolved", "coluna_id": "id_pessoa_membro", "coluna_nome": "nome_membro", "filtro_extra": "papel_membro LIKE 'Pesquisador'"},
+        {"view": "vfact_extensao_equipe_execucao_resolved", "coluna_id": "id_pessoa_membro", "coluna_nome": "nome_membro", "filtro_extra": "papel_membro LIKE 'PROFESSOR%' OR vinculo = 'Servidor'"}
+      ],
+      "metricas_complementares": [
+        {"view": "vfact_producao_cientifica_resolved", "coluna_id": "id_pessoa_autor", "coluna_nome": "nome_autor", "uso": "Cruzar via id_pessoa_autor com os docentes identificados no mapeamento principal (evita incluir alunos coautores)."}
+      ]
+    },
+    "servidor_funcionario": {
+      "termos": ["servidor", "servidora", "servidores", "servidoras", "funcionario", "funcionaria", "funcionarios", "funcionarias"],
+      "regra_id": "Usar id_pessoa_* em WHERE/JOIN/GROUP BY/COUNT(DISTINCT). Na ausência de cadastro de RH, explicitar na resposta que o recorte usa vínculos institucionais das bases.",
+      "mapeamento": [
+        {"view": "vfact_extensao_equipe_execucao_resolved", "coluna_id": "id_pessoa_membro", "coluna_nome": "nome_membro", "filtro_extra": "vinculo = 'Servidor'"},
+        {"view": "vfact_projeto_pesquisa_resolved", "coluna_id": "id_pessoa_coordenador", "coluna_nome": "coordenador_nome", "filtro_extra": null},
+        {"view": "vfact_orientacao_bolsa_resolved", "coluna_id": "id_pessoa_orientador", "coluna_nome": "nome_orientador", "filtro_extra": null},
+        {"view": "vfact_extensao_acao_resolved", "coluna_id": "id_pessoa_coordenador", "coluna_nome": "coordenador_nome", "filtro_extra": null},
+        {"view": "vfact_grupo_pesquisa_membro_resolved", "coluna_id": "id_pessoa_membro", "coluna_nome": "nome_membro", "filtro_extra": "papel_membro IN ('Pesquisador', 'Técnico')"}
+      ]
+    },
+    "discente_aluno_estudante": {
+      "termos": ["discente", "discentes", "aluno", "aluna", "alunos", "alunas", "estudante", "estudantes"],
+      "regra_id": "Usar id_pessoa_* em WHERE/JOIN/GROUP BY/COUNT(DISTINCT). Em perguntas de pesquisa, restringir a orientacao_bolsa e grupo_pesquisa_membro (sem misturar equipe de execução de extensão).",
+      "mapeamento": [
+        {"view": "vfact_orientacao_bolsa_resolved", "coluna_id": "id_pessoa_orientado", "coluna_nome": "nome_orientado", "filtro_extra": null},
+        {"view": "vfact_grupo_pesquisa_membro_resolved", "coluna_id": "id_pessoa_membro", "coluna_nome": "nome_membro", "filtro_extra": "papel_membro LIKE 'Estudante'"},
+        {"view": "vfact_extensao_equipe_execucao_resolved", "coluna_id": "id_pessoa_membro", "coluna_nome": "nome_membro", "filtro_extra": "vinculo = 'Aluno'"},
+        {"view": "vfact_extensao_participacao_resolved", "coluna_id": "id_pessoa_participante", "coluna_nome": "nome_participante", "filtro_extra": null}
+      ]
+    },
+    "extensionistas": {
+      "termos": ["extensionista", "extensionistas"],
+      "regra_id": "Apenas executores (coordenadores de ação + equipe de execução), nunca público atendido.",
+      "mapeamento": [
+        {"view": "vfact_extensao_acao_resolved", "coluna_id": "id_pessoa_coordenador", "coluna_nome": "coordenador_nome", "filtro_extra": null},
+        {"view": "vfact_extensao_equipe_execucao_resolved", "coluna_id": "id_pessoa_membro", "coluna_nome": "nome_membro", "filtro_extra": null}
+      ]
+    }
+  }
+}

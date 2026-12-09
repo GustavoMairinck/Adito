@@ -1830,29 +1830,6 @@ class QaAccuracyGuardsTests(unittest.TestCase):
             self.assertTrue(ok, err)
             policy.validate_query(sql)
 
-    def test_tipo_acao_projeto_guard_barra_extensao_e_permite_pesquisa_e_pedido_explicito(self) -> None:
-        from agents.bi_agent.nodes.sql_validator import check_tipo_acao_projeto_guard
-
-        sql_ext_errado = (
-            "SELECT COUNT(DISTINCT id_acao) FROM vfact_extensao_acao_resolved "
-            "WHERE natureza LIKE 'Extensão' AND tipo_acao LIKE 'Projeto'"
-        )
-        self.assertIsNotNone(
-            check_tipo_acao_projeto_guard("Quantos projetos de extensão existem no campus Serra?", sql_ext_errado)
-        )
-        self.assertIsNone(
-            check_tipo_acao_projeto_guard("Quantos projetos de extensão do tipo projeto existem na Serra?", sql_ext_errado)
-        )
-
-        sql_pesquisa_src = (
-            "SELECT 'Pesquisa' AS origem, COUNT(DISTINCT id_projeto) AS total FROM vfact_projeto_pesquisa_resolved "
-            "UNION ALL SELECT 'SRC' AS origem, COUNT(DISTINCT id_acao) AS total FROM vfact_extensao_acao_resolved "
-            "WHERE natureza LIKE 'Pesquisa' AND tipo_acao LIKE 'Projeto'"
-        )
-        self.assertIsNone(
-            check_tipo_acao_projeto_guard("Quantos projetos de pesquisa existem no Ifes?", sql_pesquisa_src)
-        )
-
     def test_campus_wildcard_guard_barra_serra_com_percent_apenas_em_views_unicas(self) -> None:
         from agents.bi_agent.nodes.sql_validator import check_campus_wildcard_guard
 
@@ -1866,11 +1843,17 @@ class QaAccuracyGuardsTests(unittest.TestCase):
                 "SELECT nome_grupo FROM vfact_grupo_pesquisa_membro_resolved WHERE campus LIKE 'Serra'"
             )
         )
-        self.assertIsNone(
-            check_campus_wildcard_guard(
-                "SELECT COUNT(DISTINCT id_acao) FROM vfact_extensao_acao_resolved WHERE campus LIKE '%Serra%'"
+        for src_view in (
+            "vfact_extensao_acao_resolved",
+            "vfact_extensao_equipe_execucao_resolved",
+            "vfact_extensao_participacao_resolved",
+        ):
+            self.assertIsNone(
+                check_campus_wildcard_guard(
+                    f"SELECT COUNT(*) FROM {src_view} WHERE campus LIKE '%Serra%'"
+                ),
+                src_view,
             )
-        )
 
     def test_union_null_text_guard_barra_null_em_texto_e_aprova_nao_se_aplica(self) -> None:
         from agents.bi_agent.nodes.sql_validator import check_union_null_text_guard
@@ -1901,21 +1884,30 @@ class QaAccuracyGuardsTests(unittest.TestCase):
         from agents.bi_agent.nodes.sql_validator import (
             check_campus_wildcard_guard,
             check_exposed_ids_guard,
-            check_tipo_acao_projeto_guard,
+            check_set_operation_guard,
             check_union_null_text_guard,
         )
+        from core.datastore import connect_dados
 
         examples = json.loads(
             (RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes" / "examples.json").read_text(
                 encoding="utf-8"
             )
         )
-        for idx, ex in enumerate(examples, start=1):
-            q, sql = ex["question"], ex["sql"]
-            self.assertIsNone(check_tipo_acao_projeto_guard(q, sql), f"Exemplo #{idx} falhou tipo_acao guard")
-            self.assertIsNone(check_campus_wildcard_guard(sql), f"Exemplo #{idx} falhou campus wildcard guard")
-            self.assertIsNone(check_union_null_text_guard(sql), f"Exemplo #{idx} falhou UNION NULL guard")
-            self.assertIsNone(check_exposed_ids_guard(q, sql), f"Exemplo #{idx} falhou exposed IDs guard")
+        dados_real = RAIZ_REPO / "Adito" / "app" / "data" / "dados.db"
+        conn_real = connect_dados(path=dados_real) if dados_real.is_file() else None
+        try:
+            for idx, ex in enumerate(examples, start=1):
+                q, sql = ex["question"], ex["sql"]
+                self.assertIsNone(check_set_operation_guard(sql), f"Exemplo #{idx} falhou set operation guard")
+                self.assertIsNone(check_campus_wildcard_guard(sql), f"Exemplo #{idx} falhou campus wildcard guard")
+                self.assertIsNone(check_union_null_text_guard(sql), f"Exemplo #{idx} falhou UNION NULL guard")
+                self.assertIsNone(check_exposed_ids_guard(q, sql), f"Exemplo #{idx} falhou exposed IDs guard")
+                if conn_real is not None:
+                    conn_real.execute(sql).fetchall()
+        finally:
+            if conn_real is not None:
+                conn_real.close()
 
     def test_exposed_ids_guard_barra_id_quando_pergunta_so_cita_lattes(self) -> None:
         from agents.bi_agent.nodes.sql_validator import check_exposed_ids_guard
@@ -1924,34 +1916,6 @@ class QaAccuracyGuardsTests(unittest.TestCase):
         self.assertIsNotNone(check_exposed_ids_guard("Quais as produções científicas no Lattes em 2024?", sql))
         self.assertIsNone(check_exposed_ids_guard("Liste as produções com o ID Lattes dos autores", sql))
         self.assertIsNone(check_exposed_ids_guard("Mostre o currículo com o link do Lattes", sql))
-
-    def test_tipo_acao_projeto_guard_mista_pesquisa_extensao_e_classificadas_in(self) -> None:
-        from agents.bi_agent.nodes.sql_validator import check_tipo_acao_projeto_guard
-
-        sql_misto_errado = (
-            "SELECT 'Pesquisa' AS f, COUNT(DISTINCT id_projeto) AS t FROM vfact_projeto_pesquisa_resolved "
-            "UNION ALL "
-            "SELECT 'Extensão' AS f, COUNT(DISTINCT id_acao) AS t FROM vfact_extensao_acao_resolved "
-            "WHERE natureza LIKE 'Extensão' AND tipo_acao LIKE 'Projeto'"
-        )
-        self.assertIsNotNone(
-            check_tipo_acao_projeto_guard(
-                "Compare projetos de pesquisa e projetos de extensão do campus",
-                sql_misto_errado,
-            )
-        )
-
-        sql_in_tipos = (
-            "SELECT tipo_acao, COUNT(DISTINCT id_acao) AS total_acoes "
-            "FROM vfact_extensao_acao_resolved "
-            "WHERE tipo_acao IN ('Projeto', 'Curso') GROUP BY tipo_acao"
-        )
-        self.assertIsNone(
-            check_tipo_acao_projeto_guard(
-                "Qual o total de ações classificadas como Projeto e como Curso?",
-                sql_in_tipos,
-            )
-        )
 
     def test_union_null_text_guard_desembrulha_parenteses_nos_ramos(self) -> None:
         from agents.bi_agent.nodes.sql_validator import check_union_null_text_guard
@@ -2175,28 +2139,81 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
         self.assertEqual(views_fb, set(ALL_IFES_VIEWS))
 
     def test_split_e_select_rules_modules(self) -> None:
-        from core.contexts import select_rules_modules, split_rules_modules
-
-        rules_real = (
-            RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes" / "rules.md"
-        ).read_text(encoding="utf-8")
-        modules = split_rules_modules(rules_real)
-        self.assertEqual(
-            set(modules.keys()),
-            {"core", "extensao", "pesquisa", "lattes", "cnpq", "transversal"},
+        from core.contexts import (
+            load_rules_from_dir,
+            select_rules_modules,
+            select_view_rules,
+            split_rules_modules,
+            split_view_rules,
         )
 
-        apenas_pesq = select_rules_modules(rules_real, ["pesquisa"])
-        self.assertIn("Campus Serra", apenas_pesq)
-        self.assertIn("vfact_orientacao_bolsa_resolved", apenas_pesq)
-        self.assertNotIn("<!-- domain:", apenas_pesq)
-        self.assertNotIn("vfact_producao_cientifica_resolved", apenas_pesq)
-        self.assertNotIn("vfact_grupo_pesquisa_membro_resolved", apenas_pesq)
+        ctx_dir = RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes"
+        rules_real = load_rules_from_dir(ctx_dir, sorted(FATOS_NOMES))
+        blocks = split_view_rules(rules_real)
+        self.assertEqual(set(blocks.keys()), {"core"} | set(FATOS_NOMES))
 
-        # Retrocompatibilidade sem marcadores
-        legado = "Regra única sem marcadores."
-        self.assertEqual(split_rules_modules(legado), {"__all__": legado})
-        self.assertEqual(select_rules_modules(legado, ["pesquisa"]), legado)
+        core_txt, pesq_txt = select_view_rules(
+            rules_real,
+            {"vfact_projeto_pesquisa_resolved", "vfact_orientacao_bolsa_resolved"},
+        )
+        self.assertIn("Campus Serra", core_txt)
+        self.assertIn("vfact_orientacao_bolsa_resolved", pesq_txt)
+        self.assertNotIn("<!-- view:", core_txt + pesq_txt)
+        self.assertNotIn("vfact_grupo_pesquisa_membro_resolved", pesq_txt)
+
+        # Retrocompatibilidade com rules.md legado por <!-- domain:... --> e sem marcadores
+        legado_dom = "<!-- domain:core -->\nRegra core\n<!-- domain:pesquisa -->\nRegra pesquisa\n<!-- domain:cnpq -->\nRegra cnpq"
+        self.assertEqual(set(split_rules_modules(legado_dom).keys()), {"core", "pesquisa", "cnpq"})
+        self.assertNotIn("Regra cnpq", select_rules_modules(legado_dom, ["pesquisa"]))
+        legado_simples = "Regra única sem marcadores."
+        self.assertEqual(split_rules_modules(legado_simples), {"__all__": legado_simples})
+        self.assertEqual(select_rules_modules(legado_simples, ["pesquisa"]), legado_simples)
+
+    def test_integridade_semantica_rules_e_dicionario_contra_dados_db(self) -> None:
+        from core.datastore import connect_dados
+
+        ctx_dir = RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes"
+        rules_dir = ctx_dir / "rules"
+        self.assertTrue((rules_dir / "core.md").is_file())
+        for v in FATOS_NOMES:
+            self.assertTrue((rules_dir / f"{v}.md").is_file(), f"Falta rules/{v}.md")
+
+        dic = json.loads((ctx_dir / "semantic_dictionary.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(dic.keys()) - {"_sobre"}, {"padroes_multiview", "sinonimos_valores", "papeis_pessoa"})
+
+        dados_real = RAIZ_REPO / "Adito" / "app" / "data" / "dados.db"
+        if not dados_real.is_file():
+            return
+        with connect_dados(path=dados_real) as conn:
+            cols_by_view = {
+                v: {r["name"] for r in conn.execute(f'PRAGMA table_info("{v}")').fetchall()}
+                for v in FATOS_NOMES
+            }
+            for item in dic["padroes_multiview"]:
+                for v in item["views"]:
+                    self.assertIn(v, FATOS_NOMES)
+            valores_dominio_validos_sem_linha = {("vfact_grupo_pesquisa_membro_resolved", "situacao_grupo", "CERTIFICADO_NAO_ATUALIZADO")}
+            for entry in dic["sinonimos_valores"]:
+                col = entry["coluna"]
+                target_views = [entry["view"]] if entry.get("view") else [v for v, cols in cols_by_view.items() if col in cols]
+                self.assertTrue(target_views, f"Coluna '{col}' não encontrada em nenhuma view")
+                for tv in target_views:
+                    self.assertIn(col, cols_by_view[tv], f"{tv}.{col} inexistente")
+                    for val in entry["valores"]:
+                        if (tv, col, val) in valores_dominio_validos_sem_linha:
+                            continue
+                        cnt = conn.execute(
+                            f'SELECT COUNT(*) FROM "{tv}" WHERE "{col}" = ? OR "{col}" LIKE ?',
+                            (val, f"%{val}%"),
+                        ).fetchone()[0]
+                        self.assertGreater(cnt, 0, f"Valor '{val}' ausente em {tv}.{col}")
+            for papel_cfg in dic["papeis_pessoa"].values():
+                for m in papel_cfg["mapeamento"]:
+                    self.assertIn(m["coluna_id"], cols_by_view[m["view"]])
+                    self.assertIn(m["coluna_nome"], cols_by_view[m["view"]])
+                for c in papel_cfg.get("metricas_complementares", []):
+                    self.assertIn(c["coluna_id"], cols_by_view[c["view"]])
+                    self.assertIn(c["coluna_nome"], cols_by_view[c["view"]])
 
     def test_context_selector_dominios_e_reducao_de_prompt(self) -> None:
         from agents.bi_agent.nodes.context_selector import ALL_IFES_VIEWS, select_domains_and_views
@@ -2233,10 +2250,10 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
                 )
                 self.assertLess(len(mod_prompt), len(full_prompt) * 0.55, q)
 
-        # Termos guarda-chuva
+        # Padrões multi-view e projetos de pesquisa (BR01)
         for q, req_doms in (
             ("Quantos projetos existem no campus?", {"core", "pesquisa", "extensao", "transversal"}),
-            ("Quantos projetos de pesquisa existem no Ifes?", {"core", "pesquisa", "extensao", "transversal"}),
+            ("Quantos projetos de pesquisa existem no Ifes?", {"core", "pesquisa"}),
             ("Quantos bolsistas existem no campus?", {"core", "pesquisa", "extensao", "transversal"}),
             ("Quantos voluntários existem no campus?", {"core", "pesquisa", "extensao", "transversal"}),
             ("Quem são os coordenadores no Ifes?", {"core", "pesquisa", "extensao", "transversal"}),
@@ -2333,11 +2350,11 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
         )
         self.assertEqual(doms_grp_ext, {"core", "cnpq", "extensao", "transversal"})
 
-        # 2. "lista completa" não deve cortar SRC; apenas "cadastro completo" restringe ao SigPesq
+        # 2. "projetos de pesquisa" fica restrito ao domínio pesquisa (BR01)
         doms_lista, _, _ = select_domains_and_views(
             "Quero uma lista completa de projetos de pesquisa no campus Serra", ALL_IFES_VIEWS
         )
-        self.assertEqual(doms_lista, {"core", "extensao", "pesquisa", "transversal"})
+        self.assertEqual(doms_lista, {"core", "pesquisa"})
 
         doms_cad, _, _ = select_domains_and_views(
             "Projetos de pesquisa com cadastro completo no SigPesq", ALL_IFES_VIEWS

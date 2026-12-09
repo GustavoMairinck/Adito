@@ -33,7 +33,7 @@ Garantir que o Adito gere SQL exato, consistente e auditável sobre as 8 views a
 ### Etapa 2B — `mapper.json` Leve, Inversão do Grafo & LLM Curto no `context_selector` *(Commit 3 · Opção B isolada)*
 - **FR05** — Criar `mapper.json` leve (aprovado previamente pela usuária), desacoplar o Orquestrador dos `dominios` legados e reordenar o grafo do `bi_agent` para **`value_resolver` → `context_selector` → `query_extractor` → `sql_generator`**:
   - `value_resolver` roda primeiro (local, sem LLM) e fornece evidências reais do banco (valores e `id_pessoa` + views onde existem);
-  - `context_selector` executa uma chamada curta de LLM recebendo `mapper.json` leve + evidências do `value_resolver` + `sql_anterior`, combinada por união conservadora com os conceitos guarda-chuva de `semantic_dictionary.json`, preservando fallback para todas as 8 views no `sql_corrector`;
+  - `context_selector` executa uma chamada curta de LLM recebendo `mapper.json` leve + evidências do `value_resolver` + `sql_anterior`, combinada por união conservadora com os `padroes_multiview` de `semantic_dictionary.json`, preservando fallback para todas as 8 views no `sql_corrector`;
   - `query_extractor` roda depois e prioriza os exemplos de `examples.json` aderentes às views selecionadas.
 
 ### Etapa 3 — Busca Local de Pessoas (`local_search_columns` → `id_pessoa`) *(Commit 4)*
@@ -57,7 +57,7 @@ Garantir que o Adito gere SQL exato, consistente e auditável sobre as 8 views a
   - `"ação"` / `"ação do SRC"` → toda `vfact_extensao_acao_resolved` (`COUNT(DISTINCT id_acao)`, sem filtrar `natureza`);
   - `"ação de extensão"` → `natureza LIKE 'Extensão'`;
   - `"ação de <natureza>"` → `natureza LIKE '<natureza>'`;
-  - `"projeto"` *(solto)* → `UNION ALL` entre `vfact_projeto_pesquisa_resolved` e `vfact_extensao_acao_resolved WHERE tipo_acao LIKE 'Projeto' GROUP BY natureza` (separando Pesquisa, Extensão, Ensino, Desenv. Institucional; sem soma automática em `_resumo_somas_numericas`);
+  - `"projeto"` *(sem especificar "de pesquisa" nem "de extensão")* → `UNION ALL` entre `vfact_projeto_pesquisa_resolved` e `vfact_extensao_acao_resolved WHERE tipo_acao LIKE 'Projeto' GROUP BY natureza` (separando Pesquisa, Extensão, Ensino, Desenv. Institucional; sem soma automática em `_resumo_somas_numericas`);
   - `"projeto de pesquisa"` → apenas `vfact_projeto_pesquisa_resolved` (sem ramo morto no SRC);
   - `"projeto de extensão"` → `natureza LIKE 'Extensão' AND tipo_acao LIKE 'Projeto'`.
 - **BR02 (Financiamento e Agências):**
@@ -68,7 +68,7 @@ Garantir que o Adito gere SQL exato, consistente e auditável sobre as 8 views a
   - `"bolsas"` / `"concessões de bolsa"` → `COUNT(DISTINCT id_orientacao)` com `modalidade = 'BOLSISTA'`;
   - `"orientações"` → `BOLSISTA + VOLUNTARIO`.
 - **BR04 (Pesquisadores, Titulação, `PQ`/`DT` e Armadilha dos 93 Currículos):**
-  - `"pesquisadores"` *(solto)* → padrão em 3 linhas (`Total Único CNPq + Lattes`, `Pesquisadores em Grupos (CNPq)`, `Pesquisadores com Currículo (Lattes)`); `"pesquisadores ativos"` → apenas CNPq (`papel_membro LIKE 'Pesquisador' AND flag_ativo = 1`) + caveat sobre Lattes;
+  - `"pesquisadores"` *(contagem geral, sem filtro de "ativos")* → padrão em 3 linhas (`Total Único CNPq + Lattes`, `Pesquisadores em Grupos (CNPq)`, `Pesquisadores com Currículo (Lattes)`); `"pesquisadores ativos"` → apenas CNPq (`papel_membro LIKE 'Pesquisador' AND flag_ativo = 1`) + caveat sobre Lattes;
   - `"Doutorado"` → `IN ('Doutorado', 'Pós-Doutorado')`; `"Mestrado"` → `IN ('Mestrado', 'Mestrado profissional')`;
   - `"bolsa DT"` / `"bolsa PQ"` → filtrar pela nova coluna `categoria_bolsa_produtividade = 'DT'` / `'PQ'`;
   - **Proibição estrutural:** nunca usar `vfact_pesquisador_curriculo_resolved` (93 pessoas) como tabela-base em `INNER JOIN` para contar/listar pessoas de outras bases (usar `LEFT JOIN` a partir da base principal).
@@ -101,16 +101,16 @@ Cada uma das 8 entradas conterá: `view`, `nome_amigavel`, `grao`, `descricao_cu
 |---|---|---|---|
 | `vfact_extensao_acao_resolved` | Ações | 1 ação cadastrada no SRC (`id_acao`) | `id_acao` (equipe/participação); `id_pessoa_coordenador` via CTE (outras bases) |
 | `vfact_extensao_equipe_execucao_resolved` | Equipe de Execução | 1 vínculo em atividade de ação do SRC (`id_membro_equipe`) | `id_acao`/`id_atividade` (SRC); `id_pessoa_membro` via CTE (outras bases) |
-| `vfact_extensao_participacao_resolved` | Público Atendido (Participações) | 1 inscrição/participação em atividade do SRC (`id_participacao`) | `id_acao`/`id_atividade` (SRC); `id_pessoa_participante` via CTE (outras bases) |
+| `vfact_extensao_participacao_resolved` | Público Atendido | 1 inscrição/participação em atividade do SRC (`id_participacao`) | `id_acao`/`id_atividade` (SRC); `id_pessoa_participante` via CTE (outras bases) |
 | `vfact_projeto_pesquisa_resolved` | Projetos de Pesquisa | 1 projeto de pesquisa não sigiloso (`id_projeto`) | `id_projeto` (bolsas/orientações); `id_pessoa_coordenador` via CTE (outras bases) |
-| `vfact_orientacao_bolsa_resolved` | Orientações e Bolsas | 1 concessão de orientação ou bolsa (`id_orientacao`) | `id_projeto` (projetos de pesquisa); `id_pessoa_orientador`/`id_pessoa_orientado` via CTE |
-| `vfact_producao_cientifica_resolved` | Produções Científicas | 1 autoria de obra no Lattes (`id_producao` + `id_pessoa_autor`) | `id_pessoa_autor` via CTE (demais bases) |
+| `vfact_orientacao_bolsa_resolved` | Bolsas e Orientações | 1 concessão de orientação ou bolsa (`id_orientacao`) | `id_projeto` (projetos de pesquisa); `id_pessoa_orientador`/`id_pessoa_orientado` via CTE |
+| `vfact_producao_cientifica_resolved` | Produção Científica | 1 autoria de obra no Lattes (`id_producao` + `id_pessoa_autor`) | `id_pessoa_autor` via CTE (demais bases) |
 | `vfact_pesquisador_curriculo_resolved` | Currículos de Pesquisadores | 1 pesquisador com Lattes baixado (`id_pessoa_pesquisador`, 93 pessoas) | Apenas `LEFT JOIN` por `id_pessoa_pesquisador` a partir de outra base (nunca `INNER JOIN` base) |
 | `vfact_grupo_pesquisa_membro_resolved` | Grupos de Pesquisa | 1 vínculo de membro em grupo CNPq (`id_membro_grupo`) | `id_pessoa_membro` via CTE (demais bases) |
 
 ### B. `Adito/app/contexts/pesquisa-extensao-ifes/semantic_dictionary.json`
 Estruturado em **3 seções enxutas** *(regras temporais ficam exclusivamente em `rules/core.md`)*:
-1. **`conceitos_guarda_chuva`**: termos que exigem múltiplas views (`projeto` solto → `projeto_pesquisa` + `extensao_acao`; `bolsista` solto → `orientacao_bolsa` + `equipe_execucao`; `pesquisador` solto → `grupo_pesquisa_membro` + `pesquisador_curriculo`; `participaram de extensão` → `participacao` + `equipe_execucao`; `coordenador` solto; `voluntário` solto; `parcerias`; `panorama`; `atuação/histórico de pessoa`).
+1. **`padroes_multiview`**: padrões que exigem múltiplas views (`projetos_geral` → `projeto_pesquisa` + `extensao_acao`; `bolsistas_geral` → `orientacao_bolsa` + `equipe_execucao`; `pesquisadores_geral` → `grupo_pesquisa_membro` + `pesquisador_curriculo`; `participacao_extensao` → `participacao` + `equipe_execucao`; `coordenadores_geral`; `voluntarios_geral`; `parcerias`; `panorama`; `historico_pessoa`; `quem_trabalha_tema`).
 2. **`sinonimos_valores`** *(escopados por view/coluna, com masculino/feminino e singular/plural)*:
    - Evolução do `sinonimos.json` atual + **IC/IT** (`iniciação científica`/`IC` → `pibic`, `pibic_em`, `pibic_jr`, `pibic_af`, `pivic`; `iniciação tecnológica`/`IT` → `pibiti`, `piviti`; `ações afirmativas` → `pibic_af` escopado em `vfact_orientacao_bolsa_resolved.programa_fomento`; `iniciação voluntária` → `pivic`, `piviti`);
    - **Financiamento/Fomento:** `financiado/pago pelo IFES` → `'Instituto Federal do Espírito Santo'`; `PAEX` → `'PAEX-IFES'`; `fundação de amparo` → `'FAPES'`; `recurso próprio`/`sem fomento` → `'Recurso Próprio / Sem Fomento'`; `fomento externo`;
@@ -165,7 +165,7 @@ Estruturado em **3 seções enxutas** *(regras temporais ficam exclusivamente em
 ### Main flow
 1. Usuária pergunta em linguagem natural no chat (ex.: *"Quantos projetos e orientações o professor Paulo Sérgio Junior já teve no IFES?"*).
 2. Orquestrador roteia para `bi_agent` (sem ler `mapper.json`); `value_resolver` + `local_search_columns` rodam primeiro localmente, resolvem `"Paulo Sérgio Junior"` para `id_pessoa = 7672` (`Paulo Sergio dos Santos Junior`) e informam em quais views ele existe.
-3. `context_selector` faz chamada curta de LLM lendo `mapper.json` leve + evidências do `value_resolver` + conceitos guarda-chuva + `sql_anterior`, monta `core.md` + `rules/<view>.md` pertinentes, e `query_extractor` seleciona 2–4 exemplos priorizando essas views.
+3. `context_selector` faz chamada curta de LLM lendo `mapper.json` leve + evidências do `value_resolver` + `padroes_multiview` + `sql_anterior`, monta `core.md` + `rules/<view>.md` pertinentes, e `query_extractor` seleciona 2–4 exemplos priorizando essas views.
 4. `sql_generator` gera SQL exato usando `id_pessoa_* = 7672`, `tipo_acao LIKE 'Projeto'` no SRC e `id_projeto` via orientações; `sql_validator` valida segurança, `EXPLAIN`, guards e valores; `execute_query` retorna os dados reais; `answer_from_rows` apresenta a resposta com nomenclatura amigável e recorte claro.
 
 ### Alternative / Error / Edge cases

@@ -283,7 +283,7 @@ def detect_caveats(question: str, sql: str, rows: list[dict]) -> list[str]:
         )
         if not only_equipe_servidor:
             caveats.append(
-                "A base não possui cadastro de RH/cargo (apenas em equipe de execução de extensão existe o vínculo 'Servidor'); "
+                "A base não possui cadastro de RH/cargo (apenas na Equipe de Execução existe o vínculo 'Servidor'); "
                 "nos demais casos foi usado o papel acadêmico correspondente (coordenador, orientador, pesquisador ou autor)."
             )
 
@@ -295,7 +295,7 @@ def detect_caveats(question: str, sql: str, rows: list[dict]) -> list[str]:
         asks_proj_without_bolsa = bool(re.search(r"\bprojetos?\b", q)) and not re.search(r"\bbolsas?\b", q)
         if asks_ext or asks_proj_without_bolsa:
             caveats.append(
-                "As ações de extensão não possuem valores monetários registrados, e a base de pesquisa não tem orçamento geral "
+                "As ações cadastradas no SRC não possuem valores monetários registrados, e a base de pesquisa não tem orçamento geral "
                 "de projetos — apenas estimativas calculadas de bolsas."
             )
 
@@ -306,7 +306,7 @@ def detect_caveats(question: str, sql: str, rows: list[dict]) -> list[str]:
             )
         if "vfact_extensao_acao_resolved" in s:
             caveats.append(
-                "Ações de extensão não possuem data de término registrada; o recorte temporal utiliza a data ou o ano de cadastro."
+                "As ações do SRC não possuem data de término registrada; o recorte temporal utiliza a data ou o ano de cadastro."
             )
 
     if (
@@ -325,7 +325,7 @@ def detect_caveats(question: str, sql: str, rows: list[dict]) -> list[str]:
         and "vfact_producao_cientifica_resolved" not in s
     ):
         caveats.append(
-            "A frente de produções científicas (Lattes) não possui coluna de grande área do conhecimento e por isso não entra nesse recorte por grande área."
+            "A categoria de Produção Científica não possui coluna de grande área do conhecimento e por isso não entra nesse recorte por grande área."
         )
 
     if (
@@ -337,7 +337,7 @@ def detect_caveats(question: str, sql: str, rows: list[dict]) -> list[str]:
         and "vfact_pesquisador_curriculo_resolved" not in s
     ):
         caveats.append(
-            "A frente de currículos de pesquisadores (Lattes) não possui ano de atuação e por isso não entra nesse recorte por período."
+            "A categoria de Currículos de Pesquisadores não possui ano de atuação e por isso não entra nesse recorte por período."
         )
 
     if (
@@ -365,6 +365,8 @@ _DISTINCT_PERSON_COL_RE = re.compile(
     r"(?:distint|pessoa|integrante|orientand|orientador|pesquisador|bolsist|voluntari|autor|membro|lider)"
 )
 _HETEROGENEOUS_GROUP_COLS = frozenset({
+    "categoria",
+    "tipo_atuacao",
     "frente",
     "base_e_fato",
     "origem",

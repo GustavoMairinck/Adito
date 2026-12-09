@@ -13,7 +13,7 @@ test.describe('Explorar dados', () => {
 
     // Tabela pelo dropdown; a tabela sem colunas aparece indisponível.
     await page.locator('#explorer-table').click()
-    await expect(page.getByRole('option', { name: /Ações de Extensão/ })).toHaveAttribute('aria-disabled', 'true')
+    await expect(page.getByRole('option', { name: /^Ações\b/ })).toHaveAttribute('aria-disabled', 'true')
     await page.getByRole('option', { name: /Projetos de Pesquisa/ }).click()
 
     const consulta = page.getByRole('region', { name: 'Consulta da tabela' })

@@ -5,7 +5,7 @@ entram no prompt do gerador como um bloco à parte, e o modelo decide se usa.
 
 Passos, todos locais e determinísticos:
 1. quebra a pergunta em trechos de 1 a 4 palavras (sem números e sem palavras de métrica nas pontas);
-2. sinônimos e siglas do contexto (`sinonimos.json`), por texto normalizado;
+2. sinônimos e siglas do contexto (`semantic_dictionary.json`, com fallback para `sinonimos.json`), por texto normalizado;
 3. valor idêntico ao do catálogo (sem acento e sem caixa);
 4. o resto vai num lote só para o modelo local e é comparado por cosseno com os vetores do dados.db.
 Trechos que se sobrepõem ficam com o de maior similaridade.
@@ -47,7 +47,11 @@ total totais quantidade numero contagem media soma ranking maior maiores menor m
 existe existem ha tem tinha teve tiveram possui possuem foram foi sao era eram esta estao ja ainda
 cada todo toda todos todas geral ao todo ano anos mes meses periodo atual atuais ultimo ultimos
 projeto projetos acao acoes grupo grupos orientacao orientacoes bolsa bolsas producao producoes
-pesquisador pesquisadores estudante estudantes aluno alunos campus campi ifes base dados registro registros
+pesquisador pesquisadores pesquisadora pesquisadoras estudante estudantes aluno aluna alunos alunas
+discente discentes professor professora professores professoras docente docentes
+servidor servidora servidores servidoras funcionario funcionaria funcionarios funcionarias
+coordenador coordenadora coordenadores coordenadoras orientador orientadora orientadores orientadoras
+membro membros participante participantes campus campi ifes base dados registro registros
 """.split())
 
 
@@ -74,27 +78,120 @@ def trechos(texto: str, sempre: Container[str] = frozenset()) -> list[tuple[int,
 
 
 @lru_cache(maxsize=8)
-def _sinonimos_do_arquivo(caminho: str, mtime: float) -> dict[str, list[dict]]:
-    """termo normalizado → [{"coluna", "valores"}]."""
-    entradas = json.loads(Path(caminho).read_text(encoding="utf-8")).get("sinonimos", [])
+def _dicionario_do_arquivo(caminho: str, mtime: float) -> dict:
+    """Lê `semantic_dictionary.json` ou `sinonimos.json` legado."""
+    return json.loads(Path(caminho).read_text(encoding="utf-8"))
+
+
+def _mapa_sinonimos(raw: dict) -> dict[str, list[dict]]:
+    """termo normalizado → [{"coluna", "valores", "views"}]."""
+    entradas = raw.get("sinonimos_valores")
+    if entradas is None:
+        entradas = raw.get("sinonimos", [])
     mapa: dict[str, list[dict]] = {}
     for entrada in entradas:
+        raw_views: list[str] = []
+        if entrada.get("view"):
+            raw_views = [str(entrada["view"])]
+        elif entrada.get("views"):
+            raw_views = [str(v) for v in entrada["views"] if v]
         for termo in entrada.get("termos", []):
             mapa.setdefault(" ".join(_tokens(termo)), []).append(
-                {"coluna": entrada["coluna"], "valores": entrada["valores"]}
+                {"coluna": entrada["coluna"], "valores": entrada["valores"], "views": raw_views}
             )
     return mapa
 
 
-def sinonimos_do_contexto(contexto_id) -> dict[str, list[dict]]:
+@lru_cache(maxsize=8)
+def _sinonimos_do_arquivo(caminho: str, mtime: float) -> dict[str, list[dict]]:
+    """termo normalizado → [{"coluna", "valores", "views"}]."""
+    return _mapa_sinonimos(_dicionario_do_arquivo(caminho, mtime))
+
+
+def _arquivo_dicionario(contexto_id) -> Path | None:
     contexto = get_contexto(contexto_id)
     if contexto is None:
-        return {}
+        return None
     for base in (data_dir() / "contexts", REPO_APP_DIR / "contexts"):
-        arquivo = base / contexto.slug / "sinonimos.json"
-        if arquivo.exists():
-            return _sinonimos_do_arquivo(str(arquivo), arquivo.stat().st_mtime)
-    return {}
+        for nome in ("semantic_dictionary.json", "sinonimos.json"):
+            arquivo = base / contexto.slug / nome
+            if arquivo.exists():
+                return arquivo
+    return None
+
+
+def dicionario_do_contexto(contexto_id) -> dict:
+    arquivo = _arquivo_dicionario(contexto_id)
+    if arquivo is None:
+        return {}
+    return _dicionario_do_arquivo(str(arquivo), arquivo.stat().st_mtime)
+
+
+def sinonimos_do_contexto(contexto_id) -> dict[str, list[dict]]:
+    arquivo = _arquivo_dicionario(contexto_id)
+    if arquivo is None:
+        return {}
+    return _sinonimos_do_arquivo(str(arquivo), arquivo.stat().st_mtime)
+
+
+def detectar_papeis(textos: list[str], dicionario: dict, views: set[str] | None = None) -> list[dict]:
+    """Detecta papéis genéricos de pessoa (`papeis_pessoa`) citados na pergunta."""
+    papeis_cfg = dicionario.get("papeis_pessoa") or {}
+    if not papeis_cfg:
+        return []
+    tokens_juntos = " ".join(" ".join(_tokens(t)) for t in textos if t)
+    if not tokens_juntos:
+        return []
+    palavras = set(tokens_juntos.split())
+    encontrados: list[dict] = []
+    for chave, cfg in papeis_cfg.items():
+        termos = [" ".join(_tokens(t)) for t in cfg.get("termos", []) if t]
+        casou = any(
+            (t in palavras if " " not in t else f" {t} " in f" {tokens_juntos} ")
+            for t in termos
+        )
+        if not casou:
+            continue
+        mapeamento = cfg.get("mapeamento") or []
+        if views is not None:
+            mapeamento = [m for m in mapeamento if m.get("view") in views]
+        complementares = cfg.get("metricas_complementares") or []
+        if views is not None:
+            complementares = [m for m in complementares if m.get("view") in views]
+        encontrados.append(
+            {
+                "papel": chave,
+                "regra_id": cfg.get("regra_id", ""),
+                "mapeamento": mapeamento,
+                "metricas_complementares": complementares,
+            }
+        )
+    return encontrados
+
+
+def bloco_papeis(papeis: list[dict]) -> str:
+    if not papeis:
+        return ""
+    linhas = []
+    for p in papeis:
+        itens = []
+        for m in p.get("mapeamento") or []:
+            extra = f" WHERE {m['filtro_extra']}" if m.get("filtro_extra") else ""
+            itens.append(f"{m['view']}.{m['coluna_id']} (exibir {m['coluna_nome']}){extra}")
+        linha = f"- Papel `{p['papel']}`: " + "; ".join(itens)
+        if p.get("metricas_complementares"):
+            comp = "; ".join(
+                f"{c['view']}.{c['coluna_id']} ({c.get('uso', 'métrica complementar')})"
+                for c in p["metricas_complementares"]
+            )
+            linha += f" | Métricas complementares: {comp}"
+        if p.get("regra_id"):
+            linha += f" — {p['regra_id']}"
+        linhas.append(linha)
+    return (
+        "PERSON ROLE MAPPING (use id_pessoa_* in WHERE/JOIN/GROUP BY/COUNT(DISTINCT), never expose id_* in SELECT):\n"
+        + "\n".join(linhas)
+    )
 
 
 def resolver_valores(textos: list[str], indice, embedder, sinonimos: dict, views: set[str] | None = None) -> list[dict]:
@@ -108,11 +205,15 @@ def resolver_valores(textos: list[str], indice, embedder, sinonimos: dict, views
     restantes = []
     for trecho in candidatos:
         termo = trecho[3]
-        hits = [
-            {"coluna": s["coluna"], "valor": v, "views": [], "similaridade": 1.0, "origem": "sinônimo"}
-            for s in sinonimos.get(termo, [])
-            for v in s["valores"]
-        ]
+        hits = []
+        for s in sinonimos.get(termo, []):
+            s_views = [vw for vw in (s.get("views") or []) if views is None or vw in views]
+            if s.get("views") and not s_views:
+                continue
+            for v in s["valores"]:
+                hits.append(
+                    {"coluna": s["coluna"], "valor": v, "views": s_views, "similaridade": 1.0, "origem": "sinônimo"}
+                )
         for (view, coluna), valores in catalogo.items():
             if (views is None or view in views) and termo in valores:
                 hits.append({"coluna": coluna, "valor": valores[termo], "views": [view], "similaridade": 1.0,
@@ -178,6 +279,7 @@ _MULTI_VAL_COLS = frozenset({
 _MULTI_CAMPUS_VIEWS = frozenset({
     "vfact_extensao_acao_resolved",
     "vfact_extensao_equipe_execucao_resolved",
+    "vfact_extensao_participacao_resolved",
 })
 
 
@@ -196,7 +298,7 @@ def bloco_valores(valores: list[dict]) -> str:
             if has_multi and has_single:
                 linhas.append(
                     f"- \"{v['termo']}\" → campus LIKE '{literal}' (views únicas) "
-                    f"ou campus LIKE '%{literal}%' (extensao_acao / extensao_equipe_execucao){onde}"
+                    f"ou campus LIKE '%{literal}%' (views do SRC: acao / equipe / participacao){onde}"
                 )
             elif has_multi:
                 linhas.append(f"- \"{v['termo']}\" → campus LIKE '%{literal}%'{onde}")
@@ -225,6 +327,8 @@ def value_resolver(state: BiAgentState, embedder) -> dict[str, object]:
         log_warning("value_resolver", f"Busca semântica desligada: {indice.motivo}")
     contexto = get_contexto(state.get("contexto_id"))
     views = set(contexto.view_names()) if contexto else None
+    dicionario = dicionario_do_contexto(state.get("contexto_id"))
+    papeis = detectar_papeis(textos, dicionario, views)
     try:
         valores = resolver_valores(textos, indice, embedder, sinonimos_do_contexto(state.get("contexto_id")), views)
     except Exception as exc:  # modelo local indisponível: segue sem valores, sem travar a pergunta
@@ -234,5 +338,5 @@ def value_resolver(state: BiAgentState, embedder) -> dict[str, object]:
         log_kv("value_resolver", "Valores reais", {
             "valores": [f"{v['similaridade']:.3f} {v['origem']} {v['termo']!r} → {v['coluna']}={v['valor']!r}" for v in valores]
         })
-    log_node_end("value_resolver", f"{len(valores)} valor(es)")
-    return {"valores_reais": valores}
+    log_node_end("value_resolver", f"{len(valores)} valor(es), {len(papeis)} papel(is)")
+    return {"valores_reais": valores, "papeis_reais": papeis}

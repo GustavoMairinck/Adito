@@ -7,7 +7,7 @@ from core.rich_logging import log_node_end, log_node_start, log_panel
 from ..config import SQLResponse
 from ..state import BiAgentState
 from .field_formats import field_formats_as_strings
-from .value_resolver import bloco_valores
+from .value_resolver import bloco_papeis, bloco_valores
 
 
 def pergunta_para_o_modelo(state: BiAgentState) -> str:
@@ -35,8 +35,11 @@ def pergunta_para_o_modelo(state: BiAgentState) -> str:
 
 
 def contexto_do_prompt(state: BiAgentState) -> str:
-    """Bloco fixo (regras e views) primeiro; exemplos e valores achados por último."""
+    """Bloco fixo (regras e views) primeiro; exemplos, papéis e valores achados por último."""
     partes = [state.get("system_prompt", ""), f"RETRIEVED CONTEXT:\n{state.get('retrieved_schema', '')}"]
+    papeis = bloco_papeis(state.get("papeis_reais") or [])
+    if papeis:
+        partes.append(papeis)
     valores = bloco_valores(state.get("valores_reais") or [])
     if valores:
         partes.append(valores)

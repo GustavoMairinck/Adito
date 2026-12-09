@@ -118,6 +118,8 @@ class BIAgent:
                 "full_system_prompt": system_prompt,
                 "extra_system_prompt": self.system_prompt,
                 "exemplos_modo": "",
+                "valores_reais": [],
+                "papeis_reais": [],
                 "context_expanded": False,
                 "heuristics_checked": False,
             }

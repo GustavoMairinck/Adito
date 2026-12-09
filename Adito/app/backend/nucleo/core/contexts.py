@@ -3,9 +3,11 @@ Contextos: carregam o views.json de quem forneceu os dados, validam contra o dad
 montam a política de leitura e o prompt do agente, e geram o RAG do contexto.
 
 Pasta de um contexto:
-    views.json     obrigatório: {"contexto", "nome", "descricao", "ativo": true, "views": [...], "llm_row_limit"}
-    rules.md       opcional: regras de negócio e métricas
-    examples.json  opcional: [{"question": "...", "sql": "..."}]
+    views.json               obrigatório: {"contexto", "nome", "descricao", "ativo": true, "views": [...], "llm_row_limit"}
+    rules/                   opcional (preferido): core.md + <view>.md (regras modulares por fato)
+    rules.md                 opcional (legado/retrocompatível): regras de negócio e métricas
+    semantic_dictionary.json opcional: padrões multi-view, sinônimos de valores e papéis de pessoa
+    examples.json            opcional: [{"question": "...", "sql": "..."}]
 """
 import json
 import re
@@ -45,6 +47,93 @@ Rules:
 
 RULE_DOMAIN_ORDER: tuple[str, ...] = ("core", "extensao", "pesquisa", "lattes", "cnpq", "transversal")
 _DOMAIN_MARKER_RE = re.compile(r"<!--\s*domain:([a-z0-9_-]+)\s*-->", re.IGNORECASE)
+_VIEW_MARKER_RE = re.compile(r"<!--\s*view:([a-z0-9_.-]+)\s*-->", re.IGNORECASE)
+
+
+def has_modular_rules(rules_text: str) -> bool:
+    """Indica se `rules_text` usa marcadores modulares por view (`<!-- view:... -->`) ou domínio legado."""
+    low = (rules_text or "").lower()
+    return "<!-- view:" in low or "<!-- domain:" in low
+
+
+def split_view_rules(rules_text: str) -> dict[str, str]:
+    """Divide regras serializadas por `<!-- view:<nome> -->` (incluindo `core`)."""
+    text = (rules_text or "").strip()
+    if not text:
+        return {}
+    matches = list(_VIEW_MARKER_RE.finditer(text))
+    if not matches:
+        return {}
+
+    blocks: dict[str, list[str]] = {}
+    preamble = text[: matches[0].start()].strip()
+    if preamble:
+        blocks.setdefault("core", []).append(preamble)
+
+    for idx, match in enumerate(matches):
+        key = match.group(1).strip().lower()
+        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(text)
+        body = text[match.end() : end].strip()
+        if body:
+            blocks.setdefault(key, []).append(body)
+
+    return {key: "\n\n".join(chunks) for key, chunks in blocks.items()}
+
+
+def select_view_rules(rules_text: str, allowed_views: Collection[str] | None = None) -> tuple[str, str]:
+    """Retorna `(core_rules, per_view_rules)` para o formato modular por view (`<!-- view:... -->`)."""
+    blocks = split_view_rules(rules_text)
+    if not blocks:
+        return "", ""
+    core = blocks.get("core", "")
+    if allowed_views is None:
+        view_keys = [k for k in blocks if k != "core"]
+    else:
+        wanted = {v.strip().lower() for v in allowed_views if v and v.strip()}
+        view_keys = [k for k in blocks if k != "core" and k in wanted]
+    per_view = "\n\n".join(blocks[k] for k in view_keys if blocks.get(k))
+    return core, per_view
+
+
+def load_rules_from_dir(folder: Path, view_names: Iterable[str] = ()) -> str:
+    """Carrega regras de `rules/` (core.md + <view>.md) ou faz fallback para `rules.md` único."""
+    rules_dir = folder / "rules"
+    if rules_dir.is_dir():
+        parts: list[str] = []
+        core_file = rules_dir / "core.md"
+        if core_file.is_file():
+            core_text = core_file.read_text(encoding="utf-8").strip()
+            if core_text:
+                parts.append(f"<!-- view:core -->\n{core_text}")
+
+        seen: set[str] = {"core"}
+        ordered_views = [v.strip() for v in view_names if v and v.strip()]
+        for view_name in ordered_views:
+            stem = view_name.lower()
+            if stem in seen:
+                continue
+            cand = rules_dir / f"{view_name}.md"
+            if not cand.is_file():
+                cand = rules_dir / f"{stem}.md"
+            if cand.is_file():
+                body = cand.read_text(encoding="utf-8").strip()
+                if body:
+                    parts.append(f"<!-- view:{stem} -->\n{body}")
+                seen.add(stem)
+
+        for md_file in sorted(rules_dir.glob("*.md")):
+            stem = md_file.stem.lower()
+            if stem in seen:
+                continue
+            body = md_file.read_text(encoding="utf-8").strip()
+            if body:
+                parts.append(f"<!-- view:{stem} -->\n{body}")
+            seen.add(stem)
+
+        return "\n\n".join(parts)
+
+    rules_file = folder / "rules.md"
+    return rules_file.read_text(encoding="utf-8") if rules_file.is_file() else ""
 
 
 def split_rules_modules(rules_text: str) -> dict[str, str]:
@@ -196,6 +285,25 @@ def build_system_prompt(
 ) -> str:
     if contexto is None:
         return BASE_SQL_RULES + "\nNo context selected: do not generate SQL; ask the user to choose a context."
+
+    view_blocks = split_view_rules(contexto.rules) if contexto.rules else {}
+    if view_blocks:
+        # Prefix caching (NFR01): [BASE_SQL_RULES + rules/core.md] abre o prompt de forma estável.
+        core_rules, per_view_rules = select_view_rules(contexto.rules, allowed_views=allowed_views)
+        parts = [BASE_SQL_RULES]
+        if core_rules:
+            parts.append("CORE BUSINESS RULES:\n" + core_rules)
+        parts.append(f"CONTEXT: {contexto.name}")
+        if contexto.description:
+            parts.append(contexto.description)
+        parts.append(
+            "ALLOWED VIEWS (only these, only these columns):\n"
+            + describe_views(contexto, dados_path, allowed_views=allowed_views)
+        )
+        if per_view_rules:
+            parts.append("VIEW-SPECIFIC BUSINESS RULES:\n" + per_view_rules)
+        return "\n\n".join(parts)
+
     parts = [BASE_SQL_RULES, f"CONTEXT: {contexto.name}"]
     if contexto.description:
         parts.append(contexto.description)
@@ -239,15 +347,15 @@ def load_context_dir(path: str | Path, tenant: Tenant, dados_path=None) -> tuple
     """Cria ou atualiza o Contexto a partir da pasta. Devolve (contexto, exemplos, erros)."""
     folder = Path(path)
     spec = json.loads((folder / "views.json").read_text(encoding="utf-8"))
-    rules_file = folder / "rules.md"
     examples_file = folder / "examples.json"
     slug = spec.get("contexto") or folder.name
+    view_names = [v.get("name", "") for v in spec.get("views", []) if isinstance(v, dict)]
 
     defaults = {
         "name": spec.get("nome") or slug,
         "description": spec.get("descricao", ""),
         "views": spec.get("views", []),
-        "rules": rules_file.read_text(encoding="utf-8") if rules_file.exists() else "",
+        "rules": load_rules_from_dir(folder, view_names),
         "llm_row_limit": spec.get("llm_row_limit"),
     }
     with db.transaction():

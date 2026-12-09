@@ -24,6 +24,8 @@ class AgentState(TypedDict):
     dominios_sugeridos: list[str]
     # valores reais do banco achados na pergunta (nodes/value_resolver.py)
     valores_reais: list[dict[str, Any]]
+    # papéis de pessoa detectados via semantic_dictionary.json (nodes/value_resolver.py)
+    papeis_reais: list[dict[str, Any]]
     # SQL generation
     generated_sql: str
     field_formats: dict[str, str]

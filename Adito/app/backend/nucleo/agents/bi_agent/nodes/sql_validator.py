@@ -61,7 +61,6 @@ _LEGACY_MISSING_MARKERS: frozenset[str] = frozenset({
 })
 
 _SINGLE_CAMPUS_VIEWS: frozenset[str] = frozenset({
-    "vfact_extensao_participacao_resolved",
     "vfact_projeto_pesquisa_resolved",
     "vfact_orientacao_bolsa_resolved",
     "vfact_producao_cientifica_resolved",
@@ -69,11 +68,6 @@ _SINGLE_CAMPUS_VIEWS: frozenset[str] = frozenset({
     "vfact_grupo_pesquisa_membro_resolved",
 })
 
-_EXPLICIT_TIPO_PROJETO_RE = re.compile(
-    r"\b(?:(?:do\s+)?tipo\s+(?:de\s+acao\s+)?projeto|tipo\s+de\s+acao|"
-    r"classificad[oa]s?\s+como\s+(?:os?\s+)?projetos?|"
-    r"(?:somente|apenas|so)\s+(?:os\s+)?(?:do\s+tipo\s+)?projetos?)\b"
-)
 _EXPLICIT_ID_REQUEST_RE = re.compile(
     r"\b(?:ids?|identificador\w*|codigo\w*|processo\w*|doi|issn|isbn|"
     r"id\s+lattes|lattes\s+id|numero\s+(?:do\s+)?lattes|links?|urls?|"
@@ -284,61 +278,8 @@ def _direct_where_predicates(select_node: exp.Select):
             stack.append(child)
 
 
-def check_tipo_acao_projeto_guard(question: str, sql: str, dialect: str = "sqlite") -> str | None:
-    """Impede filtro indevido `tipo_acao = 'Projeto'` em vfact_extensao_acao_resolved.
-
-    Pelos conceitos do domínio, 'projetos' (solto) inclui todas as ações do SRC e 'projetos de extensão'
-    filtra apenas natureza = 'Extensão'. O filtro tipo_acao = 'Projeto' só é válido quando:
-    (a) o usuário pede explicitamente 'do tipo projeto' / 'tipo de ação', ou
-    (b) trata-se da perna de 'projetos de pesquisa' (natureza = 'Pesquisa' AND tipo_acao = 'Projeto').
-    """
-    q_norm = _norm_text(question)
-    if not q_norm or not re.search(r"\bprojetos?\b", q_norm):
-        return None
-    if _EXPLICIT_TIPO_PROJETO_RE.search(q_norm):
-        return None
-
-    try:
-        tree = sqlglot.parse_one(sql, read=dialect)
-    except Exception:
-        return None
-
-    cte_names = {cte.alias_or_name.lower() for cte in tree.find_all(exp.CTE)}
-    for sel in tree.find_all(exp.Select):
-        tables = _direct_tables(sel, cte_names)
-        if "vfact_extensao_acao_resolved" not in tables:
-            continue
-        filters_tipo_projeto = False
-        filters_natureza_pesquisa = False
-        for pred in _direct_where_predicates(sel):
-            if isinstance(pred.parent, exp.Not) or pred.args.get("negate"):
-                continue
-            if isinstance(pred, exp.In):
-                col = _coluna_comparada(pred.this)
-                vals = [_norm_text(a.this.strip("%")) for a in pred.expressions or [] if isinstance(a, exp.Literal) and a.is_string]
-            else:
-                col, vals = None, []
-                for lado, outro in ((pred.this, pred.expression), (pred.expression, pred.this)):
-                    c = _coluna_comparada(lado)
-                    if c and isinstance(outro, exp.Literal) and outro.is_string:
-                        col, vals = c, [_norm_text(outro.this.strip("%"))]
-                        break
-            if col == "tipo_acao" and "projeto" in vals and set(vals) == {"projeto"}:
-                filters_tipo_projeto = True
-            elif col == "natureza" and any("pesquisa" in v for v in vals):
-                filters_natureza_pesquisa = True
-        if filters_tipo_projeto and not filters_natureza_pesquisa:
-            return (
-                "Você filtrou tipo_acao = 'Projeto' em vfact_extensao_acao_resolved, mas o usuário não pediu "
-                "'do tipo projeto'. Para 'projetos de extensão', filtre apenas natureza LIKE 'Extensão' "
-                "(sem filtrar tipo_acao); para 'projetos' (solto), inclua todas as linhas de "
-                "vfact_extensao_acao_resolved sem filtrar tipo_acao."
-            )
-    return None
-
-
 def check_campus_wildcard_guard(sql: str, dialect: str = "sqlite") -> str | None:
-    """Impede `campus LIKE '%Serra%'` nas 6 views de campus único (evita capturar 'Centro-Serrano')."""
+    """Impede `campus LIKE '%Serra%'` nas 5 views de campus único (evita capturar 'Centro-Serrano')."""
     try:
         tree = sqlglot.parse_one(sql, read=dialect)
     except Exception:
@@ -361,8 +302,8 @@ def check_campus_wildcard_guard(sql: str, dialect: str = "sqlite") -> str | None
             if col == "campus" and isinstance(lit, exp.Literal) and lit.is_string:
                 if "%" in lit.this and _norm_text(lit.this.strip("%")) == "serra":
                     return (
-                        "Nas views de campus único (como projetos, bolsas, grupos CNPq, produções, currículos e "
-                        "participações), use `campus LIKE 'Serra'` (sem '%') para não capturar 'Centro-Serrano'."
+                        "Nas 5 views de campus único (projetos, bolsas, grupos de pesquisa, produção científica e "
+                        "currículos), use `campus LIKE 'Serra'` (sem '%') para não capturar 'Centro-Serrano'."
                     )
     return None
 
@@ -512,7 +453,6 @@ def sql_validator(
     for check_name, err in (
         ("set operation guard", check_set_operation_guard(sql, dialect=dialect)),
         ("NULL guard", check_missing_null_guard(question, sql, dialect=dialect)),
-        ("tipo_acao guard", check_tipo_acao_projeto_guard(question, sql, dialect=dialect)),
         ("campus wildcard guard", check_campus_wildcard_guard(sql, dialect=dialect)),
         ("UNION NULL text guard", check_union_null_text_guard(sql, dialect=dialect)),
     ):
