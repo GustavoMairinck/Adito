@@ -21,7 +21,7 @@
   - `"orientações"` → **`COUNT(DISTINCT id_orientacao)`** incluindo `BOLSISTA + VOLUNTARIO`.
 - **Financiamento pelo IFES:** quando perguntarem quanto o IFES investiu/pagou em bolsas ou bolsas financiadas pelo IFES, filtre **`agencia_financiadora = 'Instituto Federal do Espírito Santo' AND modalidade = 'BOLSISTA'`** (não some CNPq/FAPES, a menos que perguntem *"investimento total em bolsas no IFES"* / *"por agência"*).
 - **Valores em R$:** use `SUM(investimento_total_estimado)` (já desconta cancelamentos) com alias contendo `"estimado"` (ex.: `investimento_total_estimado`); use `investimento_previsto_original` apenas para previsão integral.
-- **Cancelamentos:** geral = `flag_cancelado = 1`; antes do prazo = `flag_cancelado = 1 AND data_cancelado IS NOT NULL AND data_fim IS NOT NULL AND julianday(data_cancelado) < julianday(data_fim)`. Duração média = `AVG(duracao_meses_efetiva)`.
+- **Cancelamentos:** geral = `flag_cancelado = 1`; antes do prazo = `flag_cancelado = 1 AND data_cancelado IS NOT NULL AND data_fim IS NOT NULL AND julianday(data_cancelado) < julianday(data_fim)`. Duração média = `AVG(duracao_meses_efetiva)`. Em rankings de destaque/desempenho de alunos (sem pedido de incluir canceladas), filtre sempre `flag_cancelado = 0` (mantendo bolsistas e voluntários).
 
 ## Joins permitidos
 - Interno SigPesq: `id_projeto` com `vfact_projeto_pesquisa_resolved` (via CTE agregada por `id_projeto`).

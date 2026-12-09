@@ -18,9 +18,11 @@
 - **Homônimos:** se o contexto sinalizar múltiplos `id_pessoa` candidatos, **NUNCA** misture/some em uma única pessoa — agrupe por `(id_pessoa_*, nome_*)` mantendo nomes completos distintos.
 - **Fallback por nome:** sem `id_pessoa` resolvido, use `LIKE` por partes (`col LIKE '%João%' AND col LIKE '%Silva%'`); nunca `=` nem `IN`.
 - **Papéis (`professor`/`docente`, `servidor`/`funcionário`, `discente`/`aluno`/`estudante`):** cruze e conte sempre por **`id_pessoa_*`** nas views do papel; **NUNCA** use `papel_membro = 'PROFESSOR(A)'` em `equipe_execucao` sozinho como filtro de professores do IFES. Para **`professor`/`docente`**, use `vfact_producao_cientifica_resolved` apenas como métrica complementar cruzada via `id_pessoa_autor` com quem é docente nas outras views (nunca isolada, para não incluir alunos coautores).
+- **Alunos / estudantes / discentes em pesquisa:** nunca restrinja a `modalidade = 'BOLSISTA'` sem pedido explícito de bolsistas — inclua bolsistas e voluntários (`flag_cancelado = 0`). A base **não possui status acadêmico de matrícula/egresso**; quando perguntarem sobre alunos "ativos / não formados", informe explicitamente essa limitação na resposta.
 
 ## Rankings e Termos Subjetivos
 - Para `"maior relevância"`, `"maior impacto"`, `"mais se destacam"`, `"top N"`: **SEMPRE** faça `GROUP BY id_pessoa_*, nome_*` trazendo **colunas de métricas objetivas lado a lado** conforme o escopo pedido (ex.: projetos, orientações, produções, carga horária) e `ORDER BY metrica_principal DESC, metrica_secundaria DESC, nome ASC`.
+- Em rankings de **alunos em pesquisa**, **NUNCA** use `vfact_producao_cientifica_resolved` como métrica principal (o Lattes na base cobre apenas 93 currículos, majoritariamente docentes, o que zera quase todos os alunos e gera empate alfabético); use `vfact_orientacao_bolsa_resolved` (`COUNT(DISTINCT id_orientacao)` e `SUM(duracao_meses_efetiva)` com `flag_cancelado = 0`, sem filtrar apenas `BOLSISTA`) e, complementarmente, `vfact_grupo_pesquisa_membro_resolved` (`COUNT(DISTINCT id_grupo_pesquisa)` com `papel_membro LIKE 'Estudante'`).
 - **Proibido:** ordenar lista principal por `nome ASC LIMIT N`, inventar pontuação/score artificial ou misturar extensão quando a pergunta pedir explicitamente **pesquisa**.
 
 ## Saída, Nomenclatura Amigável e Cruzamentos

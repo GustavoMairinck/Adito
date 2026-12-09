@@ -2992,6 +2992,39 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
                 rows = conn.execute(ex["sql"]).fetchall()
                 self.assertGreater(len(rows), 0, f"Exemplo #{idx} retornou 0 linhas: {ex['question']}")
 
+    def test_eval_dataset_gabaritos_executam_no_dados_db(self) -> None:
+        if not DEFAULT_REPO_SQLITE.exists():
+            self.skipTest("dados.db não disponível")
+        dataset = json.loads(
+            (RAIZ_REPO / "Adito" / "app" / "scripts" / "eval_dataset.json").read_text(encoding="utf-8")
+        )
+        self.assertGreaterEqual(len(dataset), 41)
+        ids = [item["id"] for item in dataset]
+        self.assertEqual(len(ids), len(set(ids)), "IDs duplicados no eval_dataset.json")
+        from importlib.util import module_from_spec, spec_from_file_location
+        import sys as _sys
+
+        spec = spec_from_file_location("eval_acuracia_mod", RAIZ_REPO / "Adito" / "app" / "scripts" / "eval_acuracia.py")
+        eval_mod = module_from_spec(spec)
+        _sys.modules[spec.name] = eval_mod
+        spec.loader.exec_module(eval_mod)
+
+        with connect_dados(path=DEFAULT_REPO_SQLITE) as conn:
+            for item in dataset:
+                sql = item.get("sql_gabarito")
+                if not sql:
+                    continue
+                rows = [dict(r) for r in conn.execute(sql).fetchall()]
+                self.assertGreater(len(rows), 0, f"{item['id']} retornou 0 linhas")
+                if item.get("valores_esperados"):
+                    ok, detail = eval_mod.compare_with_key_values(
+                        rows,
+                        item["valores_esperados"],
+                        min_linhas=item.get("min_linhas"),
+                        max_linhas=item.get("max_linhas"),
+                    )
+                    self.assertTrue(ok, f"{item['id']} gabarito falhou valores_esperados: {detail}")
+
     def test_contexto_entre_turnos_lexico_caveats_e_somas(self) -> None:
         from agents.bi_agent import tool
         from agents.bi_agent.nodes.context_selector import ViewSelection, select_views_with_mapper
