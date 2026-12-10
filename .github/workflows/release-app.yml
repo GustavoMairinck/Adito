@@ -45,10 +45,11 @@ jobs:
           - nome: Windows
             os: windows-latest
           # Apple Silicon, sem Developer ID: assinatura ad hoc ("-"); o Gatekeeper pede
-          # "Abrir Mesmo Assim" na primeira abertura (instrução nas notas da release).
+          # liberação na primeira abertura (instrução nas notas da release). Sem Hardened
+          # Runtime, porque o núcleo PyInstaller carrega bibliotecas extraídas em tempo de execução.
           - nome: macOS
             os: macos-latest
-            bundle: ',"targets":["app","dmg"],"macOS":{"signingIdentity":"-"}'
+            bundle: ',"targets":["app","dmg"],"macOS":{"signingIdentity":"-","hardenedRuntime":false}'
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -163,9 +164,9 @@ jobs:
             | Windows (64 bits) | `Adito_${{ steps.versao.outputs.versao }}_x64_en-US.msi` | Instalador alternativo. |
             | Linux (64 bits) | `Adito_${{ steps.versao.outputs.versao }}_amd64.AppImage` | Não exige instalação convencional. |
             | Debian / Ubuntu (64 bits) | `Adito_${{ steps.versao.outputs.versao }}_amd64.deb` | Instalação pelo gerenciador de pacotes. |
-            | macOS (Apple Silicon) | `Adito_${{ steps.versao.outputs.versao }}_aarch64.dmg` | Para Macs com chip M1 ou mais novo. |
+            | macOS (Apple Silicon) | `Adito_${{ steps.versao.outputs.versao }}_aarch64.dmg` | Para Macs com chip M1 ou mais novo e macOS 14 ou mais novo. |
 
-            Os arquivos `.sig`, `latest.json` e `Source code`
+            Os arquivos `.sig`, `.app.tar.gz`, `latest.json` e `Source code`
             não são instaladores e podem ser ignorados.
 
             Não é necessário instalar Python, Node.js ou Rust
@@ -180,13 +181,17 @@ jobs:
 
             Abra o `.dmg` e arraste o Adito para a pasta **Aplicativos**.
             Na primeira abertura o macOS bloqueia o app, porque ele ainda
-            não é assinado pela Apple. Para liberar, abra
-            **Ajustes do Sistema → Privacidade e Segurança** e clique em
-            **Abrir Mesmo Assim**, ou execute no Terminal:
+            não é assinado pela Apple. O aviso pode dizer que o app
+            "não pode ser verificado" ou que "está danificado": o download
+            não veio corrompido. Para liberar, execute no Terminal:
 
             ```bash
             xattr -dr com.apple.quarantine /Applications/Adito.app
             ```
+
+            Se o aviso for "não pode ser verificado", também dá para abrir
+            **Ajustes do Sistema → Privacidade e Segurança** e clicar em
+            **Abrir Mesmo Assim**.
 
             ### Linux
 
