@@ -18,7 +18,7 @@ export const VIEW_NAMES: Record<string, string> = {
  * view representa.
  */
 export const COUNT_FIELDS: Record<string, { column: string; label: string; row: string }> = {
-  vfact_extensao_acao_resolved: { column: 'id_acao', label: 'ações de extensão', row: 'uma ação de extensão' },
+  vfact_extensao_acao_resolved: { column: 'id_acao', label: 'ações', row: 'uma ação' },
   vfact_extensao_participacao_resolved: { column: 'id_participacao', label: 'participações', row: 'uma inscrição de pessoa numa atividade' },
   vfact_extensao_equipe_execucao_resolved: { column: 'id_membro_equipe', label: 'membros de equipe', row: 'uma pessoa na equipe de uma atividade' },
   vfact_projeto_pesquisa_resolved: { column: 'id_projeto', label: 'projetos', row: 'um projeto de pesquisa' },

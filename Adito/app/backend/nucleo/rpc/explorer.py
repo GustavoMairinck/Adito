@@ -341,9 +341,10 @@ def _chart_sql(contexto, spec, sort, legend_values=None):
         for item in spec["filters"]:
             if item["own"] and item["view"] != base:
                 continue
-            link = item["view"] != base and _link(base, item["view"])
+            link = item["view"] != base and item["view"] not in joins and _link(base, item["view"])
             if link:
                 # Filtro em tabela ligada vira EXISTS: o JOIN repetiria a linha base uma vez por linha ligada.
+                # Se a tabela já está no JOIN (eixo X ou legenda), o filtro vai na própria coluna dela, senão o eixo mostraria os outros valores.
                 where.append(f"EXISTS (SELECT 1 FROM {_quote(item['view'])} AS f WHERE f.{_quote(link[1])} = b.{_quote(link[0])}"
                              f" AND {_condition(item, 'f.' + _quote(item['column']))})")
             else:

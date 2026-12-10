@@ -253,7 +253,7 @@ function loadSamples(field: Field): Promise<void> {
 // Colunas flag_ guardam 0/1; na tela, Sim/Não.
 const valueText = (field: Field, item: string) => (field.column.startsWith('flag_') ? ({ '1': 'Sim', '0': 'Não' }[item] ?? item) : item)
 const samplesOf = (field: Field) => samples.value[`${field.view}.${field.column}`] ?? []
-const exampleText = (field: Field) => samplesOf(field).slice(0, 3).map(item => String(item.value)).join(', ')
+const exampleText = (field: Field) => samplesOf(field).slice(0, 3).map(item => valueText(field, String(item.value))).join(', ')
 const fieldTitle = (field: Field) => (field.count ? 'Clique para contar' : exampleText(field) ? `${field.label}. Exemplos: ${exampleText(field)}` : field.label)
 const filterChoices = (filter: FilterField) => samplesOf(filter)
   .map(item => String(item.value))
@@ -271,8 +271,13 @@ function toggleOnly(field: Field, item: string) {
   if (!filter.values.length && !filter.value) filters.value = filters.value.filter(other => other !== filter)
 }
 
+// Filtro padrão editado passa a valer para todas as medidas, se todas alcançam a coluna; senão o núcleo daria 400 nas outras.
+function unown(filter: FilterField) {
+  if (filter.own && measureViews.value.every(view => reaches(filter, view))) filter.own = false
+}
+
 function toggleFilterValue(filter: FilterField, item: string) {
-  filter.own = false
+  unown(filter)
   filter.values = filter.values.includes(item) ? filter.values.filter(value => value !== item) : [...filter.values, item]
 }
 
@@ -802,7 +807,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
               <span class="min-w-0 flex-1 break-words">{{ filter.label }}<span class="block text-[11px] text-text-muted">{{ folderLabel(filter.view) }}{{ filter.own ? ' · padrão, só nesta tabela' : '' }}</span></span>
               <button type="button" :class="removeClass" :aria-label="`Remover filtro de ${filter.label}`" @click="filters.splice(position, 1)"><X :size="13" aria-hidden="true" /></button>
             </div>
-            <ExplorerSelect :id="`builder-op-${position}`" :model-value="filter.op" :options="opOptions" size="sm" @update:model-value="filter.op = $event as Op; filter.own = false" />
+            <ExplorerSelect :id="`builder-op-${position}`" :model-value="filter.op" :options="opOptions" size="sm" @update:model-value="filter.op = $event as Op; unown(filter)" />
             <template v-if="filter.op === 'eq' && samplesOf(filter).length">
               <input v-if="samplesOf(filter).length > 8" v-model="filter.search" :class="inputClass" :aria-label="`Procurar valor de ${filter.label}`" placeholder="Procurar valor" />
               <div class="max-h-44 space-y-0.5 overflow-y-auto">
@@ -813,10 +818,10 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
               </div>
             </template>
             <div v-else-if="filter.op !== 'empty'" class="flex items-center gap-1.5">
-              <input v-model="filter.value" @input="filter.own = false" :class="inputClass" maxlength="200" :aria-label="`Valor do filtro de ${filter.label}`" :placeholder="filter.op === 'between' ? 'De' : 'Valor'" />
+              <input v-model="filter.value" @input="unown(filter)" :class="inputClass" maxlength="200" :aria-label="`Valor do filtro de ${filter.label}`" :placeholder="filter.op === 'between' ? 'De' : 'Valor'" />
               <template v-if="filter.op === 'between'">
                 <span class="text-xs text-text-muted">e</span>
-                <input v-model="filter.value2" @input="filter.own = false" :class="inputClass" maxlength="200" :aria-label="`Valor final do filtro de ${filter.label}`" placeholder="Até" />
+                <input v-model="filter.value2" @input="unown(filter)" :class="inputClass" maxlength="200" :aria-label="`Valor final do filtro de ${filter.label}`" placeholder="Até" />
               </template>
             </div>
           </div>

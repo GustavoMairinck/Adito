@@ -868,6 +868,18 @@ class ExplorerTests(AppDbTestCase):
         self.assertEqual(filtered.data['rows'][0]['Projetos'], 1)
         self.assertEqual(self.sql(by_tipo.data['sql']).data['rows'], by_tipo.data['rows'])
 
+    def test_chart_filter_on_the_joined_view_filters_the_axis(self):
+        self.add_bolsas_do_projeto_1()
+        with patch.dict('rpc.explorer.LINKS', {('v_fato_projeto', 'v_fato_bolsa'): ('id', 'id_projeto')}):
+            response = self.chart(
+                x={'view': 'v_fato_bolsa', 'column': 'valor'},
+                values=[{'view': 'v_fato_projeto', 'agg': 'count', 'label': 'Projetos'}],
+                filters=[{'view': 'v_fato_bolsa', 'column': 'valor', 'op': 'eq', 'values': ['2']}],
+            )
+        self.assertEqual(response.status_code, 200, response.data)
+        # A bolsa está no eixo: o filtro vale nela, e não só "projeto com alguma bolsa de valor 2" (que traria 1, 2 e 3).
+        self.assertEqual(response.data['rows'], [{'valor': 2.0, 'Projetos': 1}])
+
     def test_chart_own_filter_applies_only_to_its_view(self):
         self.add_bolsas_do_projeto_1()
         values = [{'view': 'v_fato_projeto', 'agg': 'count', 'label': 'Projetos'},
