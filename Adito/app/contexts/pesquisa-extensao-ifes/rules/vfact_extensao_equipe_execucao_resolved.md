@@ -19,7 +19,7 @@
   - Pessoas distintas → **`COUNT(DISTINCT id_pessoa_membro)`**.
 - **Filtros de extensão e projetos:** para `"projetos de extensão"`, filtre **`natureza LIKE 'Extensão' AND tipo_acao LIKE 'Projeto'`** direto nesta view (não precisa de `JOIN` com `acao`).
 - **Bolsistas e voluntários na equipe:** bolsistas = `papel_membro LIKE '%BOLSISTA%'`; voluntários = `papel_membro LIKE '%VOLUNTARIO%'` (SQLite `LIKE` ignora acento e pega `'ALUNO(A) VOLUNTARIO'` e `'PROFESSOR(A) VOLUNTÁRIO'`).
-- **Extensionistas:** executores apenas (`vfact_extensao_acao_resolved.id_pessoa_coordenador` + `id_pessoa_membro` desta view), sem público atendido.
+- **Extensionistas:** executores de ações de extensão apenas (`vfact_extensao_acao_resolved.id_pessoa_coordenador` + `id_pessoa_membro` desta view, ambos com **`natureza LIKE 'Extensão'`** e deduplicados por `id_pessoa` via `UNION`), sem público atendido.
 
 ## Joins permitidos
 - Interno SRC: `id_acao` ou `id_atividade` (agregando em CTE antes do `JOIN`).
