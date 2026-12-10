@@ -38,10 +38,12 @@ Nenhum ponto pendente.
 - [x] **Criterio 3 (Remoção dos 2 botões grandes de atalho — FR04):** os cards-botão *"Explorar projetos..."* e *"Explorar ações..."* foram removidos da Visão Geral.
 - [x] **Criterio 4 (Gráfico 1 — Evolução anual comparada — FR05, BR03):** exibe 3 séries (*Projetos de pesquisa*, *Ações de extensão e ensino*, *Orientações e bolsas*) em linha por padrão, com seletor de formato do `InicioChartCard`, sem *Obras científicas*.
 - [x] **Criterio 5 (Gráfico 2 — Público atendido por ano — FR06, BR02, BR03):** substitui *Principais grandes áreas* por 1 série limpa de *Público atendido (pessoas distintas)* por ano (`ano_participacao`), em barras verticais por padrão com seletor de formato, respeitando `>= 2015` em *"Todos os anos"*, ano exato quando `< 2015` e teto `<= 2026`.
-- [x] **Criterio 6 (Backend `inicio.visao_geral` enxuto — FR07, NFR01):** retorna `publico_atendido` na `evolucao_anual`, remove queries exclusivas dos itens retirados (`obras_unicas`, `pesquisadores_lattes`, `grupos_certificados`, `grandes_areas`) e atualiza `avisos` da Visão Geral removendo menções a Lattes/CNPq.
+- [x] **Criterio 6 (Backend `inicio.*` enxuto e remoção de `inicio.lista` — FR07, NFR01):** `inicio.visao_geral` retorna `publico_atendido` na `evolucao_anual` e remove queries de itens retirados (`obras_unicas`, `pesquisadores_lattes`, `grupos_certificados`, `grandes_areas`); `inicio.pesquisa` e `inicio.extensao` removem KPIs/consultas não exibidos (`pesquisadores_lattes`, `bolsistas_produtividade`, `projetos_completos`, `projetos_inferidos`, `autores_distintos`, `projetos_por_natureza`, `acoes_fomento_externo`, `pendencias_relatorio`, `acoes_sem_participacao`); o RPC obsoleto `inicio.lista` é removido do núcleo e coberto por teste garantindo sua ausência no registry.
 - [x] **Criterio 7 (Bloco do Chat claro e direto nas 3 sub-abas — FR08):** `InicioChatBridge.vue` mantém o card discreto, troca o botão para **"Perguntar no Chat"** (iniciando uma nova conversa no `/chat` sem sobrescrever conversas anteriores) e exibe chamadas diretas nas 3 sub-abas (`Visão Geral`, `Pesquisa e Produção`, `Extensão e Comunidade`), preservando sugestões clicáveis com auto-envio e o aviso quando sem IA configurada.
-- [x] **Criterio 8 (Pesquisa e Extensão com 4 KPIs, gráficos sem mistura de escalas e sem tabelas — FR09, FR10):** `InicioPesquisaTab.vue` exibe 4 cards (*Projetos de pesquisa*, *Orientações e bolsas*, *Produção científica*, *Grupos de pesquisa*) + 4 gráficos limpos (*Projetos e orientações por ano*, *Produção científica por ano*, *Orientações por programa*, *Produção por tipo*); `InicioExtensaoTab.vue` exibe 4 cards (*Ações cadastradas*, *Público atendido*, *Certificados emitidos*, *Extensionistas distintos*) + 4 gráficos limpos (*Ações cadastradas por ano*, *Ações por tipo*, *Temas e grandes áreas*, *Equipe por vínculo — pessoas distintas*); `InicioEntityTable.vue` removido em favor de link discreto para `/explorar`.
-- [x] **Criterio 9 (Validação completa — NFR03, NFR04):** `core.test_inicio_rpc`, `npm run build`, `npm run test:unit` e `npm run test:e2e` passam sem novas dependências.
+- [x] **Criterio 8 (Pesquisa e Extensão com 4 KPIs, gráficos sem mistura de escalas e sem tabelas — FR09, FR10):** `InicioPesquisaTab.vue` exibe 4 cards (*Projetos de pesquisa*, *Orientações e bolsas*, *Produção científica*, *Grupos certificados*) + 4 gráficos limpos (*Projetos e orientações por ano*, *Produção científica por ano*, *Orientações por programa*, *Produção por tipo*); `InicioExtensaoTab.vue` exibe 4 cards (*Ações cadastradas*, *Público atendido*, *Certificados emitidos*, *Extensionistas distintos*) + 4 gráficos limpos (*Ações cadastradas por ano*, *Ações por tipo*, *Temas e grandes áreas*, *Equipe por vínculo — pessoas distintas*); `InicioEntityTable.vue` removido em favor de link discreto para `/explorar`.
+- [x] **Criterio 9 (Anos sem registro temporal por base — FR11):** `inicio.visao_geral`, `inicio.pesquisa` e `inicio.extensao` retornam `anos_minimos` por base; nos gráficos com Projetos, anos anteriores ao primeiro ano com registro são emitidos como `null` (sem linha/barra zerada falsa, com **`Sem registro`** no tooltip e nota dinâmica no subtítulo); nos KPIs das 3 sub-abas, anos filtrados anteriores a `anos_minimos` exibem **`—`** com subtítulo **`Sem registro por ano antes de <ano>`**.
+- [x] **Criterio 10 (Tags de maturidade Beta/Alpha nos provedores de IA — FR12):** o campo `maturity` (`"beta"` para `gemini` e `mistral`; `"alpha"` para os demais provedores) é exposto de forma consistente no backend Python (`core/providers.py`), na casca Rust (`src-tauri/src/lib.rs`) e no frontend (`ProviderSelect.vue` / `SettingsLlmTab.vue`), listando provedores `Beta` no topo do seletor, exibindo badges discretos `Beta`/`Alpha` e apresentando aviso informativo quando um provedor `Alpha` estiver selecionado.
+- [x] **Criterio 11 (Validação completa — NFR03, NFR04):** `core.tests`, `core.test_inicio_rpc`, `scripts/teste_contrato.py`, `npm run build`, `npm run test:unit` e `npm run test:e2e` passam sem novas dependências.
 
 ---
 
@@ -60,14 +62,22 @@ Nenhum ponto pendente.
 - **Gates opcionais aplicaveis:** N/A
 - **Touch List preliminar:**
   - `Adito/app/backend/nucleo/rpc/inicio.py`
+  - `Adito/app/backend/nucleo/core/providers.py`
   - `Adito/app/backend/nucleo/core/test_inicio_rpc.py`
+  - `Adito/app/src-tauri/src/lib.rs`
+  - `Adito/app/frontend-vue/src/modules/chat/types.ts`
+  - `Adito/app/frontend-vue/src/modules/chat/components/ChatResultChart.vue`
   - `Adito/app/frontend-vue/src/modules/inicio/types.ts`
+  - `Adito/app/frontend-vue/src/modules/inicio/utils/chartOptions.ts`
   - `Adito/app/frontend-vue/src/modules/inicio/views/InicioView.vue`
   - `Adito/app/frontend-vue/src/modules/inicio/components/InicioVisaoGeralTab.vue`
   - `Adito/app/frontend-vue/src/modules/inicio/components/InicioChatBridge.vue`
   - `Adito/app/frontend-vue/src/modules/inicio/components/InicioPesquisaTab.vue`
   - `Adito/app/frontend-vue/src/modules/inicio/components/InicioExtensaoTab.vue`
+  - `Adito/app/frontend-vue/src/modules/settings/components/ProviderSelect.vue`
+  - `Adito/app/frontend-vue/src/modules/settings/components/SettingsLlmTab.vue`
   - `Adito/app/frontend-vue/tests/unit/InicioView.spec.ts`
+  - `Adito/app/frontend-vue/tests/unit/ConfiguracoesView.spec.ts`
   - `Adito/app/frontend-vue/tests/e2e/inicio.spec.ts`
   - `Adito/app/frontend-vue/tests/e2e/helpers/tauriMock.ts`
 - **Task Issues previstas:** N/A
