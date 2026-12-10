@@ -155,6 +155,24 @@ def _fetchone(conn, sql: str, params: list[Any] | None = None) -> dict[str, Any]
     return dict(row) if row is not None else {}
 
 
+def _min_ano(
+    conn,
+    view: str,
+    col: str,
+    campus: str,
+    extra: list[tuple[str | None, list[Any]]] | None = None,
+) -> int | None:
+    parts: list[tuple[str | None, list[Any]]] = [
+        _campus_clause(view, campus),
+        (f"{col} IS NOT NULL AND {col} <= ?", [MAX_ANO_INICIO]),
+    ]
+    if extra:
+        parts.extend(extra)
+    where_sql, params = _where(parts)
+    val = conn.execute(f"SELECT MIN({col}) FROM {view}{where_sql}", params).fetchone()[0]
+    return int(val) if val is not None else None
+
+
 def _distinct_clean(conn, sql: str, params: list[Any] | None = None) -> list[str]:
     vals = []
     for row in conn.execute(sql, params or []).fetchall():
@@ -429,6 +447,20 @@ def visao_geral(params: dict) -> dict[str, Any]:
         )
 
         evolucao_anual = [series_map[y] for y in sorted(series_map.keys())]
+        anos_minimos = {
+            "projetos_pesquisa": _min_ano(
+                conn, "vfact_projeto_pesquisa_resolved", "ano_inicio", campus, [_nao_sigiloso_clause()]
+            ),
+            "acoes_extensao": _min_ano(conn, "vfact_extensao_acao_resolved", "ano_cadastro", campus),
+            "orientacoes_bolsas": _min_ano(conn, "vfact_orientacao_bolsa_resolved", "ano", campus),
+            "publico_atendido": _min_ano(
+                conn,
+                "vfact_extensao_participacao_resolved",
+                "ano_participacao",
+                campus,
+                [("id_pessoa_participante IS NOT NULL", [])],
+            ),
+        }
 
     avisos = [
         "Valores monetários de bolsas representam estimativas calculadas a partir das datas e cotas registradas.",
@@ -450,6 +482,7 @@ def visao_geral(params: dict) -> dict[str, Any]:
             "orientacoes_bolsas": int(bolsa_row.get("total_orientacoes") or 0),
             "investimento_estimado": float(bolsa_row.get("investimento_estimado") or 0.0),
         },
+        "anos_minimos": anos_minimos,
         "evolucao_anual": evolucao_anual,
         "avisos": avisos,
     }
@@ -681,6 +714,13 @@ def pesquisa(params: dict) -> dict[str, Any]:
             """,
             p_pn,
         )
+        anos_minimos = {
+            "projetos": _min_ano(
+                conn, "vfact_projeto_pesquisa_resolved", "ano_inicio", campus, [_nao_sigiloso_clause()]
+            ),
+            "orientacoes": _min_ano(conn, "vfact_orientacao_bolsa_resolved", "ano", campus),
+            "producao": _min_ano(conn, "vfact_producao_cientifica_resolved", "ano", campus),
+        }
 
     avisos = [
         "Investimento em bolsas é uma estimativa calculada (não folha de pagamento comprovada). Projetos sigilosos e orientações vinculadas são excluídos da base analítica.",
@@ -720,6 +760,7 @@ def pesquisa(params: dict) -> dict[str, Any]:
             "membros_ativos_grupos": int(grp_kpis.get("membros_ativos_grupos") or 0),
             "lideres_grupos": int(grp_kpis.get("lideres_grupos") or 0),
         },
+        "anos_minimos": anos_minimos,
         "evolucao_anual": evolucao_anual,
         "bolsas_por_programa": bolsas_por_programa,
         "producoes_por_tipo": producoes_por_tipo,
@@ -889,6 +930,11 @@ def extensao(params: dict) -> dict[str, Any]:
             """,
             p_eq_v,
         )
+        anos_minimos = {
+            "acoes": _min_ano(conn, "vfact_extensao_acao_resolved", "ano_cadastro", campus),
+            "participacoes": _min_ano(conn, "vfact_extensao_participacao_resolved", "ano_participacao", campus),
+            "equipe": _min_ano(conn, "vfact_extensao_equipe_execucao_resolved", "ano_inicio", campus),
+        }
 
     avisos_ext = [
         "Ações de extensão não possuem valores monetários (R$) nem data de término registrada; o recorte anual utiliza ano_cadastro (ações), ano_participacao (público) e ano_inicio (equipe).",
@@ -911,6 +957,7 @@ def extensao(params: dict) -> dict[str, Any]:
             "pendencias_relatorio": int(acao_kpis.get("pendencias_relatorio") or 0),
             "acoes_sem_participacao": int(acao_kpis.get("acoes_sem_participacao") or 0),
         },
+        "anos_minimos": anos_minimos,
         "evolucao_anual": evolucao_anual,
         "acoes_por_tipo": acoes_por_tipo,
         "acoes_por_area": acoes_por_area,

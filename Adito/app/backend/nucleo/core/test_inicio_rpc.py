@@ -364,6 +364,29 @@ class InicioRpcSyntheticTests(unittest.TestCase):
             inicio.lista({"entidade": "tabela_inexistente"})
         self.assertEqual(ctx.exception.status, 400)
 
+    def test_anos_minimos_por_base_preservados_mesmo_com_filtro_ano(self) -> None:
+        from rpc import inicio
+
+        vg_2020 = inicio.visao_geral({"campus": "Serra", "ano": 2020})
+        self.assertEqual(vg_2020["anos_minimos"], {
+            "projetos_pesquisa": 2024,
+            "acoes_extensao": 2023,
+            "orientacoes_bolsas": 2024,
+            "publico_atendido": 2024,
+        })
+        pesq_2020 = inicio.pesquisa({"campus": "Serra", "ano": 2020})
+        self.assertEqual(pesq_2020["anos_minimos"], {
+            "projetos": 2024,
+            "orientacoes": 2024,
+            "producao": 2014,
+        })
+        ext_2020 = inicio.extensao({"campus": "Serra", "ano": 2020})
+        self.assertEqual(ext_2020["anos_minimos"], {
+            "acoes": 2023,
+            "participacoes": 2024,
+            "equipe": 2024,
+        })
+
 
 class InicioRpcRealDatabaseTests(unittest.TestCase):
     """Smoke e performance (< 300 ms) sobre o dados.db real do repositório quando disponível."""

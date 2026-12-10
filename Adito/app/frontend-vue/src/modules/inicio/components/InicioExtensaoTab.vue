@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { ArrowRight, Award, Handshake, Table2, UserCheck, Users } from 'lucide-vue-next'
 import type { ChatChart } from '@/modules/chat/types'
 import type { InicioChatSuggestion, InicioExtensaoData, InicioFiltersState } from '../types'
-import { formatInt } from '../utils/chartOptions'
+import { formatInt, formatMissingBeforeYear, isBeforeMinYear } from '../utils/chartOptions'
 import InicioChartCard from './InicioChartCard.vue'
 import InicioChatBridge from './InicioChatBridge.vue'
 import InicioKpiGrid, { type InicioKpiItem } from './InicioKpiGrid.vue'
@@ -18,33 +18,47 @@ const props = defineProps<{
 
 const kpiItems = computed<InicioKpiItem[]>(() => {
   const k = props.data?.kpis
+  const m = props.data?.anos_minimos
+  const ano = props.filters.ano
+  const acoesIndisp = isBeforeMinYear(ano, m?.acoes)
+  const partIndisp = isBeforeMinYear(ano, m?.participacoes)
+  const extMinCandidates = [m?.acoes, m?.equipe].filter((y): y is number => y != null)
+  const extMinYear = extMinCandidates.length ? Math.min(...extMinCandidates) : null
+  const extIndisp = isBeforeMinYear(ano, extMinYear)
+
   return [
     {
       key: 'ext-acoes',
       title: 'Ações cadastradas',
-      value: formatInt(k?.total_acoes),
-      subtitle: `${formatInt(k?.acoes_extensao)} com natureza Extensão`,
+      value: acoesIndisp ? '—' : formatInt(k?.total_acoes),
+      subtitle: acoesIndisp
+        ? formatMissingBeforeYear(m!.acoes!)
+        : `${formatInt(k?.acoes_extensao)} com natureza Extensão`,
       icon: Handshake,
     },
     {
       key: 'ext-publico',
       title: 'Público atendido',
-      value: formatInt(k?.publico_distinto),
-      subtitle: `${formatInt(k?.total_participacoes)} participações registradas`,
+      value: partIndisp ? '—' : formatInt(k?.publico_distinto),
+      subtitle: partIndisp
+        ? formatMissingBeforeYear(m!.participacoes!)
+        : `${formatInt(k?.total_participacoes)} participações registradas`,
       icon: Users,
     },
     {
       key: 'ext-certificados',
       title: 'Certificados emitidos',
-      value: formatInt(k?.total_certificados),
-      subtitle: `${formatInt(Math.round(k?.carga_horaria_total ?? 0))} h de carga horária`,
+      value: partIndisp ? '—' : formatInt(k?.total_certificados),
+      subtitle: partIndisp
+        ? formatMissingBeforeYear(m!.participacoes!)
+        : `${formatInt(Math.round(k?.carga_horaria_total ?? 0))} h de carga horária`,
       icon: Award,
     },
     {
       key: 'ext-extensionistas',
       title: 'Extensionistas distintos',
-      value: formatInt(k?.extensionistas_distintos),
-      subtitle: 'Coordenadores + equipe de execução',
+      value: extIndisp ? '—' : formatInt(k?.extensionistas_distintos),
+      subtitle: extIndisp ? formatMissingBeforeYear(extMinYear!) : 'Coordenadores + equipe de execução',
       icon: UserCheck,
     },
   ]

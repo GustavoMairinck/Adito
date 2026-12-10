@@ -39,6 +39,12 @@ export interface InicioVisaoGeralData {
     orientacoes_bolsas: number
     investimento_estimado: number
   }
+  anos_minimos?: {
+    projetos_pesquisa: number | null
+    acoes_extensao: number | null
+    orientacoes_bolsas: number | null
+    publico_atendido: number | null
+  }
   evolucao_anual: Array<{
     ano: number
     projetos_pesquisa: number
@@ -68,6 +74,11 @@ export interface InicioPesquisaData {
     grupos_certificados: number
     membros_ativos_grupos: number
     lideres_grupos: number
+  }
+  anos_minimos?: {
+    projetos: number | null
+    orientacoes: number | null
+    producao: number | null
   }
   evolucao_anual: Array<{
     ano: number
@@ -105,6 +116,11 @@ export interface InicioExtensaoData {
     acoes_fomento_externo: number
     pendencias_relatorio: number
     acoes_sem_participacao: number
+  }
+  anos_minimos?: {
+    acoes: number | null
+    participacoes: number | null
+    equipe: number | null
   }
   evolucao_anual: Array<{
     ano: number

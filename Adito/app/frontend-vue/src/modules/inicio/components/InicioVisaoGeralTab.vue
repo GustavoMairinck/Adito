@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { Briefcase, DollarSign, Handshake, Users } from 'lucide-vue-next'
 import type { ChatChart } from '@/modules/chat/types'
 import type { InicioChatSuggestion, InicioVisaoGeralData } from '../types'
-import { formatCompactBrl, formatInt } from '../utils/chartOptions'
+import { formatCompactBrl, formatInt, formatMissingBeforeYear, isBeforeMinYear } from '../utils/chartOptions'
 import InicioChartCard from './InicioChartCard.vue'
 import InicioChatBridge from './InicioChatBridge.vue'
 import InicioKpiGrid, { type InicioKpiItem } from './InicioKpiGrid.vue'
@@ -18,51 +18,85 @@ const props = defineProps<{
 
 const kpiItems = computed<InicioKpiItem[]>(() => {
   const k = props.data?.kpis
+  const m = props.data?.anos_minimos
+  const projIndisp = isBeforeMinYear(props.ano, m?.projetos_pesquisa)
+  const acoesIndisp = isBeforeMinYear(props.ano, m?.acoes_extensao)
+  const bolsasIndisp = isBeforeMinYear(props.ano, m?.orientacoes_bolsas)
+  const pubIndisp = isBeforeMinYear(props.ano, m?.publico_atendido)
+
   return [
     {
       key: 'vg-projetos',
       title: 'Projetos de pesquisa',
-      value: formatInt(k?.projetos_pesquisa),
-      subtitle: 'No Campus Serra',
+      value: projIndisp ? '—' : formatInt(k?.projetos_pesquisa),
+      subtitle: projIndisp ? formatMissingBeforeYear(m!.projetos_pesquisa!) : 'No Campus Serra',
       icon: Briefcase,
     },
     {
       key: 'vg-acoes',
       title: 'Ações de extensão e ensino',
-      value: formatInt(k?.acoes_extensao),
-      subtitle: 'Ações registradas no campus',
+      value: acoesIndisp ? '—' : formatInt(k?.acoes_extensao),
+      subtitle: acoesIndisp ? formatMissingBeforeYear(m!.acoes_extensao!) : 'Ações registradas no campus',
       icon: Handshake,
     },
     {
       key: 'vg-bolsas',
       title: 'Orientações e bolsas',
-      value: formatInt(k?.orientacoes_bolsas),
-      subtitle: `Fomento estimado: ${formatCompactBrl(k?.investimento_estimado)}`,
+      value: bolsasIndisp ? '—' : formatInt(k?.orientacoes_bolsas),
+      subtitle: bolsasIndisp
+        ? formatMissingBeforeYear(m!.orientacoes_bolsas!)
+        : `Fomento estimado: ${formatCompactBrl(k?.investimento_estimado)}`,
       icon: DollarSign,
     },
     {
       key: 'vg-publico',
       title: 'Público atendido',
-      value: formatInt(k?.publico_atendido),
-      subtitle: 'Pessoas distintas atendidas',
+      value: pubIndisp ? '—' : formatInt(k?.publico_atendido),
+      subtitle: pubIndisp ? formatMissingBeforeYear(m!.publico_atendido!) : 'Pessoas distintas atendidas',
       icon: Users,
     },
   ]
 })
 
-const evolucaoChart = computed<ChatChart | null>(() => {
-  const rows = (props.data?.evolucao_anual ?? []).filter(
+const evolucaoRows = computed(() =>
+  (props.data?.evolucao_anual ?? []).filter(
     (r) => r.projetos_pesquisa > 0 || r.acoes_extensao > 0 || r.orientacoes_bolsas > 0,
-  )
+  ),
+)
+
+const firstProjetosYear = computed<number | null>(
+  () => evolucaoRows.value.find((r) => r.projetos_pesquisa > 0)?.ano ?? null,
+)
+
+const hasLeadingMissingProjetos = computed(
+  () => firstProjetosYear.value != null && evolucaoRows.value.length > 0 && evolucaoRows.value[0].ano < firstProjetosYear.value,
+)
+
+const evolucaoChart = computed<ChatChart | null>(() => {
+  const rows = evolucaoRows.value
   if (!rows.length) return null
+  const startYear = firstProjetosYear.value
   return {
     categories: rows.map((r) => String(r.ano)),
     series: [
-      { name: 'Projetos de pesquisa', data: rows.map((r) => r.projetos_pesquisa) },
+      {
+        name: 'Projetos de pesquisa',
+        data: rows.map((r) => (startYear != null && r.ano >= startYear ? r.projetos_pesquisa : null)),
+      },
       { name: 'Ações de extensão e ensino', data: rows.map((r) => r.acoes_extensao) },
       { name: 'Orientações e bolsas', data: rows.map((r) => r.orientacoes_bolsas) },
     ],
   }
+})
+
+const evolucaoSubtitle = computed(() => {
+  if (props.ano) {
+    return `Projetos de pesquisa, ações de extensão e ensino e orientações/bolsas em ${props.ano}.`
+  }
+  const base = 'Projetos de pesquisa, ações de extensão e ensino e orientações/bolsas por ano (a partir de 2015).'
+  return hasLeadingMissingProjetos.value
+    ? `${base} Projetos com ano de início a partir de ${firstProjetosYear.value}.`
+    : base
 })
 
 const publicoChart = computed<ChatChart | null>(() => {
@@ -105,7 +139,7 @@ const chatSuggestions = computed<InicioChatSuggestion[]>(() => {
       <InicioChartCard
         test-id="inicio-chart-vg-evolucao"
         title="Evolução anual comparada"
-        :subtitle="ano ? `Projetos de pesquisa, ações de extensão e ensino e orientações/bolsas em ${ano}.` : 'Projetos de pesquisa, ações de extensão e ensino e orientações/bolsas por ano (a partir de 2015).'"
+        :subtitle="evolucaoSubtitle"
         :chart="evolucaoChart"
         default-type="line"
         :loading="loading"

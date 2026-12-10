@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { ArrowRight, Award, BookOpen, Briefcase, Table2, Users } from 'lucide-vue-next'
 import type { ChatChart } from '@/modules/chat/types'
 import type { InicioChatSuggestion, InicioFiltersState, InicioPesquisaData } from '../types'
-import { formatDomainLabel, formatInt } from '../utils/chartOptions'
+import { formatDomainLabel, formatInt, formatMissingBeforeYear, isBeforeMinYear } from '../utils/chartOptions'
 import InicioChartCard from './InicioChartCard.vue'
 import InicioChatBridge from './InicioChatBridge.vue'
 import InicioKpiGrid, { type InicioKpiItem } from './InicioKpiGrid.vue'
@@ -18,26 +18,38 @@ const props = defineProps<{
 
 const kpiItems = computed<InicioKpiItem[]>(() => {
   const k = props.data?.kpis
+  const m = props.data?.anos_minimos
+  const ano = props.filters.ano
+  const projIndisp = isBeforeMinYear(ano, m?.projetos)
+  const bolsasIndisp = isBeforeMinYear(ano, m?.orientacoes)
+  const prodIndisp = isBeforeMinYear(ano, m?.producao)
+
   return [
     {
       key: 'pesq-projetos',
       title: 'Projetos de pesquisa',
-      value: formatInt(k?.total_projetos),
-      subtitle: `${formatInt(k?.projetos_aprovados)} aprovados pela diretoria`,
+      value: projIndisp ? '—' : formatInt(k?.total_projetos),
+      subtitle: projIndisp
+        ? formatMissingBeforeYear(m!.projetos!)
+        : `${formatInt(k?.projetos_aprovados)} aprovados pela diretoria`,
       icon: Briefcase,
     },
     {
       key: 'pesq-bolsas',
       title: 'Orientações e bolsas',
-      value: formatInt(k?.total_orientacoes),
-      subtitle: `${formatInt(k?.bolsistas_distintos)} bolsistas · ${formatInt(k?.voluntarios_distintos)} voluntários`,
+      value: bolsasIndisp ? '—' : formatInt(k?.total_orientacoes),
+      subtitle: bolsasIndisp
+        ? formatMissingBeforeYear(m!.orientacoes!)
+        : `${formatInt(k?.bolsistas_distintos)} bolsistas · ${formatInt(k?.voluntarios_distintos)} voluntários`,
       icon: Users,
     },
     {
       key: 'pesq-obras',
       title: 'Produção científica',
-      value: formatInt(k?.obras_unicas),
-      subtitle: `${formatInt(k?.artigos_periodico)} artigos · ${formatInt(k?.softwares_patentes)} softwares e patentes`,
+      value: prodIndisp ? '—' : formatInt(k?.obras_unicas),
+      subtitle: prodIndisp
+        ? formatMissingBeforeYear(m!.producao!)
+        : `${formatInt(k?.artigos_periodico)} artigos · ${formatInt(k?.softwares_patentes)} softwares e patentes`,
       icon: BookOpen,
     },
     {
@@ -50,18 +62,42 @@ const kpiItems = computed<InicioKpiItem[]>(() => {
   ]
 })
 
+const evolucaoRows = computed(() =>
+  (props.data?.evolucao_anual ?? []).filter((r) => r.projetos > 0 || r.orientacoes > 0),
+)
+
+const firstProjetosYear = computed<number | null>(
+  () => evolucaoRows.value.find((r) => r.projetos > 0)?.ano ?? null,
+)
+
+const hasLeadingMissingProjetos = computed(
+  () => firstProjetosYear.value != null && evolucaoRows.value.length > 0 && evolucaoRows.value[0].ano < firstProjetosYear.value,
+)
+
 const evolucaoChart = computed<ChatChart | null>(() => {
-  const rows = (props.data?.evolucao_anual ?? []).filter(
-    (r) => r.projetos > 0 || r.orientacoes > 0,
-  )
+  const rows = evolucaoRows.value
   if (!rows.length) return null
+  const startYear = firstProjetosYear.value
   return {
     categories: rows.map((r) => String(r.ano)),
     series: [
-      { name: 'Projetos', data: rows.map((r) => r.projetos) },
+      {
+        name: 'Projetos',
+        data: rows.map((r) => (startYear != null && r.ano >= startYear ? r.projetos : null)),
+      },
       { name: 'Orientações e bolsas', data: rows.map((r) => r.orientacoes) },
     ],
   }
+})
+
+const evolucaoSubtitle = computed(() => {
+  if (props.filters.ano) {
+    return `Projetos cadastrados e orientações/bolsas em ${props.filters.ano}.`
+  }
+  const base = 'Projetos cadastrados e orientações/bolsas por ano (a partir de 2015).'
+  return hasLeadingMissingProjetos.value
+    ? `${base} Projetos com ano de início a partir de ${firstProjetosYear.value}.`
+    : base
 })
 
 const producaoAnualChart = computed<ChatChart | null>(() => {
@@ -121,7 +157,7 @@ const chatSuggestions = computed<InicioChatSuggestion[]>(() => {
       <InicioChartCard
         test-id="inicio-chart-pesq-evolucao"
         title="Projetos e orientações por ano"
-        :subtitle="filters.ano ? `Projetos cadastrados e orientações/bolsas em ${filters.ano}.` : 'Projetos cadastrados e orientações/bolsas por ano (a partir de 2015).'"
+        :subtitle="evolucaoSubtitle"
         :chart="evolucaoChart"
         default-type="line"
         :loading="loading"

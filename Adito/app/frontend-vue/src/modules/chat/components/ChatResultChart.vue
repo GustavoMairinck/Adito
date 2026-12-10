@@ -144,7 +144,8 @@ const displayedChart = computed(() => {
   newCategories.push('Outros')
 
   const newSeries = seriesList.map(series => {
-    const newData = largeIndices.map(i => {
+    const newData: Array<number | null> = largeIndices.map(i => {
+      if (series.data[i] == null) return null
       const val = Number.parseFloat(String(series.data[i]))
       return Number.isNaN(val) ? 0 : val
     })
@@ -175,7 +176,7 @@ const displayedChartHasOthersBar = computed(() => {
 
 const chartColors = ['#2B7A42', '#749E30', '#1E5E3A', '#0d9488', '#d97706', '#C50707', '#4f46e5', '#0284c7']
 
-const chartTooltipHtml = (label: string, rows: Array<{ name: string; value: number; color: string }>) => {
+const chartTooltipHtml = (label: string, rows: Array<{ name: string; value: number | null; color: string }>) => {
   const background = isDark.value ? '#1A221D' : '#ffffff'
   const border = isDark.value ? 'rgba(54,146,81,0.25)' : '#E2E8DF'
   const textColor = isDark.value ? '#F0F4F1' : '#241920'
@@ -184,27 +185,35 @@ const chartTooltipHtml = (label: string, rows: Array<{ name: string; value: numb
 
   if (rows.length === 1) {
     const [{ value, color }] = rows
+    const valueHtml = value == null
+      ? `<span class="text-xs italic" style="color:${muted}">Sem registro</span>`
+      : `<span class="font-bold text-sm" style="color:${color}">${formatNumber(value)}</span>`
     return `
           <div style="background:${background}; border:1px solid ${border}; color:${textColor}; box-shadow:rgba(0,0,0,0.16) 0px 6px 16px; min-width:150px; max-width:280px; white-space:normal; word-break:break-word; padding:10px 14px; border-radius:10px;">
             <div style="font-weight:600; font-size:13px; line-height:1.3; margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid ${border};">${safeLabel}</div>
             <div class="flex items-center gap-2">
               <span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${color};flex-shrink:0;"></span>
-              <span class="font-bold text-sm" style="color:${color}">${formatNumber(value)}</span>
+              ${valueHtml}
             </div>
           </div>
         `
   }
 
   const seriesRows = rows
-    .map(({ name, value, color }) => `
+    .map(({ name, value, color }) => {
+      const valueHtml = value == null
+        ? `<span class="text-xs italic shrink-0" style="color:${muted}">Sem registro</span>`
+        : `<span class="font-bold text-sm shrink-0" style="color:${color}">${formatNumber(value)}</span>`
+      return `
               <div class="flex items-center justify-between gap-4 mt-1.5">
                 <div class="flex items-center gap-1.5 min-w-0">
                   <span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${color};flex-shrink:0;"></span>
                   <span style="color:${muted};" class="text-xs font-medium">${escapeTooltipHtml(formatSeriesLabel(name))}</span>
                 </div>
-                <span class="font-bold text-sm shrink-0" style="color:${color}">${formatNumber(value)}</span>
+                ${valueHtml}
               </div>
-            `)
+            `
+    })
     .join('')
 
   return `
@@ -355,7 +364,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
       : {
           tooltip: { enabled: false },
           // Área começa do zero quando não há negativos, para o tamanho da área não enganar.
-          min: props.type === 'area' && chartSeries.value.every(serie => serie.data.every(value => Number(value) >= 0))
+          min: props.type === 'area' && chartSeries.value.every(serie => serie.data.every(value => value == null || Number(value) >= 0))
             ? 0
             : undefined,
           labels: {
@@ -375,9 +384,9 @@ const baseChartOptions = computed<ApexOptions>(() => {
       theme: isDark.value ? 'dark' : 'light',
       custom: ({ series, dataPointIndex, w }: any) => chartTooltipHtml(
         w.globals.labels[dataPointIndex],
-        series.map((serieData: number[], i: number) => ({
+        series.map((serieData: Array<number | null>, i: number) => ({
           name: w.globals.seriesNames[i],
-          value: serieData[dataPointIndex],
+          value: serieData[dataPointIndex] ?? null,
           color: chartColors[i % chartColors.length]
         }))
       )
@@ -439,7 +448,7 @@ const withPrintStyle = (options: ApexOptions): ApexOptions => {
     states: { hover: { filter: { type: 'none' } }, active: { filter: { type: 'none' } } },
     dataLabels: {
       enabled: true,
-      formatter: (value: number) => formatNumber(Number(value)),
+      formatter: (value: unknown) => (value == null || value === '' ? '' : formatNumber(Number(value))),
       offsetY: isLineLikeChart.value ? -6 : (isHorizontal ? 0 : -18),
       offsetX: isHorizontal ? 22 : 0,
       style: { fontSize: '10px', fontWeight: 700, colors: [textColor] },

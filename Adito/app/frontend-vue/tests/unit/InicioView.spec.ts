@@ -199,4 +199,138 @@ describe('modules/inicio/views/InicioView.vue', () => {
       }),
     )
   })
+
+  it('omite zeros iniciais de Projetos antes do primeiro ano com registro e exibe Sem registro no tooltip', async () => {
+    callMock.mockImplementation((method: string) => {
+      if (method === 'inicio.filtros') {
+        return Promise.resolve({
+          campi: ['Serra'],
+          campus_padrao: 'Serra',
+          anos: [2024, 2023, 2022, 2021, 2020],
+          pesquisa: { grandes_areas: [], naturezas_projeto: [], programas_fomento: [] },
+          extensao: { grandes_areas: [], naturezas: [], tipos_acao: [] },
+        })
+      }
+      if (method === 'inicio.visao_geral') {
+        return Promise.resolve({
+          kpis: {
+            projetos_pesquisa: 22,
+            acoes_extensao: 50,
+            publico_atendido: 900,
+            orientacoes_bolsas: 120,
+            investimento_estimado: 50000,
+          },
+          evolucao_anual: [
+            { ano: 2020, projetos_pesquisa: 0, acoes_extensao: 8, orientacoes_bolsas: 47, publico_atendido: 45 },
+            { ano: 2021, projetos_pesquisa: 0, acoes_extensao: 8, orientacoes_bolsas: 26, publico_atendido: 36 },
+            { ano: 2022, projetos_pesquisa: 2, acoes_extensao: 23, orientacoes_bolsas: 24, publico_atendido: 432 },
+            { ano: 2023, projetos_pesquisa: 6, acoes_extensao: 17, orientacoes_bolsas: 55, publico_atendido: 716 },
+          ],
+          avisos: [],
+        })
+      }
+      if (method === 'inicio.pesquisa') {
+        return Promise.resolve({
+          kpis: {
+            total_projetos: 22, projetos_completos: 20, projetos_inferidos: 2, projetos_aprovados: 20,
+            total_orientacoes: 120, bolsistas_distintos: 40, voluntarios_distintos: 30, investimento_estimado: 50000,
+            obras_unicas: 300, artigos_periodico: 100, softwares_patentes: 10, autores_distintos: 20,
+            pesquisadores_lattes: 20, bolsistas_produtividade: 2, grupos_certificados: 10, membros_ativos_grupos: 80, lideres_grupos: 12,
+          },
+          evolucao_anual: [
+            { ano: 2020, projetos: 0, orientacoes: 47, obras_unicas: 157 },
+            { ano: 2021, projetos: 0, orientacoes: 26, obras_unicas: 161 },
+            { ano: 2022, projetos: 2, orientacoes: 24, obras_unicas: 209 },
+          ],
+          bolsas_por_programa: [],
+          producoes_por_tipo: [],
+          projetos_por_natureza: [],
+          avisos: [],
+        })
+      }
+      return Promise.resolve({})
+    })
+
+    const wrapper = mount(InicioView, {
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+    })
+    await flushPromises()
+
+    const vgChart = wrapper.find('[data-testid="inicio-chart-vg-evolucao"]')
+    expect(vgChart.text()).toContain('Projetos com ano de início a partir de 2022.')
+
+    const vgApex = vgChart.findComponent({ name: 'VueApexCharts' })
+    const vgSeries = vgApex.props('series') as Array<{ name: string; data: Array<number | null> }>
+    expect(vgSeries[0]).toEqual({ name: 'Projetos de pesquisa', data: [null, null, 2, 6] })
+    expect(vgSeries[1]).toEqual({ name: 'Ações de extensão e ensino', data: [8, 8, 23, 17] })
+
+    const vgOptions = vgApex.props('options') as { tooltip: { custom: (ctx: any) => string } }
+    const tooltip2020 = vgOptions.tooltip.custom({
+      series: vgSeries.map((s) => s.data),
+      dataPointIndex: 0,
+      w: { globals: { labels: ['2020', '2021', '2022', '2023'], seriesNames: vgSeries.map((s) => s.name) } },
+    })
+    expect(tooltip2020).toContain('Sem registro')
+    expect(tooltip2020).toContain('47')
+
+    await wrapper.find('[data-testid="inicio-subtab-pesquisa"]').trigger('click')
+    await flushPromises()
+
+    const pesqChart = wrapper.find('[data-testid="inicio-chart-pesq-evolucao"]')
+    expect(pesqChart.text()).toContain('Projetos com ano de início a partir de 2022.')
+    const pesqSeries = pesqChart.findComponent({ name: 'VueApexCharts' }).props('series') as Array<{ name: string; data: Array<number | null> }>
+    expect(pesqSeries[0]).toEqual({ name: 'Projetos', data: [null, null, 2] })
+    expect(pesqSeries[1]).toEqual({ name: 'Orientações e bolsas', data: [47, 26, 24] })
+  })
+
+  it('exibe travessão e nota nos KPIs quando o ano selecionado é anterior ao início da base', async () => {
+    callMock.mockImplementation((method: string, params?: Record<string, unknown>) => {
+      if (method === 'inicio.filtros') {
+        return Promise.resolve({
+          campi: ['Serra'],
+          campus_padrao: 'Serra',
+          anos: [2024, 2022, 2021],
+          pesquisa: { grandes_areas: [], naturezas_projeto: [], programas_fomento: [] },
+          extensao: { grandes_areas: [], naturezas: [], tipos_acao: [] },
+        })
+      }
+      if (method === 'inicio.visao_geral') {
+        const ano = params?.ano as number | null
+        return Promise.resolve({
+          kpis: {
+            projetos_pesquisa: ano === 2021 ? 0 : 22,
+            acoes_extensao: 8,
+            publico_atendido: 36,
+            orientacoes_bolsas: 33,
+            investimento_estimado: 15000,
+          },
+          anos_minimos: {
+            projetos_pesquisa: 2022,
+            acoes_extensao: 2013,
+            orientacoes_bolsas: 2015,
+            publico_atendido: 2013,
+          },
+          evolucao_anual: [
+            { ano: ano ?? 2024, projetos_pesquisa: ano === 2021 ? 0 : 16, acoes_extensao: 8, orientacoes_bolsas: 33, publico_atendido: 36 },
+          ],
+          avisos: [],
+        })
+      }
+      return Promise.resolve({})
+    })
+
+    const wrapper = mount(InicioView, {
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+    })
+    await flushPromises()
+
+    const anoSelect = wrapper.findComponent({ name: 'AppSelect' })
+    anoSelect.vm.$emit('update:modelValue', '2021')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="kpi-vg-projetos"]').text()).toBe('—')
+    expect(wrapper.find('[data-testid="inicio-tab-visao-geral"]').text()).toContain('Sem registro por ano antes de 2022')
+    expect(wrapper.find('[data-testid="kpi-vg-acoes"]').text()).toBe('8')
+    expect(wrapper.find('[data-testid="kpi-vg-bolsas"]').text()).toBe('33')
+  })
 })
