@@ -196,38 +196,50 @@ class InicioRpcSyntheticTests(unittest.TestCase):
         # Orientações Serra = 2 (201, 202; 203 é Centro-Serrano)
         self.assertEqual(k["orientacoes_bolsas"], 2)
         self.assertEqual(k["investimento_estimado"], 8400.0)
-        # Obras únicas Serra = 3 (id_producao 501 coautorada conta 1 + 502 + 504 de 2014 = 3!)
-        self.assertEqual(k["obras_unicas"], 3)
-        # Em "Todos os anos", evolucao_anual exibe série >= 2015 com aviso explícito
+        # Payload enxuto da Visão Geral (US-INICIO-05): 4 indicadores principais + investimento_estimado, sem grandes_areas
+        self.assertEqual(
+            set(k.keys()),
+            {"projetos_pesquisa", "acoes_extensao", "publico_atendido", "orientacoes_bolsas", "investimento_estimado"},
+        )
+        self.assertNotIn("grandes_areas", serra)
+        # Em "Todos os anos", evolucao_anual exibe série >= 2015 com publico_atendido e aviso explícito
         self.assertTrue(all(2015 <= row["ano"] <= 2026 for row in serra["evolucao_anual"]))
+        by_year = {row["ano"]: row for row in serra["evolucao_anual"]}
+        self.assertEqual(by_year[2024]["projetos_pesquisa"], 1)
+        self.assertEqual(by_year[2024]["acoes_extensao"], 2)
+        self.assertEqual(by_year[2024]["orientacoes_bolsas"], 2)
+        self.assertEqual(by_year[2024]["publico_atendido"], 2)
+        self.assertNotIn("obras_unicas", by_year[2024])
         self.assertTrue(any("2015" in a for a in serra["avisos"]))
 
-        # Ao filtrar explicitamente um ano < 2015 (ex.: 2014), evolucao_anual NÃO fica vazia!
-        vg_2014 = inicio.visao_geral({"campus": "Serra", "ano": 2014})
-        self.assertEqual(vg_2014["kpis"]["obras_unicas"], 1)
-        self.assertEqual([r["ano"] for r in vg_2014["evolucao_anual"]], [2014])
-        self.assertEqual(vg_2014["evolucao_anual"][0]["obras_unicas"], 1)
-        # Pesquisadores Lattes Serra = 2 (Ana + Bruno)
-        self.assertEqual(k["pesquisadores_lattes"], 2)
-        # Grupos certificados Serra = 1 (NRA; GCS é Centro-Serrano)
-        self.assertEqual(k["grupos_certificados"], 1)
-
-        # Filtro por ano: grupos_certificados permanece consistente entre Visão Geral e Pesquisa (sem filtro anual)
+        # Filtro por ano: aviso da Visão Geral não cita Lattes/grupos CNPq (retirados da Visão Geral)
         vg_2024 = inicio.visao_geral({"campus": "Serra", "ano": 2024})
-        pesq_2024 = inicio.pesquisa({"campus": "Serra", "ano": 2024})
-        self.assertEqual(vg_2024["kpis"]["grupos_certificados"], 1)
-        self.assertEqual(
-            vg_2024["kpis"]["grupos_certificados"],
-            pesq_2024["kpis"]["grupos_certificados"],
+        self.assertEqual(vg_2024["kpis"]["projetos_pesquisa"], 1)
+        self.assertEqual(vg_2024["kpis"]["publico_atendido"], 2)
+        self.assertEqual([r["ano"] for r in vg_2024["evolucao_anual"]], [2024])
+        self.assertEqual(vg_2024["evolucao_anual"][0]["publico_atendido"], 2)
+        self.assertTrue(any("inferidos" in a.lower() for a in vg_2024["avisos"]))
+        self.assertFalse(any("lattes" in a.lower() or "grupos certificados" in a.lower() for a in vg_2024["avisos"]))
+
+        # Ao filtrar explicitamente um ano < 2015 (ex.: 2014) com público registrado, evolucao_anual NÃO fica vazia
+        conn = sqlite3.connect(str(self.db_path))
+        conn.execute(
+            "INSERT INTO _ext_part VALUES "
+            "(14, 1, 'Oficina Histórica', 105, 'Turma 2014', 'Curso', 'Curso', 'Serra', 'Engenharias', "
+            "'p_pub_2014', 'Publico 2014', 'Aprovado', 1, 1, '2014-06-01', '2014-06-10', 2014, 4.0)"
         )
-        self.assertTrue(any("grupos certificados" in a.lower() for a in vg_2024["avisos"]))
-        self.assertTrue(any("grupos certificados" in a.lower() for a in pesq_2024["avisos"]))
+        conn.commit()
+        conn.close()
+        vg_2014 = inicio.visao_geral({"campus": "Serra", "ano": 2014})
+        self.assertEqual(vg_2014["kpis"]["publico_atendido"], 1)
+        self.assertEqual([r["ano"] for r in vg_2014["evolucao_anual"]], [2014])
+        self.assertEqual(vg_2014["evolucao_anual"][0]["publico_atendido"], 1)
 
         # Mesmo omitindo campus ou passando outro campus, Início mantém escopo exclusivo do Campus Serra
         sem_campus = inicio.visao_geral({"campus": ""})
-        self.assertEqual(sem_campus["kpis"], k)
         outro_campus = inicio.visao_geral({"campus": "Centro-Serrano"})
-        self.assertEqual(outro_campus["kpis"], k)
+        self.assertEqual(sem_campus["kpis"], outro_campus["kpis"])
+        self.assertEqual(sem_campus["kpis"]["publico_atendido"], 3)
 
     def test_pesquisa_kpis_graficos_e_aviso_de_estimativa(self) -> None:
         from rpc import inicio

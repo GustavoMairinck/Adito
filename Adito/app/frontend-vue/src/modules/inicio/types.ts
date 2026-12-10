@@ -38,22 +38,13 @@ export interface InicioVisaoGeralData {
     publico_atendido: number
     orientacoes_bolsas: number
     investimento_estimado: number
-    obras_unicas: number
-    pesquisadores_lattes: number
-    grupos_certificados: number
   }
   evolucao_anual: Array<{
     ano: number
     projetos_pesquisa: number
     acoes_extensao: number
     orientacoes_bolsas: number
-    obras_unicas: number
-  }>
-  grandes_areas: Array<{
-    grande_area: string
-    projetos_pesquisa: number
-    acoes_extensao: number
-    total: number
+    publico_atendido: number
   }>
   avisos: string[]
 }

@@ -238,17 +238,22 @@ onMounted(() => {
 
   const initialQuery = window.history.state?.initialQuery || route.query.q
   const shouldAutoSend = Boolean(window.history.state?.autoSend) || route.query.enviar === '1'
+  const shouldStartNew = Boolean(window.history.state?.newChat) || route.query.novo === '1'
+  const ensureFreshConversation = () => {
+    const isEmptyLocal =
+      Boolean(currentConvId.value?.startsWith('local-'))
+      && (currentConversation.value?.messages.length ?? 0) <= 1
+    if (!isEmptyLocal) {
+      handleNewConversation()
+    }
+  }
+
   if (typeof initialQuery === 'string' && initialQuery.trim()) {
     const trimmed = initialQuery.trim()
     if (shouldAutoSend && llmConfigured.value) {
       void contextosReady.finally(() => {
         if (!isViewMounted) return
-        const isEmptyLocal =
-          Boolean(currentConvId.value?.startsWith('local-'))
-          && (currentConversation.value?.messages.length ?? 0) <= 1
-        if (!isEmptyLocal) {
-          handleNewConversation()
-        }
+        ensureFreshConversation()
         if (route.query.q || route.query.enviar) {
           void router.replace({ path: '/chat', query: {} })
         }
@@ -256,6 +261,11 @@ onMounted(() => {
       })
     } else {
       input.value = trimmed
+    }
+  } else if (shouldStartNew) {
+    ensureFreshConversation()
+    if (route.query.novo) {
+      void router.replace({ path: '/chat', query: {} })
     }
   }
 })

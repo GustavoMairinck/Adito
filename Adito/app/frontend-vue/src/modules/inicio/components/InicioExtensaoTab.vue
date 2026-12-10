@@ -1,21 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import {
-  AlertTriangle,
-  Award,
-  Clock,
-  FileWarning,
-  Handshake,
-  Landmark,
-  UserCheck,
-  Users,
-} from 'lucide-vue-next'
+import { ArrowRight, Award, Handshake, Table2, UserCheck, Users } from 'lucide-vue-next'
 import type { ChatChart } from '@/modules/chat/types'
 import type { InicioChatSuggestion, InicioExtensaoData, InicioFiltersState } from '../types'
 import { formatInt } from '../utils/chartOptions'
 import InicioChartCard from './InicioChartCard.vue'
 import InicioChatBridge from './InicioChatBridge.vue'
-import InicioEntityTable, { type EntityOption } from './InicioEntityTable.vue'
 import InicioKpiGrid, { type InicioKpiItem } from './InicioKpiGrid.vue'
 
 const props = defineProps<{
@@ -24,7 +14,6 @@ const props = defineProps<{
   filters: InicioFiltersState
   campusLabel: string
   llmConfigured: boolean
-  reloadSeq?: number
 }>()
 
 const kpiItems = computed<InicioKpiItem[]>(() => {
@@ -58,45 +47,16 @@ const kpiItems = computed<InicioKpiItem[]>(() => {
       subtitle: 'Coordenadores + equipe de execução',
       icon: UserCheck,
     },
-    {
-      key: 'ext-fomento',
-      title: 'Ações com fomento externo',
-      value: formatInt(k?.acoes_fomento_externo),
-      subtitle: 'Exclui recurso próprio / sem fomento',
-      icon: Landmark,
-    },
-    {
-      key: 'ext-pendencias',
-      title: 'Pendências de relatório',
-      value: formatInt(k?.pendencias_relatorio),
-      subtitle: 'Ações sem relatório aprovado',
-      icon: FileWarning,
-    },
-    {
-      key: 'ext-sem-part',
-      title: 'Ações sem participação',
-      value: formatInt(k?.acoes_sem_participacao),
-      subtitle: 'Sem público inscrito registrado',
-      icon: AlertTriangle,
-    },
-    {
-      key: 'ext-carga',
-      title: 'Carga horária total',
-      value: `${formatInt(Math.round(k?.carga_horaria_total ?? 0))} h`,
-      subtitle: 'Soma das participações (sem valores em R$)',
-      icon: Clock,
-    },
   ]
 })
 
 const evolucaoChart = computed<ChatChart | null>(() => {
-  const rows = props.data?.evolucao_anual ?? []
+  const rows = (props.data?.evolucao_anual ?? []).filter((r) => r.acoes > 0)
   if (!rows.length) return null
   return {
     categories: rows.map((r) => String(r.ano)),
     series: [
       { name: 'Ações cadastradas', data: rows.map((r) => r.acoes) },
-      { name: 'Público distinto', data: rows.map((r) => r.publico_distinto) },
     ],
   }
 })
@@ -120,32 +80,15 @@ const areaChart = computed<ChatChart | null>(() => {
 })
 
 const equipeChart = computed<ChatChart | null>(() => {
-  const rows = props.data?.equipe_por_vinculo ?? []
+  const rows = (props.data?.equipe_por_vinculo ?? []).filter((r) => r.pessoas_distintas > 0)
   if (!rows.length) return null
   return {
     categories: rows.map((r) => r.vinculo),
     series: [
       { name: 'Pessoas distintas', data: rows.map((r) => r.pessoas_distintas) },
-      { name: 'Vínculos em atividades', data: rows.map((r) => r.vinculos) },
     ],
   }
 })
-
-const entityOptions: EntityOption[] = [
-  { key: 'acoes', label: 'Ações de extensão', searchPlaceholder: 'Buscar por título, coordenador, tipo, área ou fomento…' },
-  { key: 'fomento', label: 'Fomento externo', searchPlaceholder: 'Buscar por órgão de fomento, título ou coordenador…' },
-  { key: 'pendencias', label: 'Pendências de relatório', searchPlaceholder: 'Buscar ações sem relatório aprovado…' },
-  { key: 'sem_participacao', label: 'Sem participação', searchPlaceholder: 'Buscar ações sem público registrado…' },
-  { key: 'extensionistas', label: 'Extensionistas e equipe', searchPlaceholder: 'Buscar por nome, vínculo, papel ou ação…' },
-]
-
-const tableFilters = computed(() => ({
-  campus: props.filters.campus,
-  ano: props.filters.ano,
-  grande_area: props.filters.extensaoGrandeArea,
-  natureza: props.filters.naturezaExtensao,
-  tipo_acao: props.filters.tipoAcao,
-}))
 
 const chatSuggestions = computed<InicioChatSuggestion[]>(() => {
   const escopo = `no ${props.campusLabel}`
@@ -173,10 +116,10 @@ const chatSuggestions = computed<InicioChatSuggestion[]>(() => {
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <InicioChartCard
         test-id="inicio-chart-ext-evolucao"
-        title="Evolução anual de ações e público"
-        :subtitle="filters.ano ? `Ações cadastradas e pessoas distintas atendidas em ${filters.ano}.` : 'Ações cadastradas (por ano de cadastro) e pessoas distintas atendidas por ano (a partir de 2015).'"
+        title="Ações cadastradas por ano"
+        :subtitle="filters.ano ? `Ações registradas em ${filters.ano}.` : 'Ações registradas por ano de cadastro (a partir de 2015).'"
         :chart="evolucaoChart"
-        default-type="line"
+        default-type="bar"
         :loading="loading"
         empty-text="Sem dados anuais para os filtros selecionados."
       />
@@ -204,7 +147,7 @@ const chatSuggestions = computed<InicioChatSuggestion[]>(() => {
       <InicioChartCard
         test-id="inicio-chart-ext-equipe"
         title="Equipe de execução por vínculo"
-        subtitle="Pessoas distintas e vínculos em atividades (alunos, servidores e convidados)."
+        subtitle="Pessoas distintas na equipe (alunos, servidores e convidados)."
         :chart="equipeChart"
         default-type="horizontal_bar"
         :loading="loading"
@@ -212,17 +155,24 @@ const chatSuggestions = computed<InicioChatSuggestion[]>(() => {
       />
     </div>
 
-    <InicioEntityTable
-      title="Diretório de Extensão, Fomento e Pendências"
-      subtitle="Consulte ações, fomento externo, relatórios pendentes e extensionistas sem chave de API, com exportação CSV/Excel."
-      :entities="entityOptions"
-      :filter-params="tableFilters"
-      :reload-seq="reloadSeq"
-    />
+    <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle bg-surface-elevated/45 px-4 py-3 text-xs text-text-secondary">
+      <span class="flex items-center gap-2">
+        <Table2 class="h-4 w-4 shrink-0 text-accent" />
+        Precisa consultar registro por registro ou montar cruzamentos?
+      </span>
+      <router-link
+        to="/explorar"
+        data-testid="inicio-ext-ir-explorar"
+        class="inline-flex items-center gap-1 font-semibold text-accent hover:underline"
+      >
+        Abrir em Explorar dados
+        <ArrowRight class="h-3.5 w-3.5" />
+      </router-link>
+    </div>
 
     <InicioChatBridge
-      title="Precisa investigar alguma ação ou equipe em detalhe?"
-      description="Abra o Chat com IA para cruzamentos entre extensão, pesquisa e atuação de pessoas."
+      title="Quer saber algo mais específico sobre Extensão? Pergunte ao Chat do Adito"
+      description="Pergunte em linguagem natural para cruzar ações, público atendido, equipes e parcerias do campus."
       :suggestions="chatSuggestions"
       :llm-configured="llmConfigured"
     />

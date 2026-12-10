@@ -53,12 +53,10 @@ describe('modules/inicio/views/InicioView.vue', () => {
             publico_atendido: 4120,
             orientacoes_bolsas: 680,
             investimento_estimado: 320000,
-            obras_unicas: 1232,
-            pesquisadores_lattes: 93,
-            grupos_certificados: 28,
           },
-          evolucao_anual: [{ ano: 2024, projetos_pesquisa: 72, acoes_extensao: 68, orientacoes_bolsas: 145, obras_unicas: 420 }],
-          grandes_areas: [{ grande_area: 'Engenharias', projetos_pesquisa: 92, acoes_extensao: 70, total: 162 }],
+          evolucao_anual: [
+            { ano: 2024, projetos_pesquisa: 72, acoes_extensao: 68, orientacoes_bolsas: 145, publico_atendido: 1520 },
+          ],
           avisos: ['Valores monetários de bolsas representam estimativas calculadas.'],
         })
       }
@@ -111,19 +109,32 @@ describe('modules/inicio/views/InicioView.vue', () => {
 
     expect(callMock).toHaveBeenCalledWith('inicio.filtros', {}, expect.any(Object))
     expect(callMock).toHaveBeenCalledWith('inicio.visao_geral', { campus: 'Serra', ano: null }, expect.any(Object))
+    expect(wrapper.findAll('[data-testid^="kpi-vg-"]')).toHaveLength(4)
     expect(wrapper.find('[data-testid="kpi-vg-projetos"]').text()).toBe('215')
+    expect(wrapper.find('[data-testid="kpi-vg-acoes"]').text()).toBe('207')
+    expect(wrapper.find('[data-testid="kpi-vg-bolsas"]').text()).toBe('680')
+    expect(wrapper.find('[data-testid="kpi-vg-publico"]').text()).toBe('4.120')
+    expect(wrapper.find('[data-testid="inicio-atalho-pesquisa"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="inicio-atalho-extensao"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="inicio-chart-vg-evolucao"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="inicio-chart-vg-publico"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="inicio-abrir-chat"]').text()).toContain('Perguntar no Chat')
     expect(wrapper.find('[data-testid="inicio-escopo-campus"]').text()).toContain('Campus Serra')
     expect(wrapper.find('#inicio-filtro-campus').exists()).toBe(false)
     expect(wrapper.find('[data-testid="inicio-chat-sem-ia-aviso"]').exists()).toBe(false)
   })
 
   it('alterna entre Visão Geral, Pesquisa e Extensão atualizando a aba ativa', async () => {
-    const wrapper = mount(InicioView)
+    const wrapper = mount(InicioView, {
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+    })
     await flushPromises()
 
     await wrapper.find('[data-testid="inicio-subtab-pesquisa"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="inicio-tab-pesquisa"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-testid^="kpi-pesq-"]')).toHaveLength(4)
+    expect(wrapper.find('[data-testid="inicio-pesq-ir-explorar"]').exists()).toBe(true)
     expect(callMock).toHaveBeenCalledWith('inicio.pesquisa', expect.objectContaining({ campus: 'Serra' }), expect.any(Object))
 
     // Gráficos seguem o padrão do Chat com seletor de tipo (Pizza habilitada em série única e desabilitada em multi-série)
@@ -143,18 +154,20 @@ describe('modules/inicio/views/InicioView.vue', () => {
     await wrapper.find('[data-testid="inicio-subtab-extensao"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="inicio-tab-extensao"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-testid^="kpi-ext-"]')).toHaveLength(4)
+    expect(wrapper.find('[data-testid="inicio-ext-ir-explorar"]').exists()).toBe(true)
     expect(callMock).toHaveBeenCalledWith('inicio.extensao', expect.objectContaining({ campus: 'Serra' }), expect.any(Object))
 
-    // Botão Atualizar recarrega filtros, indicadores da aba ativa e tabela do diretório
+    // Botão Atualizar recarrega filtros e indicadores da aba ativa (sem disparar inicio.lista)
     callMock.mockClear()
     await wrapper.find('[data-testid="inicio-atualizar-btn"]').trigger('click')
     await flushPromises()
     expect(callMock).toHaveBeenCalledWith('inicio.filtros', {}, expect.any(Object))
     expect(callMock).toHaveBeenCalledWith('inicio.extensao', expect.objectContaining({ campus: 'Serra' }), expect.any(Object))
-    expect(callMock).toHaveBeenCalledWith('inicio.lista', expect.objectContaining({ entidade: 'acoes' }), expect.any(Object))
+    expect(callMock).not.toHaveBeenCalledWith('inicio.lista', expect.anything(), expect.anything())
   })
 
-  it('orienta para Configurações ao clicar em Aprofundar no Chat sem IA, e navega direto com IA configurada', async () => {
+  it('orienta para Configurações ao clicar em Perguntar no Chat sem IA, e navega direto com IA configurada', async () => {
     const wrapper = mount(InicioView)
     await flushPromises()
 
@@ -167,7 +180,11 @@ describe('modules/inicio/views/InicioView.vue', () => {
     mockUser.value = { llm_configured: true }
     await flushPromises()
     await wrapper.find('[data-testid="inicio-abrir-chat"]').trigger('click')
-    expect(pushMock).toHaveBeenCalledWith('/chat')
+    expect(pushMock).toHaveBeenCalledWith({
+      path: '/chat',
+      query: { novo: '1' },
+      state: { newChat: true },
+    })
 
     const suggestionBtn = wrapper
       .findAll('button')

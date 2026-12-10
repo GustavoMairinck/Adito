@@ -322,6 +322,7 @@ def visao_geral(params: dict) -> dict[str, Any]:
         w_part, p_part = _where([
             _campus_clause("vfact_extensao_participacao_resolved", campus),
             _ano_clause("ano_participacao", ano),
+            ("id_pessoa_participante IS NOT NULL", []),
         ])
         publico_distinto = _fetchone(
             conn,
@@ -344,37 +345,7 @@ def visao_geral(params: dict) -> dict[str, Any]:
             p_bolsa,
         )
 
-        w_prod, p_prod = _where([
-            _campus_clause("vfact_producao_cientifica_resolved", campus),
-            _ano_clause("ano", ano),
-        ])
-        obras_unicas = _fetchone(
-            conn,
-            f"SELECT COUNT(DISTINCT id_producao) AS total FROM vfact_producao_cientifica_resolved{w_prod}",
-            p_prod,
-        ).get("total", 0)
-
-        # Currículos Lattes não possuem ano de atuação — filtram apenas por campus.
-        w_cv, p_cv = _where([_campus_clause("vfact_pesquisador_curriculo_resolved", campus)])
-        pesquisadores_lattes = _fetchone(
-            conn,
-            f"SELECT COUNT(DISTINCT id_pessoa_pesquisador) AS total FROM vfact_pesquisador_curriculo_resolved{w_cv}",
-            p_cv,
-        ).get("total", 0)
-
-        # Grupos certificados refletem o total do campus (sem filtro por ano de atuação), alinhado a inicio.pesquisa.
-        w_grp, p_grp = _where([
-            _campus_clause("vfact_grupo_pesquisa_membro_resolved", campus),
-            ("situacao_grupo LIKE ?", ["CERTIFICADO%"]),
-            ("(ano_formacao IS NULL OR ano_formacao <= ?)", [MAX_ANO_INICIO]),
-        ])
-        grupos_certificados = _fetchone(
-            conn,
-            f"SELECT COUNT(DISTINCT id_grupo_pesquisa) AS total FROM vfact_grupo_pesquisa_membro_resolved{w_grp}",
-            p_grp,
-        ).get("total", 0)
-
-        # Evolução anual comparada (últimos anos com registros)
+        # Evolução anual dos 4 indicadores principais da Visão Geral
         series_map: dict[int, dict[str, int]] = {}
 
         def _acc(rows: list[dict[str, Any]], key: str) -> None:
@@ -390,7 +361,7 @@ def visao_geral(params: dict) -> dict[str, Any]:
                         "projetos_pesquisa": 0,
                         "acoes_extensao": 0,
                         "orientacoes_bolsas": 0,
-                        "obras_unicas": 0,
+                        "publico_atendido": 0,
                     },
                 )
                 bucket[key] = int(r.get("total") or 0)
@@ -441,70 +412,34 @@ def visao_geral(params: dict) -> dict[str, Any]:
             "orientacoes_bolsas",
         )
 
-        w_l_y, p_l_y = _where([
-            _campus_clause("vfact_producao_cientifica_resolved", campus),
-            _evolucao_ano_clause("ano", ano),
-            _ano_clause("ano", ano),
+        w_pub_y, p_pub_y = _where([
+            _campus_clause("vfact_extensao_participacao_resolved", campus),
+            _evolucao_ano_clause("ano_participacao", ano),
+            _ano_clause("ano_participacao", ano),
+            ("id_pessoa_participante IS NOT NULL", []),
         ])
         _acc(
             _fetchall(
                 conn,
-                f"SELECT ano, COUNT(DISTINCT id_producao) AS total "
-                f"FROM vfact_producao_cientifica_resolved{w_l_y} GROUP BY ano",
-                p_l_y,
+                f"SELECT ano_participacao AS ano, COUNT(DISTINCT id_pessoa_participante) AS total "
+                f"FROM vfact_extensao_participacao_resolved{w_pub_y} GROUP BY ano_participacao",
+                p_pub_y,
             ),
-            "obras_unicas",
+            "publico_atendido",
         )
 
         evolucao_anual = [series_map[y] for y in sorted(series_map.keys())]
-
-        # Grandes áreas (Pesquisa + Extensão)
-        areas_map: dict[str, dict[str, Any]] = {}
-        w_pa, p_pa = _where([
-            _campus_clause("vfact_projeto_pesquisa_resolved", campus),
-            _nao_sigiloso_clause(),
-            _ano_clause("ano_inicio", ano),
-            ("grande_area IS NOT NULL AND grande_area <> 'Não Informado'", []),
-        ])
-        for r in _fetchall(
-            conn,
-            f"SELECT grande_area, COUNT(DISTINCT id_projeto) AS total "
-            f"FROM vfact_projeto_pesquisa_resolved{w_pa} GROUP BY grande_area",
-            p_pa,
-        ):
-            ga = r["grande_area"]
-            areas_map.setdefault(ga, {"grande_area": ga, "projetos_pesquisa": 0, "acoes_extensao": 0, "total": 0})
-            areas_map[ga]["projetos_pesquisa"] = int(r["total"] or 0)
-
-        w_ea, p_ea = _where([
-            _campus_clause("vfact_extensao_acao_resolved", campus),
-            _ano_clause("ano_cadastro", ano),
-            ("grande_area IS NOT NULL AND grande_area <> 'Não Informado'", []),
-        ])
-        for r in _fetchall(
-            conn,
-            f"SELECT grande_area, COUNT(DISTINCT id_acao) AS total "
-            f"FROM vfact_extensao_acao_resolved{w_ea} GROUP BY grande_area",
-            p_ea,
-        ):
-            ga = r["grande_area"]
-            areas_map.setdefault(ga, {"grande_area": ga, "projetos_pesquisa": 0, "acoes_extensao": 0, "total": 0})
-            areas_map[ga]["acoes_extensao"] = int(r["total"] or 0)
-
-        for item in areas_map.values():
-            item["total"] = item["projetos_pesquisa"] + item["acoes_extensao"]
-        grandes_areas = sorted(areas_map.values(), key=lambda x: (-x["total"], x["grande_area"].lower()))[:8]
 
     avisos = [
         "Valores monetários de bolsas representam estimativas calculadas a partir das datas e cotas registradas.",
     ]
     if ano is None:
         avisos.append(
-            f"O gráfico de evolução anual exibe a série histórica a partir de {MIN_ANO_SERIE_HISTORICA}; os cartões de indicadores consideram todo o histórico até {MAX_ANO_INICIO}."
+            f"Os gráficos anuais exibem a série histórica a partir de {MIN_ANO_SERIE_HISTORICA}; os cartões consideram todo o histórico até {MAX_ANO_INICIO}."
         )
     else:
         avisos.append(
-            "Currículos Lattes e grupos certificados do CNPq não filtram por ano de atuação e refletem o total do campus; projetos inferidos de orientações não têm data de início e ficam fora do filtro por ano."
+            "Projetos inferidos de orientações não possuem data de início e ficam fora do recorte por ano."
         )
 
     return {
@@ -514,12 +449,8 @@ def visao_geral(params: dict) -> dict[str, Any]:
             "publico_atendido": int(publico_distinto or 0),
             "orientacoes_bolsas": int(bolsa_row.get("total_orientacoes") or 0),
             "investimento_estimado": float(bolsa_row.get("investimento_estimado") or 0.0),
-            "obras_unicas": int(obras_unicas or 0),
-            "pesquisadores_lattes": int(pesquisadores_lattes or 0),
-            "grupos_certificados": int(grupos_certificados or 0),
         },
         "evolucao_anual": evolucao_anual,
-        "grandes_areas": grandes_areas,
         "avisos": avisos,
     }
 
