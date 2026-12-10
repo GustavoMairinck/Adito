@@ -73,6 +73,8 @@ test.describe('Explorar dados', () => {
     await expect(frase).not.toContainText('Natureza projeto é')
     // Remover a medida mantém o resto; "Limpar tudo" volta à tela vazia.
     await page.getByRole('button', { name: 'Remover Quantidade de projetos' }).click()
+    // Sem a medida da tabela, o filtro padrão dela sai junto (senão a frase mostraria um filtro que não vale).
+    await expect(page.getByRole('group', { name: 'Filtros (opcional)' }).getByText(/padrão, só nesta tabela/)).toHaveCount(0)
     await expect(page.getByRole('group', { name: 'Eixo X' }).locator('span', { hasText: /^Campus/ })).toBeVisible()
     await page.getByRole('button', { name: 'Limpar tudo' }).click()
     await expect(page.getByRole('group', { name: 'Eixo X' }).locator('span', { hasText: /^Campus/ })).toHaveCount(0)

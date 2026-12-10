@@ -14,7 +14,7 @@ import type { DataRelation, DataValue } from '../types'
 
 /**
  * Construtor de gráficos do Explorar (issue #153): as views viram pastas, e o gráfico se monta em
- * quatro passos em forma de pergunta, por clique, arrastando ou pelos seletores de cada passo.
+ * quatro passos (Eixo Y, Eixo X, Legenda e Filtros), por clique, arrastando ou pelos seletores de cada passo.
  * O núcleo monta o SQL (`explorer.chart`), cruzando views quando os campos vêm de pastas diferentes.
  */
 const props = withDefaults(defineProps<{ contextoId: string; tables: DataRelation[]; links?: string[][] }>(), { links: () => [] })
@@ -212,6 +212,8 @@ function onDrop(area: Area) {
 
 function removeValue(index: number) {
   values.value = values.value.filter((_, item) => item !== index)
+  // O filtro padrão sem a medida da tabela dele não vale mais em nada; sai junto, para a frase não mentir.
+  filters.value = filters.value.filter(filter => !filter.own || values.value.some(value => value.view === filter.view))
 }
 
 function clearAll() {
@@ -232,18 +234,21 @@ function hoverSamples(field: Field | null) {
   if (field) hoverTimer = setTimeout(() => void loadSamples(field), 300)
 }
 
-async function loadSamples(field: Field) {
+// Consulta em andamento por coluna: quem chega depois espera a mesma; falhou, a próxima tenta de novo.
+const samplesLoading = new Map<string, Promise<void>>()
+function loadSamples(field: Field): Promise<void> {
   const key = `${field.view}.${field.column}`
-  if (field.count || samples.value[key]) return
-  samples.value = { ...samples.value, [key]: [] }
-  try {
-    const data = await call<{ values: Array<{ value: DataValue; count: number }> }>('explorer.values', {
+  if (field.count || samples.value[key]) return Promise.resolve()
+  if (!samplesLoading.has(key)) {
+    samplesLoading.set(key, call<{ values: Array<{ value: DataValue; count: number }> }>('explorer.values', {
       contexto_id: props.contextoId, view: field.view, column: field.column
-    })
-    samples.value = { ...samples.value, [key]: data.values }
-  } catch {
-    // Sem os exemplos, a coluna continua utilizável: o filtro aceita digitar o valor.
+    }).then(data => {
+      samples.value = { ...samples.value, [key]: data.values }
+    }).catch(() => {
+      // Sem os exemplos, a coluna continua utilizável: o filtro aceita digitar o valor.
+    }).finally(() => samplesLoading.delete(key)))
   }
+  return samplesLoading.get(key)!
 }
 // Colunas flag_ guardam 0/1; na tela, Sim/Não.
 const valueText = (field: Field, item: string) => (field.column.startsWith('flag_') ? ({ '1': 'Sim', '0': 'Não' }[item] ?? item) : item)
@@ -267,6 +272,7 @@ function toggleOnly(field: Field, item: string) {
 }
 
 function toggleFilterValue(filter: FilterField, item: string) {
+  filter.own = false
   filter.values = filter.values.includes(item) ? filter.values.filter(value => value !== item) : [...filter.values, item]
 }
 
@@ -796,7 +802,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
               <span class="min-w-0 flex-1 break-words">{{ filter.label }}<span class="block text-[11px] text-text-muted">{{ folderLabel(filter.view) }}{{ filter.own ? ' · padrão, só nesta tabela' : '' }}</span></span>
               <button type="button" :class="removeClass" :aria-label="`Remover filtro de ${filter.label}`" @click="filters.splice(position, 1)"><X :size="13" aria-hidden="true" /></button>
             </div>
-            <ExplorerSelect :id="`builder-op-${position}`" :model-value="filter.op" :options="opOptions" size="sm" @update:model-value="filter.op = $event as Op" />
+            <ExplorerSelect :id="`builder-op-${position}`" :model-value="filter.op" :options="opOptions" size="sm" @update:model-value="filter.op = $event as Op; filter.own = false" />
             <template v-if="filter.op === 'eq' && samplesOf(filter).length">
               <input v-if="samplesOf(filter).length > 8" v-model="filter.search" :class="inputClass" :aria-label="`Procurar valor de ${filter.label}`" placeholder="Procurar valor" />
               <div class="max-h-44 space-y-0.5 overflow-y-auto">
@@ -807,10 +813,10 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
               </div>
             </template>
             <div v-else-if="filter.op !== 'empty'" class="flex items-center gap-1.5">
-              <input v-model="filter.value" :class="inputClass" maxlength="200" :aria-label="`Valor do filtro de ${filter.label}`" :placeholder="filter.op === 'between' ? 'De' : 'Valor'" />
+              <input v-model="filter.value" @input="filter.own = false" :class="inputClass" maxlength="200" :aria-label="`Valor do filtro de ${filter.label}`" :placeholder="filter.op === 'between' ? 'De' : 'Valor'" />
               <template v-if="filter.op === 'between'">
                 <span class="text-xs text-text-muted">e</span>
-                <input v-model="filter.value2" :class="inputClass" maxlength="200" :aria-label="`Valor final do filtro de ${filter.label}`" placeholder="Até" />
+                <input v-model="filter.value2" @input="filter.own = false" :class="inputClass" maxlength="200" :aria-label="`Valor final do filtro de ${filter.label}`" placeholder="Até" />
               </template>
             </div>
           </div>
