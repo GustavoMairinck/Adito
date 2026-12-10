@@ -2,6 +2,7 @@
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import {
+  AlertTriangle,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -22,6 +23,7 @@ import {
   isLoopbackUrl,
   listProviders,
   llmConfigStatus,
+  providerMaturity,
   testAndSaveConfig,
   type LlmConfigStatus,
   type LlmProviderSpec,
@@ -170,6 +172,8 @@ const message = ref<{ type: 'ok' | 'error'; text: string } | null>(null)
 const selectedProvider = computed<LlmProviderSpec>(
   () => providers.value.find((p) => p.id === selectedProviderId.value) ?? providers.value[0],
 )
+const isSelectedAlpha = computed(() => providerMaturity(selectedProvider.value) === 'alpha')
+const betaProviders = computed(() => providers.value.filter((p) => providerMaturity(p) === 'beta'))
 
 // Prioriza `user` (retornado pelo núcleo Python em execução via RPC `me`) para refletir
 // exatamente qual provedor e modelo estão respondendo no chat neste momento.
@@ -434,6 +438,26 @@ onBeforeUnmount(() => {
                   class="min-h-[42px] rounded-lg border border-border-subtle bg-surface px-3 py-2 font-mono text-sm text-text-primary shadow-card placeholder:font-sans placeholder:text-text-muted transition-colors hover:border-[var(--brand-primary)]/50 focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 dark:hover:border-[#68d388]/50 dark:focus:border-[#68d388]"
                 />
               </div>
+            </div>
+
+            <div
+              v-if="isSelectedAlpha"
+              data-testid="provider-alpha-aviso"
+              role="note"
+              class="flex items-start gap-2.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-sm leading-relaxed text-amber-900 dark:border-amber-400/35 dark:bg-amber-400/10 dark:text-amber-200"
+            >
+              <AlertTriangle class="mt-0.5 h-4.5 w-4.5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>
+                <strong>Provedor em fase Alpha:</strong> ainda não foi validado ponta a ponta pela equipe do Adito.
+                <template v-if="betaProviders.length">
+                  Para melhor compatibilidade, recomendamos
+                  <template v-for="(bp, idx) in betaProviders" :key="bp.id">
+                    <template v-if="idx > 0">{{ idx === betaProviders.length - 1 ? ' ou ' : ', ' }}</template>
+                    <strong>{{ bp.label }}</strong>
+                  </template>
+                  (Beta).
+                </template>
+              </span>
             </div>
 
             <div v-if="selectedProvider.allow_custom_base_url">

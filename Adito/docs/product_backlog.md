@@ -72,6 +72,10 @@ Integração nativa e 100% offline das principais informações de **Pesquisa e 
 Reestruturação incremental da precisão semântica e de SQL do `bi_agent` em 6 vertical slices (Etapas 1, 2A, 2B, 3, 4 e 5, precedidos pela Etapa 0 de baseline com 13 perguntas reais): limpeza das views analíticas (`04_fatos_views.sql`, `FORMATO = 3`, embeddings no `make db`), arquitetura de `rules/core.md` + 8 `rules/<view>.md` + `semantic_dictionary.json` + auditoria de contradições, isolamento em commit próprio do `mapper.json` leve com inversão do grafo (Opção B pura: `value_resolver → context_selector [LLM curto] → query_extractor → sql_generator`), busca local de pessoas por `id_pessoa` unificado com detecção de homônimos, atualização do `eval_dataset.json` com prova comparativa e melhorias na síntese da resposta final (`answer_from_rows`, caveats, diagnóstico determinístico de `0` linhas e propagação de erros de API). Origem: `Adito/docs/discovery/acuracia-sql-rules-por-fato.md` e `Adito/docs/requirements/acuracia-sql-rules-por-fato.md`.
 - **Stories**: US-BI-01 a US-BI-06.
 
+### EPIC-24: Refinamento Visual da Aba Início e Indicadores de Maturidade dos Provedores de IA
+Simplificação visual e técnica da aba **`Início`** nas 3 sub-abas (4 KPI cards por sub-aba — incluindo **Grupos certificados** —, remoção dos 2 atalhos grandes e das tabelas `InicioEntityTable` com descontinuação do RPC `inicio.lista` e de KPIs/consultas não exibidos, gráficos sem mistura de escalas com `publico_atendido` anual na Visão Geral, tratamento de anos sem registro via `anos_minimos` nos KPIs e `null`/"Sem registro" nos gráficos, e chamada **"Perguntar no Chat"** abrindo nova conversa), além da exibição de tags de maturidade **`Beta`** (`Gemini`, `Mistral AI`, listados primeiro) e **`Alpha`** (demais provedores) com aviso informativo na tela de **Configurações → Provedor de IA** (alinhado entre Python, Rust e Vue). Origem: `Adito/docs/discovery/refinar-aba-inicio.md` e `Adito/docs/requirements/refinar-aba-inicio.md`.
+- **Stories**: US-INICIO-05.
+
 ---
 
 ## User Stories Priorizadas
@@ -329,3 +333,14 @@ Reestruturação incremental da precisão semântica e de SQL do `bi_agent` em 6
 > - **Vertical Slice 4 (5 pts):** `US-BI-04` (`local_search_columns` → `id_pessoa` unificado + detecção de homônimos).  
 > - **Vertical Slice 5 (2 pts):** `US-BI-05` (`eval_dataset.json` atualizado + comparativo contra baseline).  
 > - **Vertical Slice 6 (3 pts):** `US-BI-06` (`answer_from_rows`, caveats, diagnóstico determinístico de `0` linhas, erro de API amigável e `PREVIEW_ROWS`).
+
+---
+
+### 🗂️ EPIC-24 — Refinamento Visual da Aba Início e Maturidade dos Provedores de IA (Aprovado em 10/12/2026)
+
+| ID | Título | Epic | Estimativa (pts) | Prioridade | Depende de | Requisitos | Status |
+|----|--------|------|------------------|------------|------------|------------|--------|
+| [US-INICIO-05](stories/US-INICIO-05_refinamento-visao-geral-e-chat-inicio.md) | Refinar aba Início (4 KPIs, gráficos limpos, sem `inicio.lista`, `anos_minimos`), chamada do Chat e tags Beta/Alpha nos provedores de IA | EPIC-24 | 5 | 🔴 Alta (slice único) | EPIC-22 | FR01–FR12, BR01–BR04, NFR01–NFR04, A01–A03 | 🔍 Review |
+
+> Total EPIC-24: 5 pts (Nível ScrumAIDev 1, branch `feat/refinar-aba-inicio`, Discovery: `Adito/docs/discovery/refinar-aba-inicio.md`, Requirements: `Adito/docs/requirements/refinar-aba-inicio.md`).  
+> - **Vertical Slice Único (5 pts):** `US-INICIO-05` (cabeçalho enxuto, 4 KPI cards limpos por sub-aba com **Grupos certificados**, remoção dos 2 atalhos grandes e das tabelas `InicioEntityTable` + RPC `inicio.lista` e KPIs não exibidos, gráficos sem mistura de escalas + `publico_atendido` anual + `anos_minimos`/`Sem registro` para anos sem registro temporal, chamada **"Perguntar no Chat"** abrindo nova conversa, tags **`Beta`/`Alpha`** com ordenação e aviso nas Configurações de IA, e testes backend/contrato/frontend/E2E atualizados).

@@ -27,6 +27,7 @@ export interface CreateWidgetPayload {
   mode?: string
   cache_ttl_hours?: number
   contexto?: string | null
+  limit_rows?: number
   grid_x?: number
   grid_y?: number
   grid_w?: number

@@ -608,13 +608,10 @@ class ExplorerTests(AppDbTestCase):
         self.assertEqual(self.rows(search='100%_ifes').data['total'], 1)
         self.assertEqual(self.rows(search='100_%').data['total'], 0)
 
-    def test_filters_and_distribution_use_all_matching_rows(self):
-        response = self.rows(filter_column='ano', filter_value='2026', group_by='area')
+    def test_filters_use_all_matching_rows(self):
+        response = self.rows(filter_column='ano', filter_value='2026')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['total'], 17)
-        self.assertEqual(response.data['distribution'], [{'value': 'Educação', 'count': 17}])
-        all_rows = self.rows(group_by='area')
-        self.assertEqual(sum(item['count'] for item in all_rows.data['distribution']), 33)
 
     def test_dimensions_entities_and_empty_results(self):
         self.assertEqual(self.rows(table='dim_area').data['total'], 2)
@@ -636,7 +633,7 @@ class ExplorerTests(AppDbTestCase):
         self.contexto.views.append({'name': 'dim_nullable'})
         self.contexto.views[2]['sensitive_columns'] = ['id', 'titulo']
         self.contexto.update('views')
-        response = self.rows(table='dim_nullable', group_by='codigo')
+        response = self.rows(table='dim_nullable')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['total'], 2)
         self.assertIsNone(response.data['rows'][0]['codigo'])
@@ -649,7 +646,7 @@ class ExplorerTests(AppDbTestCase):
         self.assertEqual(self.rows(table='projeto; DROP TABLE area').status_code, 404)
         for params in [
             {'sort': 'cpf'}, {'filter_column': 'cpf', 'filter_value': 'restrito'},
-            {'group_by': 'cpf'}, {'sort': 'id DESC; DROP TABLE area'},
+            {'sort': 'id DESC; DROP TABLE area'},
             {'page': 0}, {'page_size': 1000}, {'direction': 'invalido'},
             {'contexto_id': 'invalido'}, {'filter_value': '2026'},
         ]:
@@ -737,6 +734,223 @@ class ExplorerTests(AppDbTestCase):
             self.assertEqual(self.sql('SELECT id FROM v_fato_projeto').status_code, 503)
         close_dados()
         self.assertEqual(self.sql('SELECT id FROM v_fato_projeto', contexto_id=str(self.foreign.id)).status_code, 404)
+
+    def chart(self, **params):
+        return Resposta(*call('explorer.chart', {'contexto_id': str(self.contexto.id), **params}))
+
+    def add_bolsas(self):
+        """Segunda view, com quatro bolsas dos projetos 1 a 4, ligada aos projetos por `id_projeto`."""
+        close_dados()
+        conn = sqlite3.connect(str(self.db_path))
+        try:
+            conn.execute('''
+                CREATE VIEW v_fato_bolsa AS
+                    SELECT id AS id_bolsa, id AS id_projeto, area, id * 10 AS valor FROM v_fato_projeto WHERE id <= 4;
+            ''')
+            conn.commit()
+        finally:
+            conn.close()
+        self.contexto.views.append({'name': 'v_fato_bolsa'})
+        self.contexto.update('views')
+
+    def test_chart_counts_by_column_with_filter_and_returns_the_sql(self):
+        response = self.chart(
+            x={'view': 'v_fato_projeto', 'column': 'area', 'label': 'Área'},
+            values=[{'view': 'v_fato_projeto', 'agg': 'count', 'label': 'Projetos'}],
+            filters=[{'view': 'v_fato_projeto', 'column': 'ano', 'op': 'eq', 'value': '2026'}],
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['columns'], ['Área', 'Projetos'])
+        self.assertEqual(response.data['rows'], [{'Área': 'Educação', 'Projetos': 17}])
+        # O SQL devolvido roda sozinho, para o gráfico fixado no painel dar o mesmo resultado.
+        self.assertEqual(self.sql(response.data['sql']).data['rows'], response.data['rows'])
+
+    def test_chart_aggregations_including_median_and_stddev(self):
+        self.add_bolsas()
+        aggs = ['sum', 'avg', 'min', 'max', 'median', 'stddev', 'count_distinct']
+        response = self.chart(
+            x={'view': 'v_fato_bolsa', 'column': 'area'},
+            values=[{'view': 'v_fato_bolsa', 'column': 'valor', 'agg': agg, 'label': agg} for agg in aggs],
+            sort='label',
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        computacao, educacao = response.data['rows']
+        self.assertEqual({k: v for k, v in educacao.items() if k != 'stddev'},
+                         {'area': 'Educação', 'sum': 40, 'avg': 20.0, 'min': 10, 'max': 30, 'median': 20.0, 'count_distinct': 2})
+        self.assertAlmostEqual(educacao['stddev'], 14.142, places=3)
+        self.assertEqual(computacao['median'], 30.0)
+
+    def test_chart_legend_becomes_one_column_per_value(self):
+        response = self.chart(
+            x={'view': 'v_fato_projeto', 'column': 'area'},
+            legend={'view': 'v_fato_projeto', 'column': 'ano'},
+            values=[{'view': 'v_fato_projeto', 'agg': 'count'}],
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['columns'], ['area', '2026', '2025'])
+        self.assertEqual(response.data['rows'], [
+            {'area': 'Educação', '2026': 17, '2025': None},
+            {'area': 'Computação', '2026': None, '2025': 16},
+        ])
+
+    def test_chart_crosses_linked_views_and_shared_columns(self):
+        self.add_bolsas()
+        projetos = {'view': 'v_fato_projeto', 'agg': 'count', 'label': 'Projetos'}
+        bolsas = {'view': 'v_fato_bolsa', 'column': 'id_bolsa', 'agg': 'count_distinct', 'label': 'Bolsas'}
+        with patch.dict('rpc.explorer.LINKS', {('v_fato_projeto', 'v_fato_bolsa'): ('id', 'id_projeto')}):
+            linked = self.chart(x={'view': 'v_fato_projeto', 'column': 'ano'}, values=[projetos, bolsas], sort='label')
+        self.assertEqual(linked.status_code, 200, linked.data)
+        self.assertEqual(linked.data['rows'], [
+            {'ano': 2025, 'Projetos': 16, 'Bolsas': 2}, {'ano': 2026, 'Projetos': 17, 'Bolsas': 2},
+        ])
+        # Sem ligação, vale a coluna de mesmo nome nas duas views (dimensão compartilhada).
+        shared = self.chart(x={'view': 'v_fato_projeto', 'column': 'area'}, values=[projetos, bolsas])
+        self.assertEqual(shared.data['rows'], [
+            {'area': 'Educação', 'Projetos': 17, 'Bolsas': 2}, {'area': 'Computação', 'Projetos': 16, 'Bolsas': 2},
+        ])
+        unrelated = self.chart(x={'view': 'v_fato_projeto', 'column': 'ano'}, values=[bolsas])
+        self.assertEqual(unrelated.status_code, 400)
+        self.assertIn('não se ligam', unrelated.data['detail'])
+
+    def test_chart_filters_contains_between_and_empty(self):
+        count = [{'view': 'v_fato_projeto', 'agg': 'count'}]
+
+        def total(op, value='', value2=''):
+            response = self.chart(values=count, filters=[
+                {'view': 'v_fato_projeto', 'column': 'area', 'op': op, 'value': value, 'value2': value2},
+            ] if op != 'between' else [
+                {'view': 'v_fato_projeto', 'column': 'id', 'op': op, 'value': value, 'value2': value2},
+            ])
+            self.assertEqual(response.status_code, 200, response.data)
+            return response.data['rows'][0]['Registros']
+
+        self.assertEqual(total('contains', 'EDUCACAO'), 17)
+        self.assertEqual(total('contains', "' OR 1=1 --"), 0)
+        self.assertEqual(total('eq', "Educação' OR '1'='1"), 0)
+        self.assertEqual(total('between', '5', '10'), 6)
+        self.assertEqual(total('empty'), 0)
+
+    def test_chart_filter_with_several_checked_values(self):
+        response = self.chart(values=[{'view': 'v_fato_projeto', 'agg': 'count'}], filters=[
+            {'view': 'v_fato_projeto', 'column': 'ano', 'op': 'eq', 'values': ['2025', "2026' OR '1'='1"]},
+        ])
+        self.assertEqual(response.data['rows'][0]['Registros'], 16)
+        self.assertEqual(self.chart(values=[{'view': 'v_fato_projeto', 'agg': 'count'}], filters=[
+            {'view': 'v_fato_projeto', 'column': 'ano', 'op': 'eq', 'values': ['x'] * 101},
+        ]).status_code, 400)
+
+    def add_bolsas_do_projeto_1(self):
+        """Três bolsas, todas do projeto 1 (ligação 1:N), com `valor` REAL."""
+        close_dados()
+        conn = sqlite3.connect(str(self.db_path))
+        try:
+            conn.execute('''
+                CREATE VIEW v_fato_bolsa AS
+                    SELECT id AS id_bolsa, 1 AS id_projeto, 'Iniciação' AS tipo, id * 1.0 AS valor FROM v_fato_projeto WHERE id <= 3;
+            ''')
+            conn.commit()
+        finally:
+            conn.close()
+        self.contexto.views.append({'name': 'v_fato_bolsa'})
+        self.contexto.update('views')
+
+    def test_chart_linked_view_does_not_repeat_base_rows(self):
+        self.add_bolsas_do_projeto_1()
+        projetos = {'view': 'v_fato_projeto', 'agg': 'count', 'label': 'Projetos'}
+        soma = {'view': 'v_fato_projeto', 'column': 'id', 'agg': 'sum', 'label': 'Soma'}
+        with patch.dict('rpc.explorer.LINKS', {('v_fato_projeto', 'v_fato_bolsa'): ('id', 'id_projeto')}):
+            by_tipo = self.chart(x={'view': 'v_fato_bolsa', 'column': 'tipo'}, values=[projetos, soma], sort='label')
+            filtered = self.chart(values=[projetos], filters=[
+                {'view': 'v_fato_bolsa', 'column': 'tipo', 'op': 'eq', 'value': 'Iniciação'},
+            ])
+        self.assertEqual(by_tipo.status_code, 200, by_tipo.data)
+        self.assertEqual(by_tipo.data['rows'][0], {'tipo': 'Iniciação', 'Projetos': 1, 'Soma': 1})
+        self.assertEqual(filtered.data['rows'][0]['Projetos'], 1)
+        self.assertEqual(self.sql(by_tipo.data['sql']).data['rows'], by_tipo.data['rows'])
+
+    def test_chart_filter_on_the_joined_view_filters_the_axis(self):
+        self.add_bolsas_do_projeto_1()
+        with patch.dict('rpc.explorer.LINKS', {('v_fato_projeto', 'v_fato_bolsa'): ('id', 'id_projeto')}):
+            response = self.chart(
+                x={'view': 'v_fato_bolsa', 'column': 'valor'},
+                values=[{'view': 'v_fato_projeto', 'agg': 'count', 'label': 'Projetos'}],
+                filters=[{'view': 'v_fato_bolsa', 'column': 'valor', 'op': 'eq', 'values': ['2']}],
+            )
+        self.assertEqual(response.status_code, 200, response.data)
+        # A bolsa está no eixo: o filtro vale nela, e não só "projeto com alguma bolsa de valor 2" (que traria 1, 2 e 3).
+        self.assertEqual(response.data['rows'], [{'valor': 2.0, 'Projetos': 1}])
+
+    def test_chart_own_filter_applies_only_to_its_view(self):
+        self.add_bolsas_do_projeto_1()
+        values = [{'view': 'v_fato_projeto', 'agg': 'count', 'label': 'Projetos'},
+                  {'view': 'v_fato_bolsa', 'agg': 'count', 'label': 'Bolsas'}]
+        own = {'view': 'v_fato_bolsa', 'column': 'id_bolsa', 'op': 'eq', 'value': '2', 'own': True}
+        # Sem ligação e sem coluna em comum: antes do `own`, o filtro padrão de uma view dava 400 nas outras.
+        response = self.chart(values=values, filters=[own])
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['rows'], [{'Projetos': 33, 'Bolsas': 1}])
+
+    def test_chart_eq_matches_real_columns_and_ignores_non_finite_numbers(self):
+        self.add_bolsas_do_projeto_1()
+        count = [{'view': 'v_fato_bolsa', 'agg': 'count'}]
+        for filters, expected in [
+            ([{'view': 'v_fato_bolsa', 'column': 'valor', 'op': 'eq', 'value': '2'}], 1),
+            ([{'view': 'v_fato_bolsa', 'column': 'valor', 'op': 'eq', 'values': ['2', '3.0']}], 2),
+            ([{'view': 'v_fato_bolsa', 'column': 'valor', 'op': 'between', 'value': '-inf', 'value2': 'nan'}], 0),
+        ]:
+            with self.subTest(filters=filters):
+                response = self.chart(values=count, filters=filters)
+                self.assertEqual(response.status_code, 200, response.data)
+                self.assertEqual(response.data['rows'][0]['Registros'], expected)
+
+    def test_chart_sorts_by_the_sum_of_the_series(self):
+        self.add_bolsas()
+        response = self.chart(x={'view': 'v_fato_projeto', 'column': 'area'}, values=[
+            {'view': 'v_fato_bolsa', 'agg': 'count', 'label': 'Bolsas'},
+            {'view': 'v_fato_projeto', 'agg': 'count', 'label': 'Projetos'},
+        ])
+        # Empate nas bolsas (2 e 2): decide a soma, Educação 19 x Computação 18, e não o nome.
+        self.assertEqual([row['area'] for row in response.data['rows']], ['Educação', 'Computação'])
+
+    def test_chart_warns_when_the_legend_is_cut(self):
+        response = self.chart(x={'view': 'v_fato_projeto', 'column': 'area'},
+                              legend={'view': 'v_fato_projeto', 'column': 'id'},
+                              values=[{'view': 'v_fato_projeto', 'agg': 'count'}])
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(len(response.data['columns']), 13)
+        self.assertTrue(response.data['legend_truncated'])
+        self.assertFalse(self.chart(x={'view': 'v_fato_projeto', 'column': 'area'},
+                                    legend={'view': 'v_fato_projeto', 'column': 'ano'},
+                                    values=[{'view': 'v_fato_projeto', 'agg': 'count'}]).data['legend_truncated'])
+
+    def test_values_lists_the_most_frequent_and_hides_sensitive_columns(self):
+        values = Resposta(*call('explorer.values', {'contexto_id': str(self.contexto.id), 'view': 'v_fato_projeto', 'column': 'area'}))
+        self.assertEqual(values.data['values'], [{'value': 'Educação', 'count': 17}, {'value': 'Computação', 'count': 16}])
+        for column in ('cpf', 'area" FROM area --'):
+            response = Resposta(*call('explorer.values', {'contexto_id': str(self.contexto.id), 'view': 'v_fato_projeto', 'column': column}))
+            self.assertEqual(response.status_code, 400)
+
+    def test_catalog_lists_linked_views(self):
+        self.add_bolsas()
+        with patch.dict('rpc.explorer.LINKS', {('v_fato_projeto', 'v_fato_bolsa'): ('id', 'id_projeto')}):
+            self.assertEqual(self.catalog().data['links'], [['v_fato_bolsa', 'v_fato_projeto']])
+
+    def test_chart_rejects_sensitive_columns_unknown_views_and_invalid_specs(self):
+        count = [{'view': 'v_fato_projeto', 'agg': 'count'}]
+        for params in [
+            {'values': [{'view': 'v_fato_projeto', 'column': 'cpf', 'agg': 'count_distinct'}]},
+            {'values': [{'view': 'projeto', 'agg': 'count'}]},
+            {'values': count, 'x': {'view': 'v_fato_projeto', 'column': 'cpf'}},
+            {'values': count, 'x': {'view': 'v_fato_projeto', 'column': 'area" FROM area --'}},
+            {'values': [{'view': 'v_fato_projeto', 'column': 'id', 'agg': 'drop'}]},
+            {'values': []},
+            {'values': count, 'legend': {'view': 'v_fato_projeto', 'column': 'ano'}},
+            {'values': count * 2, 'x': {'view': 'v_fato_projeto', 'column': 'area'},
+             'legend': {'view': 'v_fato_projeto', 'column': 'ano'}},
+            {'values': count, 'filters': [{'view': 'v_fato_projeto', 'column': 'area', 'op': 'like'}]},
+        ]:
+            with self.subTest(params=params):
+                self.assertEqual(self.chart(**params).status_code, 400)
 
 
 class ChaveGeminiTests(AppDbTestCase):
@@ -3278,10 +3492,14 @@ class MultiProvedorLLMTests(AppDbTestCase):
         status, providers = call("config.llm_providers")
         self.assertEqual(status, 200, providers)
         ids = [p["id"] for p in providers]
-        self.assertEqual(ids, ["gemini", "openai", "openrouter", "mistral", "zai", "together", "fireworks", "ollama"])
+        self.assertEqual(ids, ["gemini", "mistral", "openai", "openrouter", "zai", "together", "fireworks", "ollama"])
         by_id = {p["id"]: p for p in providers}
         self.assertTrue(all("supports_embeddings" not in p for p in providers))
         self.assertFalse(by_id["ollama"]["requires_key"])
+        self.assertEqual(by_id["gemini"]["maturity"], "beta")
+        self.assertEqual(by_id["mistral"]["maturity"], "beta")
+        for alpha_id in ("openai", "openrouter", "zai", "together", "fireworks", "ollama"):
+            self.assertEqual(by_id[alpha_id]["maturity"], "alpha")
 
     def test_retrocompatibilidade_gemini_e_metadados_no_me(self) -> None:
         with self._clean_llm_env({"GEMINI_API_KEY": "chave-legada"}):

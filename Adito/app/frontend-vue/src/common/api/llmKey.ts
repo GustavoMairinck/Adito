@@ -7,6 +7,8 @@ import { call, coreReady } from './core'
  * - O frontend nunca recebe nem grava segredos; ao reutilizar chave salva, o Rust lê do cofre e envia ao núcleo.
  */
 
+export type LlmProviderMaturity = 'beta' | 'alpha'
+
 export interface LlmProviderSpec {
   id: string
   label: string
@@ -15,6 +17,7 @@ export interface LlmProviderSpec {
   default_model: string
   requires_key: boolean
   allow_custom_base_url: boolean
+  maturity?: LlmProviderMaturity
 }
 
 export interface KeyStatus {
@@ -55,24 +58,7 @@ export const DEFAULT_LLM_PROVIDERS: LlmProviderSpec[] = [
     default_model: 'gemini-3.5-flash-lite',
     requires_key: true,
     allow_custom_base_url: false,
-  },
-  {
-    id: 'openai',
-    label: 'OpenAI',
-    protocol: 'openai_compatible',
-    base_url: 'https://api.openai.com/v1',
-    default_model: 'gpt-4o-mini',
-    requires_key: true,
-    allow_custom_base_url: false,
-  },
-  {
-    id: 'openrouter',
-    label: 'OpenRouter',
-    protocol: 'openai_compatible',
-    base_url: 'https://openrouter.ai/api/v1',
-    default_model: 'google/gemini-2.5-flash',
-    requires_key: true,
-    allow_custom_base_url: false,
+    maturity: 'beta',
   },
   {
     id: 'mistral',
@@ -82,6 +68,27 @@ export const DEFAULT_LLM_PROVIDERS: LlmProviderSpec[] = [
     default_model: 'ministral-8b-latest',
     requires_key: true,
     allow_custom_base_url: false,
+    maturity: 'beta',
+  },
+  {
+    id: 'openai',
+    label: 'OpenAI',
+    protocol: 'openai_compatible',
+    base_url: 'https://api.openai.com/v1',
+    default_model: 'gpt-4o-mini',
+    requires_key: true,
+    allow_custom_base_url: false,
+    maturity: 'alpha',
+  },
+  {
+    id: 'openrouter',
+    label: 'OpenRouter',
+    protocol: 'openai_compatible',
+    base_url: 'https://openrouter.ai/api/v1',
+    default_model: 'google/gemini-2.5-flash',
+    requires_key: true,
+    allow_custom_base_url: false,
+    maturity: 'alpha',
   },
   {
     id: 'zai',
@@ -91,6 +98,7 @@ export const DEFAULT_LLM_PROVIDERS: LlmProviderSpec[] = [
     default_model: 'glm-4.5-flash',
     requires_key: true,
     allow_custom_base_url: true,
+    maturity: 'alpha',
   },
   {
     id: 'together',
@@ -100,6 +108,7 @@ export const DEFAULT_LLM_PROVIDERS: LlmProviderSpec[] = [
     default_model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo',
     requires_key: true,
     allow_custom_base_url: false,
+    maturity: 'alpha',
   },
   {
     id: 'fireworks',
@@ -109,6 +118,7 @@ export const DEFAULT_LLM_PROVIDERS: LlmProviderSpec[] = [
     default_model: 'accounts/fireworks/models/llama-v3p3-70b-instruct',
     requires_key: true,
     allow_custom_base_url: false,
+    maturity: 'alpha',
   },
   {
     id: 'ollama',
@@ -118,6 +128,7 @@ export const DEFAULT_LLM_PROVIDERS: LlmProviderSpec[] = [
     default_model: 'qwen2.5:7b',
     requires_key: false,
     allow_custom_base_url: true,
+    maturity: 'alpha',
   },
 ]
 
@@ -150,10 +161,24 @@ function extractTestError(err: unknown): LlmTestResult | null {
   return null
 }
 
+const DEFAULT_MATURITY_BY_ID: Record<string, LlmProviderMaturity> = Object.fromEntries(
+  DEFAULT_LLM_PROVIDERS.map((p) => [p.id, p.maturity ?? 'alpha']),
+)
+
+export function providerMaturity(spec?: Pick<LlmProviderSpec, 'id' | 'maturity'> | null): LlmProviderMaturity {
+  if (!spec) return 'alpha'
+  if (spec.maturity === 'beta' || spec.maturity === 'alpha') return spec.maturity
+  return DEFAULT_MATURITY_BY_ID[spec.id] ?? 'alpha'
+}
+
 export async function listProviders(): Promise<LlmProviderSpec[]> {
   try {
     const providers = await call<LlmProviderSpec[]>('config.llm_providers')
-    if (Array.isArray(providers) && providers.length > 0) return providers
+    if (Array.isArray(providers) && providers.length > 0) {
+      return providers
+        .map((p) => ({ ...p, maturity: providerMaturity(p) }))
+        .sort((a, b) => (a.maturity === 'beta' ? 0 : 1) - (b.maturity === 'beta' ? 0 : 1))
+    }
   } catch {
     // Fallback para catálogo embutido caso o núcleo ainda não tenha respondido.
   }

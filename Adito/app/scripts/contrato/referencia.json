@@ -35,25 +35,8 @@
     "base_url": "https://generativelanguage.googleapis.com/v1beta",
     "default_model": "gemini-3.5-flash-lite",
     "requires_key": true,
-    "allow_custom_base_url": false
-   },
-   {
-    "id": "openai",
-    "label": "OpenAI",
-    "protocol": "openai_compatible",
-    "base_url": "https://api.openai.com/v1",
-    "default_model": "gpt-4o-mini",
-    "requires_key": true,
-    "allow_custom_base_url": false
-   },
-   {
-    "id": "openrouter",
-    "label": "OpenRouter",
-    "protocol": "openai_compatible",
-    "base_url": "https://openrouter.ai/api/v1",
-    "default_model": "google/gemini-2.5-flash",
-    "requires_key": true,
-    "allow_custom_base_url": false
+    "allow_custom_base_url": false,
+    "maturity": "beta"
    },
    {
     "id": "mistral",
@@ -62,7 +45,28 @@
     "base_url": "https://api.mistral.ai/v1",
     "default_model": "ministral-8b-latest",
     "requires_key": true,
-    "allow_custom_base_url": false
+    "allow_custom_base_url": false,
+    "maturity": "beta"
+   },
+   {
+    "id": "openai",
+    "label": "OpenAI",
+    "protocol": "openai_compatible",
+    "base_url": "https://api.openai.com/v1",
+    "default_model": "gpt-4o-mini",
+    "requires_key": true,
+    "allow_custom_base_url": false,
+    "maturity": "alpha"
+   },
+   {
+    "id": "openrouter",
+    "label": "OpenRouter",
+    "protocol": "openai_compatible",
+    "base_url": "https://openrouter.ai/api/v1",
+    "default_model": "google/gemini-2.5-flash",
+    "requires_key": true,
+    "allow_custom_base_url": false,
+    "maturity": "alpha"
    },
    {
     "id": "zai",
@@ -71,7 +75,8 @@
     "base_url": "https://api.z.ai/api/paas/v4",
     "default_model": "glm-4.5-flash",
     "requires_key": true,
-    "allow_custom_base_url": true
+    "allow_custom_base_url": true,
+    "maturity": "alpha"
    },
    {
     "id": "together",
@@ -80,7 +85,8 @@
     "base_url": "https://api.together.xyz/v1",
     "default_model": "meta-llama/Llama-3.3-70B-Instruct-Turbo",
     "requires_key": true,
-    "allow_custom_base_url": false
+    "allow_custom_base_url": false,
+    "maturity": "alpha"
    },
    {
     "id": "fireworks",
@@ -89,7 +95,8 @@
     "base_url": "https://api.fireworks.ai/inference/v1",
     "default_model": "accounts/fireworks/models/llama-v3p3-70b-instruct",
     "requires_key": true,
-    "allow_custom_base_url": false
+    "allow_custom_base_url": false,
+    "maturity": "alpha"
    },
    {
     "id": "ollama",
@@ -98,7 +105,8 @@
     "base_url": "http://localhost:11434/v1",
     "default_model": "qwen2.5:7b",
     "requires_key": false,
-    "allow_custom_base_url": true
+    "allow_custom_base_url": true,
+    "maturity": "alpha"
    }
   ]
  },
@@ -195,7 +203,8 @@
      ],
      "available": true
     }
-   ]
+   ],
+   "links": []
   }
  },
  {
@@ -540,8 +549,7 @@
    ],
    "total": 40,
    "page": 1,
-   "page_size": 25,
-   "distribution": []
+   "page_size": 25
   }
  },
  {
@@ -994,8 +1002,7 @@
    ],
    "total": 34,
    "page": 1,
-   "page_size": 50,
-   "distribution": []
+   "page_size": 50
   }
  },
  {
@@ -1201,12 +1208,11 @@
    ],
    "total": 40,
    "page": 2,
-   "page_size": 25,
-   "distribution": []
+   "page_size": 25
   }
  },
  {
-  "nome": "explorer.rows filtro+grupo",
+  "nome": "explorer.rows filtro",
   "status": "2xx",
   "body": {
    "rows": [
@@ -1382,13 +1388,7 @@
    ],
    "total": 13,
    "page": 1,
-   "page_size": 25,
-   "distribution": [
-    {
-     "value": "PIBIC",
-     "count": 13
-    }
-   ]
+   "page_size": 25
   }
  },
  {
@@ -1431,8 +1431,33 @@
    ],
    "total": 3,
    "page": 1,
-   "page_size": 25,
-   "distribution": []
+   "page_size": 25
+  }
+ },
+ {
+  "nome": "explorer.chart",
+  "status": "2xx",
+  "body": {
+   "columns": [
+    "programa_fomento",
+    "2024"
+   ],
+   "rows": [
+    {
+     "programa_fomento": "PIBIC",
+     "2024": 7207.5
+    }
+   ],
+   "truncated": false,
+   "legend_truncated": false,
+   "sql": "SELECT COALESCE(x, 'Sem valor') AS \"programa_fomento\", MAX(CASE WHEN l = 2024 THEN v END) AS \"2024\" FROM (SELECT 0 AS m, b.\"programa_fomento\" AS x, b.\"ano\" AS l, SUM(b.\"investimento_total_estimado\") AS v FROM \"vfact_orientacao_bolsa_resolved\" AS b WHERE b.\"grande_area\" LIKE '%exatas%' ESCAPE '!' GROUP BY x, l) GROUP BY x ORDER BY COALESCE(MAX(CASE WHEN l = 2024 THEN v END), 0) DESC, 1"
+  }
+ },
+ {
+  "nome": "explorer.chart coluna sensível",
+  "status": 400,
+  "body": {
+   "detail": "Coluna \"cpf_orientador\" indisponível."
   }
  },
  {

@@ -90,14 +90,14 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
     ;(window as unknown as Record<string, unknown>).__TAURI_MOCK_EXPORTS__ = exportedFiles
 
     const PROVIDERS = [
-      { id: 'gemini', label: 'Gemini', protocol: 'gemini', base_url: 'https://generativelanguage.googleapis.com/v1beta', default_model: 'gemini-3.5-flash-lite', requires_key: true, allow_custom_base_url: false },
-      { id: 'openai', label: 'OpenAI', protocol: 'openai_compatible', base_url: 'https://api.openai.com/v1', default_model: 'gpt-4o-mini', requires_key: true, allow_custom_base_url: false },
-      { id: 'openrouter', label: 'OpenRouter', protocol: 'openai_compatible', base_url: 'https://openrouter.ai/api/v1', default_model: 'google/gemini-2.5-flash', requires_key: true, allow_custom_base_url: false },
-      { id: 'mistral', label: 'Mistral AI', protocol: 'openai_compatible', base_url: 'https://api.mistral.ai/v1', default_model: 'ministral-8b-latest', requires_key: true, allow_custom_base_url: false },
-      { id: 'zai', label: 'Z.AI (GLM)', protocol: 'openai_compatible', base_url: 'https://api.z.ai/api/paas/v4', default_model: 'glm-4.5-flash', requires_key: true, allow_custom_base_url: true },
-      { id: 'together', label: 'Together AI', protocol: 'openai_compatible', base_url: 'https://api.together.xyz/v1', default_model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo', requires_key: true, allow_custom_base_url: false },
-      { id: 'fireworks', label: 'Fireworks AI', protocol: 'openai_compatible', base_url: 'https://api.fireworks.ai/inference/v1', default_model: 'accounts/fireworks/models/llama-v3p3-70b-instruct', requires_key: true, allow_custom_base_url: false },
-      { id: 'ollama', label: 'Ollama (Local)', protocol: 'openai_compatible', base_url: 'http://localhost:11434/v1', default_model: 'qwen2.5:7b', requires_key: false, allow_custom_base_url: true },
+      { id: 'gemini', label: 'Gemini', protocol: 'gemini', base_url: 'https://generativelanguage.googleapis.com/v1beta', default_model: 'gemini-3.5-flash-lite', requires_key: true, allow_custom_base_url: false, maturity: 'beta' },
+      { id: 'mistral', label: 'Mistral AI', protocol: 'openai_compatible', base_url: 'https://api.mistral.ai/v1', default_model: 'ministral-8b-latest', requires_key: true, allow_custom_base_url: false, maturity: 'beta' },
+      { id: 'openai', label: 'OpenAI', protocol: 'openai_compatible', base_url: 'https://api.openai.com/v1', default_model: 'gpt-4o-mini', requires_key: true, allow_custom_base_url: false, maturity: 'alpha' },
+      { id: 'openrouter', label: 'OpenRouter', protocol: 'openai_compatible', base_url: 'https://openrouter.ai/api/v1', default_model: 'google/gemini-2.5-flash', requires_key: true, allow_custom_base_url: false, maturity: 'alpha' },
+      { id: 'zai', label: 'Z.AI (GLM)', protocol: 'openai_compatible', base_url: 'https://api.z.ai/api/paas/v4', default_model: 'glm-4.5-flash', requires_key: true, allow_custom_base_url: true, maturity: 'alpha' },
+      { id: 'together', label: 'Together AI', protocol: 'openai_compatible', base_url: 'https://api.together.xyz/v1', default_model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo', requires_key: true, allow_custom_base_url: false, maturity: 'alpha' },
+      { id: 'fireworks', label: 'Fireworks AI', protocol: 'openai_compatible', base_url: 'https://api.fireworks.ai/inference/v1', default_model: 'accounts/fireworks/models/llama-v3p3-70b-instruct', requires_key: true, allow_custom_base_url: false, maturity: 'alpha' },
+      { id: 'ollama', label: 'Ollama (Local)', protocol: 'openai_compatible', base_url: 'http://localhost:11434/v1', default_model: 'qwen2.5:7b', requires_key: false, allow_custom_base_url: true, maturity: 'alpha' },
     ]
     const hasKeyByProvider: Record<string, boolean> = Object.fromEntries(
       PROVIDERS.map((p) => [p.id, p.id === activeProvider && llmConfigured && p.id !== 'ollama'])
@@ -155,6 +155,9 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
         titulo_projeto: i === 0 ? 'Robótica educacional 100%' : `Projeto ${String(i + 1).padStart(2, '0')}`,
         grande_area: AREAS[i % AREAS.length],
         ano: 2023 + (i % 2),
+        campus: i % 3 ? 'Serra' : 'Vitória',
+        natureza_projeto: i % 4 ? 'PESQUISA_APLICADA' : 'PESQUISA_BASICA',
+        parecer_diretoria: i % 7 === 3 ? 'RECUSADO' : 'APROVADO',
       })),
       vfact_orientacao_bolsa_resolved: [
         { id_orientacao: 1, modalidade: 'PIBIC', ano: 2024 },
@@ -185,18 +188,11 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
       })
       const pageSize = Number(params.page_size || 25)
       const page = Math.min(Number(params.page || 1), Math.max(1, Math.ceil(rows.length / pageSize)))
-      const groupBy = String(params.group_by || '')
-      const counts = new Map<unknown, number>()
-      if (groupBy) for (const row of rows) counts.set(row[groupBy], (counts.get(row[groupBy]) || 0) + 1)
       return {
         rows: rows.slice((page - 1) * pageSize, page * pageSize),
         total: rows.length,
         page,
         page_size: pageSize,
-        distribution: [...counts.entries()]
-          .map(([value, count]) => ({ value, count }))
-          .sort((a, b) => b.count - a.count)
-          .slice(0, 12),
       }
     }
     // Relatórios (EPIC-14): linhas e SQL de cada resposta do stream, para o relatório reexecutar.
@@ -364,18 +360,11 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
               publico_atendido: ano === 2023 ? 980 : 4120,
               orientacoes_bolsas: ano === 2023 ? 110 : 680,
               investimento_estimado: ano === 2023 ? 84000 : 320000,
-              obras_unicas: ano === 2023 ? 310 : 1232,
-              pesquisadores_lattes: 93,
-              grupos_certificados: 28,
             },
             evolucao_anual: [
-              { ano: 2023, projetos_pesquisa: 48, acoes_extensao: 52, orientacoes_bolsas: 110, obras_unicas: 310 },
-              { ano: 2024, projetos_pesquisa: 72, acoes_extensao: 68, orientacoes_bolsas: 145, obras_unicas: 420 },
-              { ano: 2025, projetos_pesquisa: 84, acoes_extensao: 87, orientacoes_bolsas: 170, obras_unicas: 502 },
-            ],
-            grandes_areas: [
-              { grande_area: 'Engenharias', projetos_pesquisa: 92, acoes_extensao: 70, total: 162 },
-              { grande_area: 'Ciências Exatas e da Terra', projetos_pesquisa: 65, acoes_extensao: 48, total: 113 },
+              { ano: 2023, projetos_pesquisa: 48, acoes_extensao: 52, orientacoes_bolsas: 110, publico_atendido: 980 },
+              { ano: 2024, projetos_pesquisa: 72, acoes_extensao: 68, orientacoes_bolsas: 145, publico_atendido: 1520 },
+              { ano: 2025, projetos_pesquisa: 84, acoes_extensao: 87, orientacoes_bolsas: 170, publico_atendido: 1620 },
             ],
             avisos: [
               'Valores monetários de bolsas representam estimativas calculadas a partir das datas e cotas registradas.',
@@ -387,19 +376,13 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
           return {
             kpis: {
               total_projetos: ano === 2023 ? 48 : 215,
-              projetos_completos: ano === 2023 ? 48 : 175,
-              projetos_inferidos: ano === 2023 ? 0 : 40,
               projetos_aprovados: ano === 2023 ? 42 : 168,
               total_orientacoes: ano === 2023 ? 110 : 680,
               bolsistas_distintos: 210,
               voluntarios_distintos: 165,
-              investimento_estimado: ano === 2023 ? 84000 : 320000,
               obras_unicas: ano === 2023 ? 310 : 1232,
               artigos_periodico: 410,
               softwares_patentes: 62,
-              autores_distintos: 93,
-              pesquisadores_lattes: 93,
-              bolsistas_produtividade: 9,
               grupos_certificados: 28,
               membros_ativos_grupos: 312,
               lideres_grupos: 42,
@@ -417,12 +400,8 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
               { tipo: 'LIVRO_OU_CAPITULO', obras_unicas: 180 },
               { tipo: 'TECNICA_ARTISTICA', obras_unicas: 162 },
             ],
-            projetos_por_natureza: [
-              { natureza: 'PESQUISA_APLICADA', total: 145 },
-              { natureza: 'PESQUISA_BASICA', total: 30 },
-            ],
             avisos: [
-              'Investimento em bolsas é uma estimativa calculada (não folha de pagamento comprovada). Projetos sigilosos e orientações vinculadas são excluídos da base analítica.',
+              'Projetos sigilosos e orientações vinculadas são excluídos da base analítica.',
             ],
           }
         }
@@ -436,13 +415,10 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
               total_certificados: 4890,
               carga_horaria_total: 24600,
               extensionistas_distintos: 385,
-              acoes_fomento_externo: 34,
-              pendencias_relatorio: 56,
-              acoes_sem_participacao: 114,
             },
             evolucao_anual: [
-              { ano: 2023, acoes: 52, participacoes: 1800, publico_distinto: 980 },
-              { ano: 2024, acoes: 68, participacoes: 2400, publico_distinto: 1520 },
+              { ano: 2023, acoes: 52 },
+              { ano: 2024, acoes: 68 },
             ],
             acoes_por_tipo: [
               { tipo_acao: 'Projeto', total: 84 },
@@ -461,78 +437,6 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
             avisos: [
               'Ações de extensão não possuem valores monetários (R$) nem data de término registrada; recortes temporais utilizam o ano de cadastro.',
             ],
-          }
-        }
-        case 'inicio.lista': {
-          const entidade = String(params.entidade || 'projetos')
-          const busca = String(params.busca || '').toLowerCase()
-          const datasets: Record<string, { columns: Array<{ key: string; label: string }>; field_formats: Record<string, string>; rows: Record<string, unknown>[] }> = {
-            projetos: {
-              columns: [
-                { key: 'titulo_projeto', label: 'Título do projeto' },
-                { key: 'coordenador_nome', label: 'Coordenador' },
-                { key: 'natureza_projeto', label: 'Natureza' },
-                { key: 'ano_inicio', label: 'Ano' },
-                { key: 'campus', label: 'Campus' },
-              ],
-              field_formats: { ano_inicio: 'text' },
-              rows: [
-                { titulo_projeto: 'Monitoramento Inteligente de Redes', coordenador_nome: 'Cristina Dominicini', natureza_projeto: 'PESQUISA_APLICADA', ano_inicio: 2024, campus: 'Serra' },
-                { titulo_projeto: 'Visão Computacional no Campus Serra', coordenador_nome: 'Gabriel Zago', natureza_projeto: 'PESQUISA_BASICA', ano_inicio: 2023, campus: 'Serra' },
-              ],
-            },
-            pesquisadores: {
-              columns: [
-                { key: 'nome_pesquisador', label: 'Pesquisador' },
-                { key: 'titulacao', label: 'Titulação' },
-                { key: 'bolsa_produtividade', label: 'Bolsa PQ' },
-                { key: 'link_lattes', label: 'Currículo Lattes' },
-              ],
-              field_formats: {},
-              rows: [
-                { nome_pesquisador: 'Cristina Klippel Dominicini', titulacao: 'Doutorado', bolsa_produtividade: 'PQ-2', link_lattes: 'http://lattes.cnpq.br/7853087416950443' },
-              ],
-            },
-            acoes: {
-              columns: [
-                { key: 'titulo_acao', label: 'Título da ação' },
-                { key: 'tipo_acao', label: 'Tipo' },
-                { key: 'natureza', label: 'Natureza' },
-                { key: 'status_relatorio', label: 'Relatório' },
-                { key: 'campus', label: 'Campus' },
-              ],
-              field_formats: {},
-              rows: [
-                { titulo_acao: 'Oficina de Robótica Educacional', tipo_acao: 'Curso', natureza: 'Extensão', status_relatorio: 'Aprovado', campus: 'Serra' },
-                { titulo_acao: 'Feira de Tecnologia da Serra', tipo_acao: 'Evento', natureza: 'Extensão', status_relatorio: 'Pendente', campus: 'Serra' },
-              ],
-            },
-            pendencias: {
-              columns: [
-                { key: 'titulo_acao', label: 'Título da ação' },
-                { key: 'tipo_acao', label: 'Tipo' },
-                { key: 'status_relatorio', label: 'Relatório' },
-              ],
-              field_formats: {},
-              rows: [
-                { titulo_acao: 'Feira de Tecnologia da Serra', tipo_acao: 'Evento', status_relatorio: 'Pendente' },
-              ],
-            },
-          }
-          const ds = datasets[entidade] || datasets.projetos
-          const filtered = busca
-            ? ds.rows.filter((r) => Object.values(r).some((v) => String(v ?? '').toLowerCase().includes(busca)))
-            : ds.rows
-          return {
-            entidade,
-            columns: ds.columns,
-            field_formats: ds.field_formats,
-            rows: filtered,
-            total: filtered.length,
-            page: 1,
-            page_size: Number(params.page_size || 10),
-            truncated: false,
-            export_limit: 5000,
           }
         }
         case 'widgets.list':
@@ -585,9 +489,39 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
               columns: explorerColumns(view.name),
               available: explorerColumns(view.name).length > 0,
             })),
+            links: [['vfact_orientacao_bolsa_resolved', 'vfact_projeto_pesquisa_resolved']],
           }
+        case 'explorer.values': {
+          const counts = new Map<unknown, number>()
+          for (const row of explorerRows[String(params.view)] || []) counts.set(row[String(params.column)], (counts.get(row[String(params.column)]) || 0) + 1)
+          return { values: [...counts].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count) }
+        }
         case 'explorer.rows':
           return explorerQuery(params)
+        case 'explorer.chart': {
+          // Conta os projetos pela coluna de "Agrupar por" (e, com "Separar por cor", uma coluna por valor).
+          const x = params.x as { column: string; label: string } | null
+          const legend = params.legend as { column: string } | null
+          const measures = params.values as Array<{ label: string }>
+          const value = measures[0]
+          const checked = ((params.filters as Array<{ column: string; values?: string[] }>) || []).filter(item => item.values?.length)
+          const rows = explorerRows.vfact_projeto_pesquisa_resolved
+            .filter(row => checked.every(item => item.values!.includes(String(row[item.column]))))
+          if (!x) return { columns: [value.label], rows: [{ [value.label]: rows.length }], truncated: false, sql: 'SELECT 33' }
+          const groups = new Map<string, Record<string, unknown>>()
+          for (const row of rows) {
+            const key = String(row[x.column])
+            const group = groups.get(key) || { [x.label]: key }
+            for (const serie of legend ? [String(row[legend.column])] : measures.map(item => item.label)) {
+              group[serie] = Number(group[serie] || 0) + 1
+            }
+            groups.set(key, group)
+          }
+          const data = [...groups.values()]
+          // Ordem das colunas como no núcleo: o agrupamento primeiro (chaves numéricas reordenam o objeto).
+          const series = [...new Set(data.flatMap(row => Object.keys(row)))].filter(key => key !== x.label)
+          return { columns: [x.label, ...series], rows: data, truncated: false, sql: 'SELECT grande_area, COUNT(*) FROM vfact_projeto_pesquisa_resolved GROUP BY grande_area' }
+        }
         case 'explorer.sql': {
           // Respostas fixas: valor único, agrupamento ou erro de só leitura.
           const sql = String(params.sql || '').toLowerCase()

@@ -1,0 +1,842 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { BarChart2, Calendar, Check, ChevronRight, Copy, Folder, FolderOpen, Hash, Info, Link2, Loader2, Pin, Sigma, Sparkles, Type, X } from 'lucide-vue-next'
+import { CoreError, call } from '@/common/api/core'
+import { isIdKey, isTimeKey } from '@/common/utils/chartKeys'
+import ChatPinModal from '@/modules/chat/components/ChatPinModal.vue'
+import ChatResultChart from '@/modules/chat/components/ChatResultChart.vue'
+import { canUsePie, defaultChartType, type ChatChartType } from '@/modules/chat/utils/chartType'
+import { usePersonalDashboard } from '@/modules/dashboard/composables/usePersonalDashboard'
+import DataTable from './DataTable.vue'
+import ExplorerSelect from './ExplorerSelect.vue'
+import { COUNT_FIELDS, columnLabel, friendlyMessage, viewLabel } from '../utils/friendlyNames'
+import type { DataRelation, DataValue } from '../types'
+
+/**
+ * Construtor de gráficos do Explorar (issue #153): as views viram pastas, e o gráfico se monta em
+ * quatro passos (Eixo Y, Eixo X, Legenda e Filtros), por clique, arrastando ou pelos seletores de cada passo.
+ * O núcleo monta o SQL (`explorer.chart`), cruzando views quando os campos vêm de pastas diferentes.
+ */
+const props = withDefaults(defineProps<{ contextoId: string; tables: DataRelation[]; links?: string[][] }>(), { links: () => [] })
+
+type Area = 'values' | 'x' | 'legend' | 'filters'
+type Agg = 'count' | 'count_distinct' | 'sum' | 'avg' | 'min' | 'max' | 'median' | 'stddev'
+type Op = 'eq' | 'contains' | 'between' | 'empty'
+type Kind = ChatChartType | 'bar_stacked' | 'horizontal_bar_stacked' | 'matrix' | 'card'
+interface Field { view: string; column: string; label: string; numeric: boolean; time: boolean; count?: boolean }
+interface ValueField extends Field { agg: Agg }
+// `own`: filtro padrão de uma tabela, que o núcleo aplica só na medida dessa tabela.
+interface FilterField extends Field { op: Op; value: string; value2: string; values: string[]; search: string; own?: boolean }
+interface ChartResult { columns: string[]; rows: Record<string, DataValue>[]; truncated: boolean; legend_truncated?: boolean; sql: string }
+interface Example { title: string; values: Array<{ view: string; column?: string; agg?: Agg }>; x: [string, string]; legend?: [string, string] }
+
+const AGGS: Record<Agg, string> = {
+  count: 'Contagem', count_distinct: 'Contagem sem repetir', sum: 'Soma', avg: 'Média',
+  min: 'Mínimo', max: 'Máximo', median: 'Mediana', stddev: 'Desvio padrão'
+}
+const OPS: Record<Op, string> = { eq: 'é um destes', contains: 'contém', between: 'está entre', empty: 'está vazio' }
+const KINDS: Array<{ value: Kind; label: string }> = [
+  { value: 'bar', label: 'Barras verticais' },
+  { value: 'bar_stacked', label: 'Barras verticais empilhadas' },
+  { value: 'horizontal_bar', label: 'Barras horizontais' },
+  { value: 'horizontal_bar_stacked', label: 'Barras horizontais empilhadas' },
+  { value: 'line', label: 'Linhas' },
+  { value: 'area', label: 'Área' },
+  { value: 'pie', label: 'Pizza' },
+  { value: 'matrix', label: 'Matriz' },
+  { value: 'card', label: 'Cartão de número' }
+]
+const STEPS: Array<{ id: Area; label: string; hint: string }> = [
+  { id: 'values', label: 'Eixo Y', hint: 'O que medir: uma quantidade, ou uma coluna para somar, tirar média…' },
+  { id: 'x', label: 'Eixo X', hint: 'A coluna que separa os grupos, como campus ou ano.' },
+  { id: 'legend', label: 'Legenda (opcional)', hint: 'Compare com outra medida, ou com uma coluna em que cada valor ganha uma cor.' },
+  { id: 'filters', label: 'Filtros (opcional)', hint: 'Entram só as linhas que atendem a todos.' }
+]
+const P = 'vfact_projeto_pesquisa_resolved'
+const B = 'vfact_orientacao_bolsa_resolved'
+const EXAMPLES: Example[] = [
+  { title: 'Projetos por campus e natureza', values: [{ view: P }], x: [P, 'campus'], legend: [P, 'natureza_projeto'] },
+  { title: 'Projetos e bolsas por ano', values: [{ view: P }, { view: B }], x: [P, 'ano_inicio'] },
+  { title: 'Produções por titulação do pesquisador', values: [{ view: 'vfact_producao_cientifica_resolved' }], x: ['vfact_pesquisador_curriculo_resolved', 'titulacao'] },
+  { title: 'Pesquisa e extensão por campus', values: [{ view: P }, { view: 'vfact_extensao_acao_resolved' }], x: [P, 'campus'] },
+  { title: 'Valor da bolsa por programa (mediana)', values: [{ view: B, column: 'valor_bolsa_mensal', agg: 'median' }], x: [B, 'programa_fomento'] }
+]
+const NUMERIC_TYPE = /INT|REAL|NUM|DEC|FLOAT|DOUBLE/i
+const NUMERIC_NAME = /^(qtd|valor|duracao|investimento|carga|tempo)_/
+
+const x = ref<Field | null>(null)
+const legend = ref<Field | null>(null)
+const values = ref<ValueField[]>([])
+const filters = ref<FilterField[]>([])
+const expanded = ref<string[]>([])
+const menuFor = ref('')
+const dragged = ref<Field | null>(null)
+const dropTarget = ref<Area | ''>('')
+const highlighted = ref<Area | ''>('')
+const chosenKind = ref<Kind | ''>('')
+const limit = ref(12)
+const sort = ref<'value' | 'label'>('value')
+const result = ref<ChartResult | null>(null)
+const loading = ref(false)
+const error = ref('')
+const pinOpen = ref(false)
+const pinTitle = ref('')
+const pinning = ref(false)
+const pinned = ref(false)
+const samples = ref<Record<string, Array<{ value: DataValue; count: number }>>>({})
+const { createWidget } = usePersonalDashboard()
+let timer: ReturnType<typeof setTimeout> | undefined
+let highlightTimer: ReturnType<typeof setTimeout> | undefined
+let hoverTimer: ReturnType<typeof setTimeout> | undefined
+let sequence = 0
+
+// Identificador e link não agrupam nem medem nada sozinhos; a contagem de cada pasta já cobre o ID.
+const folders = computed(() => props.tables.map(table => {
+  const label = viewLabel(table.name, table.label)
+  const count = COUNT_FIELDS[table.name] ?? { column: table.columns[0]?.name ?? '', label: `registros de ${label.toLowerCase()}`, row: 'um registro' }
+  return {
+    name: table.name,
+    label,
+    row: count.row,
+    fields: [
+      { view: table.name, column: count.column, label: `Quantidade de ${count.label}`, numeric: true, time: false, count: true },
+      ...table.columns
+        .filter(column => !isIdKey(column.name) && !/url|link/i.test(column.name))
+        .map(column => ({
+          view: table.name,
+          column: column.name,
+          label: columnLabel(column.name),
+          numeric: !isTimeKey(column.name) && !column.name.startsWith('flag_') && (NUMERIC_TYPE.test(column.type) || NUMERIC_NAME.test(column.name)),
+          time: isTimeKey(column.name)
+        }))
+    ] as Field[]
+  }
+}))
+const allFields = computed(() => folders.value.flatMap(folder => folder.fields))
+const folderLabel = (view: string) => folders.value.find(folder => folder.name === view)?.label ?? view
+const fieldKey = (field: Field) => `${field.view}.${field.column}.${field.count ? 'n' : 'c'}`
+const valueLabel = (value: ValueField) => (value.count ? value.label : `${AGGS[value.agg]} de ${value.label.toLowerCase()}`)
+const aggOptions = (value: ValueField) => (Object.keys(AGGS) as Agg[])
+  .filter(agg => value.numeric || ['count', 'count_distinct', 'min', 'max'].includes(agg))
+  .map(agg => ({ value: agg, label: AGGS[agg] }))
+const opOptions = (Object.keys(OPS) as Op[]).map(op => ({ value: op, label: OPS[op] }))
+
+// Mesmas regras do núcleo: mesma view, views ligadas por chave, ou coluna de mesmo nome nas duas.
+const linked = (a: string, b: string) => a === b || props.links.some(([p, q]) => (p === a && q === b) || (p === b && q === a))
+const hasColumn = (view: string, column: string) => !!props.tables.find(table => table.name === view)?.columns.some(item => item.name === column)
+const reaches = (field: Field, view: string) => linked(field.view, view) || hasColumn(view, field.column)
+const measureViews = computed(() => [...new Set(values.value.map(value => value.view))])
+// O filtro padrão não limita o que mais dá para medir: vale só na própria tabela.
+const dims = computed(() => [x.value, legend.value, ...filters.value.filter(filter => !filter.own)].filter(Boolean) as Field[])
+
+function canAdd(field: Field, area: Area): boolean {
+  if (area === 'values') {
+    if ((field.count || !field.numeric) && values.value.some(value => value.view === field.view && value.column === field.column)) return false
+    return (!legend.value || values.value.length === 0) && dims.value.every(dim => reaches(dim, field.view))
+  }
+  if (field.count) return false
+  if (area === 'legend' && (values.value.length > 1 || !x.value)) return false
+  if (area !== 'filters' && !values.value.length) return area === 'x'
+  return measureViews.value.every(view => reaches(field, view))
+}
+
+/** Como a pasta se liga ao que está sendo medido, para a etiqueta ao lado do nome. */
+function folderLink(view: string): string {
+  if (!values.value.length || measureViews.value.includes(view)) return ''
+  if (measureViews.value.every(measured => linked(view, measured))) return 'Liga com o que você mede'
+  return 'Só pelas colunas em comum'
+}
+
+function add(field: Field, area: Area) {
+  menuFor.value = ''
+  if (!canAdd(field, area)) return
+  const { view, column, label, numeric, time, count } = field
+  const base = { view, column, label, numeric, time, count }
+  if (area === 'x') {
+    x.value = base
+    sort.value = time ? 'label' : 'value'
+    void loadSamples(base)
+  } else if (area === 'legend') {
+    legend.value = base
+    void loadSamples(base)
+  }
+  else if (area === 'values') {
+    values.value = [...values.value, { ...base, agg: count ? 'count_distinct' : numeric ? 'sum' : 'count_distinct' }]
+    void addDefaultFilter(view)
+  }
+  else {
+    filters.value = [...filters.value, { ...base, op: 'eq', value: '', value2: '', values: [], search: '' }]
+    void loadSamples(base)
+  }
+}
+
+// Filtro com que cada tabela abre, conforme as rules do contexto; fica visível no passo 4 e sai com um clique.
+const DEFAULT_FILTERS: { [view: string]: { column: string; keep: (value: string) => boolean } } = {
+  vfact_projeto_pesquisa_resolved: { column: 'parecer_diretoria', keep: value => value === 'APROVADO' },
+  vfact_orientacao_bolsa_resolved: { column: 'flag_cancelado', keep: value => value === '0' },
+  vfact_grupo_pesquisa_membro_resolved: { column: 'situacao_grupo', keep: value => value !== 'EXCLUIDO' }
+}
+
+async function addDefaultFilter(view: string) {
+  const preset = DEFAULT_FILTERS[view]
+  const field = preset && allFields.value.find(item => item.view === view && item.column === preset.column && !item.count)
+  if (!field || filters.value.some(item => item.view === view && item.column === preset.column)) return
+  const filter: FilterField = { ...field, op: 'eq', value: '', value2: '', values: [], search: '', own: true }
+  filters.value = [...filters.value, filter]
+  await loadSamples(field)
+  const current = filters.value.find(item => item.view === view && item.column === preset.column)
+  if (current) current.values = samplesOf(field).map(item => String(item.value)).filter(preset.keep)
+}
+
+function addFromSelect(key: string, area: Area) {
+  const field = allFields.value.find(item => fieldKey(item) === key)
+  if (field) add(field, area)
+}
+
+function onPick(field: Field) {
+  if (field.count) add(field, 'values')
+  else {
+    menuFor.value = menuFor.value === fieldKey(field) ? '' : fieldKey(field)
+    void loadSamples(field)
+  }
+}
+
+// Na Legenda, uma quantidade vira outra medida; uma coluna, as cores.
+const dropArea = (field: Field, area: Area): Area => (area === 'legend' && field.count ? 'values' : area)
+
+function onDrop(area: Area) {
+  if (dragged.value) add(dragged.value, dropArea(dragged.value, area))
+  dragged.value = null
+  dropTarget.value = ''
+}
+
+function removeValue(index: number) {
+  values.value = values.value.filter((_, item) => item !== index)
+  // O filtro padrão sem a medida da tabela dele não vale mais em nada; sai junto, para a frase não mentir.
+  filters.value = filters.value.filter(filter => !filter.own || values.value.some(value => value.view === filter.view))
+}
+
+function clearAll() {
+  x.value = null
+  legend.value = null
+  values.value = []
+  filters.value = []
+  chosenKind.value = ''
+}
+
+function toggleFolder(name: string) {
+  expanded.value = expanded.value.includes(name) ? expanded.value.filter(item => item !== name) : [...expanded.value, name]
+}
+
+// Passar o mouse pela árvore não dispara uma consulta por campo; só quando o mouse para nele.
+function hoverSamples(field: Field | null) {
+  clearTimeout(hoverTimer)
+  if (field) hoverTimer = setTimeout(() => void loadSamples(field), 300)
+}
+
+// Consulta em andamento por coluna: quem chega depois espera a mesma; falhou, a próxima tenta de novo.
+const samplesLoading = new Map<string, Promise<void>>()
+function loadSamples(field: Field): Promise<void> {
+  const key = `${field.view}.${field.column}`
+  if (field.count || samples.value[key]) return Promise.resolve()
+  if (!samplesLoading.has(key)) {
+    samplesLoading.set(key, call<{ values: Array<{ value: DataValue; count: number }> }>('explorer.values', {
+      contexto_id: props.contextoId, view: field.view, column: field.column
+    }).then(data => {
+      samples.value = { ...samples.value, [key]: data.values }
+    }).catch(() => {
+      // Sem os exemplos, a coluna continua utilizável: o filtro aceita digitar o valor.
+    }).finally(() => samplesLoading.delete(key)))
+  }
+  return samplesLoading.get(key)!
+}
+// Colunas flag_ guardam 0/1; na tela, Sim/Não.
+const valueText = (field: Field, item: string) => (field.column.startsWith('flag_') ? ({ '1': 'Sim', '0': 'Não' }[item] ?? item) : item)
+const samplesOf = (field: Field) => samples.value[`${field.view}.${field.column}`] ?? []
+const exampleText = (field: Field) => samplesOf(field).slice(0, 3).map(item => valueText(field, String(item.value))).join(', ')
+const fieldTitle = (field: Field) => (field.count ? 'Clique para contar' : exampleText(field) ? `${field.label}. Exemplos: ${exampleText(field)}` : field.label)
+const filterChoices = (filter: FilterField) => samplesOf(filter)
+  .map(item => String(item.value))
+  .filter(item => item.toLocaleLowerCase('pt-BR').includes(filter.search.toLocaleLowerCase('pt-BR')))
+
+/** "Só estes valores" da coluna comparada: é um filtro "é um destes" nessa coluna. */
+const onlyFilter = (field: Field) => filters.value.find(item => item.view === field.view && item.column === field.column && item.op === 'eq')
+function toggleOnly(field: Field, item: string) {
+  const filter = onlyFilter(field)
+  if (!filter) {
+    filters.value = [...filters.value, { ...field, op: 'eq', value: '', value2: '', values: [item], search: '' }]
+    return
+  }
+  toggleFilterValue(filter, item)
+  if (!filter.values.length && !filter.value) filters.value = filters.value.filter(other => other !== filter)
+}
+
+// Filtro padrão editado passa a valer para todas as medidas, se todas alcançam a coluna; senão o núcleo daria 400 nas outras.
+function unown(filter: FilterField) {
+  if (filter.own && measureViews.value.every(view => reaches(filter, view))) filter.own = false
+}
+
+function toggleFilterValue(filter: FilterField, item: string) {
+  unown(filter)
+  filter.values = filter.values.includes(item) ? filter.values.filter(value => value !== item) : [...filter.values, item]
+}
+
+function applyExample(example: Example) {
+  const find = (view: string, column?: string) => allFields.value.find(field => field.view === view && (column ? field.column === column && !field.count : field.count))
+  x.value = null
+  legend.value = null
+  filters.value = []
+  values.value = []
+  chosenKind.value = ''
+  for (const item of example.values) {
+    const field = find(item.view, item.column)
+    if (field) {
+      values.value = [...values.value, { ...field, agg: item.agg ?? 'count_distinct' }]
+      void addDefaultFilter(field.view)
+    }
+  }
+  const xField = find(...example.x)
+  if (xField) add(xField, 'x')
+  const legendField = example.legend && find(...example.legend)
+  if (legendField) add(legendField, 'legend')
+}
+const examples = computed(() => EXAMPLES.filter(example => [...example.values.map(item => item.view), example.x[0], example.legend?.[0]]
+  .every(view => !view || props.tables.some(table => table.name === view))))
+
+function focusStep(area: Area) {
+  highlighted.value = area
+  void nextTick(() => document.getElementById(`builder-step-${area}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
+  clearTimeout(highlightTimer)
+  highlightTimer = setTimeout(() => { highlighted.value = '' }, 1500)
+}
+
+const optionsFor = (area: Area) => folders.value.flatMap(folder => folder.fields
+  .filter(field => !field.count && canAdd(field, area))
+  .map(field => ({ value: fieldKey(field), label: `${field.label}`, description: folder.label })))
+
+const filterReady = (filter: FilterField) => filter.op === 'empty'
+  || (filter.op === 'eq' ? filter.values.length > 0 || !!filter.value.trim() : filter.op === 'between' ? !!filter.value.trim() && !!filter.value2.trim() : !!filter.value.trim())
+const request = computed(() => (values.value.length ? {
+  contexto_id: props.contextoId,
+  x: x.value && { view: x.value.view, column: x.value.column, label: x.value.label },
+  legend: legend.value && { view: legend.value.view, column: legend.value.column },
+  values: values.value.map(value => ({ view: value.view, column: value.column, agg: value.agg, label: valueLabel(value) })),
+  filters: filters.value.filter(filterReady).map(({ view, column, op, value, value2, values: checked, own }) => ({ view, column, op, value, value2, values: checked, own: !!own })),
+  sort: sort.value
+} : null))
+
+async function run(params: NonNullable<typeof request.value>) {
+  const current = ++sequence
+  try {
+    const data = await call<ChartResult>('explorer.chart', params)
+    if (current !== sequence) return
+    result.value = data
+    pinned.value = false
+  } catch (err) {
+    if (current !== sequence) return
+    error.value = err instanceof CoreError && typeof err.data?.detail === 'string'
+      ? friendlyMessage(err.data.detail)
+      : 'Não foi possível montar o gráfico.'
+  } finally {
+    if (current === sequence) loading.value = false
+  }
+}
+
+watch(() => JSON.stringify(request.value), () => {
+  clearTimeout(timer)
+  sequence++
+  error.value = ''
+  const params = request.value
+  if (!params) {
+    result.value = null
+    loading.value = false
+    return
+  }
+  loading.value = true
+  // Digitar no filtro espera um pouco; o resto também passa por aqui, sem custo perceptível.
+  timer = setTimeout(() => run(params), 300)
+})
+// Trocar de base invalida o gráfico: as colunas podem não existir na outra.
+// As tabelas chegam depois da montagem: a primeira pasta abre quando elas chegam.
+watch(() => props.tables, tables => {
+  if (!expanded.value.length && tables[0]) expanded.value = [tables[0].name]
+}, { immediate: true })
+
+watch(() => props.contextoId, () => {
+  x.value = null
+  legend.value = null
+  values.value = []
+  filters.value = []
+  samples.value = {}
+})
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  clearTimeout(highlightTimer)
+  clearTimeout(hoverTimer)
+})
+
+const chart = computed(() => {
+  const data = result.value
+  if (!data?.rows.length || !x.value) return null
+  const [first, ...rest] = data.columns
+  return {
+    categories: data.rows.map(row => String(row[first] ?? 'Sem valor')),
+    series: rest.map(name => ({ name, data: data.rows.map(row => Number(row[name]) || 0) }))
+  }
+})
+const kindOptions = computed(() => KINDS.filter(kind => {
+  if (!x.value) return kind.value === 'card' || kind.value === 'matrix'
+  if (kind.value === 'card') return false
+  if (kind.value.endsWith('_stacked')) return (chart.value?.series.length ?? 0) > 1
+  if (kind.value === 'pie') return canUsePie(chart.value?.series)
+  return true
+}))
+const kind = computed<Kind>(() => {
+  if (kindOptions.value.some(option => option.value === chosenKind.value)) return chosenKind.value as Kind
+  if (!x.value) return 'card'
+  return defaultChartType(result.value?.rows as Record<string, any>[])
+})
+const apexType = computed(() => kind.value.replace('_stacked', '') as ChatChartType)
+const comparing = computed(() => (chart.value?.series.length ?? 0) > 1 && ['bar', 'horizontal_bar'].includes(apexType.value))
+const compareField = computed(() => legend.value ?? (values.value.length > 1 ? x.value : null))
+const tableColumns = computed(() => result.value?.columns.map(name => ({ name, type: '' })) ?? [])
+// Pizza com muitas fatias fica ilegível: entram as maiores e o resto vira "Outros".
+const PIE_MAX = 8
+const shown = computed(() => Math.max(1, kind.value === 'pie' ? Math.min(limit.value || 1, PIE_MAX) : limit.value || 1))
+const sortOptions = [{ value: 'value', label: 'Maior valor' }, { value: 'label', label: 'Ordem do grupo' }]
+const formatCard = (value: DataValue) => (typeof value === 'number' ? value.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : String(value ?? '—'))
+
+function filterText(filter: FilterField): string {
+  if (filter.op === 'empty') return `${filter.label} está vazio`
+  if (filter.op === 'between') return `${filter.label} entre ${filter.value} e ${filter.value2}`
+  if (filter.op === 'contains') return `${filter.label} contém "${filter.value}"`
+  return `${filter.label} é ${filter.values.length ? filter.values.map(item => valueText(filter, item)).join(', ') : filter.value}`
+}
+/** A frase que explica o gráfico, em pedaços que levam ao passo correspondente. */
+const sentence = computed(() => {
+  if (!values.value.length) return []
+  const parts: Array<{ text: string; area?: Area }> = [{ text: values.value.map(valueLabel).join(' e '), area: 'values' }]
+  if (x.value) parts.push({ text: ' por ' }, { text: x.value.label.toLowerCase(), area: 'x' })
+  if (legend.value) parts.push({ text: ', dividido por ' }, { text: legend.value.label.toLowerCase(), area: 'legend' })
+  const ready = filters.value.filter(filterReady)
+  if (ready.length) parts.push({ text: ', só onde ' }, { text: ready.map(filterText).join(' e '), area: 'filters' })
+  return parts
+})
+const crossesViews = computed(() => new Set([...measureViews.value, ...dims.value.map(dim => dim.view)]).size > 1)
+const showsNoValue = computed(() => !!chart.value?.categories.includes('Sem valor'))
+
+const sqlCopied = ref(false)
+async function copySql() {
+  const sql = result.value?.sql
+  if (!sql) return
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(sql)
+  } else {
+    // mesmo truque de textarea escondida do copySqlToClipboard (ChatMessageBubble.vue), para contexto não seguro
+    const textArea = document.createElement('textarea')
+    textArea.value = sql
+    textArea.style.position = 'absolute'
+    textArea.style.left = '-999999px'
+    document.body.appendChild(textArea)
+    textArea.select()
+    document.execCommand('copy')
+    textArea.remove()
+  }
+  sqlCopied.value = true
+  setTimeout(() => { sqlCopied.value = false }, 2000)
+}
+
+function openPin() {
+  pinTitle.value = sentence.value.map(part => part.text).join('').slice(0, 80)
+  pinOpen.value = true
+}
+
+async function savePin() {
+  if (!result.value) return
+  pinning.value = true
+  // O painel não tem barras empilhadas: fixa como barras; a matriz é a tabela do resultado.
+  const type = kind.value === 'card' ? 'metric_card' : kind.value === 'matrix' ? 'table' : apexType.value
+  try {
+    await createWidget({
+      title: pinTitle.value,
+      question_original: pinTitle.value,
+      sql_validated: result.value.sql,
+      contexto: props.contextoId,
+      chart_type: type,
+      limit_rows: shown.value,
+      grid_w: type === 'metric_card' ? 4 : 6,
+      grid_h: type === 'metric_card' ? 6 : type === 'table' ? 8 : 12,
+      grid_x: 0,
+      grid_y: 0,
+      size: 'medium'
+    })
+    pinned.value = true
+    pinOpen.value = false
+  } catch {
+    error.value = 'Não foi possível fixar no painel.'
+  } finally {
+    pinning.value = false
+  }
+}
+
+const chipClass = 'flex min-w-0 items-start gap-2 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-sm text-text-primary'
+const inputClass = 'min-h-[34px] w-full min-w-0 rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 dark:focus:border-[#68d388]'
+const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-text-primary'
+</script>
+
+<template>
+  <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[260px_minmax(0,1fr)_320px]">
+    <aside class="rounded-xl border border-border-subtle bg-surface p-3 shadow-card xl:sticky xl:top-4" aria-label="Tabelas e colunas">
+      <p class="eyebrow mb-1 px-1.5">Tabelas e colunas</p>
+      <p class="mb-2 px-1.5 text-[11px] text-text-muted">Clique numa coluna ou arraste para os passos à direita. As colunas apagadas não cruzam com o que você mede.</p>
+      <ul class="max-h-[70vh] space-y-0.5 overflow-y-auto pr-1" role="tree" aria-label="Tabelas">
+        <li v-for="folder in folders" :key="folder.name" role="treeitem" :aria-expanded="expanded.includes(folder.name)">
+          <button
+            type="button"
+            class="flex w-full items-start gap-1.5 rounded-md px-1.5 py-1.5 text-left text-sm font-medium text-text-primary transition-colors hover:bg-[var(--conv-hover)]"
+            @click="toggleFolder(folder.name)"
+          >
+            <ChevronRight :size="14" :class="['mt-0.5 shrink-0 text-text-muted transition-transform', expanded.includes(folder.name) ? 'rotate-90' : '']" aria-hidden="true" />
+            <component :is="expanded.includes(folder.name) ? FolderOpen : Folder" :size="15" class="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
+            <span class="min-w-0">
+              {{ folder.label }}
+              <span v-if="folderLink(folder.name)" class="mt-0.5 flex items-center gap-1 text-[11px] font-normal text-accent">
+                <Link2 :size="11" aria-hidden="true" />{{ folderLink(folder.name) }}
+              </span>
+            </span>
+          </button>
+          <div v-if="expanded.includes(folder.name)" class="ml-4 border-l border-border-subtle pl-1.5">
+            <p class="px-1.5 pb-1 text-[11px] text-text-muted">Cada linha é {{ folder.row }}.</p>
+            <ul role="group">
+              <li v-for="field in folder.fields" :key="fieldKey(field)" role="none">
+                <button
+                  type="button"
+                  draggable="true"
+                  :aria-expanded="field.count ? undefined : menuFor === fieldKey(field)"
+                  :class="[
+                    'flex w-full cursor-grab items-start gap-1.5 rounded-md px-1.5 py-1 text-left text-[13px] transition-colors hover:bg-[var(--conv-hover)] active:cursor-grabbing',
+                    field.count ? 'font-medium text-text-primary' : 'text-text-secondary',
+                    values.length && !field.count && !canAdd(field, 'x') && !canAdd(field, 'filters') ? 'opacity-40' : ''
+                  ]"
+                  :title="fieldTitle(field)"
+                  @click="onPick(field)"
+                  @mouseenter="hoverSamples(field)"
+                  @mouseleave="hoverSamples(null)"
+                  @dragstart="dragged = field"
+                  @dragend="dragged = null; dropTarget = ''"
+                >
+                  <component :is="field.count ? Sigma : field.time ? Calendar : field.numeric ? Hash : Type" :size="13" class="mt-0.5 shrink-0 text-text-muted" aria-hidden="true" />
+                  <span class="min-w-0 break-words">{{ field.label }}</span>
+                </button>
+                <div v-if="menuFor === fieldKey(field)" class="my-1 ml-5 grid gap-0.5 rounded-lg border border-border-subtle bg-surface-elevated p-1" role="group" :aria-label="`Usar ${field.label} em`">
+                  <p v-if="exampleText(field)" class="px-2 pb-1 pt-0.5 text-[11px] text-text-muted">Exemplos: {{ exampleText(field) }}</p>
+                  <button
+                    v-for="step in STEPS"
+                    :key="step.id"
+                    type="button"
+                    :disabled="!canAdd(field, step.id)"
+                    class="rounded-md px-2 py-1 text-left text-xs text-text-secondary transition-colors hover:bg-surface hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                    @click="add(field, step.id)"
+                  >
+                    {{ step.label.replace(' (opcional)', '') }}
+                  </button>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </aside>
+
+    <section class="min-w-0 overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-sm" aria-label="Gráfico montado">
+      <div class="space-y-3 border-b border-border-subtle p-4">
+        <p v-if="sentence.length" class="text-base text-text-primary" aria-label="O que o gráfico mostra">
+          <template v-for="(part, index) in sentence" :key="index">
+            <button
+              v-if="part.area"
+              type="button"
+              class="rounded font-semibold text-accent underline decoration-dotted underline-offset-4 hover:decoration-solid"
+              :title="`Trocar em “${STEPS.find(step => step.id === part.area)?.label}”`"
+              @click="focusStep(part.area)"
+            >{{ part.text }}</button>
+            <span v-else>{{ part.text }}</span>
+          </template>
+        </p>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="flex items-center gap-2 text-sm text-text-secondary" role="status" aria-live="polite">
+            <Loader2 v-if="loading" :size="14" class="animate-spin" aria-hidden="true" />
+            <template v-if="result && values.length">
+              {{ x ? `${result.rows.length.toLocaleString('pt-BR')} ${result.rows.length === 1 ? 'grupo' : 'grupos'}` : 'Resultado' }}
+              <span v-if="result.truncated" class="text-text-muted">· mostrando os primeiros 1.000</span>
+              <span v-if="result.legend_truncated" class="text-text-muted">· só as 12 cores maiores</span>
+            </template>
+            <template v-else-if="!values.length">Comece por um exemplo ou pelo passo 1 à direita</template>
+          </p>
+          <div v-if="result && values.length" class="flex flex-wrap items-center gap-2">
+            <ExplorerSelect
+              id="builder-kind"
+              :model-value="kind"
+              :options="kindOptions"
+              size="sm"
+              class="w-56"
+              @update:model-value="chosenKind = $event as Kind"
+            />
+            <template v-if="x && kind !== 'card'">
+              <ExplorerSelect id="builder-sort" :model-value="sort" :options="sortOptions" size="sm" class="w-40" @update:model-value="sort = $event as 'value' | 'label'" />
+              <label class="flex items-center gap-1.5 whitespace-nowrap text-xs text-text-secondary">
+                Mostrar
+                <input id="builder-limit" v-model.number="limit" type="number" min="1" :max="result.rows.length" :class="[inputClass, 'w-16 text-center']" />
+                de {{ result.rows.length.toLocaleString('pt-BR') }}
+                <button type="button" class="rounded-md px-1.5 py-1 hover:bg-[var(--conv-hover)] hover:text-text-primary" @click="limit = result.rows.length">todos</button>
+              </label>
+            </template>
+            <button type="button" class="btn-secondary flex items-center gap-1.5 text-xs" :disabled="pinned || !result.rows.length" @click="openPin">
+              <Check v-if="pinned" :size="14" aria-hidden="true" />
+              <Pin v-else :size="14" aria-hidden="true" />
+              {{ pinned ? 'Fixado no Dashboard' : 'Fixar no Dashboard' }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <p v-if="error" role="alert" class="m-4 rounded-xl bg-red-600 p-4 text-sm font-medium text-white">{{ error }}</p>
+      <div v-else-if="!values.length" class="px-6 py-10">
+        <div class="mx-auto max-w-xl text-center text-text-muted">
+          <BarChart2 :size="36" :stroke-width="1.5" class="mx-auto" aria-hidden="true" />
+          <p class="mt-3 font-medium text-primary">Monte um gráfico respondendo os passos à direita</p>
+          <p class="mt-1 text-sm">Ou comece por um destes exemplos e mude o que quiser:</p>
+        </div>
+        <div class="mx-auto mt-5 grid max-w-2xl gap-2 sm:grid-cols-2">
+          <button
+            v-for="example in examples"
+            :key="example.title"
+            type="button"
+            class="flex items-center gap-2 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-2.5 text-left text-sm text-text-primary transition-colors hover:border-[var(--brand-primary)]/50"
+            @click="applyExample(example)"
+          >
+            <Sparkles :size="15" class="shrink-0 text-accent" aria-hidden="true" />
+            {{ example.title }}
+          </button>
+        </div>
+      </div>
+      <div v-else-if="loading && !result" class="flex min-h-56 items-center justify-center gap-2 text-sm text-text-muted" role="status">
+        <Loader2 :size="20" class="animate-spin" aria-hidden="true" />
+        Montando o gráfico…
+      </div>
+      <div v-else-if="result" :aria-busy="loading" :class="['transition-opacity', loading ? 'opacity-60' : '']">
+        <p v-if="!result.rows.length" class="py-16 text-center text-sm text-text-muted">Nenhum registro para esses filtros.</p>
+        <div v-else-if="kind === 'card'" class="flex flex-wrap justify-center gap-4 px-6 py-10">
+          <div v-for="column in result.columns" :key="column" class="min-w-48 text-center">
+            <p class="eyebrow">{{ column }}</p>
+            <p class="mt-2 font-mono text-4xl font-semibold tabular-nums text-text-primary">{{ formatCard(result.rows[0][column]) }}</p>
+          </div>
+        </div>
+        <DataTable v-else-if="kind === 'matrix'" :rows="result.rows.slice(0, shown)" :columns="tableColumns" />
+        <div v-else-if="chart" class="p-4">
+          <ChatResultChart
+            :chart="chart"
+            :type="apexType"
+            :stacked="kind.endsWith('_stacked')"
+            :row-limit="shown"
+          />
+          <p v-if="kind === 'pie' && result.rows.length > PIE_MAX" class="mt-2 text-xs text-text-muted">
+            Na pizza entram as {{ PIE_MAX }} maiores fatias; o resto vira “Outros”. Para ver todos, use barras.
+          </p>
+        </div>
+        <p v-if="showsNoValue" class="flex items-start gap-1.5 border-t border-border-subtle px-4 py-3 text-xs text-text-muted">
+          <Info :size="14" class="mt-px shrink-0" aria-hidden="true" />
+          <span>
+            “Sem valor” reúne os registros sem {{ x?.label.toLowerCase() }}{{ crossesViews ? ', inclusive os que não se ligam à tabela dessa coluna' : '' }}.
+          </span>
+        </p>
+        <div v-if="result.sql" class="border-t border-border-subtle px-4 py-3">
+          <div class="mb-1.5 flex items-center justify-between gap-2">
+            <p class="eyebrow">SQL desta consulta</p>
+            <button type="button" class="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-text-secondary transition-colors hover:bg-[var(--conv-hover)] hover:text-text-primary" @click="copySql">
+              <Check v-if="sqlCopied" :size="13" aria-hidden="true" />
+              <Copy v-else :size="13" aria-hidden="true" />
+              {{ sqlCopied ? 'Copiado' : 'Copiar SQL' }}
+            </button>
+          </div>
+          <pre class="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface-elevated p-3 font-mono text-[11px] text-text-secondary">{{ result.sql }}</pre>
+        </div>
+      </div>
+    </section>
+
+    <aside class="space-y-3 rounded-xl border border-border-subtle bg-surface p-4 shadow-card xl:sticky xl:top-4" aria-label="Montagem do gráfico">
+      <div class="flex items-center justify-between gap-2">
+        <p class="eyebrow">Montagem do gráfico</p>
+        <button
+          v-if="values.length || x || filters.length"
+          type="button"
+          class="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-text-secondary transition-colors hover:bg-[var(--conv-hover)] hover:text-text-primary"
+          @click="clearAll"
+        >
+          <X :size="13" aria-hidden="true" />
+          Limpar tudo
+        </button>
+      </div>
+      <div
+        v-for="(step, index) in STEPS"
+        :id="`builder-step-${step.id}`"
+        :key="step.id"
+        :class="[
+          'rounded-lg border p-2.5 transition-colors',
+          dropTarget === step.id || highlighted === step.id ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/5' : 'border-border-subtle',
+          step.id !== 'values' && !values.length ? 'opacity-50' : ''
+        ]"
+        role="group"
+        :aria-label="step.label"
+        @dragover.prevent="dropTarget = dragged && canAdd(dragged, dropArea(dragged, step.id)) ? step.id : ''"
+        @dragleave="dropTarget = ''"
+        @drop.prevent="onDrop(step.id)"
+      >
+        <p class="flex items-center gap-2 text-sm font-semibold text-text-primary">
+          <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--brand-primary)] text-[11px] text-white">{{ index + 1 }}</span>
+          {{ step.label }}
+        </p>
+        <p class="mb-2 mt-0.5 pl-7 text-[11px] text-text-muted">{{ step.hint }}</p>
+
+        <div v-if="step.id === 'values'" class="space-y-1.5">
+          <div v-for="(value, position) in values.slice(0, 1)" :key="position" :class="[chipClass, 'flex-col']">
+            <div class="flex w-full items-start gap-2">
+              <span class="min-w-0 flex-1 break-words">
+                {{ value.label }}
+                <span class="block text-[11px] text-text-muted">{{ folderLabel(value.view) }}</span>
+              </span>
+              <button type="button" :class="removeClass" :aria-label="`Remover ${valueLabel(value)}`" @click="removeValue(position)"><X :size="13" aria-hidden="true" /></button>
+            </div>
+            <ExplorerSelect
+              v-if="!value.count"
+              :id="`builder-agg-${position}`"
+              :model-value="value.agg"
+              :options="aggOptions(value)"
+              size="sm"
+              class="w-full"
+              @update:model-value="value.agg = $event as Agg"
+            />
+          </div>
+          <div v-if="!values.length" class="flex flex-wrap gap-1.5">
+            <button
+              v-for="folder in folders.filter(item => canAdd(item.fields[0], 'values'))"
+              :key="folder.name"
+              type="button"
+              class="rounded-full border border-border-subtle px-2.5 py-1 text-xs text-text-secondary transition-colors hover:border-[var(--brand-primary)]/50 hover:text-text-primary"
+              @click="add(folder.fields[0], 'values')"
+            >
+              + {{ folder.fields[0].label.replace('Quantidade de ', '') }}
+            </button>
+          </div>
+        </div>
+
+        <template v-else-if="step.id === 'x'">
+          <div v-if="x" :class="chipClass">
+            <span class="min-w-0 flex-1 break-words">{{ x.label }}<span class="block text-[11px] text-text-muted">{{ folderLabel(x.view) }}</span></span>
+            <button type="button" :class="removeClass" :aria-label="`Remover ${x.label}`" @click="x = null; legend = null"><X :size="13" aria-hidden="true" /></button>
+          </div>
+          <ExplorerSelect v-else-if="values.length" id="builder-pick-x" model-value="" :options="optionsFor('x')" placeholder="Escolha a coluna" size="sm" @update:model-value="addFromSelect($event, 'x')" />
+        </template>
+
+        <div v-else-if="step.id === 'legend'" class="space-y-1.5">
+          <div v-for="(value, position) in values.slice(1)" :key="position" :class="[chipClass, 'flex-col']">
+            <div class="flex w-full items-start gap-2">
+              <span class="min-w-0 flex-1 break-words">
+                {{ value.label }}
+                <span class="block text-[11px] text-text-muted">{{ folderLabel(value.view) }}</span>
+              </span>
+              <button type="button" :class="removeClass" :aria-label="`Remover ${valueLabel(value)}`" @click="removeValue(position + 1)"><X :size="13" aria-hidden="true" /></button>
+            </div>
+            <ExplorerSelect
+              v-if="!value.count"
+              :id="`builder-agg-${position + 1}`"
+              :model-value="value.agg"
+              :options="aggOptions(value)"
+              size="sm"
+              class="w-full"
+              @update:model-value="value.agg = $event as Agg"
+            />
+          </div>
+          <div v-if="legend" :class="chipClass">
+            <span class="min-w-0 flex-1 break-words">{{ legend.label }}<span class="block text-[11px] text-text-muted">{{ folderLabel(legend.view) }}</span></span>
+            <button type="button" :class="removeClass" :aria-label="`Remover ${legend.label}`" @click="legend = null"><X :size="13" aria-hidden="true" /></button>
+          </div>
+          <template v-else-if="x">
+            <p class="text-[11px] text-text-muted">Outra medida (pode ser de outra tabela):</p>
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                v-for="folder in folders.filter(item => canAdd(item.fields[0], 'values'))"
+                :key="folder.name"
+                type="button"
+                class="rounded-full border border-border-subtle px-2.5 py-1 text-xs text-text-secondary transition-colors hover:border-[var(--brand-primary)]/50 hover:text-text-primary"
+                @click="add(folder.fields[0], 'values')"
+              >
+                + {{ folder.fields[0].label.replace('Quantidade de ', '') }}
+              </button>
+            </div>
+            <template v-if="values.length === 1">
+              <p class="text-[11px] text-text-muted">Ou uma coluna:</p>
+              <ExplorerSelect id="builder-pick-legend" model-value="" :options="optionsFor('legend')" placeholder="Escolha a coluna" size="sm" @update:model-value="addFromSelect($event, 'legend')" />
+            </template>
+          </template>
+          <template v-if="compareField && samplesOf(compareField).length">
+            <p class="pt-1 text-[11px] text-text-muted">Só estes valores de {{ compareField.label.toLowerCase() }} (nenhum marcado = todos):</p>
+            <div class="max-h-36 space-y-0.5 overflow-y-auto">
+              <label v-for="item in samplesOf(compareField).map(sample => String(sample.value))" :key="item" class="flex cursor-pointer items-start gap-2 rounded px-1 py-0.5 text-xs text-text-secondary hover:bg-surface">
+                <input type="checkbox" class="mt-0.5 accent-[var(--brand-primary)]" :checked="!!onlyFilter(compareField)?.values.includes(item)" @change="toggleOnly(compareField, item)" />
+                <span class="min-w-0 break-words">{{ valueText(compareField, item) }}</span>
+              </label>
+            </div>
+          </template>
+          <div v-if="comparing" class="flex gap-1 rounded-lg bg-surface-elevated p-1" role="group" aria-label="Como comparar">
+            <button
+              v-for="option in [{ stacked: false, label: 'Lado a lado' }, { stacked: true, label: 'Empilhado' }]"
+              :key="option.label"
+              type="button"
+              :aria-pressed="kind.endsWith('_stacked') === option.stacked"
+              :class="['flex-1 rounded-md px-2 py-1 text-xs transition-colors', kind.endsWith('_stacked') === option.stacked ? 'bg-surface text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary']"
+              @click="chosenKind = (option.stacked ? `${apexType}_stacked` : apexType) as Kind"
+            >
+              {{ option.label }}
+            </button>
+          </div>
+        </div>
+
+        <div v-else class="space-y-2">
+          <div v-for="(filter, position) in filters" :key="position" class="space-y-1.5 rounded-lg border border-border-subtle bg-surface-elevated p-2">
+            <div class="flex items-start gap-2 text-sm text-text-primary">
+              <span class="min-w-0 flex-1 break-words">{{ filter.label }}<span class="block text-[11px] text-text-muted">{{ folderLabel(filter.view) }}{{ filter.own ? ' · padrão, só nesta tabela' : '' }}</span></span>
+              <button type="button" :class="removeClass" :aria-label="`Remover filtro de ${filter.label}`" @click="filters.splice(position, 1)"><X :size="13" aria-hidden="true" /></button>
+            </div>
+            <ExplorerSelect :id="`builder-op-${position}`" :model-value="filter.op" :options="opOptions" size="sm" @update:model-value="filter.op = $event as Op; unown(filter)" />
+            <template v-if="filter.op === 'eq' && samplesOf(filter).length">
+              <input v-if="samplesOf(filter).length > 8" v-model="filter.search" :class="inputClass" :aria-label="`Procurar valor de ${filter.label}`" placeholder="Procurar valor" />
+              <div class="max-h-44 space-y-0.5 overflow-y-auto">
+                <label v-for="item in filterChoices(filter)" :key="item" class="flex cursor-pointer items-start gap-2 rounded px-1 py-0.5 text-xs text-text-secondary hover:bg-surface">
+                  <input type="checkbox" class="mt-0.5 accent-[var(--brand-primary)]" :checked="filter.values.includes(item)" @change="toggleFilterValue(filter, item)" />
+                  <span class="min-w-0 break-words">{{ valueText(filter, item) }}</span>
+                </label>
+              </div>
+            </template>
+            <div v-else-if="filter.op !== 'empty'" class="flex items-center gap-1.5">
+              <input v-model="filter.value" @input="unown(filter)" :class="inputClass" maxlength="200" :aria-label="`Valor do filtro de ${filter.label}`" :placeholder="filter.op === 'between' ? 'De' : 'Valor'" />
+              <template v-if="filter.op === 'between'">
+                <span class="text-xs text-text-muted">e</span>
+                <input v-model="filter.value2" @input="unown(filter)" :class="inputClass" maxlength="200" :aria-label="`Valor final do filtro de ${filter.label}`" placeholder="Até" />
+              </template>
+            </div>
+          </div>
+          <ExplorerSelect v-if="values.length" id="builder-pick-filter" model-value="" :options="optionsFor('filters')" placeholder="Adicionar filtro" size="sm" @update:model-value="addFromSelect($event, 'filters')" />
+        </div>
+      </div>
+    </aside>
+
+    <ChatPinModal
+      :is-open="pinOpen"
+      :title="pinTitle"
+      :loading="pinning"
+      @update:title="pinTitle = $event"
+      @close="pinOpen = false"
+      @save="savePin"
+    />
+  </div>
+</template>

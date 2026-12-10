@@ -71,6 +71,14 @@ export function formatInt(value: number | null | undefined): string {
   return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(n)
 }
 
+export function isBeforeMinYear(ano: number | null, minYear: number | null | undefined): boolean {
+  return ano != null && minYear != null && ano < minYear
+}
+
+export function formatMissingBeforeYear(minYear: number): string {
+  return `Sem registro por ano antes de ${minYear}`
+}
+
 export function formatBrl(value: number | null | undefined): string {
   const n = Number(value ?? 0)
   if (!Number.isFinite(n)) return 'R$ 0,00'

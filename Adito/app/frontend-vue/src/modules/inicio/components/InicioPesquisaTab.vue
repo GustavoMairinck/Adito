@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Award, BookOpen, Briefcase, DollarSign, FlaskConical, GraduationCap, Users } from 'lucide-vue-next'
+import { ArrowRight, Award, BookOpen, Briefcase, Table2, Users } from 'lucide-vue-next'
 import type { ChatChart } from '@/modules/chat/types'
 import type { InicioChatSuggestion, InicioFiltersState, InicioPesquisaData } from '../types'
-import { formatCompactBrl, formatDomainLabel, formatInt } from '../utils/chartOptions'
+import { formatDomainLabel, formatInt, formatMissingBeforeYear, isBeforeMinYear } from '../utils/chartOptions'
 import InicioChartCard from './InicioChartCard.vue'
 import InicioChatBridge from './InicioChatBridge.vue'
-import InicioEntityTable, { type EntityOption } from './InicioEntityTable.vue'
 import InicioKpiGrid, { type InicioKpiItem } from './InicioKpiGrid.vue'
 
 const props = defineProps<{
@@ -15,47 +14,43 @@ const props = defineProps<{
   filters: InicioFiltersState
   campusLabel: string
   llmConfigured: boolean
-  reloadSeq?: number
 }>()
 
 const kpiItems = computed<InicioKpiItem[]>(() => {
   const k = props.data?.kpis
+  const m = props.data?.anos_minimos
+  const ano = props.filters.ano
+  const projIndisp = isBeforeMinYear(ano, m?.projetos)
+  const bolsasIndisp = isBeforeMinYear(ano, m?.orientacoes)
+  const prodIndisp = isBeforeMinYear(ano, m?.producao)
+
   return [
     {
       key: 'pesq-projetos',
       title: 'Projetos de pesquisa',
-      value: formatInt(k?.total_projetos),
-      subtitle: `${formatInt(k?.projetos_completos)} completos · ${formatInt(k?.projetos_inferidos)} inferidos`,
+      value: projIndisp ? '—' : formatInt(k?.total_projetos),
+      subtitle: projIndisp
+        ? formatMissingBeforeYear(m!.projetos!)
+        : `${formatInt(k?.projetos_aprovados)} aprovados pela diretoria`,
       icon: Briefcase,
     },
     {
       key: 'pesq-bolsas',
       title: 'Orientações e bolsas',
-      value: formatInt(k?.total_orientacoes),
-      subtitle: `${formatInt(k?.bolsistas_distintos)} bolsistas · ${formatInt(k?.voluntarios_distintos)} voluntários`,
+      value: bolsasIndisp ? '—' : formatInt(k?.total_orientacoes),
+      subtitle: bolsasIndisp
+        ? formatMissingBeforeYear(m!.orientacoes!)
+        : `${formatInt(k?.bolsistas_distintos)} bolsistas · ${formatInt(k?.voluntarios_distintos)} voluntários`,
       icon: Users,
     },
     {
-      key: 'pesq-investimento',
-      title: 'Investimento em bolsas',
-      value: formatCompactBrl(k?.investimento_estimado),
-      subtitle: 'Soma por cotas e vigência',
-      badge: 'Estimativa calculada',
-      icon: DollarSign,
-    },
-    {
       key: 'pesq-obras',
-      title: 'Obras científicas únicas',
-      value: formatInt(k?.obras_unicas),
-      subtitle: `${formatInt(k?.artigos_periodico)} artigos · ${formatInt(k?.softwares_patentes)} softwares/patentes`,
+      title: 'Produção científica',
+      value: prodIndisp ? '—' : formatInt(k?.obras_unicas),
+      subtitle: prodIndisp
+        ? formatMissingBeforeYear(m!.producao!)
+        : `${formatInt(k?.artigos_periodico)} artigos · ${formatInt(k?.softwares_patentes)} softwares e patentes`,
       icon: BookOpen,
-    },
-    {
-      key: 'pesq-pesquisadores',
-      title: 'Pesquisadores (Lattes)',
-      value: formatInt(k?.pesquisadores_lattes),
-      subtitle: `${formatInt(k?.bolsistas_produtividade)} bolsistas de produtividade (PQ)`,
-      icon: GraduationCap,
     },
     {
       key: 'pesq-grupos',
@@ -64,33 +59,57 @@ const kpiItems = computed<InicioKpiItem[]>(() => {
       subtitle: `${formatInt(k?.membros_ativos_grupos)} membros ativos · ${formatInt(k?.lideres_grupos)} líderes`,
       icon: Award,
     },
-    {
-      key: 'pesq-aprovados',
-      title: 'Projetos aprovados',
-      value: formatInt(k?.projetos_aprovados),
-      subtitle: 'Parecer favorável da diretoria',
-      icon: FlaskConical,
-    },
-    {
-      key: 'pesq-autores',
-      title: 'Autores distintos',
-      value: formatInt(k?.autores_distintos),
-      subtitle: 'Produção científica (Lattes)',
-      icon: Users,
-    },
   ]
 })
 
+const evolucaoRows = computed(() =>
+  (props.data?.evolucao_anual ?? []).filter((r) => r.projetos > 0 || r.orientacoes > 0),
+)
+
+const firstProjetosYear = computed<number | null>(
+  () => props.data?.anos_minimos?.projetos ?? evolucaoRows.value.find((r) => r.projetos > 0)?.ano ?? null,
+)
+
+const hasLeadingMissingProjetos = computed(
+  () => firstProjetosYear.value != null && evolucaoRows.value.length > 0 && evolucaoRows.value[0].ano < firstProjetosYear.value,
+)
+
 const evolucaoChart = computed<ChatChart | null>(() => {
-  const rows = props.data?.evolucao_anual ?? []
+  const rows = evolucaoRows.value
   if (!rows.length) return null
+  const startYear = firstProjetosYear.value
+  const m = props.data?.anos_minimos
   return {
     categories: rows.map((r) => String(r.ano)),
     series: [
-      { name: 'Projetos', data: rows.map((r) => r.projetos) },
-      { name: 'Orientações e bolsas', data: rows.map((r) => r.orientacoes) },
-      { name: 'Obras únicas', data: rows.map((r) => r.obras_unicas) },
+      {
+        name: 'Projetos',
+        data: rows.map((r) => (startYear != null && r.ano >= startYear ? r.projetos : null)),
+      },
+      {
+        name: 'Orientações e bolsas',
+        data: rows.map((r) => (isBeforeMinYear(r.ano, m?.orientacoes) ? null : r.orientacoes)),
+      },
     ],
+  }
+})
+
+const evolucaoSubtitle = computed(() => {
+  if (props.filters.ano) {
+    return `Projetos cadastrados e orientações/bolsas em ${props.filters.ano}.`
+  }
+  const base = 'Projetos cadastrados e orientações/bolsas por ano (a partir de 2015).'
+  return hasLeadingMissingProjetos.value
+    ? `${base} Projetos com ano de início a partir de ${firstProjetosYear.value}.`
+    : base
+})
+
+const producaoAnualChart = computed<ChatChart | null>(() => {
+  const rows = (props.data?.evolucao_anual ?? []).filter((r) => r.obras_unicas > 0)
+  if (!rows.length) return null
+  return {
+    categories: rows.map((r) => String(r.ano)),
+    series: [{ name: 'Obras únicas', data: rows.map((r) => r.obras_unicas) }],
   }
 })
 
@@ -114,31 +133,6 @@ const producaoTipoChart = computed<ChatChart | null>(() => {
     series: [{ name: 'Obras únicas', data: rows.map((r) => r.obras_unicas) }],
   }
 })
-
-const naturezaChart = computed<ChatChart | null>(() => {
-  const rows = props.data?.projetos_por_natureza ?? []
-  if (!rows.length) return null
-  return {
-    categories: rows.map((r) => formatDomainLabel(r.natureza)),
-    series: [{ name: 'Projetos', data: rows.map((r) => r.total) }],
-  }
-})
-
-const entityOptions: EntityOption[] = [
-  { key: 'projetos', label: 'Projetos de pesquisa', searchPlaceholder: 'Buscar por título, coordenador, palavra-chave ou parceiro…' },
-  { key: 'bolsas', label: 'Orientações e bolsas', searchPlaceholder: 'Buscar por plano de trabalho, projeto, orientando, orientador ou programa…' },
-  { key: 'producoes', label: 'Produção científica', searchPlaceholder: 'Buscar por título da obra, autor, periódico ou tipo…' },
-  { key: 'pesquisadores', label: 'Pesquisadores (Lattes)', searchPlaceholder: 'Buscar por nome, titulação, área ou linha de pesquisa…' },
-  { key: 'grupos', label: 'Grupos CNPq', searchPlaceholder: 'Buscar por nome do grupo, líder, área ou parceiro…' },
-]
-
-const tableFilters = computed(() => ({
-  campus: props.filters.campus,
-  ano: props.filters.ano,
-  grande_area: props.filters.pesquisaGrandeArea,
-  natureza_projeto: props.filters.naturezaProjeto,
-  programa_fomento: props.filters.programaFomento,
-}))
 
 const chatSuggestions = computed<InicioChatSuggestion[]>(() => {
   const escopo = `no ${props.campusLabel}`
@@ -166,8 +160,8 @@ const chatSuggestions = computed<InicioChatSuggestion[]>(() => {
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <InicioChartCard
         test-id="inicio-chart-pesq-evolucao"
-        title="Evolução anual de pesquisa e produção"
-        :subtitle="filters.ano ? `Projetos cadastrados, orientações/bolsas e obras científicas únicas em ${filters.ano}.` : 'Projetos cadastrados, orientações/bolsas e obras científicas únicas por ano (a partir de 2015).'"
+        title="Projetos e orientações por ano"
+        :subtitle="evolucaoSubtitle"
         :chart="evolucaoChart"
         default-type="line"
         :loading="loading"
@@ -175,9 +169,19 @@ const chatSuggestions = computed<InicioChatSuggestion[]>(() => {
       />
 
       <InicioChartCard
+        test-id="inicio-chart-pesq-producao-anual"
+        title="Produção científica por ano"
+        :subtitle="filters.ano ? `Obras científicas únicas registradas em ${filters.ano}.` : 'Obras científicas únicas por ano no Lattes (a partir de 2015).'"
+        :chart="producaoAnualChart"
+        default-type="bar"
+        :loading="loading"
+        empty-text="Sem produções científicas para os filtros selecionados."
+      />
+
+      <InicioChartCard
         test-id="inicio-chart-pesq-programas"
         title="Orientações por programa de fomento"
-        subtitle="Distribuição entre orientações bolsistas e voluntárias nos principais programas do SigPesq."
+        subtitle="Distribuição entre orientações bolsistas e voluntárias nos principais programas."
         :chart="programasChart"
         default-type="horizontal_bar"
         :loading="loading"
@@ -193,29 +197,26 @@ const chatSuggestions = computed<InicioChatSuggestion[]>(() => {
         :loading="loading"
         empty-text="Sem produções registradas para os filtros selecionados."
       />
-
-      <InicioChartCard
-        test-id="inicio-chart-pesq-natureza"
-        title="Projetos por natureza"
-        subtitle="Pesquisa aplicada vs. pesquisa básica (cadastros completos no SigPesq)."
-        :chart="naturezaChart"
-        default-type="horizontal_bar"
-        :loading="loading"
-        empty-text="Sem projetos com natureza informada para este recorte."
-      />
     </div>
 
-    <InicioEntityTable
-      title="Diretório de Pesquisa, Produção e Grupos"
-      subtitle="Pesquise localmente sem chave de API e exporte o recorte filtrado em CSV ou Excel."
-      :entities="entityOptions"
-      :filter-params="tableFilters"
-      :reload-seq="reloadSeq"
-    />
+    <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle bg-surface-elevated/45 px-4 py-3 text-xs text-text-secondary">
+      <span class="flex items-center gap-2">
+        <Table2 class="h-4 w-4 shrink-0 text-accent" />
+        Precisa consultar registro por registro ou montar cruzamentos?
+      </span>
+      <router-link
+        to="/explorar"
+        data-testid="inicio-pesq-ir-explorar"
+        class="inline-flex items-center gap-1 font-semibold text-accent hover:underline"
+      >
+        Abrir em Explorar dados
+        <ArrowRight class="h-3.5 w-3.5" />
+      </router-link>
+    </div>
 
     <InicioChatBridge
-      title="Precisa cruzar projetos, grupos e produções?"
-      description="Faça perguntas específicas ao Chat sobre coautoria, vigência de bolsas ou histórico de pesquisadores."
+      title="Quer saber algo mais específico sobre Pesquisa? Pergunte ao Chat do Adito"
+      description="Pergunte em linguagem natural sobre coautoria, vigência de bolsas, projetos por tema ou histórico de pesquisadores."
       :suggestions="chatSuggestions"
       :llm-configured="llmConfigured"
     />

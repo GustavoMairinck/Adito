@@ -308,4 +308,49 @@ describe('modules/chat/composables/useChatHistory', () => {
     await expect(history.handleTogglePinConversation('conv-pin-1')).rejects.toThrow('Falha ao desafixar')
     expect(history.conversations.value[0].isPinned).toBe(true)
   })
+
+  it('ensureFreshConversation protege conversa local vazia contra syncFromBackend em voo (?novo=1)', async () => {
+    let resolveList!: (value: unknown) => void
+    callMock.mockImplementation((method: string) => {
+      if (method === 'chat.conversations.list') {
+        return new Promise((resolve) => {
+          resolveList = resolve
+        })
+      }
+      return Promise.resolve(null)
+    })
+
+    // Simula entrada direta em /chat?novo=1 com syncFromBackend ainda em andamento
+    const history = useChatHistory()
+    const freshLocalId = history.currentConvId.value!
+    expect(freshLocalId.startsWith('local-')).toBe(true)
+    history.ensureFreshConversation()
+
+    // Histórico remoto chega depois de ensureFreshConversation()
+    resolveList([
+      {
+        id: 'conv-remota-antiga',
+        title: 'Conversa anterior',
+        contexto: 'ctx-1',
+        created_at: '2026-11-18T10:00:00Z',
+        messages: [
+          { id: 'u-old', role: 'user', content: 'Pergunta antiga', created_at: '2026-11-18T10:00:01Z' },
+        ],
+      },
+    ])
+    await new Promise((r) => setTimeout(r, 0))
+
+    // A conversa limpa deve permanecer selecionada enquanto o histórico remoto entra na lista
+    expect(history.currentConvId.value).toBe(freshLocalId)
+    expect(history.currentConversation.value.messages).toHaveLength(1)
+    expect(history.conversations.value.map((c) => c.id)).toEqual([freshLocalId, 'conv-remota-antiga'])
+
+    // Ao selecionar a conversa antiga e chamar ensureFreshConversation() de novo, cria uma nova local limpa
+    history.setCurrentConvId('conv-remota-antiga')
+    expect(history.currentConvId.value).toBe('conv-remota-antiga')
+    history.ensureFreshConversation()
+    expect(history.currentConvId.value?.startsWith('local-')).toBe(true)
+    expect(history.currentConvId.value).not.toBe(freshLocalId)
+    expect(history.currentConversation.value.messages).toHaveLength(1)
+  })
 })

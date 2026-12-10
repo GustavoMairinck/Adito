@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue'
 import { ArrowDown, ArrowUp, Database } from 'lucide-vue-next'
 import type { DataColumn, DataValue } from '../types'
 
-defineProps<{
+const props = defineProps<{
   rows: Record<string, DataValue>[]
   columns: DataColumn[]
   /** Sem `sort`, o cabeçalho não ordena (resultado de SQL, que já vem na ordem da consulta). */
@@ -11,6 +12,15 @@ defineProps<{
 }>()
 
 defineEmits<{ sort: [column: string] }>()
+
+// Célula de texto cortada abre com um clique (ou Enter) e fecha com outro; trocar de página recolhe tudo.
+const expanded = ref(new Set<string>())
+watch(() => props.rows, () => { expanded.value = new Set() })
+function toggleCell(key: string) {
+  const next = new Set(expanded.value)
+  if (!next.delete(key)) next.add(key)
+  expanded.value = next
+}
 
 const formatValue = (value: DataValue) => {
   if (value === null) return '—'
@@ -71,11 +81,17 @@ const formatValue = (value: DataValue) => {
             v-for="(column, index) in columns"
             :key="column.name"
             :title="formatValue(row[column.name] ?? null)"
+            :tabindex="typeof row[column.name] === 'string' ? 0 : undefined"
+            :aria-expanded="typeof row[column.name] === 'string' ? expanded.has(`${rowIndex}:${column.name}`) : undefined"
             :class="[
-              'max-w-xs truncate whitespace-nowrap border-b border-border-subtle bg-surface px-4 py-2.5 transition-colors group-hover:bg-surface-elevated',
+              'max-w-xs border-b border-border-subtle bg-surface px-4 py-2.5 transition-colors group-hover:bg-surface-elevated',
+              expanded.has(`${rowIndex}:${column.name}`) ? 'whitespace-normal break-words' : 'truncate whitespace-nowrap',
+              typeof row[column.name] === 'string' ? 'cursor-pointer' : '',
               index === 0 ? 'sticky left-0 z-[1] border-r font-medium text-text-primary' : '',
               typeof row[column.name] === 'number' ? 'text-right font-mono tabular-nums' : index ? 'text-text-secondary' : '',
             ]"
+            @click="typeof row[column.name] === 'string' && toggleCell(`${rowIndex}:${column.name}`)"
+            @keydown.enter="typeof row[column.name] === 'string' && toggleCell(`${rowIndex}:${column.name}`)"
           >
             {{ formatValue(row[column.name] ?? null) }}
           </td>
