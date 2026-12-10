@@ -42,9 +42,9 @@ COLOR_YELLOW := \033[33m
 COLOR_RED    := \033[31m
 
 .PHONY: help all dev desktop dev-front build-front dev-tauri \
-        db etl etl-popular etl-cruzar etl-ver etl-pii etl-extract \
+        db db-embeddings etl etl-popular etl-cruzar etl-ver etl-pii etl-extract \
         etl-src-acoes etl-src-participacoes etl-sigpesq etl-cnpq etl-lattes \
-        test test-etl test-core test-mcp test-front test-e2e test-e2e-live test-perf test-eval test-tauri \
+        test test-etl test-core test-mcp test-front test-e2e test-e2e-live test-perf test-eval test-eval-comparar test-tauri \
         chave-dados publicar-dados nucleo instalador \
         setup setup-app setup-etl clean clean-all \
         check-setup check-front check-desktop check-brutos check-etl-env check-etl-env-src check-etl-env-sigpesq
@@ -95,19 +95,40 @@ dev-tauri: check-desktop ## Roda a casca desktop Tauri diretamente via cargo run
 # ------------------------------------------------------------------------------
 # 🔄 Banco de Dados & Fatos Analíticas (SQLite)
 # ------------------------------------------------------------------------------
-db: check-setup check-brutos ## Reconstrói o banco SQLite (dados.db) com tabelas relacionais e 8 Views dinâmicas das fatos
+db: check-setup check-brutos ## Reconstrói o banco SQLite (dados.db), 8 Views e embeddings locais (use SEM_EMBEDDINGS=1 para pular)
 	@echo -e "$(COLOR_CYAN)→ Processando carga e populando banco SQLite nativo (dados.db)...$(COLOR_RESET)"
 	@if [ -f "$(ETL_DIR)/trabalho/pessoas.json" ] && [ -z "$$(find "$(ETL_DIR)/brutos" -type f ! -name '.*' -newer "$(ETL_DIR)/trabalho/pessoas.json" 2>/dev/null | head -n 1)" ]; then \
-		echo -e "  [1/2] Usando trabalho/pessoas.json atualizado para carga rápida..."; \
+		echo -e "  [1/3] Usando trabalho/pessoas.json atualizado para carga rápida..."; \
 	else \
-		echo -e "  [1/2] Gerando/atualizando cruzamento de identidades (brutos mais recentes que pessoas.json)..."; \
+		echo -e "  [1/3] Gerando/atualizando cruzamento de identidades (brutos mais recentes que pessoas.json)..."; \
 		cd "$(ETL_DIR)" && "$(ETL_CLI)" cruzar; \
 	fi
-	@echo -e "  [2/2] Inserindo tabelas relacionais e gerando 8 Views de fatos analíticas v2.2..."
+	@echo -e "  [2/3] Inserindo tabelas relacionais e gerando 8 Views de fatos analíticas (FORMATO=3)..."
 	@"$(APP_PYTHON)" "$(SCRIPTS_DIR)/popular_banco.py" --etl "$(ETL_DIR)" --banco "$(APP_DIR)/data/dados.db"
+	@if [ "$(SEM_EMBEDDINGS)" = "1" ]; then \
+		echo -e "$(COLOR_YELLOW)  [3/3] Pulando geração de embeddings locais (SEM_EMBEDDINGS=1). Rode 'make db-embeddings' depois.$(COLOR_RESET)"; \
+	else \
+		echo -e "  [3/3] Gerando embeddings locais dos valores em dados.db (sem API)..."; \
+		"$(APP_PYTHON)" "$(SCRIPTS_DIR)/gerar_embeddings_dados.py" "$(APP_DIR)/data/dados.db"; \
+	fi
 	@mkdir -p "$(DATA_DIR)"
 	@cp -f "$(APP_DIR)/data/dados.db" "$(DATA_DIR)/dados.db"
 	@echo -e "$(COLOR_GREEN)✓ Banco dados.db (SQLite) e views analíticas prontos com sucesso!$(COLOR_RESET)"
+
+db-embeddings: check-setup ## Gera/atualiza embeddings locais em dados.db e sincroniza com DATA_DIR (use INCREMENTAL=1 para incremental)
+	@if [ ! -f "$(APP_DIR)/data/dados.db" ]; then \
+		echo -e "$(COLOR_RED)❌ Erro: $(APP_DIR)/data/dados.db não encontrado. Execute 'make db' primeiro.$(COLOR_RESET)"; \
+		exit 1; \
+	fi
+	@echo -e "$(COLOR_CYAN)→ Gerando embeddings locais em $(APP_DIR)/data/dados.db...$(COLOR_RESET)"
+	@if [ "$(INCREMENTAL)" = "1" ]; then \
+		"$(APP_PYTHON)" "$(SCRIPTS_DIR)/gerar_embeddings_dados.py" "$(APP_DIR)/data/dados.db" --incremental; \
+	else \
+		"$(APP_PYTHON)" "$(SCRIPTS_DIR)/gerar_embeddings_dados.py" "$(APP_DIR)/data/dados.db"; \
+	fi
+	@mkdir -p "$(DATA_DIR)"
+	@cp -f "$(APP_DIR)/data/dados.db" "$(DATA_DIR)/dados.db"
+	@echo -e "$(COLOR_GREEN)✓ Embeddings locais gerados e dados.db sincronizado com $(DATA_DIR)!$(COLOR_RESET)"
 
 etl: check-etl-env etl-extract etl-cruzar db ## Ciclo completo de ETL: extração externa, cruzamento e carga no SQLite
 
@@ -157,7 +178,7 @@ test-etl: check-setup ## Executa os testes automatizados do ETL (pytest)
 
 test-core: check-setup ## Executa os testes unitários do núcleo Python (datastore, authorizer e regressão)
 	@echo -e "$(COLOR_CYAN)→ Executando testes unitários do núcleo Python...$(COLOR_RESET)"
-	@cd "$(APP_DIR)/backend/nucleo" && "$(APP_PYTHON)" -m unittest core.tests core.test_datastore_sqlite core.test_embeddings_locais
+	@cd "$(APP_DIR)/backend/nucleo" && "$(APP_PYTHON)" -m unittest core.tests core.test_datastore_sqlite core.test_embeddings_locais core.test_inicio_rpc
 
 test-mcp: check-setup ## Executa os testes de contrato e integração STDIO/MCP
 	@echo -e "$(COLOR_CYAN)→ Executando testes de STDIO e Contrato RPC...$(COLOR_RESET)"
@@ -191,6 +212,9 @@ test-perf: check-setup ## Executa o benchmark de performance/latência do núcle
 test-eval: check-setup ## Executa avaliação híbrida de acurácia da IA (SQL gabarito + LLM Judge — requer GEMINI_API_KEY)
 	@echo -e "$(COLOR_CYAN)→ Executando avaliação híbrida de acurácia da IA...$(COLOR_RESET)"
 	@cd "$(APP_DIR)" && "$(APP_PYTHON)" scripts/eval_acuracia.py $(ARGS)
+
+test-eval-comparar: check-setup ## Roda a avaliação de acurácia em várias refs e rodadas e compara (ex.: ARGS="--refs development HEAD --rodadas 3")
+	@cd "$(APP_DIR)" && "$(APP_PYTHON)" scripts/comparar_acuracia.py $(ARGS)
 
 test-tauri: check-desktop ## Executa os testes unitários em Rust da casca Tauri
 	@echo -e "$(COLOR_CYAN)→ Executando testes do Tauri (Rust)...$(COLOR_RESET)"

@@ -246,19 +246,19 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
             ):
                 self.assertIn(col, row.keys())
 
-            # 4. Extensao participacao: id_pessoa_participante, flag_certificado, flag_aprovado
+            # 4. Extensao participacao: id_pessoa_participante, natureza, flag_certificado, flag_aprovado
             cur = conn.execute(
-                "SELECT id_pessoa_participante, flag_certificado, flag_aprovado "
+                "SELECT id_pessoa_participante, natureza, flag_certificado, flag_aprovado "
                 "FROM vfact_extensao_participacao_resolved LIMIT 1"
             )
             row = cur.fetchone()
             self.assertIsNotNone(row)
-            for col in ("id_pessoa_participante", "flag_certificado", "flag_aprovado"):
+            for col in ("id_pessoa_participante", "natureza", "flag_certificado", "flag_aprovado"):
                 self.assertIn(col, row.keys())
 
-            # 5. Projeto pesquisa: flag_sigilo, id_pessoa_coordenador, grupos_pesquisa, grupos_externos, equipes
+            # 5. Projeto pesquisa: id_pessoa_coordenador, grupos_pesquisa, grupos_externos, equipes (flag_sigilo zerada para compatibilidade v0.2.0)
             cur = conn.execute(
-                "SELECT duracao_meses_prevista, flag_projeto_completo, flag_sigilo, id_pessoa_coordenador, "
+                "SELECT duracao_meses_prevista, flag_projeto_completo, id_pessoa_coordenador, "
                 "parceiros_demandantes, grupos_pesquisa, grupos_externos, "
                 "qtd_pesquisadores_equipe, qtd_estudantes_equipe "
                 "FROM vfact_projeto_pesquisa_resolved LIMIT 1"
@@ -266,7 +266,7 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
             row = cur.fetchone()
             self.assertIsNotNone(row)
             for col in (
-                "duracao_meses_prevista", "flag_projeto_completo", "flag_sigilo", "id_pessoa_coordenador",
+                "duracao_meses_prevista", "flag_projeto_completo", "id_pessoa_coordenador",
                 "parceiros_demandantes", "grupos_pesquisa", "grupos_externos",
                 "qtd_pesquisadores_equipe", "qtd_estudantes_equipe",
             ):
@@ -286,29 +286,47 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
             ):
                 self.assertIn(col, row.keys())
 
-            # 7. Novas views Issue #139 (EPIC-21): equipe de execucao e curriculo de pesquisador
+            # 7. Views equipe de execucao (17 cols) e curriculo de pesquisador (15 cols) — EPIC-21/23
             cur = conn.execute(
                 "SELECT id_membro_equipe, id_acao, titulo_acao, id_atividade, nome_atividade, "
-                "tipo_atividade, tipo_acao, campus, grande_area, id_pessoa_membro, nome_membro, "
+                "tipo_atividade, tipo_acao, natureza, campus, grande_area, id_pessoa_membro, nome_membro, "
                 "vinculo, papel_membro, data_inicio, data_fim, ano_inicio "
                 "FROM vfact_extensao_equipe_execucao_resolved LIMIT 1"
             )
             row = cur.fetchone()
             self.assertIsNotNone(row)
-            self.assertEqual(len(row.keys()), 16)
+            self.assertEqual(len(row.keys()), 17)
 
             cur = conn.execute(
                 "SELECT id_pessoa_pesquisador, nome_pesquisador, id_lattes, campus, "
-                "instituicao_vinculo, titulacao, flag_bolsista_produtividade, bolsa_produtividade, "
-                "data_atualizacao_cv, grandes_areas, areas_atuacao, linhas_pesquisa, idiomas, "
-                "formacoes_academicas "
+                "instituicao_vinculo, titulacao, flag_bolsista_produtividade, categoria_bolsa_produtividade, "
+                "bolsa_produtividade, data_atualizacao_cv, grandes_areas, areas_atuacao, linhas_pesquisa, "
+                "idiomas, formacoes_academicas "
                 "FROM vfact_pesquisador_curriculo_resolved LIMIT 1"
             )
             curriculo_cols = [d[0] for d in (cur.description or ())]
-            self.assertEqual(len(curriculo_cols), 14)
+            self.assertEqual(len(curriculo_cols), 15)
             row = cur.fetchone()
             if tem_lattes:
                 self.assertIsNotNone(row)
+
+            # 7b. US-BI-01: rotulo limpo 'Sem Agência Financiadora' e categoria DT/PQ
+            rotulo_antigo = conn.execute(
+                "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved "
+                "WHERE agencia_financiadora = 'Recurso Institucional Ifes'"
+            ).fetchone()[0]
+            self.assertEqual(rotulo_antigo, 0)
+            sem_fin = conn.execute(
+                "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved "
+                "WHERE agencia_financiadora = 'Sem Agência Financiadora'"
+            ).fetchone()[0]
+            self.assertGreater(sem_fin, 0)
+            if tem_lattes:
+                dt_count = conn.execute(
+                    "SELECT COUNT(*) FROM vfact_pesquisador_curriculo_resolved "
+                    "WHERE categoria_bolsa_produtividade = 'DT'"
+                ).fetchone()[0]
+                self.assertEqual(dt_count, 4)
 
             # 8. Consistencia campus/instituicao_vinculo e formacoes limpas (Issue #139)
             for view_lattes in ("vfact_producao_cientifica_resolved", "vfact_pesquisador_curriculo_resolved"):
@@ -360,6 +378,30 @@ class DatastoreSQLiteSecurityTests(unittest.TestCase):
                 "WHERE flag_cancelado = 0 AND (nome_cancelador IS NOT NULL OR data_cancelado IS NOT NULL)"
             ).fetchone()[0]
             self.assertEqual(incoerentes, 0)
+
+            # 11. Sigilo protegido na view: nenhum projeto sigiloso (sigilo = 1) nem orientacao vinculada aparece nas views
+            vazamento_proj = conn.execute(
+                "SELECT COUNT(*) FROM vfact_projeto_pesquisa_resolved v "
+                "INNER JOIN projeto_pesquisa pp ON v.id_projeto = pp.id WHERE COALESCE(pp.sigilo, 0) = 1"
+            ).fetchone()[0]
+            self.assertEqual(vazamento_proj, 0)
+            vazamento_orient = conn.execute(
+                "SELECT COUNT(*) FROM vfact_orientacao_bolsa_resolved v "
+                "INNER JOIN projeto_pesquisa pp ON v.id_projeto = pp.id WHERE COALESCE(pp.sigilo, 0) = 1"
+            ).fetchone()[0]
+            self.assertEqual(vazamento_orient, 0)
+
+            # Compatibilidade v0.2.0: flag_sigilo mantida sempre zerada sem vazar sigilosos
+            cols_proj = {r["name"] for r in conn.execute('PRAGMA table_info("vfact_projeto_pesquisa_resolved")').fetchall()}
+            self.assertIn("flag_sigilo", cols_proj)
+            max_flag_sigilo = conn.execute(
+                "SELECT COALESCE(MAX(flag_sigilo), 0) FROM vfact_projeto_pesquisa_resolved"
+            ).fetchone()[0]
+            self.assertEqual(max_flag_sigilo, 0)
+            compat_v020 = conn.execute(
+                "SELECT COUNT(*) FROM vfact_projeto_pesquisa_resolved WHERE flag_sigilo = 1"
+            ).fetchone()[0]
+            self.assertEqual(compat_v020, 0)
         finally:
             conn.close()
 

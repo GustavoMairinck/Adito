@@ -88,7 +88,7 @@ async function copyCode(stepId: string, code: string) {
 </script>
 
 <template>
-  <div class="reasoning-trace mb-3" data-testid="adito-reasoning-trace">
+  <div class="reasoning-trace mb-3 min-w-0 max-w-full" data-testid="adito-reasoning-trace">
     <div class="flex items-center justify-between gap-2 pr-1">
       <button
         type="button"
@@ -186,7 +186,7 @@ async function copyCode(stepId: string, code: string) {
                     aria-hidden="true"
                   />
                 </div>
-                <p v-if="step.subtitle" class="mt-0.5 text-xs text-text-secondary">
+                <p v-if="step.subtitle" class="mt-0.5 text-xs text-text-secondary break-words [overflow-wrap:anywhere]">
                   {{ step.subtitle }}
                 </p>
 
@@ -194,7 +194,7 @@ async function copyCode(stepId: string, code: string) {
                   <li
                     v-for="(detail, detailIdx) in step.details"
                     :key="`${step.id}-detail-${detailIdx}`"
-                    class="text-[11px] leading-relaxed text-text-muted"
+                    class="text-[11px] leading-relaxed text-text-muted break-words [overflow-wrap:anywhere]"
                   >
                     {{ detail }}
                   </li>
@@ -202,7 +202,7 @@ async function copyCode(stepId: string, code: string) {
 
                 <div
                   v-if="step.code"
-                  class="mt-2 overflow-hidden rounded-lg border border-border-subtle bg-surface-elevated/70"
+                  class="mt-2 min-w-0 max-w-full overflow-hidden rounded-lg border border-border-subtle bg-surface-elevated/70"
                 >
                   <div class="flex items-center justify-between border-b border-border-subtle/70 px-2.5 py-1">
                     <span class="font-mono text-[10px] font-semibold uppercase tracking-wider text-text-muted">
@@ -219,7 +219,7 @@ async function copyCode(stepId: string, code: string) {
                       <span>{{ copiedStepId === step.id ? 'Copiado' : 'Copiar' }}</span>
                     </button>
                   </div>
-                  <pre class="overflow-x-auto p-2.5 font-mono text-[11px] leading-relaxed text-text-primary whitespace-pre-wrap">{{ step.code }}</pre>
+                  <pre class="max-w-full overflow-x-auto p-2.5 font-mono text-[11px] leading-relaxed text-text-primary whitespace-pre">{{ step.code }}</pre>
                 </div>
               </div>
             </li>
@@ -283,6 +283,7 @@ async function copyCode(stepId: string, code: string) {
 
 .trace-accordion-inner {
   overflow: hidden;
+  min-width: 0;
 }
 
 @keyframes trace-spin {

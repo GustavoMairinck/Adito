@@ -20,7 +20,7 @@ const contextoOptions = computed(() => contextos.value.map((c) => ({ value: c.id
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-4xl flex-wrap items-center gap-2 px-5 pt-2 text-xs text-text-secondary">
+  <div class="mx-auto flex w-full min-w-0 max-w-6xl flex-wrap items-center gap-2 px-4 pt-2 sm:px-6 md:px-7 text-xs text-text-secondary">
     <Database class="h-3.5 w-3.5 shrink-0 text-[var(--brand-primary)] dark:text-[#68d388]" />
 
     <template v-if="isNewConversation">

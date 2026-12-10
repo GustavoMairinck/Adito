@@ -13,7 +13,7 @@ test.describe('Explorar dados', () => {
 
     // Tabela pelo dropdown; a tabela sem colunas aparece indisponível.
     await page.locator('#explorer-table').click()
-    await expect(page.getByRole('option', { name: /Ações de Extensão/ })).toHaveAttribute('aria-disabled', 'true')
+    await expect(page.getByRole('option', { name: /^Ações\b/ })).toHaveAttribute('aria-disabled', 'true')
     await page.getByRole('option', { name: /Projetos de Pesquisa/ }).click()
 
     const consulta = page.getByRole('region', { name: 'Consulta da tabela' })
@@ -27,14 +27,91 @@ test.describe('Explorar dados', () => {
     await page.getByPlaceholder('Digite um termo…').fill('Robótica')
     await expect(consulta.getByText('1 – 1 de 1')).toBeVisible()
     await expect(consulta.getByText('Robótica educacional 100%')).toBeVisible()
+    // Clicar na célula de texto expande o valor; clicar de novo recolhe.
+    const celula = consulta.getByRole('cell', { name: 'Robótica educacional 100%' })
+    await celula.click()
+    await expect(celula).toHaveAttribute('aria-expanded', 'true')
+    await celula.click()
+    await expect(celula).toHaveAttribute('aria-expanded', 'false')
     await page.getByPlaceholder('Digite um termo…').fill('')
     await expect(consulta.getByText('1 – 25 de 33')).toBeVisible()
 
-    // Gráfico: conta os registros por valor da coluna escolhida
-    await consulta.getByRole('button', { name: /Gráfico/ }).click()
-    await page.locator('#explorer-group').click()
-    await page.getByRole('option', { name: 'grande_area' }).click()
-    await expect(consulta.getByText(/valores mais frequentes de grande_area/)).toBeVisible()
+    // Dá para desmarcar todas as colunas e marcar de novo.
+    await page.getByRole('button', { name: 'Desmarcar todas' }).click()
+    await expect(consulta.getByText('Marque ao menos uma coluna')).toBeVisible()
+    await page.getByRole('button', { name: 'Marcar todas' }).click()
+    await expect(consulta.getByText('1 – 25 de 33')).toBeVisible()
+
+    expect(getErrors()).toEqual([])
+  })
+
+  test('monta gráfico em passos, com exemplo, clique, arrasto, filtro e fixa no painel', async ({ page }) => {
+    const getErrors = trackPageErrors(page)
+    await installTauriMock(page)
+    await page.goto('/#/explorar')
+
+    await page.getByRole('button', { name: 'Gráfico', exact: true }).click()
+    // O seletor de tabela do topo é do modo Tabela; no Gráfico, as tabelas viram pastas.
+    await expect(page.locator('#explorer-table')).toHaveCount(0)
+    const arvore = page.getByRole('complementary', { name: 'Tabelas e colunas' })
+    const grafico = page.getByRole('region', { name: 'Gráfico montado' })
+    const frase = grafico.getByLabel('O que o gráfico mostra')
+
+    // Exemplo pronto monta o gráfico e a frase explica o que ele mostra.
+    await grafico.getByRole('button', { name: 'Projetos por campus e natureza' }).click()
+    await expect(frase).toHaveText('Quantidade de projetos por campus, dividido por natureza projeto, só onde Parecer diretoria é APROVADO')
+    await expect(grafico.getByText('2 grupos')).toBeVisible()
+    // O filtro padrão das rules aparece no passo 4 e vale só para a tabela dele.
+    await expect(page.getByRole('group', { name: 'Filtros (opcional)' }).getByText(/padrão, só nesta tabela/)).toBeVisible()
+    await expect(grafico.getByText('SQL desta consulta')).toBeVisible()
+    await expect(grafico.getByRole('button', { name: 'Copiar SQL' })).toBeVisible()
+    // Comparar: marcar só alguns valores da coluna comparada e alternar lado a lado / empilhado.
+    const comparar = page.getByRole('group', { name: 'Legenda (opcional)' })
+    await comparar.getByRole('checkbox', { name: 'PESQUISA_BASICA' }).check()
+    await expect(frase).toContainText('Natureza projeto é PESQUISA_BASICA')
+    await comparar.getByRole('checkbox', { name: 'PESQUISA_BASICA' }).uncheck()
+    await expect(frase).not.toContainText('Natureza projeto é')
+    // Remover a medida mantém o resto; "Limpar tudo" volta à tela vazia.
+    await page.getByRole('button', { name: 'Remover Quantidade de projetos' }).click()
+    // Sem a medida da tabela, o filtro padrão dela sai junto (senão a frase mostraria um filtro que não vale).
+    await expect(page.getByRole('group', { name: 'Filtros (opcional)' }).getByText(/padrão, só nesta tabela/)).toHaveCount(0)
+    await expect(page.getByRole('group', { name: 'Eixo X' }).locator('span', { hasText: /^Campus/ })).toBeVisible()
+    await page.getByRole('button', { name: 'Limpar tudo' }).click()
+    await expect(page.getByRole('group', { name: 'Eixo X' }).locator('span', { hasText: /^Campus/ })).toHaveCount(0)
+    await expect(grafico.getByRole('button', { name: 'Projetos por campus e natureza' })).toBeVisible()
+
+    // Passo 1 por botão; passo 2 pelo menu da coluna na pasta (a primeira pasta começa aberta).
+    await page.getByRole('group', { name: 'Eixo Y' }).getByRole('button', { name: '+ projetos' }).click()
+    await arvore.getByRole('button', { name: /^Bolsas e Orientações/ }).click()
+    await arvore.getByRole('button', { name: /^Projetos de Pesquisa/ }).click()
+    await arvore.getByRole('button', { name: 'Grande área', exact: true }).click()
+    const menu = arvore.getByRole('group', { name: 'Usar Grande área em' })
+    await expect(menu.getByText(/Exemplos: /)).toBeVisible()
+    await expect(menu.getByRole('button', { name: 'Legenda' })).toBeDisabled()
+    await menu.getByRole('button', { name: 'Eixo X' }).click()
+    await expect(grafico.getByText('4 grupos')).toBeVisible()
+
+    // Arrastar a coluna para o passo 3 divide cada barra por ano.
+    await arvore.getByRole('button', { name: 'Ano', exact: true }).dragTo(page.getByRole('group', { name: 'Legenda (opcional)' }))
+    await expect(frase).toContainText('dividido por ano')
+
+    // Filtro com caixinhas dos valores que existem.
+    await page.locator('#builder-pick-filter').click()
+    await page.getByRole('option', { name: /Campus/ }).click()
+    await page.getByRole('checkbox', { name: 'Vitória' }).check()
+    await expect(frase).toContainText('Campus é Vitória')
+
+    await page.locator('#builder-kind').click()
+    await page.getByRole('option', { name: 'Matriz' }).click()
+    await expect(grafico.getByRole('columnheader', { name: '2023' })).toBeVisible()
+
+    await grafico.getByRole('button', { name: 'Fixar no Dashboard' }).click()
+    await page.getByRole('button', { name: 'Salvar no Painel' }).click()
+    await expect(grafico.getByRole('button', { name: 'Fixado no Dashboard' })).toBeVisible()
+
+    // Voltar para a tabela mantém a tabela como estava.
+    await page.getByRole('button', { name: 'Tabela', exact: true }).click()
+    await expect(page.getByRole('region', { name: 'Consulta da tabela' })).toBeVisible()
 
     expect(getErrors()).toEqual([])
   })
@@ -61,9 +138,9 @@ test.describe('Explorar dados', () => {
     await page.getByRole('button', { name: /Executar/ }).click()
     await expect(page.getByText(/\d+ linhas/)).toBeVisible()
     await page.getByRole('button', { name: /Gráfico/ }).click()
-    await page.getByRole('button', { name: 'Fixar no painel' }).click()
+    await page.getByRole('button', { name: 'Fixar no Dashboard' }).click()
     await page.getByRole('button', { name: 'Salvar no Painel' }).click()
-    await expect(page.getByRole('button', { name: 'Fixado no painel' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Fixado no Dashboard' })).toBeVisible()
 
     // Fechar a aba volta para a tabela.
     await page.getByRole('button', { name: 'Fechar Consulta 1' }).click()

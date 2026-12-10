@@ -3,7 +3,7 @@
 **Status:** Aprovado / Implementado (atualizado na Revisão v2.2 — Issue #139 / EPIC-21)  
 **Data da Revisão:** 18/11/2026 (Revisão v2.1 em 29/11/2026; Revisão v2.2 em 30/11/2026)  
 **Foco:** Conceito, modelagem dimensional (Kimball) e resolução integral das inconsistências estruturais e semânticas identificadas nas **8 tabelas fato (`vfact_*_resolved`)** (6 originais v2.0/v2.1 + 2 novas na Revisão v2.2), adaptadas à arquitetura **100% SQLite (`dados.db`)** e implementadas como **VIEWs dinâmicas relacionais**.  
-**Documento Canônico de Fatos:** [Docs/Fatos/PropostaFatos.md](../../../Docs/Fatos/PropostaFatos.md) · **Requisitos v2.1 (Issue #138):** [refatoracao-etl-views-analiticas.md](../requirements/refatoracao-etl-views-analiticas.md)  
+**Documento Canônico de Fatos:** [Adito/scripts/sql/04_fatos_views.sql](../../scripts/sql/04_fatos_views.sql) *(2026-12-01: `Docs/Fatos/PropostaFatos.md` removido no PR #154; mantido no histórico do Git)* · **Requisitos v2.1 (Issue #138):** [refatoracao-etl-views-analiticas.md](../requirements/refatoracao-etl-views-analiticas.md)  
 **ADRs Relacionadas:** [ADR-0001 (Migração SQLite)](../../../Docs/ADR/ADR-0001-migracao-dados-100-sqlite.md) e [ADR-0003 (Views Dinâmicas OLTP)](../../../Docs/ADR/ADR-0003-camadas-3fn-e-fatos-materializadas.md)  
 
 ---
@@ -42,7 +42,7 @@ O Adito adota uma **Constelação de Fatos Conformes (Kimball)**: em vez de expo
 ---
 
 ### Problema 2 — `flag_lider` sempre `0` (`lideranca_grupo_pesquisa` ausente da fato)
-- **Conceito do problema:** A [PropostaFatos.md](PropostaFatos.md) promete identificar líderes de grupos de pesquisa via `papel_membro = 'Líder'` e `flag_lider = 1`. Porém, os líderes não são gravados como papel dentro de `membro_grupo` (que guarda apenas `Pesquisador`, `Estudante`, `Técnico`, `Membro`), e sim na tabela própria `lideranca_grupo_pesquisa` (`595` registros no banco).
+- **Conceito do problema:** A `PropostaFatos.md` promete identificar líderes de grupos de pesquisa via `papel_membro = 'Líder'` e `flag_lider = 1`. Porém, os líderes não são gravados como papel dentro de `membro_grupo` (que guarda apenas `Pesquisador`, `Estudante`, `Técnico`, `Membro`), e sim na tabela própria `lideranca_grupo_pesquisa` (`595` registros no banco).
 - **Evidência nos dados reais:** Em `9.497` vínculos de `vfact_grupo_pesquisa_membro_resolved`, **`flag_lider = 1` ocorre `0` vezes**.
 - **Solução lógica:**
   - Com a unificação em `dados.db` (ADR-0001), `lideranca_grupo_pesquisa` já reside no mesmo banco SQLite. Basta consultar `EXISTS (SELECT 1 FROM lideranca_grupo_pesquisa ...)` na criação da `vfact_grupo_pesquisa_membro_resolved` para calcular `flag_lider` sem multiplicar linhas.
@@ -115,7 +115,7 @@ O Adito adota uma **Constelação de Fatos Conformes (Kimball)**: em vez de expo
 - **O que acontece:**
   1. Scripts/testes antigos (`tests.py`) travavam contagens fixas (`6741`, `1232`, `553`) que quebram a cada nova extração.
   2. As views originais de `PropostaFatos.md` usam sintaxes incompatíveis com SQLite (`unificado.`, `::TEXT`, `::INTEGER`, `EXTRACT(YEAR FROM ...)`, `ILIKE`, `STRING_AGG`, `LEAST`/`GREATEST`, e `data_fim - data_inicio` — que em SQLite subtrai apenas o ano como inteiro em vez de retornar dias!).
-- **Solução lógica:** Reescrever todas as 6 definições em SQLite padrão (ver [PropostaFatosV2.md](PropostaFatosV2.md)), alinhar `sql_security.py` + `rules.md` + `examples.json` para o dialeto `sqlite` (com suporte da transpilação via `sqlglot` prevista na ADR-0001) e validar o `dados.db` estruturalmente em `core/tests.py`.
+- **Solução lógica:** Reescrever todas as 6 definições em SQLite padrão (ver `PropostaFatosV2.md`), alinhar `sql_security.py` + `rules.md` + `examples.json` para o dialeto `sqlite` (com suporte da transpilação via `sqlglot` prevista na ADR-0001) e validar o `dados.db` estruturalmente em `core/tests.py`.
 
 ---
 
@@ -135,7 +135,7 @@ O Adito adota uma **Constelação de Fatos Conformes (Kimball)**: em vez de expo
 ## 5. Ordem Recomendada de Aplicação (Alinhada à ADR-0001)
 
 1. **DDL & Domínios SQLite:** definir schema SQLite equivalente sem `ENUM`s fechados incompletos (`pivic`, `pibic_em`, `jtc`, `picti`, `'EXCLUIDO'`, etc.) e `patente_registro.id_instituicao_depositante` anulável.
-2. **Gerador Python Único (`sqlite3` → `Adito/app/data/dados.db`):** preservar campus IFES no pesquisador (P1), gravar patentes (P5), mapear `'EXCLUIDO'` (P3) e materializar/criar as 6 fatos da [PropostaFatosV2.md](PropostaFatosV2.md).
+2. **Gerador Python Único (`sqlite3` → `Adito/app/data/dados.db`):** preservar campus IFES no pesquisador (P1), gravar patentes (P5), mapear `'EXCLUIDO'` (P3) e materializar/criar as 6 fatos da `PropostaFatosV2.md`.
 3. **Backend, Contexto e Testes (`datastore.py`, `sql_security.py`, `pesquisa-extensao-ifes/`, `core/tests.py`):** apontar leitura `read-only` para `dados.db`, dialeto `sqlite`, atualizar `views.json`/`rules.md`/`examples.json` e validar `manage.py test core` sem travas fixas.
 
 ---

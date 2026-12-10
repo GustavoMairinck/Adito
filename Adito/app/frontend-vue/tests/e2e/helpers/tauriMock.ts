@@ -90,14 +90,14 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
     ;(window as unknown as Record<string, unknown>).__TAURI_MOCK_EXPORTS__ = exportedFiles
 
     const PROVIDERS = [
-      { id: 'gemini', label: 'Gemini', protocol: 'gemini', base_url: 'https://generativelanguage.googleapis.com/v1beta', default_model: 'gemini-3.5-flash-lite', requires_key: true, allow_custom_base_url: false },
-      { id: 'openai', label: 'OpenAI', protocol: 'openai_compatible', base_url: 'https://api.openai.com/v1', default_model: 'gpt-4o-mini', requires_key: true, allow_custom_base_url: false },
-      { id: 'openrouter', label: 'OpenRouter', protocol: 'openai_compatible', base_url: 'https://openrouter.ai/api/v1', default_model: 'google/gemini-2.5-flash', requires_key: true, allow_custom_base_url: false },
-      { id: 'mistral', label: 'Mistral AI', protocol: 'openai_compatible', base_url: 'https://api.mistral.ai/v1', default_model: 'ministral-8b-latest', requires_key: true, allow_custom_base_url: false },
-      { id: 'zai', label: 'Z.AI (GLM)', protocol: 'openai_compatible', base_url: 'https://api.z.ai/api/paas/v4', default_model: 'glm-4.5-flash', requires_key: true, allow_custom_base_url: true },
-      { id: 'together', label: 'Together AI', protocol: 'openai_compatible', base_url: 'https://api.together.xyz/v1', default_model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo', requires_key: true, allow_custom_base_url: false },
-      { id: 'fireworks', label: 'Fireworks AI', protocol: 'openai_compatible', base_url: 'https://api.fireworks.ai/inference/v1', default_model: 'accounts/fireworks/models/llama-v3p3-70b-instruct', requires_key: true, allow_custom_base_url: false },
-      { id: 'ollama', label: 'Ollama (Local)', protocol: 'openai_compatible', base_url: 'http://localhost:11434/v1', default_model: 'qwen2.5:7b', requires_key: false, allow_custom_base_url: true },
+      { id: 'gemini', label: 'Gemini', protocol: 'gemini', base_url: 'https://generativelanguage.googleapis.com/v1beta', default_model: 'gemini-3.5-flash-lite', requires_key: true, allow_custom_base_url: false, maturity: 'beta' },
+      { id: 'mistral', label: 'Mistral AI', protocol: 'openai_compatible', base_url: 'https://api.mistral.ai/v1', default_model: 'ministral-8b-latest', requires_key: true, allow_custom_base_url: false, maturity: 'beta' },
+      { id: 'openai', label: 'OpenAI', protocol: 'openai_compatible', base_url: 'https://api.openai.com/v1', default_model: 'gpt-4o-mini', requires_key: true, allow_custom_base_url: false, maturity: 'alpha' },
+      { id: 'openrouter', label: 'OpenRouter', protocol: 'openai_compatible', base_url: 'https://openrouter.ai/api/v1', default_model: 'google/gemini-2.5-flash', requires_key: true, allow_custom_base_url: false, maturity: 'alpha' },
+      { id: 'zai', label: 'Z.AI (GLM)', protocol: 'openai_compatible', base_url: 'https://api.z.ai/api/paas/v4', default_model: 'glm-4.5-flash', requires_key: true, allow_custom_base_url: true, maturity: 'alpha' },
+      { id: 'together', label: 'Together AI', protocol: 'openai_compatible', base_url: 'https://api.together.xyz/v1', default_model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo', requires_key: true, allow_custom_base_url: false, maturity: 'alpha' },
+      { id: 'fireworks', label: 'Fireworks AI', protocol: 'openai_compatible', base_url: 'https://api.fireworks.ai/inference/v1', default_model: 'accounts/fireworks/models/llama-v3p3-70b-instruct', requires_key: true, allow_custom_base_url: false, maturity: 'alpha' },
+      { id: 'ollama', label: 'Ollama (Local)', protocol: 'openai_compatible', base_url: 'http://localhost:11434/v1', default_model: 'qwen2.5:7b', requires_key: false, allow_custom_base_url: true, maturity: 'alpha' },
     ]
     const hasKeyByProvider: Record<string, boolean> = Object.fromEntries(
       PROVIDERS.map((p) => [p.id, p.id === activeProvider && llmConfigured && p.id !== 'ollama'])
@@ -113,7 +113,7 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
         views: [
           { name: 'vfact_orientacao_bolsa_resolved', description: 'Orientações e Bolsas' },
           { name: 'vfact_projeto_pesquisa_resolved', description: 'Projetos de Pesquisa' },
-          { name: 'vfact_extensao_acao_resolved', description: 'Ações de Extensão' },
+          { name: 'vfact_extensao_acao_resolved', description: 'Ações' },
         ],
       },
     ]
@@ -155,6 +155,9 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
         titulo_projeto: i === 0 ? 'Robótica educacional 100%' : `Projeto ${String(i + 1).padStart(2, '0')}`,
         grande_area: AREAS[i % AREAS.length],
         ano: 2023 + (i % 2),
+        campus: i % 3 ? 'Serra' : 'Vitória',
+        natureza_projeto: i % 4 ? 'PESQUISA_APLICADA' : 'PESQUISA_BASICA',
+        parecer_diretoria: i % 7 === 3 ? 'RECUSADO' : 'APROVADO',
       })),
       vfact_orientacao_bolsa_resolved: [
         { id_orientacao: 1, modalidade: 'PIBIC', ano: 2024 },
@@ -185,18 +188,11 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
       })
       const pageSize = Number(params.page_size || 25)
       const page = Math.min(Number(params.page || 1), Math.max(1, Math.ceil(rows.length / pageSize)))
-      const groupBy = String(params.group_by || '')
-      const counts = new Map<unknown, number>()
-      if (groupBy) for (const row of rows) counts.set(row[groupBy], (counts.get(row[groupBy]) || 0) + 1)
       return {
         rows: rows.slice((page - 1) * pageSize, page * pageSize),
         total: rows.length,
         page,
         page_size: pageSize,
-        distribution: [...counts.entries()]
-          .map(([value, count]) => ({ value, count }))
-          .sort((a, b) => b.count - a.count)
-          .slice(0, 12),
       }
     }
     // Relatórios (EPIC-14): linhas e SQL de cada resposta do stream, para o relatório reexecutar.
@@ -336,6 +332,113 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
             modalidades_disponiveis: ['PIBIC', 'PIBITI'],
             statuses_disponiveis: ['BOLSISTA', 'VOLUNTARIO'],
           }
+        case 'inicio.filtros':
+          return {
+            campi: ['Serra'],
+            campus_padrao: 'Serra',
+            anos: [2025, 2024, 2023],
+            pesquisa: {
+              grandes_areas: ['Engenharias', 'Ciências Exatas e da Terra'],
+              naturezas_projeto: ['PESQUISA_APLICADA', 'PESQUISA_BASICA'],
+              programas_fomento: ['pibic', 'pibiti', 'pivic'],
+            },
+            extensao: {
+              grandes_areas: ['Engenharias', 'Ciências Humanas'],
+              naturezas: ['Extensão', 'Ensino'],
+              tipos_acao: ['Curso', 'Evento', 'Projeto'],
+            },
+          }
+        case 'inicio.visao_geral': {
+          const ano = params.ano ? Number(params.ano) : null
+          const atualizado = dadosVersaoAtual === '2026-11-22'
+          const campus = String(params.campus || '')
+          const projCount = atualizado ? 310 : ano === 2023 ? 48 : campus === '' ? 250 : 236
+          return {
+            kpis: {
+              projetos_pesquisa: projCount,
+              acoes_extensao: ano === 2023 ? 52 : 207,
+              publico_atendido: ano === 2023 ? 980 : 4120,
+              orientacoes_bolsas: ano === 2023 ? 110 : 680,
+              investimento_estimado: ano === 2023 ? 84000 : 320000,
+            },
+            evolucao_anual: [
+              { ano: 2023, projetos_pesquisa: 48, acoes_extensao: 52, orientacoes_bolsas: 110, publico_atendido: 980 },
+              { ano: 2024, projetos_pesquisa: 72, acoes_extensao: 68, orientacoes_bolsas: 145, publico_atendido: 1520 },
+              { ano: 2025, projetos_pesquisa: 84, acoes_extensao: 87, orientacoes_bolsas: 170, publico_atendido: 1620 },
+            ],
+            avisos: [
+              'Valores monetários de bolsas representam estimativas calculadas a partir das datas e cotas registradas.',
+            ],
+          }
+        }
+        case 'inicio.pesquisa': {
+          const ano = params.ano ? Number(params.ano) : null
+          return {
+            kpis: {
+              total_projetos: ano === 2023 ? 48 : 215,
+              projetos_aprovados: ano === 2023 ? 42 : 168,
+              total_orientacoes: ano === 2023 ? 110 : 680,
+              bolsistas_distintos: 210,
+              voluntarios_distintos: 165,
+              obras_unicas: ano === 2023 ? 310 : 1232,
+              artigos_periodico: 410,
+              softwares_patentes: 62,
+              grupos_certificados: 28,
+              membros_ativos_grupos: 312,
+              lideres_grupos: 42,
+            },
+            evolucao_anual: [
+              { ano: 2023, projetos: 48, orientacoes: 110, obras_unicas: 310 },
+              { ano: 2024, projetos: 72, orientacoes: 145, obras_unicas: 420 },
+            ],
+            bolsas_por_programa: [
+              { programa: 'pibic', bolsistas: 140, voluntarios: 20, total_orientacoes: 160, investimento_estimado: 190000 },
+              { programa: 'pibiti', bolsistas: 70, voluntarios: 15, total_orientacoes: 85, investimento_estimado: 130000 },
+            ],
+            producoes_por_tipo: [
+              { tipo: 'ARTIGO_OU_EVENTO', obras_unicas: 890 },
+              { tipo: 'LIVRO_OU_CAPITULO', obras_unicas: 180 },
+              { tipo: 'TECNICA_ARTISTICA', obras_unicas: 162 },
+            ],
+            avisos: [
+              'Projetos sigilosos e orientações vinculadas são excluídos da base analítica.',
+            ],
+          }
+        }
+        case 'inicio.extensao': {
+          return {
+            kpis: {
+              total_acoes: 207,
+              acoes_extensao: 164,
+              total_participacoes: 6741,
+              publico_distinto: 4120,
+              total_certificados: 4890,
+              carga_horaria_total: 24600,
+              extensionistas_distintos: 385,
+            },
+            evolucao_anual: [
+              { ano: 2023, acoes: 52 },
+              { ano: 2024, acoes: 68 },
+            ],
+            acoes_por_tipo: [
+              { tipo_acao: 'Projeto', total: 84 },
+              { tipo_acao: 'Curso', total: 66 },
+              { tipo_acao: 'Evento', total: 57 },
+            ],
+            acoes_por_area: [
+              { grande_area: 'Engenharias', total: 70 },
+              { grande_area: 'Ciências Humanas', total: 48 },
+            ],
+            equipe_por_vinculo: [
+              { vinculo: 'Aluno', vinculos: 1120, pessoas_distintas: 240 },
+              { vinculo: 'Servidor', vinculos: 640, pessoas_distintas: 115 },
+              { vinculo: 'Convidado', vinculos: 267, pessoas_distintas: 30 },
+            ],
+            avisos: [
+              'Ações de extensão não possuem valores monetários (R$) nem data de término registrada; recortes temporais utilizam o ano de cadastro.',
+            ],
+          }
+        }
         case 'widgets.list':
           return widgets
         case 'widgets.refresh': {
@@ -386,9 +489,39 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
               columns: explorerColumns(view.name),
               available: explorerColumns(view.name).length > 0,
             })),
+            links: [['vfact_orientacao_bolsa_resolved', 'vfact_projeto_pesquisa_resolved']],
           }
+        case 'explorer.values': {
+          const counts = new Map<unknown, number>()
+          for (const row of explorerRows[String(params.view)] || []) counts.set(row[String(params.column)], (counts.get(row[String(params.column)]) || 0) + 1)
+          return { values: [...counts].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count) }
+        }
         case 'explorer.rows':
           return explorerQuery(params)
+        case 'explorer.chart': {
+          // Conta os projetos pela coluna de "Agrupar por" (e, com "Separar por cor", uma coluna por valor).
+          const x = params.x as { column: string; label: string } | null
+          const legend = params.legend as { column: string } | null
+          const measures = params.values as Array<{ label: string }>
+          const value = measures[0]
+          const checked = ((params.filters as Array<{ column: string; values?: string[] }>) || []).filter(item => item.values?.length)
+          const rows = explorerRows.vfact_projeto_pesquisa_resolved
+            .filter(row => checked.every(item => item.values!.includes(String(row[item.column]))))
+          if (!x) return { columns: [value.label], rows: [{ [value.label]: rows.length }], truncated: false, sql: 'SELECT 33' }
+          const groups = new Map<string, Record<string, unknown>>()
+          for (const row of rows) {
+            const key = String(row[x.column])
+            const group = groups.get(key) || { [x.label]: key }
+            for (const serie of legend ? [String(row[legend.column])] : measures.map(item => item.label)) {
+              group[serie] = Number(group[serie] || 0) + 1
+            }
+            groups.set(key, group)
+          }
+          const data = [...groups.values()]
+          // Ordem das colunas como no núcleo: o agrupamento primeiro (chaves numéricas reordenam o objeto).
+          const series = [...new Set(data.flatMap(row => Object.keys(row)))].filter(key => key !== x.label)
+          return { columns: [x.label, ...series], rows: data, truncated: false, sql: 'SELECT grande_area, COUNT(*) FROM vfact_projeto_pesquisa_resolved GROUP BY grande_area' }
+        }
         case 'explorer.sql': {
           // Respostas fixas: valor único, agrupamento ou erro de só leitura.
           const sql = String(params.sql || '').toLowerCase()

@@ -524,10 +524,42 @@ class ResolvedorValoresTests(unittest.TestCase):
         self.assertEqual([(a["termo"], a["valor"]) for a in achados], [("pibic ensino medio", "pibic_em")])
 
     def test_sinonimos_do_contexto_carregam(self):
-        arquivo = RAIZ_ADITO / "app" / "contexts" / "pesquisa-extensao-ifes" / "sinonimos.json"
+        arquivo = RAIZ_ADITO / "app" / "contexts" / "pesquisa-extensao-ifes" / "semantic_dictionary.json"
         mapa = self.vr._sinonimos_do_arquivo(str(arquivo), 0)
         self.assertEqual(mapa["pibic em"][0]["valores"], ["pibic_em"])
+        self.assertEqual(mapa["pibic em"][0]["views"], ["vfact_orientacao_bolsa_resolved"])
         self.assertTrue(all(t == valores.normalizar_texto(t) for t in mapa))
+        # FAPES escopado nas duas bases (agencia_financiadora + orgao_fomento)
+        fapes_cols = {(e["coluna"], tuple(e["views"])) for e in mapa["fapes"]}
+        self.assertEqual(
+            fapes_cols,
+            {
+                ("agencia_financiadora", ("vfact_orientacao_bolsa_resolved",)),
+                ("orgao_fomento", ("vfact_extensao_acao_resolved",)),
+            },
+        )
+        # "salvo" isolado não pode disparar falso positivo de parecer_diretoria
+        self.assertNotIn("salvo", mapa)
+        self.assertIn("rascunho", mapa)
+        self.assertIn("parecer salvo", mapa)
+
+    def test_cargos_genericos_em_palavras_vazias_e_papeis_detectados(self):
+        for termo in ("professor", "professora", "docente", "servidor", "funcionario", "discente", "aluno", "coordenador"):
+            self.assertIn(termo, self.vr.PALAVRAS_VAZIAS)
+            trechos_termo = [t for t in self.vr.trechos(f"qual o {termo} mais relevante?") if t[2] == termo]
+            self.assertEqual(trechos_termo, [], f"Termo genérico '{termo}' não deveria virar trecho isolado")
+
+        arquivo = RAIZ_ADITO / "app" / "contexts" / "pesquisa-extensao-ifes" / "semantic_dictionary.json"
+        dicionario = self.vr._dicionario_do_arquivo(str(arquivo), 0)
+        papeis = self.vr.detectar_papeis(["qual o professor com maior relevância em IA?"], dicionario)
+        self.assertEqual([p["papel"] for p in papeis], ["professor_docente"])
+        self.assertEqual(
+            [c["view"] for c in papeis[0]["metricas_complementares"]],
+            ["vfact_producao_cientifica_resolved"],
+        )
+        bloco = self.vr.bloco_papeis(papeis)
+        self.assertIn("id_pessoa_coordenador", bloco)
+        self.assertIn("Métricas complementares", bloco)
 
     def test_sem_vetores_ainda_usa_sinonimos(self):
         desligado = valores.IndiceValores(False, "sem vetores")

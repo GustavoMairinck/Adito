@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   Database,
+  Home,
   Loader2,
   MessageSquare,
   Moon,
@@ -154,6 +155,7 @@ function closeSearch() {
 }
 
 const menuItems = [
+  { icon: Home, label: 'Início', path: '/inicio' },
   { icon: MessageSquare, label: 'Chat', path: '/chat' },
   { icon: AreaChart, label: 'Meu painel', path: '/meu-dashboard' },
   { icon: Database, label: 'Explorar dados', path: '/explorar' },

@@ -23,12 +23,12 @@
 <main id="conteudo">
 
 <section class="hero" aria-labelledby="hero-title"><div class="hero-copy"><p class="eyebrow"><span class="status-dot"></span> IFES CAMPUS SERRA · SMARTIDEA</p><h1 id="hero-title">Dados acadêmicos.<br><em>Respostas em linguagem natural.</em></h1><p>Conheça o Adito, descubra quais informações estão disponíveis e aprenda a consultar os dados de pesquisa e extensão com a ajuda da inteligência artificial.</p><div class="actions"><a class="button primary" href="#instalacao">Começar a usar</a><a class="button secondary" href="#escopo">Explorar possibilidades</a></div></div><div class="hero-visual" aria-hidden="true"><div class="mini-app"><div class="mini-head"><img class="mini-brand" src="assets/adito-light.png" data-theme-brand alt="" width="22" height="22"><span>Adito / consulta</span></div><div class="mini-question">Quantos projetos de extensão foram cadastrados por ano?</div><div class="mini-response"><span class="mini-label">EXEMPLO ILUSTRATIVO · SEM DADOS REAIS</span><strong>Projetos de extensão por ano de cadastro</strong><div class="bars"><i style="--h:48%"></i><i style="--h:78%"></i><i style="--h:57%"></i><i style="--h:91%"></i><i style="--h:66%"></i></div><div class="mini-axis"><span>Ano 1</span><span>Ano 2</span><span>Ano 3</span><span>Ano 4</span><span>Ano 5</span></div></div></div></div></section>
-<div class="facts"><div><strong>4</strong><span>fontes integradas</span></div><div><strong>6</strong><span>views analíticas</span></div><div><strong>1</strong><span>assistente desktop</span></div></div>
+<div class="facts"><div><strong>4</strong><span>fontes integradas</span></div><div><strong>8</strong><span>views analíticas</span></div><div><strong>1</strong><span>assistente desktop</span></div></div>
 <section id="visao-geral" class="section"><p class="eyebrow">01 / ENTENDA A FERRAMENTA</p><h2>O que é o Adito?</h2><p class="intro">O Adito é um assistente que ajuda a consultar e analisar dados acadêmicos do Ifes. Com ele, você pode obter informações sobre pesquisa, extensão e produção científica fazendo perguntas em linguagem natural, sem precisar saber SQL.</p><div class="grid two"><article class="card"><span class="icon">◎</span><h3>Para quem é?</h3><p>Para qualquer pessoa que queira explorar os dados acadêmicos do Ifes e tenha acesso autorizado à chave institucional dos dados.</p></article><article class="card"><span class="icon">↗</span><h3>O que faz?</h3><p>Interpreta perguntas em linguagem natural, gera e valida consultas SQL de leitura e apresenta resultados em texto, tabelas e gráficos quando apropriado.</p></article></div><h3 class="subheading">Principais funcionalidades</h3>
 <div class="grid two">
   <article class="card"><h4>Chat com IA</h4><p>Faça perguntas sobre a base acadêmica e receba respostas em texto, tabelas ou gráficos, quando apropriado.</p></article>
   <article class="card"><h4>Meu painel</h4><p>Monte seu próprio dashboard analítico: salve resultados do chat, como gráficos, tabelas e indicadores, e organize os cartões conforme suas necessidades.</p></article>
-  <article class="card"><h4>Explorar dados</h4><p>Consulte as seis visões analíticas disponíveis, com filtros e agrupamentos, sem enviar perguntas à IA nem consumir cota de LLM.</p></article>
+  <article class="card"><h4>Explorar dados</h4><p>Consulte as oito visões analíticas disponíveis, com filtros e agrupamentos, sem enviar perguntas à IA nem consumir cota de LLM.</p></article>
   <article class="card"><h4>Relatórios em PDF</h4><p>Monte relatórios a partir das respostas do chat e utilize a opção de exportar em PDF.</p></article>
   <article class="card"><h4>Exportação CSV e Excel</h4><p>Exporte os dados das tabelas e dos gráficos do chat em CSV ou Excel (.xlsx), quando a opção estiver disponível.</p></article>
   <article class="card"><h4>Configurações</h4><p>Configure a IA e consulte as opções de atualização disponíveis no aplicativo.</p></article>
@@ -38,7 +38,7 @@
 <section id="escopo" class="section">
   <p class="eyebrow">02 / DADOS DISPONÍVEIS</p>
   <h2>O que o Adito consegue responder?</h2>
-  <p class="intro">O chat consulta seis visões analíticas de pesquisa, extensão e produção científica. Os exemplos abaixo foram selecionados a partir do levantamento técnico. Os resultados dependem da versão da base instalada; este guia apresenta tipos de consulta, sem divulgar contagens ou valores internos da carga de referência.</p>
+  <p class="intro">O chat consulta oito visões analíticas de pesquisa, extensão e produção científica. Os exemplos abaixo foram selecionados a partir do levantamento técnico. Os resultados dependem da versão da base instalada; este guia apresenta tipos de consulta, sem divulgar contagens ou valores internos da carga de referência.</p>
   <div class="grid two source-grid">
   <article class="card">
     <span class="tag">SRC · Extensão</span>
@@ -60,6 +60,17 @@
       <summary>Detalhe da base</summary>
       <p><code>vfact_extensao_participacao_resolved</code></p>
       <p>Uma linha por participação em uma atividade. Uma pessoa pode aparecer em mais de uma linha. Esses registros descrevem o público atendido.</p>
+    </details>
+  </article>
+  <article class="card">
+    <span class="tag">SRC · Extensão</span>
+    <h3>Equipes de execução</h3>
+    <p>Consulte as pessoas que integram as equipes de execução das atividades de extensão, seus vínculos e papéis registrados.</p>
+    <div class="example"><small>PERGUNTA EXEMPLO</small>Quem integra a equipe de execução de cada atividade de extensão?</div>
+    <details>
+      <summary>Detalhe da base</summary>
+      <p><code>vfact_extensao_equipe_execucao_resolved</code></p>
+      <p>Uma linha por vínculo de integrante na equipe de execução. Permite consultar nome do membro, atividade, tipo de atividade, campus, vínculo e papel na equipe. O campus pode conter múltiplos valores.</p>
     </details>
   </article>
   <article class="card">
@@ -96,6 +107,17 @@
     </details>
   </article>
   <article class="card">
+    <span class="tag">Lattes · Pesquisadores</span>
+    <h3>Pesquisadores e currículos</h3>
+    <p>Consulte informações dos pesquisadores, incluindo titulação, bolsa de produtividade, grandes áreas, áreas de atuação, linhas de pesquisa, idiomas e formações acadêmicas.</p>
+    <div class="example"><small>PERGUNTA EXEMPLO</small>Qual é a formação acadêmica e quais são as áreas de atuação de cada pesquisador?</div>
+    <details>
+      <summary>Detalhe da base</summary>
+      <p><code>vfact_pesquisador_curriculo_resolved</code></p>
+      <p>Uma linha por pesquisador com currículo Lattes. As formações acadêmicas, áreas, linhas de pesquisa e idiomas podem conter múltiplos valores.</p>
+    </details>
+  </article>
+  <article class="card">
     <span class="tag">CNPq DGP · Grupos</span>
     <h3>Grupos e seus membros</h3>
     <p>É possível consultar os grupos do Diretório dos Grupos de Pesquisa que possuem membros registrados, distinguindo vínculos ativos e egressos conforme a coleta. Também é possível consultar as linhas de pesquisa registradas para esses grupos. O cadastro geral pode incluir grupos sem membros na visão.</p>
@@ -121,7 +143,7 @@
 <section id="limites" class="section">
   <p class="eyebrow">03 / LIMITAÇÕES</p>
   <h2>O que o Adito não consegue responder?</h2>
-  <p class="intro">Algumas perguntas exigem dados que a base examinada não reúne. Outras dependem de informações armazenadas nas tabelas de origem do banco de dados. Tanto o Chat quanto o Explorar dados acessam somente as seis visões analíticas disponíveis, sem acesso direto às tabelas internas do banco.</p>
+  <p class="intro">Algumas perguntas exigem dados que a base examinada não reúne ou que não estão contemplados nas oito visões analíticas disponíveis. Tanto o Chat quanto o Explorar dados acessam somente essas visões, sem acesso direto às tabelas internas do banco.</p>
   <h3 id="dados-faltantes">Perguntas que exigem dados adicionais</h3>
   <div class="table-wrap">
     <table aria-labelledby="dados-faltantes">
@@ -134,16 +156,6 @@
         <tr><th scope="row">Qual é o cargo funcional oficial de um pesquisador?</th><td>A base não tem cadastro oficial de RH. A carga Lattes registra atuação e enquadramento declarados e deixa de fora o campo de cargo ou função.</td></tr>
         <tr><th scope="row">Quais bolsas foram pagas e quanto foi desembolsado?</th><td>O valor mensal, as datas e o cancelamento permitem calcular previsões e estimativas de investimento. Faltam transações ou comprovantes de pagamento.</td></tr>
         <tr><th scope="row">Quais obras foram produzidas por cada projeto ou grupo?</th><td>É possível cruzar nomes de autores, coordenadores e integrantes. Falta um vínculo da obra com o projeto ou grupo para confirmar a origem da produção.</td></tr>
-      </tbody>
-    </table>
-  </div>
-  <h3 id="tabelas-origem">Informações disponíveis somente nas tabelas de origem</h3>
-  <div class="table-wrap">
-    <table aria-labelledby="tabelas-origem">
-      <thead><tr><th scope="col">Pergunta</th><th scope="col">O que foi encontrado no banco</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">Quem faz parte da equipe de execução de cada projeto de extensão?</th><td>A tabela de equipes registra vínculos de pessoas com projetos de extensão. A consulta de participações mostra o público atendido.</td></tr>
-        <tr><th scope="row">Qual é a formação acadêmica de cada pesquisador?</th><td>O banco guarda registros de formação dos titulares, com curso, instituição e período quando preenchidos. Essas informações estão nas tabelas do Lattes.</td></tr>
       </tbody>
     </table>
   </div>
@@ -220,7 +232,7 @@
       <p>Abra o <strong>Chat</strong>, digite sua pergunta sobre os dados acadêmicos e envie. Confira a resposta e, quando disponíveis, os gráficos e tabelas. Você pode salvar resultados no Meu painel, montar relatórios em PDF e exportar dados em CSV ou Excel nas versões que oferecem esses recursos.</p>
     </article>
     <article class="card"><span class="big-num">04</span><h3>Explore sem usar IA</h3>
-      <p>Em <strong>Explorar dados</strong>, quando disponível na versão instalada, navegue pelas seis visões analíticas, aplique filtros e agrupamentos, sem consumir cota de IA.</p>
+      <p>Em <strong>Explorar dados</strong>, quando disponível na versão instalada, navegue pelas oito visões analíticas, aplique filtros e agrupamentos, sem consumir cota de IA.</p>
     </article>
   </div>
   <div class="callout"><strong>Importante:</strong> a chave institucional dos dados e a chave de API da IA são diferentes. Informe cada uma apenas no campo apropriado do aplicativo. Não compartilhe chaves em mensagens ou capturas de tela. Provedores externos podem ter limites de uso e custos.</div>

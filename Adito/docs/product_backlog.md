@@ -64,6 +64,18 @@ Substituição do download quebrado baseado em `scriptLattes`/Playwright pelo co
 Expansão da camada analítica do `dados.db` de 6 para 8 views (171 colunas líquidas, cobertura de 58/82 tabelas 3FN) com criação de `vfact_extensao_equipe_execucao_resolved` (16 colunas) e `vfact_pesquisador_curriculo_resolved` (14 colunas, `id_lattes` puro e `formacoes_academicas` limpa sem ruído de carga horária), correção unificada de `campus`/`instituicao_vinculo` em `vfact_producao_cientifica_resolved`, remoção da coluna redundante `area_conhecimento` em `vfact_extensao_acao_resolved`, atualização do ETL (`popular_banco.py`), contexto mínimo consistente (`views.json`, `rules.md` com URL dinâmica do Lattes, `examples.json`), embeddings locais (`multi_valor_columns`), nomes amigáveis no *Explorar Dados* e testes automatizados (mantendo `FORMATO = 2`). Origem: `Adito/docs/discovery/novas-views-analiticas.md` e `Adito/docs/requirements/novas-views-analiticas.md`.
 - **Stories**: US-SQLITE-06 e US-SQLITE-07.
 
+### EPIC-22: Aba Início — Painel Institucional de Pesquisa e Produção e Extensão e Comunidade sem Token de API
+Integração nativa e 100% offline das principais informações de **Pesquisa e Produção** e **Extensão e Comunidade** do **IFES Campus Serra** diretamente sobre as 8 views fato do `dados.db` local (teto temporal `<= 2026`) — sem exigir chave de API de IA —, criando a nova aba **`Início`** (`/inicio`) como tela padrão do aplicativo (`/` e `/dashboard` → `/inicio`, preservando `Meu painel`), organizada em 3 sub-abas (**Visão Geral · Pesquisa e Produção · Extensão e Comunidade**), com gráficos no padrão do Chat (`ChatResultChart` + seletor de 5 formatos), identidade de cores oficial do Adito, diretórios pesquisáveis/paginados (incluindo link público Lattes de 16 dígitos numéricos, fomento externo, pendências de relatório e ações sem participação), exportação CSV/Excel (`.xlsx`) reutilizando `exportarTabela`, novos métodos RPC `inicio.*` somente-leitura, auto-reload via `dadosReloadSeq` e ponte contextual com o Chat (com envio automático ao clicar nas perguntas sugeridas quando há IA configurada). Origem: `Adito/docs/discovery/inicio-pesquisa-extensao.md` e `Adito/docs/requirements/inicio-pesquisa-extensao.md`.
+- **Stories**: US-INICIO-01 a US-INICIO-04.
+
+### EPIC-23: Acurácia de SQL, Arquitetura Semântica por Fato e Qualidade de Respostas do Adito
+Reestruturação incremental da precisão semântica e de SQL do `bi_agent` em 6 vertical slices (Etapas 1, 2A, 2B, 3, 4 e 5, precedidos pela Etapa 0 de baseline com 13 perguntas reais): limpeza das views analíticas (`04_fatos_views.sql`, `FORMATO = 3`, embeddings no `make db`), arquitetura de `rules/core.md` + 8 `rules/<view>.md` + `semantic_dictionary.json` + auditoria de contradições, isolamento em commit próprio do `mapper.json` leve com inversão do grafo (Opção B pura: `value_resolver → context_selector [LLM curto] → query_extractor → sql_generator`), busca local de pessoas por `id_pessoa` unificado com detecção de homônimos, atualização do `eval_dataset.json` com prova comparativa e melhorias na síntese da resposta final (`answer_from_rows`, caveats, diagnóstico determinístico de `0` linhas e propagação de erros de API). Origem: `Adito/docs/discovery/acuracia-sql-rules-por-fato.md` e `Adito/docs/requirements/acuracia-sql-rules-por-fato.md`.
+- **Stories**: US-BI-01 a US-BI-06.
+
+### EPIC-24: Refinamento Visual da Aba Início e Indicadores de Maturidade dos Provedores de IA
+Simplificação visual e técnica da aba **`Início`** nas 3 sub-abas (4 KPI cards por sub-aba — incluindo **Grupos certificados** —, remoção dos 2 atalhos grandes e das tabelas `InicioEntityTable` com descontinuação do RPC `inicio.lista` e de KPIs/consultas não exibidos, gráficos sem mistura de escalas com `publico_atendido` anual na Visão Geral, tratamento de anos sem registro via `anos_minimos` nos KPIs e `null`/"Sem registro" nos gráficos, e chamada **"Perguntar no Chat"** abrindo nova conversa), além da exibição de tags de maturidade **`Beta`** (`Gemini`, `Mistral AI`, listados primeiro) e **`Alpha`** (demais provedores) com aviso informativo na tela de **Configurações → Provedor de IA** (alinhado entre Python, Rust e Vue). Origem: `Adito/docs/discovery/refinar-aba-inicio.md` e `Adito/docs/requirements/refinar-aba-inicio.md`.
+- **Stories**: US-INICIO-05.
+
 ---
 
 ## User Stories Priorizadas
@@ -284,3 +296,51 @@ Expansão da camada analítica do `dados.db` de 6 para 8 views (171 colunas líq
 > Total EPIC-21: 8 pts (Nível ScrumAIDev 2, branch `feat/139-novas-views-analiticas`, Discovery: `Adito/docs/discovery/novas-views-analiticas.md`, Requirements: `Adito/docs/requirements/novas-views-analiticas.md`).  
 > - **Vertical Slice 1 (5 pts):** `US-SQLITE-06` (`04_fatos_views.sql` com 8 views / 171 colunas líquidas, `popular_banco.py` / `validar_sanidade_banco`, `especificacao_resolucoes_fatos_v2.md` e `test_datastore_sqlite.py`).  
 > - **Vertical Slice 2 (3 pts):** `US-SQLITE-07` (`views.json` com `multi_valor_columns`, `rules.md` mínimo consistente + URL dinâmica Lattes, `examples.json` com top-16 cobrindo as 8 views, embeddings locais na cópia `Adito/app/data/dados.db`, `friendlyNames` em `ExplorarDadosView.vue` e suíte completa de testes).
+
+---
+
+### 🗂️ EPIC-22 — Aba Início: Painel Institucional de Pesquisa (Horizon) e Extensão (SRC) sem Token de API (Aprovado em 07/12/2026)
+
+| ID | Título | Epic | Estimativa (pts) | Prioridade | Depende de | Requisitos | Status |
+|----|--------|------|------------------|------------|------------|------------|--------|
+| [US-INICIO-01](stories/US-INICIO-01_rpc-inicio-8-views-dados-db.md) | Camada RPC `inicio.*` somente-leitura sobre as 8 views do `dados.db` e testes de domínio | EPIC-22 | 5 | 🔴 Alta (slice 1) | — | FR04, FR06–FR08, FR11, BR01–BR08, NFR01, NFR04, NFR06 | 🔍 Review |
+| [US-INICIO-02](stories/US-INICIO-02_aba-inicio-visao-geral-filtros-chat.md) | Nova aba `Início` como tela padrão (`/ → /inicio`), `Visão Geral`, filtros globais e ponte com o Chat | EPIC-22 | 5 | 🔴 Alta (slice 1) | US-INICIO-01 | FR01–FR06, FR10, NFR02, NFR03, NFR05, NFR06 | 🔍 Review |
+| [US-INICIO-03](stories/US-INICIO-03_subaba-pesquisa-horizon-exportacao.md) | Sub-aba `Pesquisa` (Horizon): KPIs, gráficos, busca local e exportação CSV/Excel | EPIC-22 | 5 | 🔴 Alta (slice 2) | US-INICIO-01, US-INICIO-02 | FR04, FR07, FR09, FR10, BR01–BR04, BR06–BR08, NFR02, NFR03, NFR05 | 🔍 Review |
+| [US-INICIO-04](stories/US-INICIO-04_subaba-extensao-src-testes-e2e.md) | Sub-aba `Extensão` (SRC) + suíte completa de testes unitários e E2E (`Vitest` + `Playwright`) | EPIC-22 | 5 | 🔴 Alta (slice 2) | US-INICIO-01, US-INICIO-02, US-INICIO-03 | FR04, FR08–FR10, BR02, BR04–BR07, NFR02, NFR03, NFR05 | 🔍 Review |
+
+> Total EPIC-22: 20 pts (Nível ScrumAIDev 1, branch `feat/integrar-ifes-serra-lab`, Discovery: `Adito/docs/discovery/inicio-pesquisa-extensao.md`, Requirements: `Adito/docs/requirements/inicio-pesquisa-extensao.md`).  
+> - **Vertical Slice 1 (10 pts):** `US-INICIO-01` + `US-INICIO-02` (camada RPC `inicio.*` somente-leitura sobre as 8 views limitada ao Campus Serra e `<= 2026` com `core/test_inicio_rpc.py` + nova tela padrão `/inicio` com **Visão Geral**, auto-reload e ponte com o Chat com envio automático de sugestões sem exigir token de API).  
+> - **Vertical Slice 2 (10 pts):** `US-INICIO-03` + `US-INICIO-04` (sub-abas completas **Pesquisa e Produção** e **Extensão e Comunidade** com gráficos `ChatResultChart` + seletor de 5 tipos, `InicioEntityTable` com busca local/paginação/exportação CSV e Excel `.xlsx`, link público Lattes, pendências de relatório e suíte Vitest + Playwright E2E 100% verde).
+
+---
+
+### 🗂️ EPIC-23 — Acurácia de SQL, Arquitetura Semântica por Fato e Qualidade de Respostas do Adito (Aprovado em 08/12/2026)
+
+| ID | Título | Epic | Estimativa (pts) | Prioridade | Depende de | Requisitos | Status |
+|----|--------|------|------------------|------------|------------|------------|--------|
+| [US-BI-01](stories/US-BI-01_views-formato-3-embeddings-make-db.md) | Limpeza das views analíticas, bump `FORMATO = 3`, `views.json` e embeddings no `make db` *(Etapa 1)* | EPIC-23 | 3 | 🔴 Alta (slice 1) | *(Etapa 0 baseline)* | FR01–FR03, BR01, BR02, BR04, NFR02, NFR03, NFR05 | 🔍 Review |
+| [US-BI-02](stories/US-BI-02_rules-por-fato-dicionario-auditoria-contradicoes.md) | Rules por fato (`rules/*.md`), `semantic_dictionary.json`, `PALAVRAS_VAZIAS` e auditoria de contradições *(Etapa 2A)* | EPIC-23 | 5 | 🔴 Alta (slice 2) | US-BI-01 | FR04, FR06, FR07, BR01–BR10, NFR01, NFR03–NFR05 | 🔍 Review |
+| [US-BI-03](stories/US-BI-03_mapper-inversao-grafo-context-selector-llm.md) | `mapper.json` leve, inversão do grafo (Opção B) e seleção de views via LLM curto no `context_selector` *(Etapa 2B)* | EPIC-23 | 3 | 🔴 Alta (slice 3) | US-BI-02 | FR05, FR07 (grafo/orq), NFR01, NFR04, NFR05, KD01 | 🔍 Review |
+| [US-BI-04](stories/US-BI-04_busca-local-pessoas-id-unificado-homonimos.md) | Busca local de pessoas (`local_search_columns` → `id_pessoa` unificado) com detecção de homônimos *(Etapa 3)* | EPIC-23 | 5 | 🔴 Alta (slice 4) | US-BI-03 | FR08, BR05, NFR01, NFR03–NFR05 | 🔍 Review |
+| [US-BI-05](stories/US-BI-05_eval-dataset-casos-reais-comparativo.md) | Atualização do `eval_dataset.json` (41 casos) e comparativo contra baseline *(Etapa 4)* | EPIC-23 | 2 | 🔴 Alta (slice 5) | US-BI-06 | FR09, NFR04, NFR05 | 🔍 Review |
+| [US-BI-06](stories/US-BI-06_qualidade-resposta-final-caveats-zero-linhas.md) | Melhorias de síntese da resposta final (`answer_from_rows`, caveats, `0` linhas, erro de API e `PREVIEW_ROWS`) *(Etapa 5)* | EPIC-23 | 3 | 🟡 Média (slice 6) | US-BI-04 | FR10–FR12, BR08, BR10, NFR01, NFR03, NFR05, KD03 | 🔍 Review |
+
+> Total EPIC-23: 21 pts (Nível ScrumAIDev 1, branch `feat/acuracia-sql-rules-por-fato`, Discovery: `Adito/docs/discovery/acuracia-sql-rules-por-fato.md`, Requirements: `Adito/docs/requirements/acuracia-sql-rules-por-fato.md`).  
+> - **Pré-etapa (Etapa 0 — Baseline, sem commit):** rodada inicial sobre `development` com as 13 perguntas reais salvas em `Adito/app/data/reports/`.  
+> - **Vertical Slice 1 (3 pts):** `US-BI-01` (Views limpas + `FORMATO = 3` + `views.json` + embeddings no `make db`).  
+> - **Vertical Slice 2 (5 pts):** `US-BI-02` (`rules/core.md` + 8 `rules/<view>.md` + `semantic_dictionary.json` + `PALAVRAS_VAZIAS` + alinhamento de `examples.json` e auditoria de contradições, sem alterar a ordem do grafo nem adicionar chamada de LLM).  
+> - **Vertical Slice 3 (3 pts):** `US-BI-03` (`mapper.json` leve + inversão do grafo Opção B `value_resolver → context_selector [LLM curto] → query_extractor → sql_generator` isolada em commit próprio).  
+> - **Vertical Slice 4 (5 pts):** `US-BI-04` (`local_search_columns` → `id_pessoa` unificado + detecção de homônimos).  
+> - **Vertical Slice 5 (2 pts):** `US-BI-05` (`eval_dataset.json` atualizado + comparativo contra baseline).  
+> - **Vertical Slice 6 (3 pts):** `US-BI-06` (`answer_from_rows`, caveats, diagnóstico determinístico de `0` linhas, erro de API amigável e `PREVIEW_ROWS`).
+
+---
+
+### 🗂️ EPIC-24 — Refinamento Visual da Aba Início e Maturidade dos Provedores de IA (Aprovado em 10/12/2026)
+
+| ID | Título | Epic | Estimativa (pts) | Prioridade | Depende de | Requisitos | Status |
+|----|--------|------|------------------|------------|------------|------------|--------|
+| [US-INICIO-05](stories/US-INICIO-05_refinamento-visao-geral-e-chat-inicio.md) | Refinar aba Início (4 KPIs, gráficos limpos, sem `inicio.lista`, `anos_minimos`), chamada do Chat e tags Beta/Alpha nos provedores de IA | EPIC-24 | 5 | 🔴 Alta (slice único) | EPIC-22 | FR01–FR12, BR01–BR04, NFR01–NFR04, A01–A03 | 🔍 Review |
+
+> Total EPIC-24: 5 pts (Nível ScrumAIDev 1, branch `feat/refinar-aba-inicio`, Discovery: `Adito/docs/discovery/refinar-aba-inicio.md`, Requirements: `Adito/docs/requirements/refinar-aba-inicio.md`).  
+> - **Vertical Slice Único (5 pts):** `US-INICIO-05` (cabeçalho enxuto, 4 KPI cards limpos por sub-aba com **Grupos certificados**, remoção dos 2 atalhos grandes e das tabelas `InicioEntityTable` + RPC `inicio.lista` e KPIs não exibidos, gráficos sem mistura de escalas + `publico_atendido` anual + `anos_minimos`/`Sem registro` para anos sem registro temporal, chamada **"Perguntar no Chat"** abrindo nova conversa, tags **`Beta`/`Alpha`** com ordenação e aviso nas Configurações de IA, e testes backend/contrato/frontend/E2E atualizados).

@@ -89,6 +89,7 @@ describe('modules/chat/utils/chartType', () => {
     expect(canUsePie([{ name: 'Total', data: [3, 0, 1] }])).toBe(true)
     expect(canUsePie([{ name: 'Total', data: [3, 1] }, { name: 'Valor', data: [10, 20] }])).toBe(false)
     expect(canUsePie([{ name: 'Saldo', data: [3, -1] }])).toBe(false)
+    expect(canUsePie([{ name: 'Total', data: [null, 3] }])).toBe(false)
     expect(canUsePie([{ name: 'Total', data: [0, 0] }])).toBe(false)
     expect(canUsePie([{ name: 'Total', data: [] }])).toBe(false)
     expect(canUsePie([])).toBe(false)

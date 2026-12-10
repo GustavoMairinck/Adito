@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Check, ChevronDown, Cpu, Globe, HardDrive, KeyRound, Sparkles } from 'lucide-vue-next'
-import type { LlmProviderSpec } from '@/common/api/llmKey'
+import { providerMaturity, type LlmProviderSpec } from '@/common/api/llmKey'
 
 const props = defineProps<{
   id?: string
@@ -49,6 +49,20 @@ function providerIcon(spec: LlmProviderSpec) {
 
 function subtitleFor(spec: LlmProviderSpec): string {
   return spec.default_model || spec.base_url
+}
+
+function maturityOf(spec: LlmProviderSpec): 'beta' | 'alpha' {
+  return providerMaturity(spec)
+}
+
+function maturityLabel(spec: LlmProviderSpec): string {
+  return maturityOf(spec) === 'beta' ? 'Beta' : 'Alpha'
+}
+
+function maturityBadgeClass(spec: LlmProviderSpec): string {
+  return maturityOf(spec) === 'beta'
+    ? 'border-[var(--brand-primary)]/25 bg-[var(--accent-light)] text-[var(--brand-primary)] dark:border-[#68d388]/30 dark:text-[#68d388]'
+    : 'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300'
 }
 
 function openMenu() {
@@ -176,8 +190,16 @@ const listboxId = computed(() => `${props.id || 'llm-provider'}-listbox`)
           <component :is="providerIcon(selectedProvider)" class="h-3.5 w-3.5" stroke-width="2" />
         </span>
         <span class="flex min-w-0 flex-col">
-          <span class="truncate font-medium leading-tight text-text-primary">
-            {{ selectedProvider.label }}
+          <span class="flex min-w-0 items-center gap-1.5">
+            <span class="truncate font-medium leading-tight text-text-primary">
+              {{ selectedProvider.label }}
+            </span>
+            <span
+              :data-testid="`provider-maturity-selected-${selectedProvider.id}`"
+              :class="['shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold uppercase leading-none tracking-[0.04em]', maturityBadgeClass(selectedProvider)]"
+            >
+              {{ maturityLabel(selectedProvider) }}
+            </span>
           </span>
           <span class="truncate font-mono text-[11px] leading-tight text-text-muted">
             {{ subtitleFor(selectedProvider) }}
@@ -261,13 +283,21 @@ const listboxId = computed(() => `${props.id || 'llm-provider'}-listbox`)
             </span>
 
             <span class="flex min-w-0 flex-col">
-              <span
-                :class="[
-                  'truncate leading-tight',
-                  spec.id === modelValue ? 'font-semibold text-[var(--brand-dark)] dark:text-[#F0F4F1]' : 'font-medium text-text-primary',
-                ]"
-              >
-                {{ spec.label }}
+              <span class="flex min-w-0 items-center gap-1.5">
+                <span
+                  :class="[
+                    'truncate leading-tight',
+                    spec.id === modelValue ? 'font-semibold text-[var(--brand-dark)] dark:text-[#F0F4F1]' : 'font-medium text-text-primary',
+                  ]"
+                >
+                  {{ spec.label }}
+                </span>
+                <span
+                  :data-testid="`provider-maturity-${spec.id}`"
+                  :class="['shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold uppercase leading-none tracking-[0.04em]', maturityBadgeClass(spec)]"
+                >
+                  {{ maturityLabel(spec) }}
+                </span>
               </span>
               <span class="truncate font-mono text-[11px] leading-tight text-text-muted">
                 {{ subtitleFor(spec) }}

@@ -2,16 +2,17 @@
   "contexto": "pesquisa-extensao-ifes",
   "ativo": true,
   "nome": "Pesquisa, Extensão e Produção Científica (Ifes)",
-  "descricao": "Dados analíticos unificados do Ifes abrangendo Ações, Participações e Equipe de Execução de Extensão (SRC), Projetos e Bolsas de Pesquisa (SigPesq), Produção Científica e Currículo de Pesquisadores (Lattes) e Grupos de Pesquisa (CNPq DGP).",
+  "descricao": "Dados analíticos unificados do Ifes abrangendo Ações, Participações e Equipe de Execução (SRC), Projetos e Bolsas de Pesquisa (SigPesq), Produção Científica e Currículo de Pesquisadores (Lattes) e Grupos de Pesquisa (CNPq DGP).",
   "views": [
     {
       "name": "vfact_extensao_acao_resolved",
-      "description": "Uma linha por Ação de Extensão ou Ensino no SRC (id_acao), com id_acao_pai, titulo_acao_pai, campus, id_pessoa_coordenador, coordenador_nome, tipo_acao, natureza, grande_area, orgao_fomento, flag_relatorio_aprovado, qtd_atividades_vinculadas e qtd_equipe_execucao.",
+      "description": "1 linha = 1 Ação no SRC (grão: id_acao; abrange naturezas Extensão, Ensino, Pesquisa e Desenv. Institucional). Campos multivalor '; ': campus e orgao_fomento. Não possui data_fim nem valores monetários.",
       "sensitive_columns": [],
       "embed_columns": [
         "titulo_acao",
         "campus",
         "tipo_acao",
+        "natureza",
         "grande_area",
         "orgao_fomento"
       ],
@@ -26,14 +27,19 @@
     },
     {
       "name": "vfact_extensao_participacao_resolved",
-      "description": "Uma linha por inscrição/participação de pessoa em uma atividade de extensão (id_participacao), com id_acao, id_atividade, id_pessoa_participante, nome_participante, carga_horaria, situacao_participante, flag_certificado, flag_aprovado, tipo_atividade e campus.",
+      "description": "1 linha = 1 inscrição/participação de público atendido em atividade de ação no SRC (grão: id_participacao; abrange naturezas Extensão, Ensino, Pesquisa e Desenv. Institucional). campus é multivalor '; '.",
       "sensitive_columns": [],
       "embed_columns": [
         "titulo_acao",
         "nome_atividade",
         "tipo_atividade",
+        "tipo_acao",
+        "natureza",
         "campus",
         "situacao_participante"
+      ],
+      "multi_valor_columns": [
+        "campus"
       ],
       "local_search_columns": [
         "nome_participante"
@@ -41,12 +47,14 @@
     },
     {
       "name": "vfact_extensao_equipe_execucao_resolved",
-      "description": "Uma linha por vínculo de pessoa atuando na equipe de execução de uma atividade de extensão no SRC (id_membro_equipe), com id_acao, titulo_acao, id_atividade, nome_atividade, tipo_atividade, tipo_acao, campus, grande_area, id_pessoa_membro, nome_membro, vinculo (Aluno/Servidor/Convidado), papel_membro, data_inicio, data_fim e ano_inicio.",
+      "description": "1 linha = 1 vínculo na Equipe de Execução de atividade de ação no SRC (grão: id_membro_equipe; abrange naturezas Extensão, Ensino, Pesquisa e Desenv. Institucional). campus é multivalor '; '.",
       "sensitive_columns": [],
       "embed_columns": [
         "titulo_acao",
         "nome_atividade",
         "tipo_atividade",
+        "tipo_acao",
+        "natureza",
         "campus",
         "vinculo",
         "papel_membro"
@@ -61,8 +69,8 @@
     },
     {
       "name": "vfact_projeto_pesquisa_resolved",
-      "description": "Uma linha por Projeto de Pesquisa no SigPesq (id_projeto), com parecer_diretoria, flag_aprovado, flag_sigilo, natureza_projeto (PESQUISA_APLICADA/PESQUISA_BASICA), origem_registro (CADASTRO_COMPLETO_SIGPESQ/INFERIDO_DE_ORIENTACAO), flag_projeto_completo, campus, id_pessoa_coordenador, coordenador_nome, titulacao_coordenador, parceiros_demandantes, grupos_pesquisa (concatenados com '; '), grupos_externos, duracao_meses_prevista, qtd_planos_trabalho, qtd_pesquisadores_equipe e qtd_estudantes_equipe.",
-      "sensitive_columns": [],
+      "description": "1 linha = 1 Projeto de Pesquisa não sigiloso no SigPesq (grão: id_projeto). Inclui cadastros completos e inferidos de orientação; grupos_pesquisa, grupos_externos e parceiros_demandantes são multivalor '; '.",
+      "sensitive_columns": ["flag_sigilo"],
       "embed_columns": [
         "titulo_projeto",
         "campus",
@@ -71,6 +79,8 @@
         "natureza_projeto",
         "parecer_diretoria",
         "parceiros_demandantes",
+        "grupos_pesquisa",
+        "grupos_externos",
         "origem_registro"
       ],
       "local_search_columns": [
@@ -78,12 +88,14 @@
         "titulo_projeto"
       ],
       "multi_valor_columns": [
-        "parceiros_demandantes"
+        "parceiros_demandantes",
+        "grupos_pesquisa",
+        "grupos_externos"
       ]
     },
     {
       "name": "vfact_orientacao_bolsa_resolved",
-      "description": "Uma linha por concessão de bolsa ou orientação de pesquisa (id_orientacao), com id_projeto, id_plano_trabalho, programa_fomento em minúsculas ('pibic', 'pibiti', 'pivic', 'pibic_jr', 'pibic_em', 'pibic_af', 'piviti', 'propos', 'finep', 'jtc', 'picti'), modalidade (BOLSISTA/VOLUNTARIO), valor_bolsa_mensal, duracao_meses_efetiva, investimento_total_estimado, investimento_previsto_original, titulo_edital, titulo_plano_trabalho, titulo_projeto, id_pessoa_orientador, nome_orientador, id_pessoa_orientado, nome_orientado, flag_cancelado, flag_relatorio_enviado e agencia_financiadora.",
+      "description": "1 linha = 1 concessão de orientação ou bolsa de pesquisa no SigPesq (grão: id_orientacao; projetos sigilosos excluídos). Não possui coorientador; valores em R$ são estimativas calculadas.",
       "sensitive_columns": [],
       "embed_columns": [
         "programa_fomento",
@@ -100,7 +112,7 @@
     },
     {
       "name": "vfact_producao_cientifica_resolved",
-      "description": "Uma linha por autoria de produção científica/intelectual no Lattes (id_producao + id_pessoa_autor), com titulo_producao, ano, tipo_macro_producao, subtipo_producao, veiculo_publicacao, doi, issn_isbn, natureza_artigo, nome_autor, id_lattes_autor, campus (campus do Ifes, 'Não Informado' quando Ifes sem campus/sem vínculo ou 'Externo / Não Vinculado' para instituições externas), instituicao_vinculo, flag_artigo_periodico, flag_patente_software, flag_software_sem_patente e flag_obra_unica.",
+      "description": "1 linha = 1 autoria de produção científica no Lattes (grão: id_producao + id_pessoa_autor). Use COUNT(DISTINCT id_producao) para obras únicas. Não possui grande_area.",
       "sensitive_columns": [],
       "embed_columns": [
         "titulo_producao",
@@ -119,12 +131,13 @@
     },
     {
       "name": "vfact_pesquisador_curriculo_resolved",
-      "description": "Uma linha por pesquisador com currículo Lattes baixado (id_pessoa_pesquisador), com nome_pesquisador, id_lattes, campus (campus do Ifes, 'Não Informado' quando Ifes sem campus/sem vínculo ou 'Externo / Não Vinculado' para instituições externas), instituicao_vinculo, titulacao, flag_bolsista_produtividade, bolsa_produtividade, data_atualizacao_cv, grandes_areas, areas_atuacao, linhas_pesquisa, idiomas e formacoes_academicas (separadas por '; ').",
+      "description": "1 linha = 1 pesquisador com currículo Lattes (grão: id_pessoa_pesquisador). categoria_bolsa_produtividade classifica PQ/DT/Apoio Técnico/Sem Bolsa; grandes_areas, areas_atuacao, linhas_pesquisa, idiomas e formacoes_academicas são multivalor '; '.",
       "sensitive_columns": [],
       "embed_columns": [
         "campus",
         "instituicao_vinculo",
         "titulacao",
+        "categoria_bolsa_produtividade",
         "bolsa_produtividade",
         "grandes_areas",
         "areas_atuacao",
@@ -147,7 +160,7 @@
     },
     {
       "name": "vfact_grupo_pesquisa_membro_resolved",
-      "description": "Uma linha por vínculo de membro em Grupo de Pesquisa CNPq DGP (id_membro_grupo), com id_grupo_pesquisa, nome_grupo, sigla_grupo, situacao_grupo, data_situacao, data_ultimo_envio, linhas_pesquisa, instituicoes_parceiras, id_pessoa_membro, nome_membro, papel_membro, status_participacao (ATIVO/EGRESSO), flag_ativo, flag_lider e tempo_participacao_dias.",
+      "description": "1 linha = 1 vínculo de membro em Grupo de Pesquisa CNPq DGP (grão: id_membro_grupo). Use COUNT(DISTINCT id_grupo_pesquisa) para grupos distintos.",
       "sensitive_columns": [],
       "embed_columns": [
         "nome_grupo",

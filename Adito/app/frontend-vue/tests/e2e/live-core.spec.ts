@@ -4,14 +4,30 @@ import { installLiveBridge, trackPageErrors } from './helpers/tauriMock'
 const bridgeUrl = process.env.E2E_BRIDGE_URL || 'http://127.0.0.1:18765'
 
 test.describe('E2E Live — Frontend + Núcleo Python real (dados.db)', () => {
-  test('carrega Dashboard e contextos de Administração com registros reais no dados.db sem erros JS', async ({ page }) => {
+  test('redireciona /#/dashboard para /#/inicio, carrega dados reais e contextos de Administração sem erros JS', async ({ page }) => {
     const getErrors = trackPageErrors(page)
     await installLiveBridge(page, bridgeUrl)
 
     await page.goto('/#/dashboard')
-    await expect(page.getByText('Investimento estimado')).toBeVisible()
-    await expect(page.getByText('Top 10 projetos por investimento')).toBeVisible()
-    await expect(page.locator('table tbody tr').first()).toBeVisible()
+    await expect(page).toHaveURL(/#\/inicio/)
+    await expect(page.getByRole('heading', { name: 'Início' })).toBeVisible()
+    await expect(page.getByTestId('inicio-escopo-campus')).toContainText('Campus Serra')
+
+    const projetosKpi = page.getByTestId('kpi-vg-projetos')
+    await expect.poll(async () => {
+      const txt = (await projetosKpi.textContent())?.trim() || ''
+      return txt !== '' && txt !== '…' && txt !== '0'
+    }, { timeout: 10000 }).toBe(true)
+
+    await page.getByTestId('inicio-subtab-pesquisa').click()
+    await expect(page.getByTestId('inicio-tab-pesquisa')).toBeVisible()
+    const pesqProjetosKpi = page.getByTestId('kpi-pesq-projetos')
+    await expect.poll(async () => {
+      const txt = (await pesqProjetosKpi.textContent())?.trim() || ''
+      return txt !== '' && txt !== '…' && txt !== '0'
+    }, { timeout: 10000 }).toBe(true)
+    await expect(page.getByTestId('inicio-chart-pesq-evolucao')).toBeVisible()
+    await expect(page.getByTestId('inicio-pesq-ir-explorar')).toBeVisible()
 
     await page.goto('/#/configuracoes?aba=contextos')
     await expect(page.getByText('Contextos carregados')).toBeVisible()
@@ -20,25 +36,31 @@ test.describe('E2E Live — Frontend + Núcleo Python real (dados.db)', () => {
     expect(getErrors()).toEqual([])
   })
 
-  test('filtra Dashboard por ano real do dados.db e atualiza KPIs', async ({ page }) => {
+  test('filtra Início por ano real do dados.db, recalcula KPIs e limpa filtros', async ({ page }) => {
     const getErrors = trackPageErrors(page)
     await installLiveBridge(page, bridgeUrl)
-    await page.goto('/#/dashboard')
-    await expect(page.locator('table tbody tr').first()).toBeVisible()
+    await page.goto('/#/inicio')
 
-    const projetosCard = page.locator('.premium-card', { hasText: 'Projetos distintos no filtro' })
-    await expect(projetosCard).not.toContainText('...')
-    const projetosAntes = (await projetosCard.textContent()) || ''
+    const projetosKpi = page.getByTestId('kpi-vg-projetos')
+    await expect.poll(async () => {
+      const txt = (await projetosKpi.textContent())?.trim() || ''
+      return txt !== '' && txt !== '…' && txt !== '0'
+    }, { timeout: 10000 }).toBe(true)
+    const projetosAntes = ((await projetosKpi.textContent()) || '').trim()
 
-    const anoSelect = page.locator('#dashboard-filter-ano')
+    const anoSelect = page.locator('#inicio-filtro-ano')
     await anoSelect.click()
     const options = page.getByRole('option')
     await expect.poll(async () => options.count()).toBeGreaterThan(2)
     await options.nth(1).click()
+
     await expect.poll(async () => {
-      const txt = (await projetosCard.textContent()) || ''
-      return txt.includes('...') ? projetosAntes : txt
-    }, { timeout: 5000 }).not.toBe(projetosAntes)
+      const txt = ((await projetosKpi.textContent()) || '').trim()
+      return txt === '…' ? projetosAntes : txt
+    }, { timeout: 10000 }).not.toBe(projetosAntes)
+
+    await page.getByTestId('inicio-limpar-filtros').click()
+    await expect(projetosKpi).toHaveText(projetosAntes)
 
     expect(getErrors()).toEqual([])
   })

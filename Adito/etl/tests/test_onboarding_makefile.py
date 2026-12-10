@@ -115,9 +115,8 @@ class TestGerarListaLattes:
         assert not saida.exists()
 
     def test_gera_lista_real_do_repositorio_em_tmp(self, tmp_path: Path) -> None:
-        fonte_real = ROOT_DIR / "Etls" / "Horizon" / "Etl" / "src" / "scripts" / "generate_docentes_executive.py"
-        if not fonte_real.is_file():
-            pytest.skip("Fonte legada ROSTER_IDS não presente no ambiente")
+        fonte_real = SCRIPTS_DIR / "roster_lattes.py"
+        assert fonte_real.is_file(), f"Fonte canônica ROSTER_IDS ausente: {fonte_real}"
         saida = tmp_path / "lattes.csv"
         proc = subprocess.run(
             [sys.executable, str(GERAR_LATTES), "--saida", str(saida)],
@@ -658,9 +657,12 @@ class TestMakefileGuards:
         assert "check-etl-env-sigpesq" in lines["etl-sigpesq"]
 
         # Alvos Python-only não exigem check-desktop nem check-front
-        for py_target in ("test-etl", "test-core", "test-mcp", "db"):
+        for py_target in ("test-etl", "test-core", "test-mcp", "db", "db-embeddings"):
             assert "check-desktop" not in lines[py_target]
             assert "check-front" not in lines[py_target]
 
-        # db exige check-brutos
+        # db exige check-brutos e integra embeddings com escape SEM_EMBEDDINGS=1
         assert "check-brutos" in lines["db"]
+        assert "gerar_embeddings_dados.py" in text
+        assert "SEM_EMBEDDINGS" in text
+        assert "db-embeddings:" in text

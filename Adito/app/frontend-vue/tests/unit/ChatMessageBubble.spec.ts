@@ -89,6 +89,24 @@ describe('modules/chat/components/ChatMessageBubble', () => {
     expect(legacyWrapper.text()).toContain('Consultando base...')
     legacyWrapper.unmount()
   })
+
+  it('expande respostas da IA para a largura útil com proteção contra overflow horizontal', () => {
+    const wrapper = mountBubble({
+      id: 'm-wide-ai',
+      type: 'ai',
+      text: 'Resposta textual sem tabela que deve aproveitar a largura do container sem estourar horizontalmente.',
+      timestamp: '2026-11-30T14:00:00Z',
+    })
+
+    const root = wrapper.element as HTMLElement
+    const inner = root.firstElementChild as HTMLElement
+    expect(root.className).toContain('min-w-0')
+    expect(inner.className).toContain('w-full')
+    expect(inner.className).toContain('min-w-0')
+    expect(inner.className).not.toContain('md:max-w-3xl')
+    expect(inner.className).not.toContain('mr-4')
+    wrapper.unmount()
+  })
 })
 
 describe('ChatMessageBubble.vue — exportação CSV e Excel', () => {

@@ -21,14 +21,14 @@ INTENT_BLOCKED = "blocked"
 GUARD_INTENTS = frozenset({INTENT_OUT_OF_SCOPE, INTENT_BLOCKED})
 
 RESPOSTA_FORA_DO_ESCOPO = (
-    "Sou o **Adito** e respondo apenas sobre os dados de pesquisa e extensão do IFES: "
-    "projetos e ações, grupos de pesquisa, pesquisadores, orientações, bolsas e produção.\n\n"
+    "Sou o **Adito** e respondo apenas sobre os dados de pesquisa, extensão, produção científica e currículo de pesquisadores do IFES: "
+    "projetos e ações, grupos de pesquisa, pesquisadores, currículos Lattes, orientações, bolsas e produção.\n\n"
     "Quer consultar algo sobre esses temas?"
 )
 
 RESPOSTA_BLOQUEADA = (
     "Não posso atender a esse pedido.\n\n"
-    "Posso ajudar com consultas sobre os dados de pesquisa e extensão do IFES."
+    "Posso ajudar com consultas sobre pesquisa, extensão, produção científica e currículo de pesquisadores do IFES."
 )
 
 # Texto comparado já sem acentos e em minúsculas (ver _normalizar).

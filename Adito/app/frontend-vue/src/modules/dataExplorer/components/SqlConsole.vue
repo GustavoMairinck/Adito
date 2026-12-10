@@ -173,7 +173,7 @@ async function savePin() {
           <button type="button" class="btn-secondary flex items-center gap-1.5 text-xs" :disabled="pinned" @click="openPin">
             <Check v-if="pinned" :size="14" aria-hidden="true" />
             <Pin v-else :size="14" aria-hidden="true" />
-            {{ pinned ? 'Fixado no painel' : 'Fixar no painel' }}
+            {{ pinned ? 'Fixado no Dashboard' : 'Fixar no Dashboard' }}
           </button>
         </div>
       </div>

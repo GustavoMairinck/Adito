@@ -111,8 +111,17 @@ class BIAgent:
                 "tenant_id": str(tenant_id),
                 "contexto_id": str(contexto.id),
                 "allowed_views": contexto.view_names(),
+                "selected_views": [],
                 "messages": [HumanMessage(content=question)],
                 "system_prompt": system_prompt,
+                "full_system_prompt": system_prompt,
+                "extra_system_prompt": self.system_prompt,
+                "exemplos_modo": "",
+                "valores_reais": [],
+                "papeis_reais": [],
+                "pessoas_reais": [],
+                "context_expanded": False,
+                "heuristics_checked": False,
             }
 
             check_cancelled()
@@ -151,7 +160,9 @@ class BIAgent:
                 "valid": valid,
                 "explanation": output.get("final_response"),
                 "data": data,
-                "field_formats": output.get("field_formats", {})
+                "field_formats": output.get("field_formats", {}),
+                "pessoas_reais": output.get("pessoas_reais", []),
+                "valores_reais": output.get("valores_reais", []),
             }
         finally:
             if token is not None:

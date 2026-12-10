@@ -67,4 +67,22 @@ describe('modules/chat/components/ChatInputArea', () => {
     expect(wrapper.find('[role="menu"]').exists()).toBe(false)
     wrapper.unmount()
   })
+
+  it('usa foco neutro na caixa de prompt sem borda ou ring verde e largura expandida', () => {
+    const wrapper = mount(ChatInputArea, {
+      props: { modelValue: '', loading: false },
+    })
+
+    const promptBox = wrapper.get('[data-testid="chat-prompt-box"]')
+    const classes = promptBox.classes().join(' ')
+    expect(classes).not.toContain('focus-within:border-[var(--brand-primary)]')
+    expect(classes).not.toContain('focus-within:ring-[var(--brand-primary)]')
+    expect(classes).toContain('focus-within:border-[var(--border-standard)]')
+    expect(classes).toContain('focus-within:ring-[var(--border-standard)]/40')
+
+    const textarea = wrapper.get('textarea')
+    expect(textarea.classes()).toContain('outline-none')
+    expect(textarea.classes()).toContain('focus-visible:outline-none')
+    expect(wrapper.html()).toContain('max-w-6xl')
+  })
 })

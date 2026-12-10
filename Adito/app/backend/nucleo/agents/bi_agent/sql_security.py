@@ -144,7 +144,7 @@ def validate_read_only_sql(
         return False, "A consulta deve conter exatamente uma instrução SQL."
 
     parsed = expressions[0]
-    if not isinstance(parsed, (exp.Select, exp.Union)):
+    if not isinstance(parsed, (exp.Select, exp.SetOperation)):
         return False, "A consulta deve ser somente SELECT."
 
     blocked = next(parsed.find_all(*DISALLOWED_EXPRESSIONS), None)

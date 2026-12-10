@@ -3,11 +3,16 @@ Contextos: carregam o views.json de quem forneceu os dados, validam contra o dad
 montam a política de leitura e o prompt do agente, e geram o RAG do contexto.
 
 Pasta de um contexto:
-    views.json     obrigatório: {"contexto", "nome", "descricao", "ativo": true, "views": [...], "llm_row_limit"}
-    rules.md       opcional: regras de negócio e métricas
-    examples.json  opcional: [{"question": "...", "sql": "..."}]
+    views.json               obrigatório: {"contexto", "nome", "descricao", "ativo": true, "views": [...], "llm_row_limit"}
+    rules/                   opcional: core.md + <view>.md (regras modulares por fato)
+    mapper.json              opcional: índice leve das views para seleção de contexto no bi_agent
+    semantic_dictionary.json opcional: padrões multi-view, sinônimos de valores e papéis de pessoa
+    examples.json            opcional: [{"question": "...", "sql": "..."}]
 """
+from collections.abc import Collection, Iterable
+from functools import lru_cache
 import json
+import re
 import shutil
 import sqlite3
 import threading
@@ -32,14 +37,100 @@ Rules:
 5. Every non-aggregated selected column must appear in GROUP BY.
 6. Percentages must use NULLIF to avoid division by zero.
 7. Return a single valid SQL query without comments or explanations.
-8. SQLite 3 dialect: you MAY use LIKE for case-insensitive and accent-insensitive matching (e.g. campus LIKE '%Vitoria%'), strftime('%Y', col), CAST(x AS INTEGER), COALESCE, COUNT(DISTINCT col), SUM, AVG, ROUND.
-9. PLURAL vs SINGULAR LIMIT:
-   - Plural questions ("quais", "liste", "mostre", "os N mais", "top N"): ORDER BY metric DESC LIMIT 10 unless the user gives N.
-   - Singular questions ("qual o", "o/a com maior/menor", "o principal"): LIMIT 1.
-   - Filter questions without ranking: no arbitrary LIMIT; filter with WHERE.
-10. Do NOT add extra WHERE filters (such as IS NOT NULL, year, or status) that the user did not request, except when needed for JOIN keys or excluding NULL years in time-series grouping.
+8. SQLite 3 dialect: you MAY use LIKE for case-insensitive and accent-insensitive matching (respecting exact vs. multivalue column rules in BUSINESS RULES), strftime('%Y', col), date('now'), julianday, CAST(x AS INTEGER), COALESCE, COUNT(DISTINCT col), SUM, AVG, ROUND, GROUP_CONCAT.
+9. RANKING vs. LISTING LIMIT:
+   - Ranking questions ("os N mais", "top N", "maiores", "mais produtivos", "quais ... mais ..."): ORDER BY metric DESC LIMIT 10 unless the user gives N.
+   - Singular superlatives ("qual o", "o/a com maior/menor", "o principal"): LIMIT 1.
+   - Complete listings, distributions, or filter questions without ranking (e.g. "quais campi...", "distribuição por programa...", "quais grupos do campus..."): do NOT add an arbitrary LIMIT; return all matching rows.
+10. Do NOT add extra WHERE filters (such as year, status, or arbitrary IS NOT NULL) that the user did not request, EXCEPT: (a) mandatory rules in BUSINESS RULES AND METRICS, (b) JOIN keys, (c) excluding NULL years in time-series grouping, and (d) excluding NULL or missing-value labels in category rankings.
 11. When the user specifies an explicit tie-breaker (e.g. "desempate pelo nome do campus"), strictly follow that exact column order in ORDER BY.
 """
+
+_VIEW_MARKER_RE = re.compile(r"<!--\s*view:([a-z0-9_.-]+)\s*-->", re.IGNORECASE)
+
+
+def has_modular_rules(rules_text: str) -> bool:
+    """Indica se `rules_text` usa marcadores modulares por view (`<!-- view:... -->`)."""
+    return "<!-- view:" in (rules_text or "").lower()
+
+
+def split_view_rules(rules_text: str) -> dict[str, str]:
+    """Divide regras serializadas por `<!-- view:<nome> -->` (incluindo `core`)."""
+    text = (rules_text or "").strip()
+    if not text:
+        return {}
+    matches = list(_VIEW_MARKER_RE.finditer(text))
+    if not matches:
+        return {"core": text}
+
+    blocks: dict[str, list[str]] = {}
+    preamble = text[: matches[0].start()].strip()
+    if preamble:
+        blocks.setdefault("core", []).append(preamble)
+
+    for idx, match in enumerate(matches):
+        key = match.group(1).strip().lower()
+        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(text)
+        body = text[match.end() : end].strip()
+        if body:
+            blocks.setdefault(key, []).append(body)
+
+    return {key: "\n\n".join(chunks) for key, chunks in blocks.items()}
+
+
+def select_view_rules(rules_text: str, allowed_views: Collection[str] | None = None) -> tuple[str, str]:
+    """Retorna `(core_rules, per_view_rules)` para o formato modular por view (`<!-- view:... -->`)."""
+    blocks = split_view_rules(rules_text)
+    if not blocks:
+        return "", ""
+    core = blocks.get("core", "")
+    if allowed_views is None:
+        view_keys = [k for k in blocks if k != "core"]
+    else:
+        wanted = {v.strip().lower() for v in allowed_views if v and v.strip()}
+        view_keys = [k for k in blocks if k != "core" and k in wanted]
+    per_view = "\n\n".join(blocks[k] for k in view_keys if blocks.get(k))
+    return core, per_view
+
+
+def load_rules_from_dir(folder: Path, view_names: Iterable[str] = ()) -> str:
+    """Carrega regras modulares de `rules/` (`core.md` + `<view>.md`)."""
+    rules_dir = folder / "rules"
+    if not rules_dir.is_dir():
+        return ""
+
+    parts: list[str] = []
+    core_file = rules_dir / "core.md"
+    if core_file.is_file():
+        core_text = core_file.read_text(encoding="utf-8").strip()
+        if core_text:
+            parts.append(f"<!-- view:core -->\n{core_text}")
+
+    seen: set[str] = {"core"}
+    ordered_views = [v.strip() for v in view_names if v and v.strip()]
+    for view_name in ordered_views:
+        stem = view_name.lower()
+        if stem in seen:
+            continue
+        cand = rules_dir / f"{view_name}.md"
+        if not cand.is_file():
+            cand = rules_dir / f"{stem}.md"
+        if cand.is_file():
+            body = cand.read_text(encoding="utf-8").strip()
+            if body:
+                parts.append(f"<!-- view:{stem} -->\n{body}")
+            seen.add(stem)
+
+    for md_file in sorted(rules_dir.glob("*.md")):
+        stem = md_file.stem.lower()
+        if stem in seen:
+            continue
+        body = md_file.read_text(encoding="utf-8").strip()
+        if body:
+            parts.append(f"<!-- view:{stem} -->\n{body}")
+        seen.add(stem)
+
+    return "\n\n".join(parts)
 
 
 # ── Consulta ────────────────────────────────────────────────────────────────
@@ -56,6 +147,43 @@ def get_contexto(contexto_id) -> Contexto | None:
         return None
     cid = _db_id(contexto_id)
     return Contexto.first("id = ? AND is_active = 1", [cid]) if cid else None
+
+
+@lru_cache(maxsize=8)
+def _load_json_cached(caminho: str, mtime_ns: int) -> dict:
+    return json.loads(Path(caminho).read_text(encoding="utf-8"))
+
+
+def load_mapper(contexto_id) -> dict | None:
+    """Carrega `mapper.json` do contexto (pasta de dados do usuário tem prioridade sobre o repositório)."""
+    contexto = get_contexto(contexto_id)
+    if contexto is None:
+        return None
+    for base in (data_dir() / "contexts", REPO_APP_DIR / "contexts"):
+        arquivo = base / contexto.slug / "mapper.json"
+        if arquivo.is_file():
+            try:
+                data = _load_json_cached(str(arquivo), arquivo.stat().st_mtime_ns)
+                return data if isinstance(data, dict) else None
+            except (OSError, ValueError):
+                return None
+    return None
+
+
+def view_friendly_names(contexto_id) -> dict[str, str]:
+    """Mapa `view_tecnica -> nome_amigavel` a partir do `mapper.json` do contexto."""
+    mapper = load_mapper(contexto_id)
+    if not mapper:
+        return {}
+    out: dict[str, str] = {}
+    for entry in mapper.get("views") or []:
+        if not isinstance(entry, dict):
+            continue
+        view = str(entry.get("view") or "").strip().lower()
+        nome = str(entry.get("nome_amigavel") or "").strip()
+        if view and nome:
+            out[view] = nome
+    return out
 
 
 def active_contextos(tenant_id) -> list[Contexto]:
@@ -111,10 +239,21 @@ def visible_columns(contexto: Contexto, view: str, dados_path=None) -> list[tupl
     ]
 
 
-def describe_views(contexto: Contexto, dados_path=None) -> str:
+def describe_views(
+    contexto: Contexto,
+    dados_path=None,
+    allowed_views: Collection[str] | None = None,
+) -> str:
     """Esquema das views expostas, já sem as colunas sensíveis (vai para o prompt e para o RAG)."""
+    views = contexto.views
+    if allowed_views is not None:
+        wanted = {v.lower() for v in allowed_views}
+        filtered = [view for view in contexto.views if view["name"].lower() in wanted]
+        if filtered:
+            views = filtered
+
     blocks = []
-    for view in contexto.views:
+    for view in views:
         columns = ", ".join(
             f"{name} {kind}".strip() for name, kind in visible_columns(contexto, view["name"], dados_path)
         )
@@ -125,16 +264,30 @@ def describe_views(contexto: Contexto, dados_path=None) -> str:
     return "\n".join(blocks)
 
 
-def build_system_prompt(contexto: Contexto | None, dados_path=None) -> str:
+def build_system_prompt(
+    contexto: Contexto | None,
+    dados_path=None,
+    *,
+    allowed_views: Collection[str] | None = None,
+) -> str:
     if contexto is None:
         return BASE_SQL_RULES + "\nNo context selected: do not generate SQL; ask the user to choose a context."
-    parts = [BASE_SQL_RULES, f"CONTEXT: {contexto.name}"]
+
+    # Prefix caching (NFR01): [BASE_SQL_RULES + rules/core.md] abre o prompt de forma estável.
+    core_rules, per_view_rules = select_view_rules(contexto.rules, allowed_views=allowed_views) if contexto.rules else ("", "")
+    parts = [BASE_SQL_RULES]
+    if core_rules:
+        parts.append("CORE BUSINESS RULES:\n" + core_rules)
+    parts.append(f"CONTEXT: {contexto.name}")
     if contexto.description:
         parts.append(contexto.description)
-    parts.append("ALLOWED VIEWS (only these, only these columns):\n" + describe_views(contexto, dados_path))
-    if contexto.rules:
-        parts.append("BUSINESS RULES AND METRICS:\n" + contexto.rules)
-    return "\n".join(parts) if len(parts) == 1 else "\n\n".join(parts)
+    parts.append(
+        "ALLOWED VIEWS (only these, only these columns):\n"
+        + describe_views(contexto, dados_path, allowed_views=allowed_views)
+    )
+    if per_view_rules:
+        parts.append("VIEW-SPECIFIC BUSINESS RULES:\n" + per_view_rules)
+    return "\n\n".join(parts)
 
 
 # ── Carga e validação ───────────────────────────────────────────────────────
@@ -167,15 +320,15 @@ def load_context_dir(path: str | Path, tenant: Tenant, dados_path=None) -> tuple
     """Cria ou atualiza o Contexto a partir da pasta. Devolve (contexto, exemplos, erros)."""
     folder = Path(path)
     spec = json.loads((folder / "views.json").read_text(encoding="utf-8"))
-    rules_file = folder / "rules.md"
     examples_file = folder / "examples.json"
     slug = spec.get("contexto") or folder.name
+    view_names = [v.get("name", "") for v in spec.get("views", []) if isinstance(v, dict)]
 
     defaults = {
         "name": spec.get("nome") or slug,
         "description": spec.get("descricao", ""),
         "views": spec.get("views", []),
-        "rules": rules_file.read_text(encoding="utf-8") if rules_file.exists() else "",
+        "rules": load_rules_from_dir(folder, view_names),
         "llm_row_limit": spec.get("llm_row_limit"),
     }
     with db.transaction():

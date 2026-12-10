@@ -5,9 +5,12 @@
 -- padronizacao flag_*, IDs estruturais e id_pessoa_<papel>, novos atributos
 -- e politica unica de valores ausentes ('Não Informado' / rotulos / NULL real)
 -- Expansao Issue #139 (EPIC-21 / US-SQLITE-06): novas views
--- vfact_extensao_equipe_execucao_resolved (16 cols) e
--- vfact_pesquisador_curriculo_resolved (14 cols), correcao unificada de
--- campus/instituicao_vinculo no Lattes e remocao de area_conhecimento em SRC
+-- vfact_extensao_equipe_execucao_resolved e vfact_pesquisador_curriculo_resolved,
+-- correcao unificada de campus/instituicao_vinculo no Lattes e remocao de
+-- area_conhecimento em SRC
+-- Refinamento EPIC-23 (US-BI-01 / FORMATO = 3): agencia_financiadora ausente
+-- renomeada para 'Sem Agência Financiadora', coluna natureza em participacao
+-- e equipe_execucao, e coluna categoria_bolsa_produtividade em curriculo.
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
@@ -87,6 +90,7 @@ SELECT
     COALESCE(NULLIF(TRIM(atv.nome), ''), 'Não Informado') AS nome_atividade,
     COALESCE(tatv.nome, 'Não Informado') AS tipo_atividade,
     COALESCE(ta.nome, 'Não Informado') AS tipo_acao,
+    COALESCE(nat.nome, 'Não Informado') AS natureza,
     COALESCE(camp_stat.campi, 'Não Informado') AS campus,
     COALESCE(ga.nome, 'Não Informado') AS grande_area,
     rp.id_pessoa AS id_pessoa_participante,
@@ -106,6 +110,7 @@ INNER JOIN atividade atv ON rp.id_atividade = atv.id
 INNER JOIN acao a ON atv.id_acao = a.id
 INNER JOIN iniciativa i ON a.id = i.id
 LEFT JOIN tipo_acao ta ON a.id_tipo_acao = ta.id
+LEFT JOIN natureza nat ON a.id_natureza = nat.id
 LEFT JOIN tipo_atividade tatv ON atv.id_tipo_atividade = tatv.id
 LEFT JOIN situacao_participante sp ON rp.id_situacao = sp.id
 LEFT JOIN pessoa p ON rp.id_pessoa = p.id
@@ -136,7 +141,7 @@ SELECT
     COALESCE(CAST(pp.id_natureza_projeto AS TEXT), 'Não Informado') AS natureza_projeto,
     COALESCE(CAST(pp.parecer_diretoria AS TEXT), 'Não Informado') AS parecer_diretoria,
     CASE WHEN pp.parecer_diretoria = 'APROVADO' THEN 1 ELSE 0 END AS flag_aprovado,
-    CASE WHEN pp.sigilo = 1 THEN 1 ELSE 0 END AS flag_sigilo,
+    0 AS flag_sigilo,
     pp.data_inicio,
     pp.data_fim,
     CAST(strftime('%Y', pp.data_inicio) AS INTEGER) AS ano_inicio,
@@ -221,7 +226,8 @@ LEFT JOIN (
     SELECT id_projeto_pesquisa, COUNT(DISTINCT id_estudante) AS total_estudantes
     FROM participacao_estudante_projeto
     GROUP BY id_projeto_pesquisa
-) est_eq_stat ON pp.id = est_eq_stat.id_projeto_pesquisa;
+) est_eq_stat ON pp.id = est_eq_stat.id_projeto_pesquisa
+WHERE COALESCE(pp.sigilo, 0) = 0;
 
 -- ----------------------------------------------------------------------------
 -- 4. vfact_orientacao_bolsa_resolved
@@ -242,7 +248,7 @@ SELECT
     COALESCE(NULLIF(TRIM(pt.titulo), ''), 'Não Informado') AS titulo_plano_trabalho,
     COALESCE(NULLIF(TRIM(i_proj.nome), ''), 'Não Informado') AS titulo_projeto,
     COALESCE(org_campus.nome, 'Não Informado') AS campus,
-    COALESCE(org_fin.nome, 'Recurso Institucional Ifes') AS agencia_financiadora,
+    COALESCE(org_fin.nome, 'Sem Agência Financiadora') AS agencia_financiadora,
     COALESCE(ga.nome, 'Não Informado') AS grande_area,
     COALESCE(ac.nome, 'Não Informado') AS area_conhecimento,
     o.id_orientador AS id_pessoa_orientador,
@@ -327,7 +333,8 @@ LEFT JOIN curso c_aluno ON est.id_curso = c_aluno.id
 LEFT JOIN organizacao org_campus ON o.id_campus = org_campus.id
 LEFT JOIN organizacao org_fin ON o.id_financiador = org_fin.id
 LEFT JOIN area_conhecimento ac ON COALESCE(pt.id_area_conhecimento, pp.id_area_conhecimento) = ac.id
-LEFT JOIN grande_area ga ON ac.id_grande_area = ga.id;
+LEFT JOIN grande_area ga ON ac.id_grande_area = ga.id
+WHERE COALESCE(pp.sigilo, 0) = 0;
 
 -- ----------------------------------------------------------------------------
 -- 5. vfact_producao_cientifica_resolved
@@ -485,6 +492,7 @@ SELECT
     COALESCE(NULLIF(TRIM(atv.nome), ''), 'Não Informado') AS nome_atividade,
     COALESCE(tatv.nome, 'Não Informado') AS tipo_atividade,
     COALESCE(ta.nome, 'Não Informado') AS tipo_acao,
+    COALESCE(nat.nome, 'Não Informado') AS natureza,
     COALESCE(camp_stat.campi, 'Não Informado') AS campus,
     COALESCE(ga.nome, 'Não Informado') AS grande_area,
     me.id_pessoa AS id_pessoa_membro,
@@ -501,6 +509,7 @@ INNER JOIN acao a ON atv.id_acao = a.id
 INNER JOIN iniciativa i ON a.id = i.id
 LEFT JOIN tipo_atividade tatv ON atv.id_tipo_atividade = tatv.id
 LEFT JOIN tipo_acao ta ON a.id_tipo_acao = ta.id
+LEFT JOIN natureza nat ON a.id_natureza = nat.id
 LEFT JOIN pessoa p ON me.id_pessoa = p.id
 LEFT JOIN vinculo v ON me.id_vinculo = v.id
 LEFT JOIN papel pap ON mg.id_papel = pap.id
@@ -549,6 +558,24 @@ SELECT
         WHEN NULLIF(TRIM(pl.bolsa_produtividade), '') IS NOT NULL THEN 1
         ELSE 0
     END AS flag_bolsista_produtividade,
+    CASE
+        WHEN NULLIF(TRIM(pl.bolsa_produtividade), '') IS NULL THEN 'Sem Bolsa'
+        WHEN UPPER(TRIM(pl.bolsa_produtividade)) = 'PQ'
+             OR UPPER(TRIM(pl.bolsa_produtividade)) LIKE 'PQ %'
+             OR UPPER(TRIM(pl.bolsa_produtividade)) LIKE 'PQ-%'
+             OR LOWER(pl.bolsa_produtividade) LIKE '%produtividade em pesquisa%'
+            THEN 'PQ'
+        WHEN UPPER(TRIM(pl.bolsa_produtividade)) = 'DT'
+             OR UPPER(TRIM(pl.bolsa_produtividade)) LIKE 'DT %'
+             OR UPPER(TRIM(pl.bolsa_produtividade)) LIKE 'DT-%'
+             OR UPPER(TRIM(pl.bolsa_produtividade)) LIKE 'DTI%'
+             OR LOWER(pl.bolsa_produtividade) LIKE '%desen. tec%'
+             OR LOWER(pl.bolsa_produtividade) LIKE '%desenvolvimento tecnol%'
+            THEN 'DT'
+        WHEN LOWER(pl.bolsa_produtividade) LIKE '%apoio t%cnico%'
+            THEN 'Apoio Técnico'
+        ELSE 'Outra Bolsa'
+    END AS categoria_bolsa_produtividade,
     COALESCE(NULLIF(TRIM(pl.bolsa_produtividade), ''), 'Sem Bolsa de Produtividade') AS bolsa_produtividade,
     NULLIF(TRIM(pl.data_atualizacao_cv), '') AS data_atualizacao_cv,
     COALESCE(ga_stat.grandes_areas, 'Não Informado') AS grandes_areas,

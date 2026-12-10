@@ -110,6 +110,7 @@
 
   html {
     background: var(--bg-primary);
+    overflow-x: clip;
   }
 
   body {
@@ -120,6 +121,7 @@
     line-height: 1.5;
     letter-spacing: -0.01em;
     text-rendering: optimizeLegibility;
+    overflow-x: clip;
   }
 
   h1, h2, h3, h4, h5, h6 {

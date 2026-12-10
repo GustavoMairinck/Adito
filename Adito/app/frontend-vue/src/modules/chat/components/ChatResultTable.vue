@@ -40,7 +40,7 @@ const numericColumns = computed(() => {
   <div
     :class="print
       ? 'report-print-table'
-      : 'mt-4 overflow-auto max-h-[450px] w-full border border-border-subtle rounded-lg bg-surface/30 dark:border-white/[0.06] custom-scrollbar'"
+      : 'mt-4 overflow-auto max-h-[450px] w-full max-w-full border border-border-subtle rounded-lg bg-surface/30 dark:border-white/[0.06] custom-scrollbar'"
   >
     <table :class="print ? 'w-full border-collapse text-[9.5pt]' : 'w-full text-sm min-w-[600px] border-collapse'">
       <thead :class="print ? '' : 'sticky top-0 z-10 bg-surface-elevated/95 dark:bg-surface-elevated/95 shadow-[0_1px_0_rgba(0,0,0,0.05)] dark:shadow-[0_1px_0_rgba(255,255,255,0.05)]'">

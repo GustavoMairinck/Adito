@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { AlertCircle, CheckCircle2, RefreshCw } from 'lucide-vue-next'
 
 import { exportarTabela } from '@/common/api/export'
@@ -23,10 +23,12 @@ import type { ChatMessage, ReasoningTrace } from '@/modules/chat/types'
 import { applyTraceEvent, createInitialTrace } from '@/modules/chat/utils/trace'
 
 const route = useRoute()
+const router = useRouter()
 const { toast, showToast } = useToast()
 
 const {
   currentConvId,
+  ensureFreshConversation,
   updateConversationById,
   replaceConversationId,
   setConversationContexto,
@@ -47,12 +49,15 @@ const {
   checkHealth,
   isConversationLoading,
 } = useChatApi()
-const { selectedId: selectedContextoId, loadContextos } = useContextos()
+const { contextos, loaded: contextosLoaded, selectedId: selectedContextoId, loadContextos } = useContextos()
 
 const isCurrentConvLoading = computed(() => isConversationLoading(currentConvId.value))
-
-// Conversa ainda não salva no backend: o contexto pode ser escolhido.
 const isNewConversation = computed(() => !!currentConvId.value?.startsWith('local-'))
+// Oculta a faixa no cenário padrão de 1 contexto e em conversas existentes;
+// mantém visível apenas quando o usuário precisa agir (0 contextos ou 2+ contextos em conversa nova).
+const showContextoSelector = computed(() =>
+  isNewConversation.value && contextosLoaded.value && contextos.value.length !== 1
+)
 
 // Sem chave do Gemini o app abre, mas o chat fica desativado com o motivo à vista.
 const { user } = useAuth()
@@ -219,22 +224,46 @@ const handleGlobalKeydown = (event: KeyboardEvent) => {
   cancelCurrentQuestion()
 }
 
+let isViewMounted = false
+
 onMounted(() => {
+  isViewMounted = true
   window.addEventListener('keydown', handleGlobalKeydown)
   checkHealth().then((status) => {
     healthOnline.value = status
   })
-  loadContextos().catch(() => {
+  const contextosReady = loadContextos().catch(() => {
     // Backend offline: o seletor fica vazio e a pergunta mostra o erro.
   })
 
   const initialQuery = window.history.state?.initialQuery || route.query.q
+  const shouldAutoSend = Boolean(window.history.state?.autoSend) || route.query.enviar === '1'
+  const shouldStartNew = Boolean(window.history.state?.newChat) || route.query.novo === '1'
+
   if (typeof initialQuery === 'string' && initialQuery.trim()) {
-    input.value = initialQuery
+    const trimmed = initialQuery.trim()
+    if (shouldAutoSend && llmConfigured.value) {
+      void contextosReady.finally(() => {
+        if (!isViewMounted) return
+        ensureFreshConversation()
+        if (route.query.q || route.query.enviar) {
+          void router.replace({ path: '/chat', query: {} })
+        }
+        void sendQuestion(trimmed)
+      })
+    } else {
+      input.value = trimmed
+    }
+  } else if (shouldStartNew) {
+    ensureFreshConversation()
+    if (route.query.novo) {
+      void router.replace({ path: '/chat', query: {} })
+    }
   }
 })
 
 onBeforeUnmount(() => {
+  isViewMounted = false
   window.removeEventListener('keydown', handleGlobalKeydown)
 })
 
@@ -560,7 +589,7 @@ const handleExport = async ({ message, format }: { message: ChatMessage; format:
         <div
           v-if="healthOnline === false"
           role="alert"
-          class="mx-auto mt-2 w-full max-w-4xl px-4"
+          class="mx-auto mt-2 w-full min-w-0 max-w-6xl px-3 sm:px-5 md:px-6"
         >
           <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-500/30 dark:bg-red-950/50 dark:text-red-200">
             <span class="flex items-center gap-2">
@@ -578,7 +607,7 @@ const handleExport = async ({ message, format }: { message: ChatMessage; format:
             </button>
           </div>
         </div>
-        <div v-if="!llmConfigured" class="mx-auto mt-2 w-full max-w-4xl px-4">
+        <div v-if="!llmConfigured" class="mx-auto mt-2 w-full min-w-0 max-w-6xl px-3 sm:px-5 md:px-6">
           <RouterLink
             to="/configuracoes"
             class="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 hover:bg-amber-100 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
@@ -588,6 +617,7 @@ const handleExport = async ({ message, format }: { message: ChatMessage; format:
           </RouterLink>
         </div>
         <ContextoSelector
+          v-if="showContextoSelector"
           :is-new-conversation="isNewConversation"
           :conversation-contexto-id="currentConversation?.contextoId"
         />

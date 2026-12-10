@@ -114,6 +114,15 @@ class SQLiteSecurityAndContextTests(AppDbTestCase):
         )
         spec_views = {v["name"] for v in spec["views"]}
         self.assertEqual(spec_views, FATOS_NOMES)
+        proj_view = next(v for v in spec["views"] if v["name"] == "vfact_projeto_pesquisa_resolved")
+        self.assertIn("flag_sigilo", proj_view.get("sensitive_columns", []))
+        ok_sigilo, _ = validate_read_only_sql(
+            "SELECT flag_sigilo FROM vfact_projeto_pesquisa_resolved",
+            FATOS_NOMES,
+            dialect="sqlite",
+            sensitive_columns={("vfact_projeto_pesquisa_resolved", c) for c in proj_view.get("sensitive_columns", [])},
+        )
+        self.assertFalse(ok_sigilo)
 
     def test_validate_read_only_sql_permite_consultas_validas(self) -> None:
         queries = [
@@ -335,7 +344,8 @@ class AdminContextosESistemaTests(AppDbTestCase):
         (self.folder / "views.json").write_text(json.dumps({
             "contexto": "ctx-teste", "nome": "Contexto teste", "views": [{"name": "t", "description": "Tabela."}],
         }), encoding="utf-8")
-        (self.folder / "rules.md").write_text("Total: COUNT(*)\n", encoding="utf-8")
+        (self.folder / "rules").mkdir(parents=True, exist_ok=True)
+        (self.folder / "rules" / "core.md").write_text("Total: COUNT(*)\n", encoding="utf-8")
         (self.folder / "examples.json").write_text(json.dumps([
             {"question": "Total por ano?", "sql": "SELECT ano, COUNT(*) FROM t GROUP BY ano"},
             {"question": "Total por área?", "sql": "SELECT area, COUNT(*) FROM t GROUP BY area"},
@@ -598,13 +608,10 @@ class ExplorerTests(AppDbTestCase):
         self.assertEqual(self.rows(search='100%_ifes').data['total'], 1)
         self.assertEqual(self.rows(search='100_%').data['total'], 0)
 
-    def test_filters_and_distribution_use_all_matching_rows(self):
-        response = self.rows(filter_column='ano', filter_value='2026', group_by='area')
+    def test_filters_use_all_matching_rows(self):
+        response = self.rows(filter_column='ano', filter_value='2026')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['total'], 17)
-        self.assertEqual(response.data['distribution'], [{'value': 'Educação', 'count': 17}])
-        all_rows = self.rows(group_by='area')
-        self.assertEqual(sum(item['count'] for item in all_rows.data['distribution']), 33)
 
     def test_dimensions_entities_and_empty_results(self):
         self.assertEqual(self.rows(table='dim_area').data['total'], 2)
@@ -626,7 +633,7 @@ class ExplorerTests(AppDbTestCase):
         self.contexto.views.append({'name': 'dim_nullable'})
         self.contexto.views[2]['sensitive_columns'] = ['id', 'titulo']
         self.contexto.update('views')
-        response = self.rows(table='dim_nullable', group_by='codigo')
+        response = self.rows(table='dim_nullable')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['total'], 2)
         self.assertIsNone(response.data['rows'][0]['codigo'])
@@ -639,7 +646,7 @@ class ExplorerTests(AppDbTestCase):
         self.assertEqual(self.rows(table='projeto; DROP TABLE area').status_code, 404)
         for params in [
             {'sort': 'cpf'}, {'filter_column': 'cpf', 'filter_value': 'restrito'},
-            {'group_by': 'cpf'}, {'sort': 'id DESC; DROP TABLE area'},
+            {'sort': 'id DESC; DROP TABLE area'},
             {'page': 0}, {'page_size': 1000}, {'direction': 'invalido'},
             {'contexto_id': 'invalido'}, {'filter_value': '2026'},
         ]:
@@ -727,6 +734,223 @@ class ExplorerTests(AppDbTestCase):
             self.assertEqual(self.sql('SELECT id FROM v_fato_projeto').status_code, 503)
         close_dados()
         self.assertEqual(self.sql('SELECT id FROM v_fato_projeto', contexto_id=str(self.foreign.id)).status_code, 404)
+
+    def chart(self, **params):
+        return Resposta(*call('explorer.chart', {'contexto_id': str(self.contexto.id), **params}))
+
+    def add_bolsas(self):
+        """Segunda view, com quatro bolsas dos projetos 1 a 4, ligada aos projetos por `id_projeto`."""
+        close_dados()
+        conn = sqlite3.connect(str(self.db_path))
+        try:
+            conn.execute('''
+                CREATE VIEW v_fato_bolsa AS
+                    SELECT id AS id_bolsa, id AS id_projeto, area, id * 10 AS valor FROM v_fato_projeto WHERE id <= 4;
+            ''')
+            conn.commit()
+        finally:
+            conn.close()
+        self.contexto.views.append({'name': 'v_fato_bolsa'})
+        self.contexto.update('views')
+
+    def test_chart_counts_by_column_with_filter_and_returns_the_sql(self):
+        response = self.chart(
+            x={'view': 'v_fato_projeto', 'column': 'area', 'label': 'Área'},
+            values=[{'view': 'v_fato_projeto', 'agg': 'count', 'label': 'Projetos'}],
+            filters=[{'view': 'v_fato_projeto', 'column': 'ano', 'op': 'eq', 'value': '2026'}],
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['columns'], ['Área', 'Projetos'])
+        self.assertEqual(response.data['rows'], [{'Área': 'Educação', 'Projetos': 17}])
+        # O SQL devolvido roda sozinho, para o gráfico fixado no painel dar o mesmo resultado.
+        self.assertEqual(self.sql(response.data['sql']).data['rows'], response.data['rows'])
+
+    def test_chart_aggregations_including_median_and_stddev(self):
+        self.add_bolsas()
+        aggs = ['sum', 'avg', 'min', 'max', 'median', 'stddev', 'count_distinct']
+        response = self.chart(
+            x={'view': 'v_fato_bolsa', 'column': 'area'},
+            values=[{'view': 'v_fato_bolsa', 'column': 'valor', 'agg': agg, 'label': agg} for agg in aggs],
+            sort='label',
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        computacao, educacao = response.data['rows']
+        self.assertEqual({k: v for k, v in educacao.items() if k != 'stddev'},
+                         {'area': 'Educação', 'sum': 40, 'avg': 20.0, 'min': 10, 'max': 30, 'median': 20.0, 'count_distinct': 2})
+        self.assertAlmostEqual(educacao['stddev'], 14.142, places=3)
+        self.assertEqual(computacao['median'], 30.0)
+
+    def test_chart_legend_becomes_one_column_per_value(self):
+        response = self.chart(
+            x={'view': 'v_fato_projeto', 'column': 'area'},
+            legend={'view': 'v_fato_projeto', 'column': 'ano'},
+            values=[{'view': 'v_fato_projeto', 'agg': 'count'}],
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['columns'], ['area', '2026', '2025'])
+        self.assertEqual(response.data['rows'], [
+            {'area': 'Educação', '2026': 17, '2025': None},
+            {'area': 'Computação', '2026': None, '2025': 16},
+        ])
+
+    def test_chart_crosses_linked_views_and_shared_columns(self):
+        self.add_bolsas()
+        projetos = {'view': 'v_fato_projeto', 'agg': 'count', 'label': 'Projetos'}
+        bolsas = {'view': 'v_fato_bolsa', 'column': 'id_bolsa', 'agg': 'count_distinct', 'label': 'Bolsas'}
+        with patch.dict('rpc.explorer.LINKS', {('v_fato_projeto', 'v_fato_bolsa'): ('id', 'id_projeto')}):
+            linked = self.chart(x={'view': 'v_fato_projeto', 'column': 'ano'}, values=[projetos, bolsas], sort='label')
+        self.assertEqual(linked.status_code, 200, linked.data)
+        self.assertEqual(linked.data['rows'], [
+            {'ano': 2025, 'Projetos': 16, 'Bolsas': 2}, {'ano': 2026, 'Projetos': 17, 'Bolsas': 2},
+        ])
+        # Sem ligação, vale a coluna de mesmo nome nas duas views (dimensão compartilhada).
+        shared = self.chart(x={'view': 'v_fato_projeto', 'column': 'area'}, values=[projetos, bolsas])
+        self.assertEqual(shared.data['rows'], [
+            {'area': 'Educação', 'Projetos': 17, 'Bolsas': 2}, {'area': 'Computação', 'Projetos': 16, 'Bolsas': 2},
+        ])
+        unrelated = self.chart(x={'view': 'v_fato_projeto', 'column': 'ano'}, values=[bolsas])
+        self.assertEqual(unrelated.status_code, 400)
+        self.assertIn('não se ligam', unrelated.data['detail'])
+
+    def test_chart_filters_contains_between_and_empty(self):
+        count = [{'view': 'v_fato_projeto', 'agg': 'count'}]
+
+        def total(op, value='', value2=''):
+            response = self.chart(values=count, filters=[
+                {'view': 'v_fato_projeto', 'column': 'area', 'op': op, 'value': value, 'value2': value2},
+            ] if op != 'between' else [
+                {'view': 'v_fato_projeto', 'column': 'id', 'op': op, 'value': value, 'value2': value2},
+            ])
+            self.assertEqual(response.status_code, 200, response.data)
+            return response.data['rows'][0]['Registros']
+
+        self.assertEqual(total('contains', 'EDUCACAO'), 17)
+        self.assertEqual(total('contains', "' OR 1=1 --"), 0)
+        self.assertEqual(total('eq', "Educação' OR '1'='1"), 0)
+        self.assertEqual(total('between', '5', '10'), 6)
+        self.assertEqual(total('empty'), 0)
+
+    def test_chart_filter_with_several_checked_values(self):
+        response = self.chart(values=[{'view': 'v_fato_projeto', 'agg': 'count'}], filters=[
+            {'view': 'v_fato_projeto', 'column': 'ano', 'op': 'eq', 'values': ['2025', "2026' OR '1'='1"]},
+        ])
+        self.assertEqual(response.data['rows'][0]['Registros'], 16)
+        self.assertEqual(self.chart(values=[{'view': 'v_fato_projeto', 'agg': 'count'}], filters=[
+            {'view': 'v_fato_projeto', 'column': 'ano', 'op': 'eq', 'values': ['x'] * 101},
+        ]).status_code, 400)
+
+    def add_bolsas_do_projeto_1(self):
+        """Três bolsas, todas do projeto 1 (ligação 1:N), com `valor` REAL."""
+        close_dados()
+        conn = sqlite3.connect(str(self.db_path))
+        try:
+            conn.execute('''
+                CREATE VIEW v_fato_bolsa AS
+                    SELECT id AS id_bolsa, 1 AS id_projeto, 'Iniciação' AS tipo, id * 1.0 AS valor FROM v_fato_projeto WHERE id <= 3;
+            ''')
+            conn.commit()
+        finally:
+            conn.close()
+        self.contexto.views.append({'name': 'v_fato_bolsa'})
+        self.contexto.update('views')
+
+    def test_chart_linked_view_does_not_repeat_base_rows(self):
+        self.add_bolsas_do_projeto_1()
+        projetos = {'view': 'v_fato_projeto', 'agg': 'count', 'label': 'Projetos'}
+        soma = {'view': 'v_fato_projeto', 'column': 'id', 'agg': 'sum', 'label': 'Soma'}
+        with patch.dict('rpc.explorer.LINKS', {('v_fato_projeto', 'v_fato_bolsa'): ('id', 'id_projeto')}):
+            by_tipo = self.chart(x={'view': 'v_fato_bolsa', 'column': 'tipo'}, values=[projetos, soma], sort='label')
+            filtered = self.chart(values=[projetos], filters=[
+                {'view': 'v_fato_bolsa', 'column': 'tipo', 'op': 'eq', 'value': 'Iniciação'},
+            ])
+        self.assertEqual(by_tipo.status_code, 200, by_tipo.data)
+        self.assertEqual(by_tipo.data['rows'][0], {'tipo': 'Iniciação', 'Projetos': 1, 'Soma': 1})
+        self.assertEqual(filtered.data['rows'][0]['Projetos'], 1)
+        self.assertEqual(self.sql(by_tipo.data['sql']).data['rows'], by_tipo.data['rows'])
+
+    def test_chart_filter_on_the_joined_view_filters_the_axis(self):
+        self.add_bolsas_do_projeto_1()
+        with patch.dict('rpc.explorer.LINKS', {('v_fato_projeto', 'v_fato_bolsa'): ('id', 'id_projeto')}):
+            response = self.chart(
+                x={'view': 'v_fato_bolsa', 'column': 'valor'},
+                values=[{'view': 'v_fato_projeto', 'agg': 'count', 'label': 'Projetos'}],
+                filters=[{'view': 'v_fato_bolsa', 'column': 'valor', 'op': 'eq', 'values': ['2']}],
+            )
+        self.assertEqual(response.status_code, 200, response.data)
+        # A bolsa está no eixo: o filtro vale nela, e não só "projeto com alguma bolsa de valor 2" (que traria 1, 2 e 3).
+        self.assertEqual(response.data['rows'], [{'valor': 2.0, 'Projetos': 1}])
+
+    def test_chart_own_filter_applies_only_to_its_view(self):
+        self.add_bolsas_do_projeto_1()
+        values = [{'view': 'v_fato_projeto', 'agg': 'count', 'label': 'Projetos'},
+                  {'view': 'v_fato_bolsa', 'agg': 'count', 'label': 'Bolsas'}]
+        own = {'view': 'v_fato_bolsa', 'column': 'id_bolsa', 'op': 'eq', 'value': '2', 'own': True}
+        # Sem ligação e sem coluna em comum: antes do `own`, o filtro padrão de uma view dava 400 nas outras.
+        response = self.chart(values=values, filters=[own])
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['rows'], [{'Projetos': 33, 'Bolsas': 1}])
+
+    def test_chart_eq_matches_real_columns_and_ignores_non_finite_numbers(self):
+        self.add_bolsas_do_projeto_1()
+        count = [{'view': 'v_fato_bolsa', 'agg': 'count'}]
+        for filters, expected in [
+            ([{'view': 'v_fato_bolsa', 'column': 'valor', 'op': 'eq', 'value': '2'}], 1),
+            ([{'view': 'v_fato_bolsa', 'column': 'valor', 'op': 'eq', 'values': ['2', '3.0']}], 2),
+            ([{'view': 'v_fato_bolsa', 'column': 'valor', 'op': 'between', 'value': '-inf', 'value2': 'nan'}], 0),
+        ]:
+            with self.subTest(filters=filters):
+                response = self.chart(values=count, filters=filters)
+                self.assertEqual(response.status_code, 200, response.data)
+                self.assertEqual(response.data['rows'][0]['Registros'], expected)
+
+    def test_chart_sorts_by_the_sum_of_the_series(self):
+        self.add_bolsas()
+        response = self.chart(x={'view': 'v_fato_projeto', 'column': 'area'}, values=[
+            {'view': 'v_fato_bolsa', 'agg': 'count', 'label': 'Bolsas'},
+            {'view': 'v_fato_projeto', 'agg': 'count', 'label': 'Projetos'},
+        ])
+        # Empate nas bolsas (2 e 2): decide a soma, Educação 19 x Computação 18, e não o nome.
+        self.assertEqual([row['area'] for row in response.data['rows']], ['Educação', 'Computação'])
+
+    def test_chart_warns_when_the_legend_is_cut(self):
+        response = self.chart(x={'view': 'v_fato_projeto', 'column': 'area'},
+                              legend={'view': 'v_fato_projeto', 'column': 'id'},
+                              values=[{'view': 'v_fato_projeto', 'agg': 'count'}])
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(len(response.data['columns']), 13)
+        self.assertTrue(response.data['legend_truncated'])
+        self.assertFalse(self.chart(x={'view': 'v_fato_projeto', 'column': 'area'},
+                                    legend={'view': 'v_fato_projeto', 'column': 'ano'},
+                                    values=[{'view': 'v_fato_projeto', 'agg': 'count'}]).data['legend_truncated'])
+
+    def test_values_lists_the_most_frequent_and_hides_sensitive_columns(self):
+        values = Resposta(*call('explorer.values', {'contexto_id': str(self.contexto.id), 'view': 'v_fato_projeto', 'column': 'area'}))
+        self.assertEqual(values.data['values'], [{'value': 'Educação', 'count': 17}, {'value': 'Computação', 'count': 16}])
+        for column in ('cpf', 'area" FROM area --'):
+            response = Resposta(*call('explorer.values', {'contexto_id': str(self.contexto.id), 'view': 'v_fato_projeto', 'column': column}))
+            self.assertEqual(response.status_code, 400)
+
+    def test_catalog_lists_linked_views(self):
+        self.add_bolsas()
+        with patch.dict('rpc.explorer.LINKS', {('v_fato_projeto', 'v_fato_bolsa'): ('id', 'id_projeto')}):
+            self.assertEqual(self.catalog().data['links'], [['v_fato_bolsa', 'v_fato_projeto']])
+
+    def test_chart_rejects_sensitive_columns_unknown_views_and_invalid_specs(self):
+        count = [{'view': 'v_fato_projeto', 'agg': 'count'}]
+        for params in [
+            {'values': [{'view': 'v_fato_projeto', 'column': 'cpf', 'agg': 'count_distinct'}]},
+            {'values': [{'view': 'projeto', 'agg': 'count'}]},
+            {'values': count, 'x': {'view': 'v_fato_projeto', 'column': 'cpf'}},
+            {'values': count, 'x': {'view': 'v_fato_projeto', 'column': 'area" FROM area --'}},
+            {'values': [{'view': 'v_fato_projeto', 'column': 'id', 'agg': 'drop'}]},
+            {'values': []},
+            {'values': count, 'legend': {'view': 'v_fato_projeto', 'column': 'ano'}},
+            {'values': count * 2, 'x': {'view': 'v_fato_projeto', 'column': 'area'},
+             'legend': {'view': 'v_fato_projeto', 'column': 'ano'}},
+            {'values': count, 'filters': [{'view': 'v_fato_projeto', 'column': 'area', 'op': 'like'}]},
+        ]:
+            with self.subTest(params=params):
+                self.assertEqual(self.chart(**params).status_code, 400)
 
 
 class ChaveGeminiTests(AppDbTestCase):
@@ -1272,6 +1496,72 @@ class AgentesMemoriaEscopoTests(unittest.TestCase):
         ]})
         self.assertEqual([(s.node, s.arg["tool_name"]) for s in sends], [("mcp_tool_node", "bi_agent")])
 
+    def test_primeira_pergunta_vai_sem_reescrita_ao_bi_agent(self):
+        from langchain_core.messages import AIMessage, HumanMessage
+        from agents.orchestrator.graph import route_from_orchestrator
+
+        calls = [{"intent": "bi_agent", "delegation_instruction": "Conte os projetos de pesquisa do Campus Serra"}]
+        primeira = route_from_orchestrator({"calls": calls, "user_input": "quantos projetos na serra?",
+                                            "messages": [HumanMessage("quantos projetos na serra?")]})
+        self.assertEqual(primeira[0].arg["delegation_instruction"], "quantos projetos na serra?")
+
+        seguinte = route_from_orchestrator({"calls": calls, "user_input": "e em 2025?",
+                                            "messages": [HumanMessage("a"), AIMessage("b"), HumanMessage("e em 2025?")]})
+        self.assertEqual(seguinte[0].arg["delegation_instruction"], "Conte os projetos de pesquisa do Campus Serra")
+
+    def test_assunto_novo_vai_sem_sql_anterior(self):
+        from langchain_core.messages import AIMessage, HumanMessage
+        from agents.orchestrator.graph import route_from_orchestrator
+
+        historico = [HumanMessage("panorama geral do campus serra"), AIMessage("..."), HumanMessage("x")]
+        estado = {"user_input": "quantos grupos de pesquisa existem?", "messages": historico,
+                  "sql_used": "SELECT ... FROM vfact_extensao_acao_resolved UNION ALL ..."}
+        novo = route_from_orchestrator({**estado, "calls": [
+            {"intent": "bi_agent", "delegation_instruction": "Conte os grupos de pesquisa do Campus Serra",
+             "continua_anterior": False}]})
+        self.assertEqual(novo[0].arg["delegation_instruction"], "quantos grupos de pesquisa existem?")
+        self.assertEqual(novo[0].arg["sql_anterior"], "")
+
+        seguinte = route_from_orchestrator({**estado, "calls": [
+            {"intent": "bi_agent", "delegation_instruction": "Quais grupos do Campus Serra são de Engenharias?",
+             "continua_anterior": True}]})
+        self.assertEqual(seguinte[0].arg["delegation_instruction"], "Quais grupos do Campus Serra são de Engenharias?")
+        self.assertTrue(seguinte[0].arg["sql_anterior"])
+
+        nulo = route_from_orchestrator({**estado, "calls": [
+            {"intent": "bi_agent", "delegation_instruction": "Quais grupos do Campus Serra são de Engenharias?",
+             "continua_anterior": None}]})
+        self.assertEqual(nulo[0].arg["delegation_instruction"], "Quais grupos do Campus Serra são de Engenharias?")
+        self.assertTrue(nulo[0].arg["sql_anterior"])
+
+    def test_mcp_tool_node_tolera_ferramenta_sem_atributo_args(self):
+        from agents.orchestrator import graph
+
+        class _ToolSemArgs:
+            name = "bi_agent"
+
+            async def ainvoke(self, invoke_args):
+                return json.dumps({
+                    "final_content": "ok",
+                    "text_response": "ok",
+                    "sql_used": "SELECT 1",
+                    "data_rows": [{"total": 1}],
+                    "field_formats": {},
+                    "type": "analysis",
+                })
+
+        with patch.object(graph, "mcp_tools", [_ToolSemArgs()]):
+            out = asyncio.run(graph.mcp_tool_node({
+                "tool_name": "bi_agent",
+                "delegation_instruction": "Quantos projetos?",
+                "tenant_id": "t1",
+                "contexto_id": "c1",
+                "thread_id": "th1",
+                "user_input": "Quantos projetos?",
+            }))
+        self.assertEqual(out["type"], "analysis")
+        self.assertEqual(out["text_response"], "ok")
+
     def test_filtro_de_injecao(self):
         from agents.orchestrator.guard import detect_injection
 
@@ -1703,6 +1993,281 @@ class QaAccuracyGuardsTests(unittest.TestCase):
         err = check_missing_null_guard("Quantos projetos estão sem coordenador informado?", sql)
         self.assertIsNone(err)
 
+    def test_bloqueia_intersect_e_except_inclusive_em_cte(self) -> None:
+        from unittest.mock import MagicMock, patch
+        from agents.bi_agent.nodes.sql_validator import check_set_operation_guard, sql_validator
+        from agents.bi_agent.sql_security import validate_read_only_sql
+        from core.datastore import ReadPolicy
+
+        allowed = ["vfact_projeto_pesquisa_resolved", "vfact_extensao_acao_resolved"]
+        policy = ReadPolicy(exposed_views=frozenset(allowed))
+        queries = (
+            "SELECT id_pessoa_coordenador FROM vfact_projeto_pesquisa_resolved "
+            "INTERSECT SELECT id_pessoa_coordenador FROM vfact_extensao_acao_resolved",
+            "WITH x AS (SELECT id_pessoa_coordenador FROM vfact_projeto_pesquisa_resolved "
+            "EXCEPT SELECT id_pessoa_coordenador FROM vfact_extensao_acao_resolved) SELECT COUNT(*) FROM x",
+        )
+        for sql in queries:
+            ok, sec_err = validate_read_only_sql(sql, allowed)
+            self.assertTrue(ok, f"validate_read_only_sql deve permitir leitura com INTERSECT/EXCEPT: {sec_err}")
+            policy.validate_query(sql)
+
+            guard_err = check_set_operation_guard(sql)
+            self.assertIsNotNone(guard_err)
+            self.assertIn("CTE", guard_err)
+
+            fake_conn = MagicMock()
+            fake_conn.__enter__.return_value = fake_conn
+            with patch("agents.bi_agent.nodes.sql_validator.read_policy_for", return_value=policy), \
+                 patch("agents.bi_agent.nodes.sql_validator.connect_dados", return_value=fake_conn):
+                val_res = sql_validator(
+                    {"generated_sql": sql, "user_input": "teste", "contexto_id": "ctx-1"},
+                    dados_path=None,
+                    dialect="sqlite",
+                    validate_sql=True,
+                )
+            self.assertFalse(val_res["validation_result"]["valid"])
+            self.assertIn("CTE", val_res["validation_result"]["error"])
+
+    def test_explorar_dados_aceita_intersect_e_except(self) -> None:
+        from agents.bi_agent.sql_security import validate_read_only_sql
+        from core.datastore import ReadPolicy
+
+        allowed = frozenset({"vfact_projeto_pesquisa_resolved", "vfact_extensao_acao_resolved"})
+        policy = ReadPolicy(exposed_views=allowed)
+        for sql in (
+            "SELECT campus FROM vfact_projeto_pesquisa_resolved "
+            "INTERSECT SELECT campus FROM vfact_extensao_acao_resolved",
+            "SELECT campus FROM vfact_projeto_pesquisa_resolved "
+            "EXCEPT SELECT campus FROM vfact_extensao_acao_resolved",
+        ):
+            ok, err = validate_read_only_sql(sql, allowed)
+            self.assertTrue(ok, err)
+            policy.validate_query(sql)
+
+    def test_campus_wildcard_guard_barra_serra_com_percent_apenas_em_views_unicas(self) -> None:
+        from agents.bi_agent.nodes.sql_validator import check_campus_wildcard_guard
+
+        self.assertIsNotNone(
+            check_campus_wildcard_guard(
+                "SELECT nome_grupo FROM vfact_grupo_pesquisa_membro_resolved WHERE campus LIKE '%Serra%'"
+            )
+        )
+        self.assertIsNone(
+            check_campus_wildcard_guard(
+                "SELECT nome_grupo FROM vfact_grupo_pesquisa_membro_resolved WHERE campus LIKE 'Serra'"
+            )
+        )
+        for src_view in (
+            "vfact_extensao_acao_resolved",
+            "vfact_extensao_equipe_execucao_resolved",
+            "vfact_extensao_participacao_resolved",
+        ):
+            self.assertIsNone(
+                check_campus_wildcard_guard(
+                    f"SELECT COUNT(*) FROM {src_view} WHERE campus LIKE '%Serra%'"
+                ),
+                src_view,
+            )
+
+    def test_union_null_text_guard_barra_null_em_texto_e_aprova_nao_se_aplica(self) -> None:
+        from agents.bi_agent.nodes.sql_validator import check_union_null_text_guard
+
+        sql_errado = (
+            "SELECT titulo_projeto AS titulo, grande_area FROM vfact_projeto_pesquisa_resolved "
+            "UNION ALL SELECT titulo_producao AS titulo, NULL AS grande_area FROM vfact_producao_cientifica_resolved"
+        )
+        self.assertIsNotNone(check_union_null_text_guard(sql_errado))
+
+        sql_ok = (
+            "SELECT titulo_projeto AS titulo, grande_area FROM vfact_projeto_pesquisa_resolved "
+            "UNION ALL SELECT titulo_producao AS titulo, 'Não se aplica' AS grande_area FROM vfact_producao_cientifica_resolved"
+        )
+        self.assertIsNone(check_union_null_text_guard(sql_ok))
+
+    def test_exposed_ids_guard_oculta_ids_por_padrao_e_libera_quando_pedido(self) -> None:
+        from agents.bi_agent.nodes.sql_validator import check_exposed_ids_guard
+
+        sql_com_id = "SELECT id_projeto, titulo_projeto FROM vfact_projeto_pesquisa_resolved"
+        self.assertIsNotNone(check_exposed_ids_guard("Liste os projetos de pesquisa", sql_com_id))
+        self.assertIsNone(check_exposed_ids_guard("Liste os projetos com seus IDs", sql_com_id))
+
+        sql_count_id = "SELECT grande_area, COUNT(DISTINCT id_projeto) AS total FROM vfact_projeto_pesquisa_resolved GROUP BY grande_area"
+        self.assertIsNone(check_exposed_ids_guard("Quantos projetos por grande área?", sql_count_id))
+
+    def test_todos_exemplos_passam_nos_novos_validadores_semanticos(self) -> None:
+        from agents.bi_agent.nodes.sql_validator import (
+            check_campus_wildcard_guard,
+            check_exposed_ids_guard,
+            check_set_operation_guard,
+            check_union_null_text_guard,
+        )
+        from core.datastore import connect_dados
+
+        examples = json.loads(
+            (RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes" / "examples.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        dados_real = RAIZ_REPO / "Adito" / "app" / "data" / "dados.db"
+        conn_real = connect_dados(path=dados_real) if dados_real.is_file() else None
+        try:
+            for idx, ex in enumerate(examples, start=1):
+                q, sql = ex["question"], ex["sql"]
+                self.assertIsNone(check_set_operation_guard(sql), f"Exemplo #{idx} falhou set operation guard")
+                self.assertIsNone(check_campus_wildcard_guard(sql), f"Exemplo #{idx} falhou campus wildcard guard")
+                self.assertIsNone(check_union_null_text_guard(sql), f"Exemplo #{idx} falhou UNION NULL guard")
+                self.assertIsNone(check_exposed_ids_guard(q, sql), f"Exemplo #{idx} falhou exposed IDs guard")
+                if conn_real is not None:
+                    conn_real.execute(sql).fetchall()
+        finally:
+            if conn_real is not None:
+                conn_real.close()
+
+    def test_exposed_ids_guard_barra_id_quando_pergunta_so_cita_lattes(self) -> None:
+        from agents.bi_agent.nodes.sql_validator import check_exposed_ids_guard
+
+        sql = "SELECT id_producao, id_lattes_autor, titulo_producao FROM vfact_producao_cientifica_resolved"
+        self.assertIsNotNone(check_exposed_ids_guard("Quais as produções científicas no Lattes em 2024?", sql))
+        self.assertIsNone(check_exposed_ids_guard("Liste as produções com o ID Lattes dos autores", sql))
+        self.assertIsNone(check_exposed_ids_guard("Mostre o currículo com o link do Lattes", sql))
+
+    def test_union_null_text_guard_desembrulha_parenteses_nos_ramos(self) -> None:
+        from agents.bi_agent.nodes.sql_validator import check_union_null_text_guard
+
+        sql_parenteses = (
+            "(SELECT titulo_projeto AS titulo, grande_area FROM vfact_projeto_pesquisa_resolved) "
+            "UNION ALL "
+            "(SELECT titulo_producao AS titulo, NULL AS grande_area FROM vfact_producao_cientifica_resolved)"
+        )
+        self.assertIsNotNone(check_union_null_text_guard(sql_parenteses))
+
+    def test_sql_validator_roda_heuristicas_apos_erro_previo_e_combina_erros(self) -> None:
+        from unittest.mock import MagicMock, patch
+        from agents.bi_agent.nodes.sql_validator import sql_validator
+        from core.datastore import ReadPolicy
+
+        policy = ReadPolicy(exposed_views=frozenset({"vfact_projeto_pesquisa_resolved"}))
+        sql = "SELECT id_projeto, titulo_projeto FROM vfact_projeto_pesquisa_resolved WHERE campus = 'Campus Serra'"
+        fake_conn = MagicMock()
+        fake_conn.__enter__.return_value = fake_conn
+        fake_indice = MagicMock()
+        fake_indice.disponivel = True
+        fake_indice.catalogo.return_value = {
+            ("vfact_projeto_pesquisa_resolved", "campus"): {"serra": "Serra"}
+        }
+
+        with patch("agents.bi_agent.nodes.sql_validator.read_policy_for", return_value=policy), \
+             patch("agents.bi_agent.nodes.sql_validator.connect_dados", return_value=fake_conn), \
+             patch("analytics_index.valores.indice_valores", return_value=fake_indice):
+            res1 = sql_validator(
+                {
+                    "generated_sql": sql,
+                    "user_input": "Liste os projetos do campus Serra",
+                    "contexto_id": "ctx-1",
+                    "correction_attempts": 1,
+                    "heuristics_checked": False,
+                },
+                dados_path=None,
+                dialect="sqlite",
+                validate_sql=True,
+            )
+            self.assertFalse(res1["validation_result"]["valid"])
+            self.assertTrue(res1["heuristics_checked"])
+            err1 = res1["validation_result"]["error"]
+            self.assertIn("id_projeto", err1)
+            self.assertIn("Campus Serra", err1)
+
+            res2 = sql_validator(
+                {
+                    "generated_sql": sql,
+                    "user_input": "Liste os projetos do campus Serra",
+                    "contexto_id": "ctx-1",
+                    "correction_attempts": 2,
+                    "heuristics_checked": True,
+                },
+                dados_path=None,
+                dialect="sqlite",
+                validate_sql=True,
+            )
+            self.assertTrue(res2["validation_result"]["valid"])
+            self.assertTrue(res2["heuristics_checked"])
+
+    def test_sql_validator_pula_heuristicas_na_ultima_tentativa_mas_mantem_guards_duros(self) -> None:
+        from unittest.mock import MagicMock, patch
+        from agents.bi_agent.nodes.sql_validator import sql_validator
+        from core.datastore import ReadPolicy
+
+        policy = ReadPolicy(exposed_views=frozenset({"vfact_projeto_pesquisa_resolved"}))
+        sql = "SELECT id_projeto, titulo_projeto FROM vfact_projeto_pesquisa_resolved WHERE campus = 'Campus Serra'"
+        fake_conn = MagicMock()
+        fake_conn.__enter__.return_value = fake_conn
+        fake_indice = MagicMock()
+        fake_indice.disponivel = True
+        fake_indice.catalogo.return_value = {
+            ("vfact_projeto_pesquisa_resolved", "campus"): {"serra": "Serra"}
+        }
+
+        with patch("agents.bi_agent.nodes.sql_validator.read_policy_for", return_value=policy), \
+             patch("agents.bi_agent.nodes.sql_validator.connect_dados", return_value=fake_conn), \
+             patch("analytics_index.valores.indice_valores", return_value=fake_indice):
+            res_ultima = sql_validator(
+                {
+                    "generated_sql": sql,
+                    "user_input": "Liste os projetos do campus Serra",
+                    "contexto_id": "ctx-1",
+                    "correction_attempts": 2,
+                    "heuristics_checked": False,
+                },
+                dados_path=None,
+                dialect="sqlite",
+                validate_sql=True,
+                max_attempts=2,
+            )
+            self.assertTrue(res_ultima["validation_result"]["valid"])
+
+            res_com_folga = sql_validator(
+                {
+                    "generated_sql": sql,
+                    "user_input": "Liste os projetos do campus Serra",
+                    "contexto_id": "ctx-1",
+                    "correction_attempts": 2,
+                    "heuristics_checked": False,
+                },
+                dados_path=None,
+                dialect="sqlite",
+                validate_sql=True,
+                max_attempts=3,
+            )
+            self.assertFalse(res_com_folga["validation_result"]["valid"])
+
+            res_duro = sql_validator(
+                {
+                    "generated_sql": (
+                        "SELECT campus FROM vfact_projeto_pesquisa_resolved "
+                        "INTERSECT SELECT campus FROM vfact_projeto_pesquisa_resolved"
+                    ),
+                    "user_input": "Quais campi existem?",
+                    "contexto_id": "ctx-1",
+                    "correction_attempts": 2,
+                    "heuristics_checked": False,
+                },
+                dados_path=None,
+                dialect="sqlite",
+                validate_sql=True,
+                max_attempts=2,
+            )
+            self.assertFalse(res_duro["validation_result"]["valid"])
+
+    def test_orchestrator_prompt_inclui_curriculo_lattes_campus_e_sigilo(self) -> None:
+        from agents.config import CONVERSATIONAL_SYSTEM_PROMPT, ORCHESTRATOR_SYSTEM_PROMPT
+
+        self.assertIn("Lattes CVs", ORCHESTRATOR_SYSTEM_PROMPT)
+        self.assertIn("NEVER classify", ORCHESTRATOR_SYSTEM_PROMPT)
+        self.assertIn("projetos sigilosos", ORCHESTRATOR_SYSTEM_PROMPT)
+        self.assertIn("no campus", ORCHESTRATOR_SYSTEM_PROMPT)
+        self.assertIn("Lattes CV", CONVERSATIONAL_SYSTEM_PROMPT)
+
     def test_aprova_sql_com_like_nao_informado(self) -> None:
         from agents.bi_agent.nodes.sql_validator import check_missing_null_guard
 
@@ -1744,6 +2309,1169 @@ class QaAccuracyGuardsTests(unittest.TestCase):
         self.assertIsNone(err)
 
 
+class ModularRulesAndContextSelectorTests(AppDbTestCase):
+    """Garante modularização de rules/, context_selector (Opção B), fallback no corrector, caveats e multivalor."""
+
+    def test_contagens_por_categoria_usam_todas_as_linhas(self) -> None:
+        from agents.bi_agent import tool
+
+        rows = [{"titulo": f"P{i}", "grande_area": "Ciência da Computação" if i < 92 else "Engenharias"} for i in range(216)]
+        bloco = tool._contagens_por_categoria(rows)
+        self.assertIn("Ciência da Computação: 92", bloco)
+        self.assertIn("Engenharias: 124", bloco)
+        self.assertNotIn("titulo", bloco)
+
+    def test_orquestrador_desacoplado_de_dominios(self) -> None:
+        from langchain_core.messages import HumanMessage
+        from agents.orchestrator.graph import route_from_orchestrator
+        from agents.orchestrator.models import AgentCall
+
+        self.assertNotIn("dominios", AgentCall.model_fields)
+        call = AgentCall(intent="bi_agent", delegation_instruction="Quantos projetos de pesquisa existem?")
+        self.assertTrue(call.continua_anterior)
+
+        sends = route_from_orchestrator({
+            "messages": [HumanMessage(content="Quantos projetos de pesquisa existem?")],
+            "user_input": "Quantos projetos de pesquisa existem?",
+            "calls": [call.model_dump()],
+            "tenant_id": "t1",
+            "contexto_id": "c1",
+            "thread_id": "th1",
+        })
+        self.assertEqual(len(sends), 1)
+        self.assertEqual(sends[0].node, "mcp_tool_node")
+        self.assertNotIn("dominios", sends[0].arg)
+
+    def test_split_e_select_view_rules(self) -> None:
+        from core.contexts import (
+            load_rules_from_dir,
+            select_view_rules,
+            split_view_rules,
+        )
+
+        ctx_dir = RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes"
+        rules_real = load_rules_from_dir(ctx_dir, sorted(FATOS_NOMES))
+        blocks = split_view_rules(rules_real)
+        self.assertEqual(set(blocks.keys()), {"core"} | set(FATOS_NOMES))
+
+        core_txt, pesq_txt = select_view_rules(
+            rules_real,
+            {"vfact_projeto_pesquisa_resolved", "vfact_orientacao_bolsa_resolved"},
+        )
+        self.assertIn("Campus Serra", core_txt)
+        self.assertIn("vfact_orientacao_bolsa_resolved", pesq_txt)
+        self.assertNotIn("<!-- view:", core_txt + pesq_txt)
+        self.assertNotIn("vfact_grupo_pesquisa_membro_resolved", pesq_txt)
+
+    def test_integridade_semantica_rules_e_dicionario_contra_dados_db(self) -> None:
+        from core.datastore import connect_dados
+
+        ctx_dir = RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes"
+        rules_dir = ctx_dir / "rules"
+        self.assertTrue((rules_dir / "core.md").is_file())
+        for v in FATOS_NOMES:
+            self.assertTrue((rules_dir / f"{v}.md").is_file(), f"Falta rules/{v}.md")
+
+        dic = json.loads((ctx_dir / "semantic_dictionary.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(dic.keys()) - {"_sobre"}, {"padroes_multiview", "sinonimos_valores", "papeis_pessoa"})
+
+        mapper = json.loads((ctx_dir / "mapper.json").read_text(encoding="utf-8"))
+        mapper_views = mapper.get("views") or []
+        self.assertEqual({v["view"] for v in mapper_views}, set(FATOS_NOMES))
+        for entry in mapper_views:
+            self.assertTrue(entry.get("nome_amigavel"))
+            self.assertNotIn("(", entry["nome_amigavel"], f"Nome amigável não deve conter parênteses: {entry}")
+            self.assertTrue(entry.get("grao"))
+            self.assertTrue(entry.get("descricao_curta"))
+            self.assertTrue(entry.get("termos_usuario"))
+            self.assertTrue((ctx_dir / entry["rule_file"]).is_file(), f"rule_file ausente: {entry['rule_file']}")
+
+        dados_real = RAIZ_REPO / "Adito" / "app" / "data" / "dados.db"
+        if not dados_real.is_file():
+            return
+        with connect_dados(path=dados_real) as conn:
+            cols_by_view = {
+                v: {r["name"] for r in conn.execute(f'PRAGMA table_info("{v}")').fetchall()}
+                for v in FATOS_NOMES
+            }
+            for item in dic["padroes_multiview"]:
+                for v in item["views"]:
+                    self.assertIn(v, FATOS_NOMES)
+            valores_dominio_validos_sem_linha = {("vfact_grupo_pesquisa_membro_resolved", "situacao_grupo", "CERTIFICADO_NAO_ATUALIZADO")}
+            for entry in dic["sinonimos_valores"]:
+                col = entry["coluna"]
+                target_views = [entry["view"]] if entry.get("view") else [v for v, cols in cols_by_view.items() if col in cols]
+                self.assertTrue(target_views, f"Coluna '{col}' não encontrada em nenhuma view")
+                for tv in target_views:
+                    self.assertIn(col, cols_by_view[tv], f"{tv}.{col} inexistente")
+                    for val in entry["valores"]:
+                        if (tv, col, val) in valores_dominio_validos_sem_linha:
+                            continue
+                        cnt = conn.execute(
+                            f'SELECT COUNT(*) FROM "{tv}" WHERE "{col}" = ? OR "{col}" LIKE ?',
+                            (val, f"%{val}%"),
+                        ).fetchone()[0]
+                        self.assertGreater(cnt, 0, f"Valor '{val}' ausente em {tv}.{col}")
+            for papel_cfg in dic["papeis_pessoa"].values():
+                for m in papel_cfg["mapeamento"]:
+                    self.assertIn(m["coluna_id"], cols_by_view[m["view"]])
+                    self.assertIn(m["coluna_nome"], cols_by_view[m["view"]])
+                for c in papel_cfg.get("metricas_complementares", []):
+                    self.assertIn(c["coluna_id"], cols_by_view[c["view"]])
+                    self.assertIn(c["coluna_nome"], cols_by_view[c["view"]])
+
+    def test_context_selector_opcao_b_uniao_conservadora_e_reducao_de_prompt(self) -> None:
+        from agents.bi_agent.cancellation import BIAgentCancelled
+        from agents.bi_agent.nodes.context_selector import (
+            ViewSelection,
+            select_views_with_mapper,
+        )
+        from agents.bi_agent.nodes.value_resolver import resolver_valores
+        from analytics_index.valores import IndiceValores
+        from core.contexts import build_system_prompt, load_context_dir
+
+        ALL_IFES_VIEWS = frozenset(FATOS_NOMES)
+
+        ctx_dir = RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes"
+        mapper = json.loads((ctx_dir / "mapper.json").read_text(encoding="utf-8"))
+        dic = json.loads((ctx_dir / "semantic_dictionary.json").read_text(encoding="utf-8"))
+
+        class _FakeSelectorLLM:
+            def __init__(self, views_to_return=None, exc=None):
+                self.views_to_return = views_to_return
+                self.exc = exc
+                self.calls = []
+
+            def with_structured_output(self, schema, **kwargs):
+                assert schema is ViewSelection
+                outer = self
+
+                class _Bound:
+                    def invoke(self, messages):
+                        outer.calls.append(messages)
+                        if outer.exc is not None:
+                            raise outer.exc
+                        return ViewSelection(views=list(outer.views_to_return or []))
+
+                return _Bound()
+
+        _, tenant = session.current()
+        with tempfile.TemporaryDirectory() as tmp:
+            synthetic_sqlite = Path(tmp) / "sintetico.db"
+            _criar_sqlite_sintetico(synthetic_sqlite)
+            ctx, _, errors = load_context_dir(ctx_dir, tenant, dados_path=synthetic_sqlite)
+            self.assertEqual(errors, [])
+
+            full_prompt = build_system_prompt(ctx, dados_path=synthetic_sqlite)
+            llm_pesq = _FakeSelectorLLM(["vfact_projeto_pesquisa_resolved"])
+            views, mode = select_views_with_mapper(
+                "Quantos projetos de pesquisa existem no Ifes?",
+                ALL_IFES_VIEWS,
+                mapper,
+                llm_pesq,
+                dicionario=dic,
+            )
+            self.assertEqual(len(llm_pesq.calls), 1)
+            self.assertEqual(mode, "modular")
+            self.assertEqual(views, {"vfact_projeto_pesquisa_resolved"})
+            mod_prompt = build_system_prompt(ctx, dados_path=synthetic_sqlite, allowed_views=views)
+            self.assertLess(len(mod_prompt), len(full_prompt) * 0.55)
+            # Prefix caching: abertura até CONTEXT deve ser idêntica entre prompt completo e modular
+            self.assertEqual(full_prompt.split("CONTEXT:")[0], mod_prompt.split("CONTEXT:")[0])
+
+        # União conservadora com padroes_multiview mesmo quando o LLM retorna apenas 1 view
+        for q, llm_out, expected_subset in (
+            (
+                "Quantos projetos existem no campus?",
+                ["vfact_projeto_pesquisa_resolved"],
+                {"vfact_projeto_pesquisa_resolved", "vfact_extensao_acao_resolved"},
+            ),
+            (
+                "Quantos bolsistas existem no campus?",
+                ["vfact_orientacao_bolsa_resolved"],
+                {"vfact_orientacao_bolsa_resolved", "vfact_extensao_equipe_execucao_resolved"},
+            ),
+            (
+                "Quantas pessoas participaram de projetos de extensão no último ano?",
+                ["vfact_extensao_participacao_resolved"],
+                {"vfact_extensao_participacao_resolved", "vfact_extensao_equipe_execucao_resolved"},
+            ),
+            (
+                "Quantos pesquisadores existem na base?",
+                ["vfact_grupo_pesquisa_membro_resolved"],
+                {"vfact_grupo_pesquisa_membro_resolved", "vfact_pesquisador_curriculo_resolved"},
+            ),
+        ):
+            llm_fake = _FakeSelectorLLM(llm_out)
+            views, mode = select_views_with_mapper(q, ALL_IFES_VIEWS, mapper, llm_fake, dicionario=dic)
+            self.assertEqual(len(llm_fake.calls), 1, q)
+            self.assertEqual(mode, "modular", q)
+            self.assertTrue(expected_subset <= views, f"{q}: esperado {expected_subset}, obtido {views}")
+
+        # "pesquisadores ativos" NÃO força pesquisador_curriculo via padroes_multiview
+        llm_ativos = _FakeSelectorLLM(["vfact_grupo_pesquisa_membro_resolved"])
+        views_ativos, mode_ativos = select_views_with_mapper(
+            "Quantos pesquisadores ativos existem?",
+            ALL_IFES_VIEWS,
+            mapper,
+            llm_ativos,
+            dicionario=dic,
+        )
+        self.assertEqual(mode_ativos, "modular")
+        self.assertEqual(views_ativos, {"vfact_grupo_pesquisa_membro_resolved"})
+
+        # Evidência de campus presente em todas as views não força todas as 8 views automaticamente
+        llm_serra = _FakeSelectorLLM(["vfact_projeto_pesquisa_resolved"])
+        views_serra, mode_serra = select_views_with_mapper(
+            "Quantos projetos de pesquisa existem no Campus Serra?",
+            ALL_IFES_VIEWS,
+            mapper,
+            llm_serra,
+            dicionario=dic,
+            valores_reais=[{"termo": "serra", "coluna": "campus", "valor": "Serra", "views": sorted(ALL_IFES_VIEWS)}],
+        )
+        self.assertEqual(mode_serra, "modular")
+        self.assertEqual(views_serra, {"vfact_projeto_pesquisa_resolved"})
+        self.assertIn("presente em todas as views", llm_serra.calls[0][1].content)
+
+        # Follow-up com sql_anterior preserva as views anteriores por união conservadora
+        llm_follow = _FakeSelectorLLM(["vfact_projeto_pesquisa_resolved"])
+        views_follow, _ = select_views_with_mapper(
+            "E em 2025?",
+            ALL_IFES_VIEWS,
+            mapper,
+            llm_follow,
+            dicionario=dic,
+            sql_anterior="SELECT COUNT(*) FROM vfact_grupo_pesquisa_membro_resolved",
+        )
+        self.assertEqual(views_follow, {"vfact_projeto_pesquisa_resolved", "vfact_grupo_pesquisa_membro_resolved"})
+
+        # Fallback seguro para todas as views em erro ou lista vazia/inválida
+        views_err, mode_err = select_views_with_mapper(
+            "Qualquer pergunta",
+            ALL_IFES_VIEWS,
+            mapper,
+            _FakeSelectorLLM(exc=RuntimeError("503")),
+            dicionario=dic,
+        )
+        self.assertEqual(mode_err, "fallback_all")
+        self.assertEqual(views_err, set(ALL_IFES_VIEWS))
+
+        views_empty, mode_empty = select_views_with_mapper(
+            "Qualquer pergunta",
+            ALL_IFES_VIEWS,
+            mapper,
+            _FakeSelectorLLM(["view_inexistente"]),
+            dicionario=dic,
+        )
+        self.assertEqual(mode_empty, "fallback_all")
+        self.assertEqual(views_empty, set(ALL_IFES_VIEWS))
+
+        # Cancelamento cooperativo nunca é engolido pelo fallback
+        with self.assertRaises(BIAgentCancelled):
+            select_views_with_mapper(
+                "Qualquer pergunta",
+                ALL_IFES_VIEWS,
+                mapper,
+                _FakeSelectorLLM(exc=BIAgentCancelled("cancelado")),
+                dicionario=dic,
+            )
+
+        # Sem mapper.json: passthrough sem chamar LLM
+        llm_pass = _FakeSelectorLLM(["vfact_projeto_pesquisa_resolved"])
+        views_pass, mode_pass = select_views_with_mapper("Pergunta", ALL_IFES_VIEWS, None, llm_pass)
+        self.assertEqual(mode_pass, "passthrough")
+        self.assertEqual(views_pass, set(ALL_IFES_VIEWS))
+        self.assertEqual(len(llm_pass.calls), 0)
+
+        # Contexto genérico: prompt do seletor não vaza nomes/regras do IFES e injeta selector_rules do mapper
+        mapper_generico = {
+            "selector_rules": ["Faturamento mensal usa exclusivamente vfact_vendas."],
+            "views": [
+                {"view": "vfact_vendas", "nome_amigavel": "Vendas", "descricao_curta": "Pedidos e faturamento"},
+                {"view": "vfact_clientes", "nome_amigavel": "Clientes", "descricao_curta": "Cadastro de clientes"},
+            ],
+        }
+        sys_prompts_gen: list[str] = []
+
+        from agents.bi_agent.nodes.context_selector import ViewSelection
+
+        class _CaptureSysLLM:
+            def with_structured_output(self, schema, **kwargs):
+                return self
+
+            def invoke(self, messages):
+                sys_prompts_gen.append(messages[0].content)
+                return ViewSelection(views=["vfact_vendas"])
+
+        views_gen, mode_gen = select_views_with_mapper(
+            "Qual o faturamento mensal?",
+            {"vfact_vendas", "vfact_clientes"},
+            mapper_generico,
+            _CaptureSysLLM(),
+        )
+        self.assertEqual(mode_gen, "modular")
+        self.assertEqual(views_gen, {"vfact_vendas"})
+        self.assertIn("Faturamento mensal usa exclusivamente vfact_vendas.", sys_prompts_gen[0])
+        self.assertNotIn("vfact_projeto_pesquisa_resolved", sys_prompts_gen[0])
+        self.assertNotIn("vfact_grupo_pesquisa_membro_resolved", sys_prompts_gen[0])
+
+        # Colisão de índices em follow-up no value_resolver (3C)
+        indice_falso = IndiceValores(False, "sem vetores")
+        sinonimos_teste = {
+            "pibic": [{"coluna": "programa_fomento", "valores": ["pibic"]}],
+            "fapes": [{"coluna": "agencia_financiadora", "valores": ["FAPES"]}],
+        }
+        achados_multi = resolver_valores(
+            ["PIBIC em Engenharias", "FAPES no Campus Serra"],
+            indice_falso,
+            None,
+            sinonimos_teste,
+        )
+        self.assertEqual({a["valor"] for a in achados_multi}, {"pibic", "FAPES"})
+
+        achados_dedup = resolver_valores(
+            ["PIBIC em Engenharias", "PIBIC no Campus Serra"],
+            indice_falso,
+            None,
+            sinonimos_teste,
+        )
+        self.assertEqual([a["valor"] for a in achados_dedup], ["pibic"])
+
+    def test_grafo_bi_agent_ordem_opcao_b_e_extrator_priorizado_por_views(self) -> None:
+        from langchain_core.messages import HumanMessage
+        from agents.bi_agent.config import SQLResponse
+        from agents.bi_agent.graph import build_graph
+        from agents.bi_agent.nodes.context_selector import ViewSelection
+        from agents.bi_agent.nodes.query_extractor import (
+            _exemplos_do_arquivo,
+            escolher_exemplos_lexicos,
+            filtrar_exemplos_por_views,
+        )
+
+        ALL_IFES_VIEWS = frozenset(FATOS_NOMES)
+
+        # 1. Ordem real de execução do grafo: value_resolver -> context_selector -> extractor -> generator -> validator -> formatter
+        _, tenant = session.current()
+        ctx_dir = RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes"
+        with tempfile.TemporaryDirectory() as tmp:
+            synthetic_sqlite = Path(tmp) / "sintetico_ordem.db"
+            _criar_sqlite_sintetico(synthetic_sqlite)
+            ctx, _, _ = load_context_dir(ctx_dir, tenant, dados_path=synthetic_sqlite)
+
+            class _FakePipelineLLM:
+                def with_structured_output(self, schema, **kwargs):
+                    class _Bound:
+                        def invoke(self, messages):
+                            if schema is ViewSelection:
+                                return ViewSelection(views=["vfact_projeto_pesquisa_resolved"])
+                            if schema is SQLResponse:
+                                return SQLResponse(
+                                    sql="SELECT COUNT(*) AS total FROM vfact_projeto_pesquisa_resolved",
+                                    explanation="Contagem de projetos de pesquisa.",
+                                    reasoning="ok",
+                                )
+                            raise AssertionError(f"Schema inesperado: {schema}")
+
+                    return _Bound()
+
+            workflow = build_graph(
+                dados_path=str(synthetic_sqlite),
+                llm_model=_FakePipelineLLM(),
+                embedder=None,
+                dialect="sqlite",
+                validate_sql=True,
+                max_attempts=1,
+            )
+            app = workflow.compile()
+            ordem_nos: list[str] = []
+            state_in = {
+                "user_input": "Quantos projetos de pesquisa existem no Ifes?",
+                "pergunta_original": "Quantos projetos de pesquisa existem no Ifes?",
+                "sql_anterior": "",
+                "tenant_id": str(tenant.id),
+                "contexto_id": str(ctx.id),
+                "allowed_views": ctx.view_names(),
+                "selected_views": [],
+                "messages": [HumanMessage(content="Quantos projetos de pesquisa existem no Ifes?")],
+                "system_prompt": "",
+                "full_system_prompt": "",
+                "extra_system_prompt": "",
+                "exemplos_modo": "",
+                "valores_reais": [],
+                "papeis_reais": [],
+                "context_expanded": False,
+                "heuristics_checked": False,
+            }
+            for chunk in app.stream(state_in, stream_mode="updates"):
+                ordem_nos.extend(chunk.keys())
+            self.assertEqual(
+                ordem_nos,
+                ["value_resolver", "context_selector", "extractor", "generator", "validator", "formatter"],
+            )
+
+            # 2. Filtragem de exemplos por selected_views restringe pool às views compatíveis
+            exemplos = _exemplos_do_arquivo(ctx.id)
+            filtrados, ativo = filtrar_exemplos_por_views(
+                exemplos,
+                ["vfact_projeto_pesquisa_resolved"],
+                ALL_IFES_VIEWS,
+            )
+            self.assertTrue(ativo)
+            self.assertGreaterEqual(len(filtrados), 2)
+            self.assertLess(len(filtrados), len(exemplos))
+            for ex in filtrados:
+                self.assertIn("vfact_projeto_pesquisa_resolved", ex["views"])
+
+            # Todas as views selecionadas não filtram o pool
+            todos, ativo_all = filtrar_exemplos_por_views(exemplos, ALL_IFES_VIEWS, ALL_IFES_VIEWS)
+            self.assertFalse(ativo_all)
+            self.assertEqual(len(todos), len(exemplos))
+
+            # Fallback quando menos de MIN_EXEMPLOS casam
+            poucos, ativo_few = filtrar_exemplos_por_views(
+                exemplos,
+                ["vfact_view_sem_exemplos_resolved"],
+                ALL_IFES_VIEWS,
+            )
+            self.assertFalse(ativo_few)
+            self.assertEqual(len(poucos), len(exemplos))
+
+            # Boost léxico prioriza exemplo contido em selected_views em empate de termos
+            ex_teste = [
+                {
+                    "pergunta": "Quantas bolsas de pesquisa por programa?",
+                    "texto": "SQL: SELECT 1 FROM vfact_orientacao_bolsa_resolved JOIN vfact_extensao_acao_resolved",
+                    "views": ["vfact_orientacao_bolsa_resolved", "vfact_extensao_acao_resolved"],
+                },
+                {
+                    "pergunta": "Quantas bolsas de pesquisa por programa?",
+                    "texto": "SQL: SELECT 1 FROM vfact_orientacao_bolsa_resolved",
+                    "views": ["vfact_orientacao_bolsa_resolved"],
+                },
+            ]
+            top_lex = escolher_exemplos_lexicos(
+                "Quantas bolsas de pesquisa por programa?",
+                ex_teste,
+                limite=1,
+                selected_views=["vfact_orientacao_bolsa_resolved"],
+            )
+            self.assertEqual(top_lex[0]["views"], ["vfact_orientacao_bolsa_resolved"])
+
+            # Quando 2 views estão selecionadas, exemplo que cobre exatamente ambas vence o parcial
+            top_multi = escolher_exemplos_lexicos(
+                "Quantas bolsas de pesquisa por programa?",
+                ex_teste,
+                limite=1,
+                selected_views=["vfact_orientacao_bolsa_resolved", "vfact_extensao_acao_resolved"],
+            )
+            self.assertEqual(
+                set(top_multi[0]["views"]),
+                {"vfact_orientacao_bolsa_resolved", "vfact_extensao_acao_resolved"},
+            )
+
+    def test_busca_local_pessoas_id_unificado_typo_homonimos_e_integracao(self) -> None:
+        from agents.bi_agent.nodes.context_selector import ViewSelection, select_views_with_mapper
+        from agents.bi_agent.nodes.sql_generator import contexto_do_prompt
+        from agents.bi_agent.nodes.value_resolver import (
+            bloco_pessoas,
+            carregar_indice_pessoas,
+            invalidar_indice_pessoas,
+            resolver_pessoas,
+        )
+
+        # 1. Teste determinístico em SQLite sintético (não depende do dados.db real)
+        _, tenant = session.current()
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "pessoas_teste.db"
+            conn = sqlite3.connect(db_path)
+            conn.executescript(
+                """
+                CREATE TABLE vfact_extensao_acao_resolved (
+                    id_acao INTEGER, id_pessoa_coordenador INTEGER, coordenador_nome TEXT, titulo_acao TEXT
+                );
+                CREATE TABLE vfact_extensao_participacao_resolved (
+                    id_participacao INTEGER, id_pessoa_participante INTEGER, nome_participante TEXT
+                );
+                CREATE TABLE vfact_orientacao_bolsa_resolved (
+                    id_orientacao INTEGER, id_pessoa_orientador INTEGER, nome_orientador TEXT
+                );
+                CREATE TABLE vfact_pesquisador_curriculo_resolved (
+                    id_pessoa_pesquisador INTEGER, nome_pesquisador TEXT
+                );
+                INSERT INTO vfact_extensao_acao_resolved VALUES
+                    (1, 7672, 'Paulo Sergio dos Santos Junior', 'Ação A'),
+                    (2, 3455, 'Gabriel Tozatto Zago', 'Ação B');
+                INSERT INTO vfact_extensao_participacao_resolved VALUES
+                    (10, 7672, 'Paulo Sergio dos Santos Junior'),
+                    (11, 7673, 'Paulo Sergio Pereira'),
+                    (12, 9, 'Acsa Emanuele Lopes Serra'),
+                    (13, 2098, 'Davi Gilson Peixoto Cont');
+                INSERT INTO vfact_orientacao_bolsa_resolved VALUES
+                    (20, 7672, 'Paulo Sergio dos Santos Junior'),
+                    (21, 3455, 'Gabriel Tozatto Zago');
+                INSERT INTO vfact_pesquisador_curriculo_resolved VALUES
+                    (3247, 'Flávio Giraldeli Bianca'),
+                    (7672, 'Paulo Sergio dos Santos Junior');
+                """
+            )
+            conn.commit()
+            conn.close()
+
+            ctx = Contexto(
+                tenant_id=tenant.id,
+                slug="ctx-pessoas-teste",
+                name="Teste Pessoas",
+                views=[
+                    {"name": "vfact_extensao_acao_resolved", "local_search_columns": ["coordenador_nome", "titulo_acao"]},
+                    {"name": "vfact_extensao_participacao_resolved", "local_search_columns": ["nome_participante"]},
+                    {"name": "vfact_orientacao_bolsa_resolved", "local_search_columns": ["nome_orientador"]},
+                    {"name": "vfact_pesquisador_curriculo_resolved", "local_search_columns": ["nome_pesquisador"]},
+                ],
+            ).insert()
+
+            invalidar_indice_pessoas()
+            ind = carregar_indice_pessoas(ctx, dados_path=db_path)
+            self.assertEqual(len(ind), 6)
+
+            # Sobrenome isolado único
+            r_gir = resolver_pessoas(["qual a área de atuação do giraldeli?"], ind)
+            self.assertEqual(len(r_gir), 1)
+            self.assertEqual(r_gir[0]["status"], "unico")
+            self.assertEqual(r_gir[0]["candidatos"][0]["id_pessoa"], 3247)
+            self.assertEqual(r_gir[0]["candidatos"][0]["views"], ["vfact_pesquisador_curriculo_resolved"])
+
+            # Erro de grafia isolado e composto ("Tozato" -> "Gabriel Tozatto Zago")
+            for q_typo in ("O que o Tozato publicou?", "Quantos projetos o Gabriel Tozato coordenou?"):
+                r_toz = resolver_pessoas([q_typo], ind)
+                self.assertEqual(len(r_toz), 1, q_typo)
+                self.assertEqual(r_toz[0]["status"], "unico", q_typo)
+                self.assertEqual(r_toz[0]["candidatos"][0]["id_pessoa"], 3455, q_typo)
+
+            # Nome composto desambigua homônimos ("Paulo Sérgio Junior" -> único 7672)
+            r_psj = resolver_pessoas(["Quantos projetos e orientações o professor Paulo Sérgio Junior já teve?"], ind)
+            self.assertEqual(len(r_psj), 1)
+            self.assertEqual(r_psj[0]["status"], "unico")
+            self.assertEqual(r_psj[0]["candidatos"][0]["id_pessoa"], 7672)
+            self.assertIn("vfact_extensao_acao_resolved", r_psj[0]["candidatos"][0]["views"])
+            self.assertIn("vfact_orientacao_bolsa_resolved", r_psj[0]["candidatos"][0]["views"])
+
+            # Homônimos explícitos ("Paulo Sérgio" -> 7672 e 7673)
+            r_hom = resolver_pessoas(["Me mostre tudo que o Paulo Sérgio já fez"], ind)
+            self.assertEqual(len(r_hom), 1)
+            self.assertEqual(r_hom[0]["status"], "homonimos")
+            self.assertEqual({c["id_pessoa"] for c in r_hom[0]["candidatos"]}, {7672, 7673})
+
+            # Sem falsos positivos em palavras comuns, campus ("Serra") ou verbo ("conte")
+            for q_sem in (
+                "quantos projetos tem no campus serra?",
+                "quantos bolsistas tem no campus?",
+                "desconsidere as orientações canceladas e conte quantas existem em 2024",
+            ):
+                self.assertEqual(resolver_pessoas([q_sem], ind, termos_bloqueados={"serra"}), [], q_sem)
+
+            # Formatação de bloco_pessoas e integração com sql_generator e context_selector
+            bloco_unico = bloco_pessoas(r_psj)
+            self.assertIn("UNIQUE PERSON", bloco_unico)
+            self.assertIn("id_pessoa = 7672", bloco_unico)
+            self.assertIn("NEVER in the final SELECT", bloco_unico)
+
+            bloco_hom = bloco_pessoas(r_hom)
+            self.assertIn("HOMONYMS DETECTED", bloco_hom)
+            self.assertIn("IN (7672, 7673)", bloco_hom)
+            self.assertIn("Paulo Sergio dos Santos Junior", bloco_hom)
+            self.assertIn("Paulo Sergio Pereira", bloco_hom)
+
+            prompt_gen = contexto_do_prompt({
+                "system_prompt": "SYS",
+                "retrieved_schema": "EX",
+                "papeis_reais": [],
+                "pessoas_reais": r_hom,
+                "valores_reais": [],
+            })
+            self.assertIn("HOMONYMS DETECTED", prompt_gen)
+
+            ctx_dir = RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes"
+            mapper = json.loads((ctx_dir / "mapper.json").read_text(encoding="utf-8"))
+            captured_selector: list[str] = []
+
+            class _FakeSelLLM:
+                def with_structured_output(self, schema, **kwargs):
+                    class _Bound:
+                        def invoke(self, messages):
+                            captured_selector.append(messages[1].content)
+                            return ViewSelection(views=["vfact_extensao_acao_resolved", "vfact_orientacao_bolsa_resolved"])
+
+                    return _Bound()
+
+            select_views_with_mapper(
+                "Quantos projetos e orientações o professor Paulo Sérgio Junior já teve?",
+                frozenset(FATOS_NOMES),
+                mapper,
+                _FakeSelLLM(),
+                pessoas_reais=r_psj,
+            )
+            self.assertIn("Pessoas identificadas na base:", captured_selector[0])
+            self.assertIn("Paulo Sergio dos Santos Junior", captured_selector[0])
+            # bloco_pessoas permanece agnóstico ao contexto (sem views do IFES hardcoded na instrução)
+            self.assertNotIn("tipo_acao LIKE 'Projeto'", bloco_pessoas(r_psj))
+
+            # Perguntas sem nomes próprios (mesmo offline, sem dados.db) não disparam falso positivo
+            for q_sem_nome in (
+                "quantos projetos sobre agricultura",
+                "quais ações de robótica tiveram certificado?",
+                "quantos artigos sobre educação existem?",
+            ):
+                self.assertEqual(resolver_pessoas([q_sem_nome], ind), [], q_sem_nome)
+
+            # Caveat de homônimos no tool.detect_caveats (e sem falso positivo de cruzamento indireto em IN (7672, 7673))
+            from agents.bi_agent import tool as bi_tool
+
+            sql_hom = (
+                "SELECT 'Produção' AS tipo, nome_autor AS pessoa FROM vfact_producao_cientifica_resolved WHERE id_pessoa_autor IN (7672, 7673) "
+                "UNION ALL SELECT 'Grupo' AS tipo, nome_membro AS pessoa FROM vfact_grupo_pesquisa_membro_resolved WHERE id_pessoa_membro IN (7672, 7673)"
+            )
+            cavs_hom = bi_tool.detect_caveats("Me mostre tudo que o Paulo Sérgio já fez", sql_hom, [], pessoas_reais=r_hom)
+            self.assertTrue(any("homônimos" in c.lower() and "Paulo Sergio Pereira" in c for c in cavs_hom), cavs_hom)
+            self.assertFalse(any("indireto" in c.lower() for c in cavs_hom), cavs_hom)
+
+        # 2. Validação contra o dados.db real quando disponível
+        if DEFAULT_REPO_SQLITE.exists():
+            ctx_dir = RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes"
+            ctx_real, _, errors = load_context_dir(ctx_dir, tenant, dados_path=DEFAULT_REPO_SQLITE)
+            self.assertEqual(errors, [])
+            ind_real = carregar_indice_pessoas(ctx_real, dados_path=DEFAULT_REPO_SQLITE)
+            self.assertGreater(len(ind_real), 1000)
+
+            res_gir = resolver_pessoas(["qual a área de atuação do giraldeli?"], ind_real)
+            self.assertEqual(res_gir[0]["status"], "unico")
+            self.assertEqual(res_gir[0]["candidatos"][0]["id_pessoa"], 3247)
+
+            res_toz = resolver_pessoas(["O que o Tozato publicou?"], ind_real)
+            self.assertEqual(res_toz[0]["status"], "unico")
+            self.assertEqual(res_toz[0]["candidatos"][0]["id_pessoa"], 3455)
+
+            res_psj = resolver_pessoas(["Quantos projetos e orientações o professor Paulo Sérgio Junior já teve no IFES?"], ind_real)
+            self.assertEqual(res_psj[0]["status"], "unico")
+            self.assertEqual(res_psj[0]["candidatos"][0]["id_pessoa"], 7672)
+
+            res_ps = resolver_pessoas(["Me mostre tudo que o Paulo Sérgio já fez"], ind_real)
+            self.assertEqual(res_ps[0]["status"], "homonimos")
+            self.assertEqual({c["id_pessoa"] for c in res_ps[0]["candidatos"]}, {7672, 7673})
+
+            for q_nao_pessoa in (
+                "quantos projetos sobre agricultura",
+                "quantos projetos tem no campus serra?",
+                "quantos reais o ifes investiu em bolsa?",
+                "qual o professor que tem maior relevância na área de inteligencia artificial no campus serra?",
+                "quais os 10 alunos que mais se destacam hoje, em 2026, em pesquisas na área de computação",
+                "quantos bolsistas tem no campus?",
+                "quais os participantes com maior numero de horas participadas?",
+                "Quantas pessoas participaram de projetos de extensão no IFES?",
+                "Quantos pesquisadores existem no IFES e quantos possuem bolsa DT?",
+                "Quantas produções científicas foram publicadas no último ano?",
+                "Quantas produções científicas foram publicadas no último ano disponível?",
+            ):
+                self.assertEqual(resolver_pessoas([q_nao_pessoa], ind_real), [], q_nao_pessoa)
+
+    def test_etapa5_caveats_zero_linhas_explanation_503_e_preview_rows(self) -> None:
+        import asyncio
+        from types import SimpleNamespace
+        from agents.bi_agent import tool as bi_tool
+        from agents.orchestrator import graph as orch_graph
+        from agents.orchestrator.conversational_agent import MAX_MESSAGE_CHARS
+
+        # 1. detect_caveats: ano só dispara em WHERE/HAVING/GROUP BY, nunca em projeção pura no SELECT
+        sql_select_ano = "SELECT titulo_producao, ano FROM vfact_producao_cientifica_resolved WHERE nome_autor LIKE '%Silva%'"
+        cavs_sel = bi_tool.detect_caveats("Quais obras do Silva?", sql_select_ano, [])
+        self.assertFalse(any("sem ano" in c.lower() for c in cavs_sel), cavs_sel)
+
+        sql_where_ano = "SELECT COUNT(DISTINCT id_producao) FROM vfact_producao_cientifica_resolved WHERE ano = 2025"
+        cavs_wh = bi_tool.detect_caveats("Produções em 2025?", sql_where_ano, [])
+        self.assertTrue(any("sem ano" in c.lower() for c in cavs_wh), cavs_wh)
+
+        sql_group_ano = "SELECT ano, COUNT(DISTINCT id_producao) FROM vfact_producao_cientifica_resolved GROUP BY ano"
+        cavs_grp = bi_tool.detect_caveats("Produções por ano?", sql_group_ano, [])
+        self.assertTrue(any("sem ano" in c.lower() for c in cavs_grp), cavs_grp)
+
+        # 2. Novos caveats atemporais: parcela sem campus no Lattes, subconjunto de currículos e ativos (CNPq)
+        sql_lattes_campus = "SELECT COUNT(DISTINCT id_producao) FROM vfact_producao_cientifica_resolved WHERE campus LIKE 'Serra'"
+        cavs_lc = bi_tool.detect_caveats("Produções no campus Serra?", sql_lattes_campus, [])
+        self.assertTrue(any("um terço" in c.lower() and "campus" in c.lower() for c in cavs_lc), cavs_lc)
+
+        sql_curriculo_ifes = "SELECT COUNT(*) FROM vfact_pesquisador_curriculo_resolved WHERE campus NOT LIKE 'Externo%'"
+        cavs_ci = bi_tool.detect_caveats("Quantos pesquisadores com currículo?", sql_curriculo_ifes, [])
+        self.assertFalse(any("um terço" in c.lower() for c in cavs_ci), cavs_ci)
+        self.assertTrue(any("subconjunto de pesquisadores com currículo lattes importado" in c.lower() for c in cavs_ci), cavs_ci)
+
+        sql_curriculo_pessoa = "SELECT areas_atuacao FROM vfact_pesquisador_curriculo_resolved WHERE id_pessoa_pesquisador = 3247"
+        cavs_cp = bi_tool.detect_caveats("Qual a área do Giraldeli?", sql_curriculo_pessoa, [])
+        self.assertFalse(any("subconjunto de pesquisadores com currículo lattes importado" in c.lower() for c in cavs_cp), cavs_cp)
+
+        # 2b. _limpar_explanation_para_usuario preserva termos legítimos do domínio (ex.: pibic_em) e bloqueia SQL/colunas
+        self.assertEqual(
+            bi_tool._limpar_explanation_para_usuario("Contagem de bolsas no programa pibic_em e pibic_jr em 2024."),
+            "Contagem de bolsas no programa pibic_em e pibic_jr em 2024.",
+        )
+        self.assertEqual(
+            bi_tool._limpar_explanation_para_usuario("Filtrado em vfact_orientacao_bolsa_resolved com flag_cancelado = 0."),
+            "",
+        )
+        self.assertEqual(
+            bi_tool._limpar_explanation_para_usuario("SELECT COUNT(*) FROM projetos"),
+            "",
+        )
+
+        # 2c. split_view_rules preserva regras sem marcadores <!-- view:... --> como bloco core
+        from core.contexts import select_view_rules, split_view_rules
+
+        regras_simples = "Sempre excluir cancelados e formatar valores em reais."
+        self.assertEqual(split_view_rules(regras_simples), {"core": regras_simples})
+        core_simples, per_view_simples = select_view_rules(regras_simples, allowed_views=["vfact_a"])
+        self.assertEqual(core_simples, regras_simples)
+        self.assertEqual(per_view_simples, "")
+
+        sql_ativos = "SELECT COUNT(DISTINCT id_pessoa_membro) FROM vfact_grupo_pesquisa_membro_resolved WHERE flag_ativo = 1"
+        cavs_at = bi_tool.detect_caveats("Quantos pesquisadores ativos existem?", sql_ativos, [])
+        self.assertTrue(any("cnpq" in c.lower() and "ativo" in c.lower() for c in cavs_at), cavs_at)
+
+        # 3. answer_from_rows envia explanation (resumo de filtros) e bloqueio explícito de soma em categorias sobrepostas
+        prompts_enviados: list[str] = []
+
+        class _CaptureLLM:
+            def invoke(self, messages, config=None):
+                prompts_enviados.append(messages[1].content)
+                return SimpleNamespace(text="Resposta estruturada.")
+
+        rows_bolsistas = [
+            {"categoria": "Bolsistas de Pesquisa", "bolsistas_distintos": 282},
+            {"categoria": "Bolsistas da Equipe de Execução", "bolsistas_distintos": 89},
+        ]
+        sql_bolsistas = (
+            "SELECT 'Bolsistas de Pesquisa' AS categoria, COUNT(DISTINCT id_pessoa_orientado) AS bolsistas_distintos "
+            "FROM vfact_orientacao_bolsa_resolved UNION ALL "
+            "SELECT 'Bolsistas da Equipe de Execução' AS categoria, COUNT(DISTINCT id_pessoa_membro) AS bolsistas_distintos "
+            "FROM vfact_extensao_equipe_execucao_resolved"
+        )
+        with patch("agents.bi_agent.tool.get_chat_llm", return_value=_CaptureLLM()):
+            bi_tool.answer_from_rows(
+                "quantos bolsistas tem no campus?",
+                rows_bolsistas,
+                20,
+                sql=sql_bolsistas,
+                explanation="Contagem de bolsistas distintos no Campus Serra separando pesquisa e equipe de execução.",
+            )
+        self.assertEqual(len(prompts_enviados), 1)
+        self.assertIn("Critério e filtros aplicados na consulta", prompts_enviados[0])
+        self.assertIn("Contagem de bolsistas distintos no Campus Serra", prompts_enviados[0])
+        self.assertIn("NÃO some os valores entre linhas", prompts_enviados[0])
+
+        # 4. Diagnóstico determinístico de 0 linhas (KD03: zero chamadas extras de LLM)
+        fake_agent_zero = SimpleNamespace(
+            ask=lambda **kwargs: {
+                "valid": True,
+                "sql": "SELECT titulo_projeto FROM vfact_projeto_pesquisa_resolved WHERE id_pessoa_coordenador = 7672",
+                "data": [],
+                "explanation": "Projetos de pesquisa coordenados por Paulo Sergio dos Santos Junior.",
+                "field_formats": {},
+                "pessoas_reais": [{
+                    "termo": "paulo sergio junior",
+                    "status": "unico",
+                    "candidatos": [{
+                        "id_pessoa": 7672,
+                        "nome_canonico": "Paulo Sergio dos Santos Junior",
+                        "views": ["vfact_extensao_acao_resolved", "vfact_orientacao_bolsa_resolved"],
+                    }],
+                }],
+                "valores_reais": [{"termo": "serra", "coluna": "campus", "valor": "Serra"}],
+            }
+        )
+        with (
+            patch("agents.bi_agent.tool.get_bi_agent", return_value=fake_agent_zero),
+            patch("agents.bi_agent.tool.get_chat_llm", side_effect=AssertionError("Não deve chamar LLM em 0 linhas")),
+            patch("agents.bi_agent.tool.view_friendly_names", return_value={
+                "vfact_extensao_acao_resolved": "Ações",
+                "vfact_orientacao_bolsa_resolved": "Bolsas e Orientações",
+            }),
+        ):
+            raw_zero = bi_tool.run_bi_agent("Projetos de pesquisa do Paulo Sérgio Junior", "t1", "c1")
+        parsed_zero = json.loads(raw_zero)
+        self.assertEqual(parsed_zero["type"], "analysis")
+        self.assertEqual(parsed_zero["data_rows"], [])
+        self.assertIn("Nenhum registro foi encontrado", parsed_zero["text_response"])
+        self.assertIn("Paulo Sergio dos Santos Junior", parsed_zero["text_response"])
+        self.assertIn("Ações", parsed_zero["text_response"])
+        self.assertIn("Serra", parsed_zero["text_response"])
+
+        # 5. mcp_tool_node propaga 503/429 para llm_error_message e protege erros internos não-LLM
+        class _FailTool:
+            def __init__(self, exc):
+                self.name = "bi_agent"
+                self.args = {}
+                self._exc = exc
+
+            async def ainvoke(self, args):
+                raise self._exc
+
+        state_tool = {
+            "tool_name": "bi_agent",
+            "delegation_instruction": "Quantos projetos?",
+            "user_input": "Quantos projetos?",
+            "tenant_id": "t1",
+            "contexto_id": "c1",
+            "thread_id": "th1",
+        }
+        for err_api, trecho_amigavel in (
+            (RuntimeError("503 UNAVAILABLE"), "sobrecarregado"),
+            (RuntimeError("429 RESOURCE_EXHAUSTED quota exceeded"), "cota"),
+        ):
+            with patch.object(orch_graph, "mcp_tools", [_FailTool(err_api)]):
+                with self.assertRaises(RuntimeError) as ctx_err:
+                    asyncio.run(orch_graph.mcp_tool_node(state_tool))
+            self.assertIn(trecho_amigavel, (llm_error_message(ctx_err.exception) or "").lower())
+
+        with patch.object(orch_graph, "mcp_tools", [_FailTool(ValueError("detalhe interno sqlite xyz"))]):
+            out_local = asyncio.run(orch_graph.mcp_tool_node(state_tool))
+        self.assertEqual(out_local["type"], "fallback")
+        self.assertNotIn("sqlite xyz", out_local["text_response"])
+        self.assertIn("Não foi possível concluir", out_local["text_response"])
+
+        # 6. PREVIEW_ROWS = 15 respeitando teto MAX_MESSAGE_CHARS = 1500
+        self.assertEqual(bi_tool.PREVIEW_ROWS, 15)
+        rows_20 = [{"nome": f"Pessoa {i:02d}", "total": 100 - i} for i in range(1, 21)]
+        prev_curto = bi_tool._compact_data_preview(rows_20, "Ranking dos 20 maiores.")
+        self.assertIn("Pessoa 15", prev_curto)
+        self.assertNotIn("Pessoa 16", prev_curto)
+        self.assertLessEqual(len(f"[bi_agent]:\nRanking dos 20 maiores.\n{prev_curto}"), MAX_MESSAGE_CHARS)
+
+        rows_longas = [{"titulo": f"Projeto {i:02d} " + ("X" * 180), "valor": i} for i in range(1, 21)]
+        prev_longo = bi_tool._compact_data_preview(rows_longas, "Lista de projetos encontrados.")
+        self.assertTrue(prev_longo)
+        self.assertLessEqual(len(f"[bi_agent]:\nLista de projetos encontrados.\n{prev_longo}"), MAX_MESSAGE_CHARS)
+
+    def test_sql_corrector_expande_para_full_system_prompt(self) -> None:
+        from agents.bi_agent.config import SQLResponse
+        from agents.bi_agent.nodes.sql_corrector import sql_corrector
+        from langchain_core.messages import HumanMessage
+
+        capturados: list[str] = []
+
+        class _FakeStructured:
+            def invoke(self, messages):
+                capturados.append(messages[0].content)
+                return SQLResponse(sql="SELECT 1", explanation="ok", reasoning="ok")
+
+        state = {
+            "user_input": "Quantos projetos?",
+            "pergunta_original": "Quantos projetos?",
+            "sql_anterior": "",
+            "allowed_views": ["vfact_projeto_pesquisa_resolved"],
+            "messages": [HumanMessage(content="Quantos projetos?")],
+            "system_prompt": "PROMPT_MODULAR_CURTO",
+            "full_system_prompt": "PROMPT_COMPLETO_8_VIEWS",
+            "retrieved_schema": "",
+            "valores_reais": [],
+            "generated_sql": "SELECT x FROM v_errada",
+            "validation_result": {"valid": False, "error": "no such table: v_errada"},
+            "correction_attempts": 0,
+            "context_expanded": False,
+        }
+        with patch("agents.bi_agent.nodes.sql_corrector.bind_structured_output", return_value=_FakeStructured()):
+            out = sql_corrector(state, llm_model=object(), dialect="sqlite")
+
+        self.assertIn("PROMPT_COMPLETO_8_VIEWS", capturados[0])
+        self.assertTrue(out["context_expanded"])
+        self.assertEqual(out["system_prompt"], "PROMPT_COMPLETO_8_VIEWS")
+
+    def test_detect_caveats_e_answer_from_rows_compatibilidade(self) -> None:
+        from types import SimpleNamespace
+        from agents.bi_agent import tool
+
+        caveats_rh = tool.detect_caveats(
+            "Quantos professores orientam bolsas?",
+            "SELECT COUNT(DISTINCT id_pessoa_orientador) FROM vfact_orientacao_bolsa_resolved",
+            [],
+        )
+        self.assertTrue(any("RH/cargo" in c for c in caveats_rh))
+
+        caveats_ext = tool.detect_caveats(
+            "Qual o investimento em ações de extensão?",
+            "SELECT COUNT(*) FROM vfact_extensao_acao_resolved",
+            [],
+        )
+        self.assertTrue(any("valores monetários" in c for c in caveats_ext))
+
+        caveats_vig = tool.detect_caveats(
+            "Quais projetos vigentes e ações ativas?",
+            "SELECT * FROM vfact_projeto_pesquisa_resolved UNION ALL SELECT * FROM vfact_extensao_acao_resolved",
+            [],
+        )
+        self.assertTrue(any("inferidos" in c for c in caveats_vig))
+        self.assertTrue(any("data de término" in c for c in caveats_vig))
+
+        caveats_lattes = tool.detect_caveats(
+            "Quantos artigos dos grupos por ano?",
+            "SELECT ano, COUNT(DISTINCT id_producao) FROM vfact_producao_cientifica_resolved p JOIN vfact_grupo_pesquisa_membro_resolved g ON p.id_pessoa_autor = g.id_pessoa_membro GROUP BY ano",
+            [],
+        )
+        self.assertTrue(any("sem ano informado" in c for c in caveats_lattes))
+        self.assertTrue(any("indireto" in c for c in caveats_lattes))
+
+        caveats_area = tool.detect_caveats(
+            "Panorama por grande área do conhecimento",
+            "SELECT grande_area, COUNT(*) FROM vfact_projeto_pesquisa_resolved GROUP BY grande_area",
+            [],
+        )
+        self.assertTrue(any("grande área" in c for c in caveats_area))
+
+        prompts_vistos: list[str] = []
+
+        class _FakeLLM:
+            def invoke(self, messages, config=None):
+                prompts_vistos.append(messages[1].content)
+                return SimpleNamespace(text="Resposta ok.")
+
+        with patch("agents.bi_agent.tool.get_chat_llm", return_value=_FakeLLM()):
+            resp_3args = tool.answer_from_rows("quantos?", [{"total": 2}], 20)
+            resp_caveat = tool.answer_from_rows(
+                "quantos?", [{"total": 2}], 20, caveats=["A base não possui coorientadores."]
+            )
+        self.assertEqual(resp_3args, "Resposta ok.")
+        self.assertEqual(resp_caveat, "Resposta ok.")
+        self.assertNotIn("Observações técnicas da base", prompts_vistos[0])
+        self.assertIn("Observações técnicas da base", prompts_vistos[1])
+        self.assertIn("coorientadores", prompts_vistos[1])
+
+    def test_bloco_valores_formata_multivalor_com_like(self) -> None:
+        from agents.bi_agent.nodes.value_resolver import bloco_valores
+
+        bloco = bloco_valores([
+            {"termo": "fapes", "coluna": "orgao_fomento", "valor": "FAPES", "views": ["vfact_extensao_acao_resolved"]},
+            {"termo": "serra", "coluna": "campus", "valor": "Serra", "views": ["vfact_extensao_acao_resolved", "vfact_projeto_pesquisa_resolved"]},
+            {"termo": "pibic", "coluna": "programa_fomento", "valor": "pibic", "views": ["vfact_orientacao_bolsa_resolved"]},
+            {"termo": "grupo ext", "coluna": "grupos_externos", "valor": "Grupo Y", "views": ["vfact_projeto_pesquisa_resolved"]},
+            {"termo": "parceira", "coluna": "instituicoes_parceiras", "valor": "Empresa Z", "views": ["vfact_grupo_pesquisa_membro_resolved"]},
+        ])
+        self.assertIn("orgao_fomento LIKE '%FAPES%'", bloco)
+        self.assertIn("campus LIKE 'Serra'", bloco)
+        self.assertIn("('; ' || campus || '; ') LIKE '%; Serra; %'", bloco)
+        self.assertIn("programa_fomento = 'pibic'", bloco)
+        self.assertIn("grupos_externos LIKE '%Grupo Y%'", bloco)
+        self.assertIn("instituicoes_parceiras LIKE '%Empresa Z%'", bloco)
+
+    def test_todos_exemplos_executam_no_dados_db_real(self) -> None:
+        if not DEFAULT_REPO_SQLITE.exists():
+            self.skipTest("dados.db não disponível")
+        examples = json.loads(
+            (RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes" / "examples.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        with connect_dados(path=DEFAULT_REPO_SQLITE) as conn:
+            for idx, ex in enumerate(examples, start=1):
+                rows = conn.execute(ex["sql"]).fetchall()
+                self.assertGreater(len(rows), 0, f"Exemplo #{idx} retornou 0 linhas: {ex['question']}")
+
+    def test_eval_dataset_gabaritos_executam_no_dados_db(self) -> None:
+        if not DEFAULT_REPO_SQLITE.exists():
+            self.skipTest("dados.db não disponível")
+        dataset = json.loads(
+            (RAIZ_REPO / "Adito" / "app" / "scripts" / "eval_dataset.json").read_text(encoding="utf-8")
+        )
+        self.assertGreaterEqual(len(dataset), 41)
+        ids = [item["id"] for item in dataset]
+        self.assertEqual(len(ids), len(set(ids)), "IDs duplicados no eval_dataset.json")
+        from importlib.util import module_from_spec, spec_from_file_location
+        import sys as _sys
+
+        spec = spec_from_file_location("eval_acuracia_mod", RAIZ_REPO / "Adito" / "app" / "scripts" / "eval_acuracia.py")
+        eval_mod = module_from_spec(spec)
+        _sys.modules[spec.name] = eval_mod
+        spec.loader.exec_module(eval_mod)
+
+        with connect_dados(path=DEFAULT_REPO_SQLITE) as conn:
+            for item in dataset:
+                sql = item.get("sql_gabarito")
+                if not sql:
+                    continue
+                rows = [dict(r) for r in conn.execute(sql).fetchall()]
+                self.assertGreater(len(rows), 0, f"{item['id']} retornou 0 linhas")
+                if item.get("valores_esperados"):
+                    ok, detail = eval_mod.compare_with_key_values(
+                        rows,
+                        item["valores_esperados"],
+                        min_linhas=item.get("min_linhas"),
+                        max_linhas=item.get("max_linhas"),
+                    )
+                    self.assertTrue(ok, f"{item['id']} gabarito falhou valores_esperados: {detail}")
+
+    def test_contexto_entre_turnos_lexico_caveats_e_somas(self) -> None:
+        from agents.bi_agent import tool
+        from agents.bi_agent.nodes.context_selector import ViewSelection, select_views_with_mapper
+        from agents.bi_agent.nodes.query_extractor import _exemplos_do_arquivo, escolher_exemplos_lexicos
+        from agents.bi_agent.nodes.sql_generator import pergunta_para_o_modelo
+
+        ALL_IFES_VIEWS = frozenset(FATOS_NOMES)
+
+        ctx_dir = RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes"
+        mapper = json.loads((ctx_dir / "mapper.json").read_text(encoding="utf-8"))
+
+        class _FakeFollowLLM:
+            def with_structured_output(self, schema, **kwargs):
+                class _Bound:
+                    def invoke(self, messages):
+                        return ViewSelection(views=["vfact_orientacao_bolsa_resolved"])
+
+                return _Bound()
+
+        # 1. Pergunta curta de continuação mantém as views e o SQL do turno anterior (ADR-0010)
+        views, _ = select_views_with_mapper(
+            "Quantos projetos de pesquisa da Serra são de Engenharias?",
+            ALL_IFES_VIEWS,
+            mapper,
+            _FakeFollowLLM(),
+            pergunta_original="Quais são de Engenharias?",
+            sql_anterior="SELECT COUNT(*) FROM vfact_projeto_pesquisa_resolved WHERE campus LIKE 'Serra'",
+        )
+        self.assertIn("vfact_projeto_pesquisa_resolved", views)
+
+        prompt = pergunta_para_o_modelo({
+            "user_input": "Quantos coordenadores têm os projetos de pesquisa da Serra?",
+            "pergunta_original": "Quantos coordenadores?",
+            "sql_anterior": "SELECT COUNT(*) FROM vfact_projeto_pesquisa_resolved WHERE campus LIKE 'Serra'",
+        })
+        self.assertIn("SQL da resposta anterior:", prompt)
+
+        # 4. Ranking léxico top-3 encontra exemplo de projetos participados por pessoa e listagem de atuações
+        _, tenant = session.current()
+        with tempfile.TemporaryDirectory() as tmp:
+            synthetic_sqlite = Path(tmp) / "sintetico_lex.db"
+            _criar_sqlite_sintetico(synthetic_sqlite)
+            ctx, _, _ = load_context_dir(
+                RAIZ_REPO / "Adito" / "app" / "contexts" / "pesquisa-extensao-ifes",
+                tenant,
+                dados_path=synthetic_sqlite,
+            )
+            exemplos = _exemplos_do_arquivo(ctx.id)
+        top_part = escolher_exemplos_lexicos("quantos projetos Paulo Sergio participa?", exemplos)
+        self.assertEqual(len(top_part), 3)
+        self.assertTrue(any("Gabriel Tozatto Zago" in e["pergunta"] for e in top_part), top_part)
+
+        top_list = escolher_exemplos_lexicos("liste as atuacoes do Elinario", exemplos)
+        self.assertTrue(any("Elinário Santos Costa" in e["pergunta"] for e in top_list), top_list)
+
+        # 5. detect_caveats: sem falso positivo em UNION ALL, mantém em JOIN, e avisa sigilo
+        sql_panorama = (
+            "SELECT COUNT(*) FROM vfact_producao_cientifica_resolved "
+            "UNION ALL SELECT COUNT(*) FROM vfact_grupo_pesquisa_membro_resolved"
+        )
+        self.assertFalse(any("indireto" in c for c in tool.detect_caveats("panorama geral", sql_panorama, [])))
+
+        sql_join = (
+            "SELECT COUNT(DISTINCT p.id_producao) FROM vfact_producao_cientifica_resolved p "
+            "INNER JOIN vfact_grupo_pesquisa_membro_resolved g ON p.id_pessoa_autor = g.id_pessoa_membro"
+        )
+        self.assertTrue(any("indireto" in c for c in tool.detect_caveats("produções do grupo", sql_join, [])))
+        self.assertTrue(any("sigilosos" in c.lower() for c in tool.detect_caveats("liste os projetos sigilosos", "SELECT 1", [])))
+
+        # 6. _resumo_somas_numericas soma totais agregados mas ignora pessoas distintas
+        somas = tool._resumo_somas_numericas([
+            {"campus": "Serra", "total_projetos": 201, "bolsistas_distintos": 50},
+            {"campus": "Montanha", "total_projetos": 4, "bolsistas_distintos": 5},
+            {"campus": "Vitória", "total_projetos": 3, "bolsistas_distintos": 2},
+            {"campus": "Colatina", "total_projetos": 3, "bolsistas_distintos": 1},
+            {"campus": "Outros", "total_projetos": 4, "bolsistas_distintos": 1},
+        ])
+        self.assertIn("total_projetos: 215", somas)
+        self.assertNotIn("bolsistas_distintos", somas)
+
+    def test_resumo_somas_ignora_frentes_heterogeneas_e_colunas_nao_aditivas_e_caveat_periodo(self) -> None:
+        from types import SimpleNamespace
+        from agents.bi_agent import tool
+
+        # 1. Colunas indicadoras de frentes/origens heterogêneas não devem ser somadas
+        for col_grupo in ("frente", "base_e_fato", "origem", "origem_parceria", "papel_e_base"):
+            somas_het = tool._resumo_somas_numericas([
+                {col_grupo: "Projetos de Pesquisa", "total": 120},
+                {col_grupo: "Produções Científicas", "total": 663},
+            ])
+            self.assertEqual(somas_het, "", col_grupo)
+
+        # 2. UNION ALL entre views distintas também aborta somas mesmo com alias genérico de coluna
+        sql_union = (
+            "SELECT 'A' AS categoria, COUNT(*) AS total FROM vfact_projeto_pesquisa_resolved "
+            "UNION ALL "
+            "SELECT 'B' AS categoria, COUNT(*) AS total FROM vfact_producao_cientifica_resolved"
+        )
+        rows_union = [
+            {"categoria": "A", "total": 10},
+            {"categoria": "B", "total": 20},
+        ]
+        self.assertEqual(tool._resumo_somas_numericas(rows_union, sql=sql_union), "")
+
+        prompts_vistos: list[str] = []
+
+        class _FakeLLM:
+            def invoke(self, messages, config=None):
+                prompts_vistos.append(messages[1].content)
+                return SimpleNamespace(text="Resposta ok.")
+
+        with patch("agents.bi_agent.tool.get_chat_llm", return_value=_FakeLLM()):
+            tool.answer_from_rows("panorama", rows_union, 20, sql=sql_union)
+        self.assertNotIn("Somas exatas", prompts_vistos[0])
+
+        # 3. Colunas não aditivas (*_mensal, *_unicas) são ignoradas; totais homogêneos continuam somados
+        somas_mistas = tool._resumo_somas_numericas([
+            {
+                "campus": "Serra",
+                "total_bolsas": 10,
+                "investimento_total_estimado": 5000.0,
+                "valor_bolsa_mensal": 700.0,
+                "obras_unicas": 15,
+            },
+            {
+                "campus": "Vitória",
+                "total_bolsas": 5,
+                "investimento_total_estimado": 2500.0,
+                "valor_bolsa_mensal": 700.0,
+                "obras_unicas": 10,
+            },
+        ])
+        self.assertIn("total_bolsas: 15", somas_mistas)
+        self.assertIn("investimento_total_estimado: 7500.00", somas_mistas)
+        self.assertNotIn("valor_bolsa_mensal", somas_mistas)
+        self.assertNotIn("obras_unicas", somas_mistas)
+
+        # 4. Caveat de panorama com filtro de período sem pesquisador_curriculo
+        sql_pan_periodo = (
+            "SELECT 'Projetos' AS frente, COUNT(*) AS total FROM vfact_projeto_pesquisa_resolved "
+            "WHERE ano_inicio BETWEEN 2023 AND 2025 "
+            "UNION ALL "
+            "SELECT 'Produções' AS frente, COUNT(*) AS total FROM vfact_producao_cientifica_resolved "
+            "WHERE ano BETWEEN 2023 AND 2025"
+        )
+        caveats_per = tool.detect_caveats(
+            "Qual o panorama geral do campus Serra de 2023 até 2025?",
+            sql_pan_periodo,
+            [],
+        )
+        self.assertTrue(any("ano de atuação" in c for c in caveats_per))
+
+        caveats_com_cv = tool.detect_caveats(
+            "Qual o panorama geral do campus Serra de 2023 até 2025?",
+            sql_pan_periodo + " UNION ALL SELECT 'CV' AS frente, COUNT(*) AS total FROM vfact_pesquisador_curriculo_resolved",
+            [],
+        )
+        self.assertFalse(any("ano de atuação" in c for c in caveats_com_cv))
+
+        caveats_sem_periodo = tool.detect_caveats(
+            "Panorama por grande área do conhecimento",
+            "SELECT grande_area, COUNT(*) FROM vfact_projeto_pesquisa_resolved GROUP BY grande_area",
+            [],
+        )
+        self.assertFalse(any("ano de atuação" in c for c in caveats_sem_periodo))
+
+
 class MultiProvedorLLMTests(AppDbTestCase):
     """US-LLM-01 e US-LLM-02: catálogo multi-provedor, validação RPC, embeddings híbridos e fallback."""
 
@@ -1764,10 +3492,14 @@ class MultiProvedorLLMTests(AppDbTestCase):
         status, providers = call("config.llm_providers")
         self.assertEqual(status, 200, providers)
         ids = [p["id"] for p in providers]
-        self.assertEqual(ids, ["gemini", "openai", "openrouter", "mistral", "zai", "together", "fireworks", "ollama"])
+        self.assertEqual(ids, ["gemini", "mistral", "openai", "openrouter", "zai", "together", "fireworks", "ollama"])
         by_id = {p["id"]: p for p in providers}
         self.assertTrue(all("supports_embeddings" not in p for p in providers))
         self.assertFalse(by_id["ollama"]["requires_key"])
+        self.assertEqual(by_id["gemini"]["maturity"], "beta")
+        self.assertEqual(by_id["mistral"]["maturity"], "beta")
+        for alpha_id in ("openai", "openrouter", "zai", "together", "fireworks", "ollama"):
+            self.assertEqual(by_id[alpha_id]["maturity"], "alpha")
 
     def test_retrocompatibilidade_gemini_e_metadados_no_me(self) -> None:
         with self._clean_llm_env({"GEMINI_API_KEY": "chave-legada"}):
@@ -1909,6 +3641,40 @@ class MultiProvedorLLMTests(AppDbTestCase):
         self.assertIn("Regra manual 11", schema)
         self.assertEqual(schema.count("Regra manual "), qe.MANUAL_LIMIT)
 
+    def test_query_extractor_fallback_lexico_usa_pergunta_resolvida_em_followup(self) -> None:
+        import importlib
+        from core.records import KnowledgeItem
+        qe = importlib.import_module("agents.bi_agent.nodes.query_extractor")
+        _, tenant = session.current()
+        ctx = Contexto(tenant_id=tenant.id, slug="ctx-lex-followup", name="Lex Followup", views=[{"name": "t"}]).insert()
+        for content, question in (
+            ("EXEMPLO_BOLSAS_PESQUISA", "Quantas bolsas de pesquisa foram concedidas em 2024?"),
+            ("EXEMPLO_EVENTOS_2025", "Quantos eventos culturais ocorreram em 2025?"),
+            ("EXEMPLO_CURSOS_2025", "Quantos cursos gratuitos abriram vagas em 2025?"),
+            ("EXEMPLO_GRUPOS_2025", "Quantos grupos novos surgiram em 2025?"),
+        ):
+            KnowledgeItem(
+                tenant_id=tenant.id,
+                contexto_id=ctx.id,
+                item_type="query_example",
+                content=content,
+                metadata={"source": qe.ORIGEM_MANUAL, "question": question},
+                embedding=None,
+            ).insert()
+
+        out = qe.query_extractor(
+            {
+                "user_input": "Quantas bolsas de pesquisa foram concedidas em 2025?",
+                "pergunta_original": "E em 2025?",
+                "tenant_id": tenant.id,
+                "contexto_id": ctx.id,
+                "system_prompt": "",
+            },
+            embedder=None,
+        )
+        self.assertEqual(out["exemplos_modo"], "léxico local")
+        self.assertIn("EXEMPLO_BOLSAS_PESQUISA", out["retrieved_schema"])
+
     def test_base_url_exige_https_remoto_e_recusa_url_custom_em_provedor_fechado(self) -> None:
         from agents.providers import resolve_active_llm_config, validate_base_url
 
@@ -1982,7 +3748,7 @@ class ChatCancelamentoTests(AppDbTestCase):
             cancel_event.set()
             return {"extracted_context": "ctx"}
 
-        def fake_resolver(state, llm_model=None, embedder=None):
+        def fake_resolver(state, llm_model=None, embedder=None, dados_path=None):
             chamadas.append("value_resolver")
             return {}
 
@@ -2007,7 +3773,7 @@ class ChatCancelamentoTests(AppDbTestCase):
                     cancel_event=cancel_event,
                 )
 
-        self.assertEqual(chamadas, ["extractor"])
+        self.assertEqual(chamadas, ["value_resolver", "extractor"])
 
     def test_chat_stream_cancel_retorna_499_nao_persiste_assistente_e_preserva_checkpointer(self) -> None:
         import asyncio
@@ -2210,7 +3976,7 @@ class ChatCancelamentoTests(AppDbTestCase):
             allow_extractor_finish.wait(timeout=3)
             return {"extracted_context": "ctx"}
 
-        def fake_resolver(state, llm_model=None, embedder=None):
+        def fake_resolver(state, llm_model=None, embedder=None, dados_path=None):
             etapas_chamadas.append("value_resolver")
             return {}
 
@@ -2255,8 +4021,8 @@ class ChatCancelamentoTests(AppDbTestCase):
             reply = next(m for m in lines if m.get("id") == 301 and "ok" in m)
             self.assertFalse(reply["ok"])
             self.assertEqual(reply["error"]["status"], 499)
-            # Propagação real via ContextVar interrompeu após extractor sem disparar os nós seguintes
-            self.assertEqual(etapas_chamadas, ["extractor"])
+            # Propagação real via ContextVar interrompeu após extractor sem disparar generator
+            self.assertEqual(etapas_chamadas, ["value_resolver", "extractor"])
             # Nenhuma mensagem assistant nem QueryExecution persistida no app.db
             conv_id = next(
                 m["data"]["conversation_id"]

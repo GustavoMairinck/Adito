@@ -238,4 +238,86 @@ test.describe('Chat estratégico', () => {
     expect(exports).toHaveLength(0)
     expect(getErrors()).toEqual([])
   })
+
+  test('layout do chat: largura expandida, foco neutro sem contorno verde e zero overflow horizontal em desktop e mobile', async ({ page }) => {
+    const getErrors = trackPageErrors(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await installTauriMock(page, { chatStreamDelayMs: 250 })
+    await page.goto('/#/chat')
+
+    const input = page.getByLabel('Pergunta sobre pesquisa e extensão')
+    await input.click()
+
+    // Faixa visível de contexto não aparece no chat (conversa nova)
+    await expect(page.getByText(/Contexto desta conversa/i)).toHaveCount(0)
+    await expect(page.locator('#chat-contexto-select')).toHaveCount(0)
+
+    // Sem contorno/anel verde ao focar a caixa de prompt
+    const focusStyles = await page.evaluate(() => {
+      const textarea = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Pergunta sobre pesquisa e extensão"]')!
+      const box = document.querySelector<HTMLElement>('[data-testid="chat-prompt-box"]')!
+      const taStyle = getComputedStyle(textarea)
+      const boxStyle = getComputedStyle(box)
+      return {
+        taOutlineStyle: taStyle.outlineStyle,
+        taOutlineWidth: taStyle.outlineWidth,
+        boxBorderColor: boxStyle.borderTopColor,
+        boxOutlineStyle: boxStyle.outlineStyle,
+      }
+    })
+    expect(focusStyles.taOutlineStyle === 'none' || focusStyles.taOutlineWidth === '0px').toBe(true)
+    expect(focusStyles.boxBorderColor).not.toBe('rgb(35, 99, 74)')
+    expect(focusStyles.boxBorderColor).not.toBe('rgb(43, 122, 66)')
+
+    const assertNoHorizontalOverflow = async () => {
+      const metrics = await page.evaluate(() => {
+        const doc = document.documentElement
+        const main = document.querySelector('main')
+        const scroll = document.querySelector('[data-testid="chat-scroll-container"]')
+        return {
+          docOverflow: doc.scrollWidth - window.innerWidth,
+          mainOverflow: main ? main.scrollWidth - main.clientWidth : 0,
+          scrollOverflow: scroll ? scroll.scrollWidth - scroll.clientWidth : 0,
+        }
+      })
+      expect(metrics.docOverflow).toBeLessThanOrEqual(1)
+      expect(metrics.mainOverflow).toBeLessThanOrEqual(1)
+      expect(metrics.scrollOverflow).toBeLessThanOrEqual(1)
+    }
+
+    await assertNoHorizontalOverflow()
+
+    // Envia pergunta longa sem espaços para testar quebra de linha durante streaming e resposta final
+    const longToken = 'https://ifes.edu.br/pesquisa/' + 'segmento_muito_longo_sem_espaco_'.repeat(6)
+    await input.fill(`Analisar ${longToken}`)
+    await input.press('Enter')
+
+    // Verifica ausência de barra horizontal durante o streaming
+    await expect(page.getByRole('button', { name: 'Parar geração' })).toBeVisible()
+    await assertNoHorizontalOverflow()
+
+    // Aguarda resposta final com tabela e gráfico e expande o SQL
+    await expect(page.getByRole('button', { name: /Ver SQL Gerado/i }).last()).toBeVisible()
+    await page.getByRole('button', { name: /Ver SQL Gerado/i }).last().click()
+    await assertNoHorizontalOverflow()
+
+    // Conversa existente também não exibe faixa de contexto e SVG do gráfico não gera <title> nativo estranho
+    await expect(page.getByText(/Contexto desta conversa/i)).toHaveCount(0)
+    const rootSvgTitles = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('.apexcharts-svg > title')).map((el) => el.textContent || '')
+    )
+    expect(rootSvgTitles).toEqual([])
+
+    // Verifica largura expandida das respostas no desktop (acima do limite antigo de 896px)
+    const desktopWidth = await page.getByTestId('chat-messages-container').boundingBox()
+    expect(desktopWidth).not.toBeNull()
+    expect(desktopWidth!.width).toBeGreaterThan(980)
+
+    // Alterna para mobile (375×812) e confirma ausência de overflow horizontal
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.waitForTimeout(150)
+    await assertNoHorizontalOverflow()
+
+    expect(getErrors()).toEqual([])
+  })
 })

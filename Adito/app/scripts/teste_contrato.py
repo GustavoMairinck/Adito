@@ -87,7 +87,8 @@ def criar_dados() -> None:
         ],
         "llm_row_limit": 20,
     }), encoding="utf-8")
-    (ctx / "rules.md").write_text("Investimento: SUM(investimento_total_estimado)\n", encoding="utf-8")
+    (ctx / "rules").mkdir(parents=True, exist_ok=True)
+    (ctx / "rules" / "core.md").write_text("Investimento: SUM(investimento_total_estimado)\n", encoding="utf-8")
     (ctx / "examples.json").write_text(json.dumps([
         {"question": "Investimento por ano?", "sql": f"SELECT ano, SUM(investimento_total_estimado) FROM {VIEW} GROUP BY ano"},
     ]), encoding="utf-8")
@@ -152,12 +153,20 @@ async def roteiro(api) -> list[dict]:
     await call("explorer.rows padrão", "explorer.rows", base)
     await call("explorer.rows busca", "explorer.rows", {**base, "search": "Projeto 0", "page_size": "50"})
     await call("explorer.rows ordenado", "explorer.rows", {**base, "sort": "ano", "direction": "desc", "page": "2"})
-    await call("explorer.rows filtro+grupo", "explorer.rows",
-               {**base, "filter_column": "grande_area", "filter_value": "Exatas", "group_by": "programa_fomento"})
+    await call("explorer.rows filtro", "explorer.rows",
+               {**base, "filter_column": "grande_area", "filter_value": "Exatas"})
     await call("explorer.rows coluna sensível", "explorer.rows", {**base, "sort": "cpf_orientador"})
     await call("explorer.rows tabela inexistente", "explorer.rows", {**base, "table": "nao_existe"})
     await call("explorer.rows página inválida", "explorer.rows", {**base, "page": "0"})
     await call("explorer.rows dim", "explorer.rows", {**base, "table": "dim_area"})
+    await call("explorer.chart", "explorer.chart", {
+        "contexto_id": cid, "x": {"view": VIEW, "column": "programa_fomento"},
+        "legend": {"view": VIEW, "column": "ano"},
+        "values": [{"view": VIEW, "column": "investimento_total_estimado", "agg": "sum", "label": "Investimento"}],
+        "filters": [{"view": VIEW, "column": "grande_area", "op": "contains", "value": "exatas"}],
+    })
+    await call("explorer.chart coluna sensível", "explorer.chart",
+               {"contexto_id": cid, "values": [{"view": VIEW, "column": "cpf_orientador", "agg": "count_distinct"}]})
     sql_base = {"contexto_id": cid}
     await call("explorer.sql", "explorer.sql",
                {**sql_base, "sql": f"SELECT grande_area, COUNT(*) AS total FROM {VIEW} GROUP BY grande_area ORDER BY grande_area;"})

@@ -55,7 +55,7 @@ function toggleSidebar() {
 
     <SidebarNav v-model:isOpen="isSidebarOpen" />
 
-    <main class="min-w-0 flex-1 overflow-y-auto pt-16 md:pt-0">
+    <main class="min-w-0 flex-1 overflow-y-auto overflow-x-hidden pt-16 md:pt-0">
       <RouterView />
     </main>
 
