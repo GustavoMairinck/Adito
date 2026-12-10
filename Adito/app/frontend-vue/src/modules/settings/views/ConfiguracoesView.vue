@@ -173,6 +173,7 @@ const selectedProvider = computed<LlmProviderSpec>(
   () => providers.value.find((p) => p.id === selectedProviderId.value) ?? providers.value[0],
 )
 const isSelectedAlpha = computed(() => providerMaturity(selectedProvider.value) === 'alpha')
+const betaProviders = computed(() => providers.value.filter((p) => providerMaturity(p) === 'beta'))
 
 // Prioriza `user` (retornado pelo núcleo Python em execução via RPC `me`) para refletir
 // exatamente qual provedor e modelo estão respondendo no chat neste momento.
@@ -447,7 +448,15 @@ onBeforeUnmount(() => {
             >
               <AlertTriangle class="mt-0.5 h-4.5 w-4.5 shrink-0 text-amber-600 dark:text-amber-400" />
               <span>
-                <strong>Provedor em fase Alpha:</strong> ainda não foi validado ponta a ponta pela equipe do Adito. Para melhor compatibilidade, recomendamos <strong>Gemini</strong> ou <strong>Mistral AI</strong> (Beta).
+                <strong>Provedor em fase Alpha:</strong> ainda não foi validado ponta a ponta pela equipe do Adito.
+                <template v-if="betaProviders.length">
+                  Para melhor compatibilidade, recomendamos
+                  <template v-for="(bp, idx) in betaProviders" :key="bp.id">
+                    <template v-if="idx > 0">{{ idx === betaProviders.length - 1 ? ' ou ' : ', ' }}</template>
+                    <strong>{{ bp.label }}</strong>
+                  </template>
+                  (Beta).
+                </template>
               </span>
             </div>
 

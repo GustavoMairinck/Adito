@@ -330,4 +330,56 @@ describe('modules/inicio/views/InicioView.vue', () => {
     expect(wrapper.find('[data-testid="kpi-vg-acoes"]').text()).toBe('8')
     expect(wrapper.find('[data-testid="kpi-vg-bolsas"]').text()).toBe('33')
   })
+
+  it('mantém gráfico e KPI alinhados em anos anteriores a 2015 (Orientações e Projetos como null/Sem registro)', async () => {
+    callMock.mockImplementation((method: string) => {
+      if (method === 'inicio.filtros') {
+        return Promise.resolve({
+          campi: ['Serra'],
+          campus_padrao: 'Serra',
+          anos: [2024, 2014],
+          pesquisa: { grandes_areas: [], naturezas_projeto: [], programas_fomento: [] },
+          extensao: { grandes_areas: [], naturezas: [], tipos_acao: [] },
+        })
+      }
+      if (method === 'inicio.visao_geral') {
+        return Promise.resolve({
+          kpis: {
+            projetos_pesquisa: 0,
+            acoes_extensao: 15,
+            publico_atendido: 216,
+            orientacoes_bolsas: 0,
+            investimento_estimado: 0,
+          },
+          anos_minimos: {
+            projetos_pesquisa: 2022,
+            acoes_extensao: 2013,
+            orientacoes_bolsas: 2015,
+            publico_atendido: 2013,
+          },
+          evolucao_anual: [
+            { ano: 2014, projetos_pesquisa: 0, acoes_extensao: 15, orientacoes_bolsas: 0, publico_atendido: 216 },
+          ],
+          avisos: [],
+        })
+      }
+      return Promise.resolve({})
+    })
+
+    const wrapper = mount(InicioView, {
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+    })
+    await flushPromises()
+
+    wrapper.findComponent({ name: 'AppSelect' }).vm.$emit('update:modelValue', '2014')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="kpi-vg-projetos"]').text()).toBe('—')
+    expect(wrapper.find('[data-testid="kpi-vg-bolsas"]').text()).toBe('—')
+    expect(wrapper.find('[data-testid="inicio-tab-visao-geral"]').text()).toContain('Sem registro por ano antes de 2015')
+    const vgApex = wrapper.find('[data-testid="inicio-chart-vg-evolucao"]').findComponent({ name: 'VueApexCharts' })
+    const vgSeries = vgApex.props('series') as Array<{ name: string; data: Array<number | null> }>
+    // Projetos e Orientações têm null em 2014 (filtrados ou sem 0 falso), enquanto Ações exibe 15
+    expect(vgSeries).toEqual([{ name: 'Ações de extensão e ensino', data: [15] }])
+  })
 })

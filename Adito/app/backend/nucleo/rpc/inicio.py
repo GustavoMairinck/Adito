@@ -121,22 +121,26 @@ def _fetchone(conn, sql: str, params: list[Any] | None = None) -> dict[str, Any]
     return dict(row) if row is not None else {}
 
 
-def _min_ano(
+def _anos_minimos(
     conn,
-    view: str,
-    col: str,
     campus: str,
-    extra: list[tuple[str | None, list[Any]]] | None = None,
-) -> int | None:
-    parts: list[tuple[str | None, list[Any]]] = [
-        _campus_clause(view, campus),
-        (f"{col} IS NOT NULL AND {col} <= ?", [MAX_ANO_INICIO]),
-    ]
-    if extra:
-        parts.extend(extra)
-    where_sql, params = _where(parts)
-    val = conn.execute(f"SELECT MIN({col}) FROM {view}{where_sql}", params).fetchone()[0]
-    return int(val) if val is not None else None
+    specs: list[tuple[str, str, str, list[tuple[str | None, list[Any]]] | None]],
+) -> dict[str, int | None]:
+    """Busca em uma única query SQL o menor ano registrado (<= MAX_ANO_INICIO) de cada base."""
+    selects: list[str] = []
+    params: list[Any] = []
+    for key, view, col, extra in specs:
+        parts: list[tuple[str | None, list[Any]]] = [
+            _campus_clause(view, campus),
+            (f"{col} IS NOT NULL AND {col} <= ?", [MAX_ANO_INICIO]),
+        ]
+        if extra:
+            parts.extend(extra)
+        where_sql, sub_params = _where(parts)
+        selects.append(f"(SELECT MIN({col}) FROM {view}{where_sql}) AS {key}")
+        params.extend(sub_params)
+    row = _fetchone(conn, "SELECT " + ", ".join(selects), params)
+    return {key: (int(row[key]) if row.get(key) is not None else None) for key, _, _, _ in specs}
 
 
 def _distinct_clean(conn, sql: str, params: list[Any] | None = None) -> list[str]:
@@ -413,20 +417,21 @@ def visao_geral(params: dict) -> dict[str, Any]:
         )
 
         evolucao_anual = [series_map[y] for y in sorted(series_map.keys())]
-        anos_minimos = {
-            "projetos_pesquisa": _min_ano(
-                conn, "vfact_projeto_pesquisa_resolved", "ano_inicio", campus, [_nao_sigiloso_clause()]
-            ),
-            "acoes_extensao": _min_ano(conn, "vfact_extensao_acao_resolved", "ano_cadastro", campus),
-            "orientacoes_bolsas": _min_ano(conn, "vfact_orientacao_bolsa_resolved", "ano", campus),
-            "publico_atendido": _min_ano(
-                conn,
-                "vfact_extensao_participacao_resolved",
-                "ano_participacao",
-                campus,
-                [("id_pessoa_participante IS NOT NULL", [])],
-            ),
-        }
+        anos_minimos = _anos_minimos(
+            conn,
+            campus,
+            [
+                ("projetos_pesquisa", "vfact_projeto_pesquisa_resolved", "ano_inicio", [_nao_sigiloso_clause()]),
+                ("acoes_extensao", "vfact_extensao_acao_resolved", "ano_cadastro", None),
+                ("orientacoes_bolsas", "vfact_orientacao_bolsa_resolved", "ano", None),
+                (
+                    "publico_atendido",
+                    "vfact_extensao_participacao_resolved",
+                    "ano_participacao",
+                    [("id_pessoa_participante IS NOT NULL", [])],
+                ),
+            ],
+        )
 
     avisos = [
         "Valores monetários de bolsas representam estimativas calculadas a partir das datas e cotas registradas.",
@@ -642,13 +647,15 @@ def pesquisa(params: dict) -> dict[str, Any]:
             p_pt,
         )
 
-        anos_minimos = {
-            "projetos": _min_ano(
-                conn, "vfact_projeto_pesquisa_resolved", "ano_inicio", campus, [_nao_sigiloso_clause()]
-            ),
-            "orientacoes": _min_ano(conn, "vfact_orientacao_bolsa_resolved", "ano", campus),
-            "producao": _min_ano(conn, "vfact_producao_cientifica_resolved", "ano", campus),
-        }
+        anos_minimos = _anos_minimos(
+            conn,
+            campus,
+            [
+                ("projetos", "vfact_projeto_pesquisa_resolved", "ano_inicio", [_nao_sigiloso_clause()]),
+                ("orientacoes", "vfact_orientacao_bolsa_resolved", "ano", None),
+                ("producao", "vfact_producao_cientifica_resolved", "ano", None),
+            ],
+        )
 
     avisos = [
         "Projetos sigilosos e orientações vinculadas são excluídos da base analítica.",
@@ -826,11 +833,15 @@ def extensao(params: dict) -> dict[str, Any]:
             """,
             p_eq_v,
         )
-        anos_minimos = {
-            "acoes": _min_ano(conn, "vfact_extensao_acao_resolved", "ano_cadastro", campus),
-            "participacoes": _min_ano(conn, "vfact_extensao_participacao_resolved", "ano_participacao", campus),
-            "equipe": _min_ano(conn, "vfact_extensao_equipe_execucao_resolved", "ano_inicio", campus),
-        }
+        anos_minimos = _anos_minimos(
+            conn,
+            campus,
+            [
+                ("acoes", "vfact_extensao_acao_resolved", "ano_cadastro", None),
+                ("participacoes", "vfact_extensao_participacao_resolved", "ano_participacao", None),
+                ("equipe", "vfact_extensao_equipe_execucao_resolved", "ano_inicio", None),
+            ],
+        )
 
     avisos_ext = [
         "Ações de extensão não possuem valores monetários (R$) nem data de término registrada; o recorte anual utiliza ano_cadastro (ações), ano_participacao (público) e ano_inicio (equipe).",

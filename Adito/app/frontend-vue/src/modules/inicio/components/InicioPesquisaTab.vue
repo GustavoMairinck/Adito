@@ -78,6 +78,7 @@ const evolucaoChart = computed<ChatChart | null>(() => {
   const rows = evolucaoRows.value
   if (!rows.length) return null
   const startYear = firstProjetosYear.value
+  const m = props.data?.anos_minimos
   return {
     categories: rows.map((r) => String(r.ano)),
     series: [
@@ -85,7 +86,10 @@ const evolucaoChart = computed<ChatChart | null>(() => {
         name: 'Projetos',
         data: rows.map((r) => (startYear != null && r.ano >= startYear ? r.projetos : null)),
       },
-      { name: 'Orientações e bolsas', data: rows.map((r) => r.orientacoes) },
+      {
+        name: 'Orientações e bolsas',
+        data: rows.map((r) => (isBeforeMinYear(r.ano, m?.orientacoes) ? null : r.orientacoes)),
+      },
     ],
   }
 })

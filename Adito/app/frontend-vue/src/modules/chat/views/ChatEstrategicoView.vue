@@ -28,7 +28,7 @@ const { toast, showToast } = useToast()
 
 const {
   currentConvId,
-  handleNewConversation,
+  ensureFreshConversation,
   updateConversationById,
   replaceConversationId,
   setConversationContexto,
@@ -239,14 +239,6 @@ onMounted(() => {
   const initialQuery = window.history.state?.initialQuery || route.query.q
   const shouldAutoSend = Boolean(window.history.state?.autoSend) || route.query.enviar === '1'
   const shouldStartNew = Boolean(window.history.state?.newChat) || route.query.novo === '1'
-  const ensureFreshConversation = () => {
-    const isEmptyLocal =
-      Boolean(currentConvId.value?.startsWith('local-'))
-      && (currentConversation.value?.messages.length ?? 0) <= 1
-    if (!isEmptyLocal) {
-      handleNewConversation()
-    }
-  }
 
   if (typeof initialQuery === 'string' && initialQuery.trim()) {
     const trimmed = initialQuery.trim()

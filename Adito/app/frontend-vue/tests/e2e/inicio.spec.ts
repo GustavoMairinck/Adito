@@ -64,14 +64,22 @@ test.describe('Aba Início — Pesquisa (Horizon) e Extensão (SRC) sem token de
     expect(getErrors()).toEqual([])
   })
 
-  test('com IA configurada, clicar em sugestão abre o Chat e envia a pergunta automaticamente', async ({ page }) => {
+  test('com IA configurada, Perguntar no Chat abre conversa limpa preservando histórico e sugestão envia automaticamente', async ({ page }) => {
     const getErrors = trackPageErrors(page)
     await installTauriMock(page, { llmConfigured: true })
     await page.goto('/#/inicio')
 
+    // Clicar em "Perguntar no Chat" abre conversa nova limpa mesmo havendo histórico salvo
+    await page.getByTestId('inicio-abrir-chat').click()
+    await expect(page).toHaveURL(/#\/chat/)
+    await expect(page.getByRole('heading', { name: /Explore a pesquisa e a extensão/i })).toBeVisible()
+    await expect(page.getByText('Panorama de Projetos')).toBeVisible()
+    await expect(page.getByLabel('Pergunta sobre pesquisa e extensão')).toHaveValue('')
+
+    // Voltar para Início e clicar numa sugestão envia a pergunta automaticamente em nova conversa
+    await page.goto('/#/inicio')
     await page.getByRole('button', { name: /Quem pesquisa sobre Inteligência Artificial/i }).click()
     await expect(page).toHaveURL(/#\/chat/)
-    // A pergunta sugerida já é enviada automaticamente em uma nova conversa e recebe resposta
     await expect(page.getByText(/Quem trabalha ou pesquisa sobre Inteligência Artificial/i).first()).toBeVisible()
     await expect(page.getByLabel('Pergunta sobre pesquisa e extensão')).toHaveValue('')
     await expect(page.getByRole('button', { name: /Ver SQL Gerado/i }).first()).toBeVisible()
