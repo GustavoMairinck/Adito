@@ -686,4 +686,35 @@ describe('ConfiguracoesView.vue', () => {
     expect(syncBtn).toBeDefined()
     expect((syncBtn!.element as HTMLButtonElement).disabled).toBe(false)
   })
+
+  it('exibe tags Beta (Gemini e Mistral AI no topo) e Alpha com aviso ao selecionar provedor Alpha', async () => {
+    const wrapper = trackMount(mount(ConfiguracoesView))
+    await flushPromises()
+
+    // Gemini (padrão) é Beta e não exibe aviso Alpha
+    expect(wrapper.get('[data-testid="provider-maturity-selected-gemini"]').text()).toBe('Beta')
+    expect(wrapper.find('[data-testid="provider-alpha-aviso"]').exists()).toBe(false)
+
+    // Abre dropdown: Gemini e Mistral AI aparecem no topo como Beta; OpenAI e demais como Alpha
+    await wrapper.get('#llm-provider').trigger('click')
+    const options = wrapper.findAll('[role="option"]')
+    expect(options[0].text()).toContain('Gemini')
+    expect(options[1].text()).toContain('Mistral AI')
+    expect(wrapper.get('[data-testid="provider-maturity-gemini"]').text()).toBe('Beta')
+    expect(wrapper.get('[data-testid="provider-maturity-mistral"]').text()).toBe('Beta')
+    expect(wrapper.get('[data-testid="provider-maturity-openai"]').text()).toBe('Alpha')
+    expect(wrapper.get('[data-testid="provider-maturity-ollama"]').text()).toBe('Alpha')
+
+    // Seleciona Mistral AI (Beta): sem aviso Alpha
+    await options[1].trigger('mousedown')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="provider-maturity-selected-mistral"]').text()).toBe('Beta')
+    expect(wrapper.find('[data-testid="provider-alpha-aviso"]').exists()).toBe(false)
+
+    // Seleciona OpenAI (Alpha): exibe badge Alpha e aviso discreto
+    await selectProviderOption(wrapper, 'OpenAI')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="provider-maturity-selected-openai"]').text()).toBe('Alpha')
+    expect(wrapper.get('[data-testid="provider-alpha-aviso"]').text()).toContain('Provedor em fase Alpha')
+  })
 })

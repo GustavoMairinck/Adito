@@ -3278,10 +3278,14 @@ class MultiProvedorLLMTests(AppDbTestCase):
         status, providers = call("config.llm_providers")
         self.assertEqual(status, 200, providers)
         ids = [p["id"] for p in providers]
-        self.assertEqual(ids, ["gemini", "openai", "openrouter", "mistral", "zai", "together", "fireworks", "ollama"])
+        self.assertEqual(ids, ["gemini", "mistral", "openai", "openrouter", "zai", "together", "fireworks", "ollama"])
         by_id = {p["id"]: p for p in providers}
         self.assertTrue(all("supports_embeddings" not in p for p in providers))
         self.assertFalse(by_id["ollama"]["requires_key"])
+        self.assertEqual(by_id["gemini"]["maturity"], "beta")
+        self.assertEqual(by_id["mistral"]["maturity"], "beta")
+        for alpha_id in ("openai", "openrouter", "zai", "together", "fireworks", "ollama"):
+            self.assertEqual(by_id[alpha_id]["maturity"], "alpha")
 
     def test_retrocompatibilidade_gemini_e_metadados_no_me(self) -> None:
         with self._clean_llm_env({"GEMINI_API_KEY": "chave-legada"}):

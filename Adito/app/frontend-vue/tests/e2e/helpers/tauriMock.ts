@@ -90,14 +90,14 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
     ;(window as unknown as Record<string, unknown>).__TAURI_MOCK_EXPORTS__ = exportedFiles
 
     const PROVIDERS = [
-      { id: 'gemini', label: 'Gemini', protocol: 'gemini', base_url: 'https://generativelanguage.googleapis.com/v1beta', default_model: 'gemini-3.5-flash-lite', requires_key: true, allow_custom_base_url: false },
-      { id: 'openai', label: 'OpenAI', protocol: 'openai_compatible', base_url: 'https://api.openai.com/v1', default_model: 'gpt-4o-mini', requires_key: true, allow_custom_base_url: false },
-      { id: 'openrouter', label: 'OpenRouter', protocol: 'openai_compatible', base_url: 'https://openrouter.ai/api/v1', default_model: 'google/gemini-2.5-flash', requires_key: true, allow_custom_base_url: false },
-      { id: 'mistral', label: 'Mistral AI', protocol: 'openai_compatible', base_url: 'https://api.mistral.ai/v1', default_model: 'ministral-8b-latest', requires_key: true, allow_custom_base_url: false },
-      { id: 'zai', label: 'Z.AI (GLM)', protocol: 'openai_compatible', base_url: 'https://api.z.ai/api/paas/v4', default_model: 'glm-4.5-flash', requires_key: true, allow_custom_base_url: true },
-      { id: 'together', label: 'Together AI', protocol: 'openai_compatible', base_url: 'https://api.together.xyz/v1', default_model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo', requires_key: true, allow_custom_base_url: false },
-      { id: 'fireworks', label: 'Fireworks AI', protocol: 'openai_compatible', base_url: 'https://api.fireworks.ai/inference/v1', default_model: 'accounts/fireworks/models/llama-v3p3-70b-instruct', requires_key: true, allow_custom_base_url: false },
-      { id: 'ollama', label: 'Ollama (Local)', protocol: 'openai_compatible', base_url: 'http://localhost:11434/v1', default_model: 'qwen2.5:7b', requires_key: false, allow_custom_base_url: true },
+      { id: 'gemini', label: 'Gemini', protocol: 'gemini', base_url: 'https://generativelanguage.googleapis.com/v1beta', default_model: 'gemini-3.5-flash-lite', requires_key: true, allow_custom_base_url: false, maturity: 'beta' },
+      { id: 'mistral', label: 'Mistral AI', protocol: 'openai_compatible', base_url: 'https://api.mistral.ai/v1', default_model: 'ministral-8b-latest', requires_key: true, allow_custom_base_url: false, maturity: 'beta' },
+      { id: 'openai', label: 'OpenAI', protocol: 'openai_compatible', base_url: 'https://api.openai.com/v1', default_model: 'gpt-4o-mini', requires_key: true, allow_custom_base_url: false, maturity: 'alpha' },
+      { id: 'openrouter', label: 'OpenRouter', protocol: 'openai_compatible', base_url: 'https://openrouter.ai/api/v1', default_model: 'google/gemini-2.5-flash', requires_key: true, allow_custom_base_url: false, maturity: 'alpha' },
+      { id: 'zai', label: 'Z.AI (GLM)', protocol: 'openai_compatible', base_url: 'https://api.z.ai/api/paas/v4', default_model: 'glm-4.5-flash', requires_key: true, allow_custom_base_url: true, maturity: 'alpha' },
+      { id: 'together', label: 'Together AI', protocol: 'openai_compatible', base_url: 'https://api.together.xyz/v1', default_model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo', requires_key: true, allow_custom_base_url: false, maturity: 'alpha' },
+      { id: 'fireworks', label: 'Fireworks AI', protocol: 'openai_compatible', base_url: 'https://api.fireworks.ai/inference/v1', default_model: 'accounts/fireworks/models/llama-v3p3-70b-instruct', requires_key: true, allow_custom_base_url: false, maturity: 'alpha' },
+      { id: 'ollama', label: 'Ollama (Local)', protocol: 'openai_compatible', base_url: 'http://localhost:11434/v1', default_model: 'qwen2.5:7b', requires_key: false, allow_custom_base_url: true, maturity: 'alpha' },
     ]
     const hasKeyByProvider: Record<string, boolean> = Object.fromEntries(
       PROVIDERS.map((p) => [p.id, p.id === activeProvider && llmConfigured && p.id !== 'ollama'])
@@ -364,18 +364,11 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
               publico_atendido: ano === 2023 ? 980 : 4120,
               orientacoes_bolsas: ano === 2023 ? 110 : 680,
               investimento_estimado: ano === 2023 ? 84000 : 320000,
-              obras_unicas: ano === 2023 ? 310 : 1232,
-              pesquisadores_lattes: 93,
-              grupos_certificados: 28,
             },
             evolucao_anual: [
-              { ano: 2023, projetos_pesquisa: 48, acoes_extensao: 52, orientacoes_bolsas: 110, obras_unicas: 310 },
-              { ano: 2024, projetos_pesquisa: 72, acoes_extensao: 68, orientacoes_bolsas: 145, obras_unicas: 420 },
-              { ano: 2025, projetos_pesquisa: 84, acoes_extensao: 87, orientacoes_bolsas: 170, obras_unicas: 502 },
-            ],
-            grandes_areas: [
-              { grande_area: 'Engenharias', projetos_pesquisa: 92, acoes_extensao: 70, total: 162 },
-              { grande_area: 'Ciências Exatas e da Terra', projetos_pesquisa: 65, acoes_extensao: 48, total: 113 },
+              { ano: 2023, projetos_pesquisa: 48, acoes_extensao: 52, orientacoes_bolsas: 110, publico_atendido: 980 },
+              { ano: 2024, projetos_pesquisa: 72, acoes_extensao: 68, orientacoes_bolsas: 145, publico_atendido: 1520 },
+              { ano: 2025, projetos_pesquisa: 84, acoes_extensao: 87, orientacoes_bolsas: 170, publico_atendido: 1620 },
             ],
             avisos: [
               'Valores monetários de bolsas representam estimativas calculadas a partir das datas e cotas registradas.',
