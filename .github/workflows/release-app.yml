@@ -1,6 +1,6 @@
 # Release do app Adito (ADR-0006).
 #
-# Ao criar uma tag `vX.Y.Z`, gera os instaladores de Windows e Linux, assina cada um (Ed25519)
+# Ao criar uma tag `vX.Y.Z`, gera os instaladores de Windows, Linux e macOS, assina cada um (Ed25519)
 # e monta o `latest.json` que o atualizador do app lê. Tudo vai para um release em RASCUNHO:
 # os usuários só veem o aviso depois que alguém revisar e clicar em "Publish release".
 #
@@ -44,6 +44,11 @@ jobs:
             os: ubuntu-22.04
           - nome: Windows
             os: windows-latest
+          # Apple Silicon, sem Developer ID: assinatura ad hoc ("-"); o Gatekeeper pede
+          # "Abrir Mesmo Assim" na primeira abertura (instrução nas notas da release).
+          - nome: macOS
+            os: macos-latest
+            bundle: ',"targets":["app","dmg"],"macOS":{"signingIdentity":"-"}'
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -143,7 +148,7 @@ jobs:
           tauriScript: tauri
           # Só no build de instalador: versão da tag, artefatos do atualizador (o build local não
           # precisa da chave privada) e o núcleo empacotado (o modo dev usa o .venv).
-          args: --config '{"version":"${{ steps.versao.outputs.versao }}","bundle":{"createUpdaterArtifacts":${{ steps.assinatura.outputs.atualizador }},"externalBin":["binaries/adito-backend"]}}'
+          args: --config '{"version":"${{ steps.versao.outputs.versao }}","bundle":{"createUpdaterArtifacts":${{ steps.assinatura.outputs.atualizador }},"externalBin":["binaries/adito-backend"]${{ matrix.bundle }}}}'
           tagName: ${{ env.TAG }}
           releaseName: Adito ${{ env.TAG }}
           releaseBody: |
@@ -158,6 +163,7 @@ jobs:
             | Windows (64 bits) | `Adito_${{ steps.versao.outputs.versao }}_x64_en-US.msi` | Instalador alternativo. |
             | Linux (64 bits) | `Adito_${{ steps.versao.outputs.versao }}_amd64.AppImage` | Não exige instalação convencional. |
             | Debian / Ubuntu (64 bits) | `Adito_${{ steps.versao.outputs.versao }}_amd64.deb` | Instalação pelo gerenciador de pacotes. |
+            | macOS (Apple Silicon) | `Adito_${{ steps.versao.outputs.versao }}_aarch64.dmg` | Para Macs com chip M1 ou mais novo. |
 
             Os arquivos `.sig`, `latest.json` e `Source code`
             não são instaladores e podem ser ignorados.
@@ -169,6 +175,18 @@ jobs:
 
             Abra o instalador baixado e siga as instruções
             apresentadas na tela.
+
+            ### macOS
+
+            Abra o `.dmg` e arraste o Adito para a pasta **Aplicativos**.
+            Na primeira abertura o macOS bloqueia o app, porque ele ainda
+            não é assinado pela Apple. Para liberar, abra
+            **Ajustes do Sistema → Privacidade e Segurança** e clique em
+            **Abrir Mesmo Assim**, ou execute no Terminal:
+
+            ```bash
+            xattr -dr com.apple.quarantine /Applications/Adito.app
+            ```
 
             ### Linux
 
