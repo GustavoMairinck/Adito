@@ -1441,7 +1441,8 @@
     }
    ],
    "truncated": false,
-   "sql": "SELECT COALESCE(x, 'Sem valor') AS \"programa_fomento\", MAX(CASE WHEN l = 2024 THEN v END) AS \"2024\" FROM (SELECT 0 AS m, b.\"programa_fomento\" AS x, b.\"ano\" AS l, SUM(b.\"investimento_total_estimado\") AS v FROM \"vfact_orientacao_bolsa_resolved\" AS b WHERE b.\"grande_area\" LIKE '%exatas%' ESCAPE '!' GROUP BY x, l) GROUP BY x ORDER BY 2 DESC, 1"
+   "legend_truncated": false,
+   "sql": "SELECT COALESCE(x, 'Sem valor') AS \"programa_fomento\", MAX(CASE WHEN l = 2024 THEN v END) AS \"2024\" FROM (SELECT 0 AS m, b.\"programa_fomento\" AS x, b.\"ano\" AS l, SUM(b.\"investimento_total_estimado\") AS v FROM \"vfact_orientacao_bolsa_resolved\" AS b WHERE b.\"grande_area\" LIKE '%exatas%' ESCAPE '!' GROUP BY x, l) GROUP BY x ORDER BY COALESCE(MAX(CASE WHEN l = 2024 THEN v END), 0) DESC, 1"
   }
  },
  {

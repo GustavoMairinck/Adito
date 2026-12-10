@@ -1,5 +1,6 @@
 """Catálogo e consultas locais das relações expostas pelos contextos (tela Explorar)."""
 import logging
+import math
 import re
 import sqlite3
 
@@ -44,6 +45,8 @@ FILTER = {
     "value2": Str(default="", max_length=200),
     # "é igual a" com vários valores marcados vira IN.
     "values": Field(default=[]),
+    # Filtro padrão de uma tabela: vale só para a medida dessa tabela, não para as outras.
+    "own": Field(default=False),
 }
 CHART = {
     **CATALOG,
@@ -233,14 +236,37 @@ def _literal(value):
     return "'" + str(value).replace("'", "''") + "'"
 
 
-def _number_or_text(value):
+def _number(value):
+    """O valor como número finito, ou None ("inf" e "nan" passam no float, mas não são números de SQL)."""
     try:
-        return _literal(int(value))
+        return int(value)
     except ValueError:
         try:
-            return _literal(float(value))
+            number = float(value)
         except ValueError:
-            return _literal(value)
+            return None
+        return number if math.isfinite(number) else None
+
+
+def _number_or_text(value):
+    number = _number(value)
+    return _literal(value if number is None else number)
+
+
+def _condition(item, expr):
+    """O teste do filtro sobre a expressão da coluna."""
+    if item["op"] == "eq":
+        texts = item["values"] or [item["value"]]
+        # REAL inteiro vira '400.0' no CAST; comparar também como número acha o 400 marcado.
+        numbers = [number for number in map(_number, texts) if number is not None]
+        condition = f"CAST({expr} AS TEXT) IN ({', '.join(map(_literal, texts))})"
+        return f"({condition} OR {expr} IN ({', '.join(map(_literal, numbers))}))" if numbers else condition
+    if item["op"] == "contains":
+        term = item["value"].replace("!", "!!").replace("%", "!%").replace("_", "!_")
+        return f"{expr} LIKE {_literal('%' + term + '%')} ESCAPE '!'"
+    if item["op"] == "between":
+        return f"{expr} BETWEEN {_number_or_text(item['value'])} AND {_number_or_text(item['value2'])}"
+    return f"({expr} IS NULL OR CAST({expr} AS TEXT) = '')"
 
 
 def _chart_spec(params):
@@ -260,6 +286,7 @@ def _chart_spec(params):
             raise bad_request({"filters": "Marque no máximo 100 valores."})
         if isinstance(item, dict):
             item["values"] = [str(value) for value in values]
+            item["own"] = item.get("own") is True
     spec = {
         "x": fields(FIELD, [params["x"]])[0] if params["x"] else None,
         "legend": fields(FIELD, [params["legend"]])[0] if params["legend"] else None,
@@ -310,33 +337,38 @@ def _chart_sql(contexto, spec, sort, legend_values=None):
 
         x = ref(spec["x"]) if spec["x"] else "NULL"
         legend = ref(spec["legend"]) if spec["legend"] else "NULL"
-        measure = AGGREGATES[value["agg"]].format(f'b.{_quote(value["column"])}' if value["column"] else "*")
         where = []
         for item in spec["filters"]:
-            expr = ref(item)
-            if item["op"] == "eq" and item["values"]:
-                where.append(f"CAST({expr} AS TEXT) IN ({', '.join(_literal(value) for value in item['values'])})")
-            elif item["op"] == "eq":
-                where.append(f"CAST({expr} AS TEXT) = {_literal(item['value'])}")
-            elif item["op"] == "contains":
-                term = item["value"].replace("!", "!!").replace("%", "!%").replace("_", "!_")
-                where.append(f"{expr} LIKE {_literal('%' + term + '%')} ESCAPE '!'")
-            elif item["op"] == "between":
-                where.append(f"{expr} BETWEEN {_number_or_text(item['value'])} AND {_number_or_text(item['value2'])}")
+            if item["own"] and item["view"] != base:
+                continue
+            link = item["view"] != base and _link(base, item["view"])
+            if link:
+                # Filtro em tabela ligada vira EXISTS: o JOIN repetiria a linha base uma vez por linha ligada.
+                where.append(f"EXISTS (SELECT 1 FROM {_quote(item['view'])} AS f WHERE f.{_quote(link[1])} = b.{_quote(link[0])}"
+                             f" AND {_condition(item, 'f.' + _quote(item['column']))})")
             else:
-                where.append(f"({expr} IS NULL OR CAST({expr} AS TEXT) = '')")
+                where.append(_condition(item, ref(item)))
         join_sql = "".join(
             f' LEFT JOIN {_quote(view)} AS {alias} ON b.{_quote(_link(base, view)[0])} = {alias}.{_quote(_link(base, view)[1])}'
             for view, alias in joins.items()
         )
-        subqueries.append(
-            f"SELECT {index} AS m, {x} AS x, {legend} AS l, {measure} AS v FROM {_quote(base)} AS b{join_sql}"
-            + (" WHERE " + " AND ".join(where) if where else "") + " GROUP BY x, l"
-        )
+        where_sql = " WHERE " + " AND ".join(where) if where else ""
+        column = f'b.{_quote(value["column"])}' if value["column"] else None
+        if joins:
+            # Agrupar por coluna de tabela ligada (1:N) repete a linha base; o DISTINCT deixa cada linha base uma vez por grupo.
+            # shortcut: duas linhas base iguais em todas as colunas visíveis contam uma vez; trocar por uma chave da view se surgir.
+            grain = ", ".join(f"b.{_quote(name)}" for name in sorted(columns[base]))
+            inner = f"SELECT DISTINCT {grain}, {x} AS __x, {legend} AS __l{', ' + column + ' AS __c' if column else ''}" \
+                    f" FROM {_quote(base)} AS b{join_sql}{where_sql}"
+            measure = AGGREGATES[value["agg"]].format("__c" if column else "*")
+            subqueries.append(f"SELECT {index} AS m, __x AS x, __l AS l, {measure} AS v FROM ({inner}) GROUP BY __x, __l")
+        else:
+            measure = AGGREGATES[value["agg"]].format(column or "*")
+            subqueries.append(f"SELECT {index} AS m, {x} AS x, {legend} AS l, {measure} AS v FROM {_quote(base)} AS b{where_sql} GROUP BY x, l")
 
     source = " UNION ALL ".join(subqueries)
     if legend_values is None and spec["legend"]:
-        return f"SELECT l FROM ({source}) GROUP BY l ORDER BY SUM(v) DESC LIMIT {LEGEND_MAX}"
+        return f"SELECT l FROM ({source}) GROUP BY l ORDER BY SUM(v) DESC LIMIT {LEGEND_MAX + 1}"  # um a mais, para avisar do corte
     if spec["legend"]:
         series = [("l IS NULL" if item is None else f"l = {_literal(item)}", "Sem valor" if item is None else str(item))
                   for item in legend_values]
@@ -345,7 +377,7 @@ def _chart_sql(contexto, spec, sort, legend_values=None):
                   for index, value in enumerate(spec["values"])]
     # Nome repetido some no resultado (vira chave de dicionário); o segundo ganha um número.
     labels = [spec["x"]["label"] or spec["x"]["column"]] if spec["x"] else []
-    selects = []
+    selects, cells = [], []
     for index, (condition, label) in enumerate(series):
         name, number = label, 1
         while name in labels:
@@ -357,9 +389,11 @@ def _chart_sql(contexto, spec, sort, legend_values=None):
         if not spec["x"] and spec["values"][index]["agg"].startswith("count"):
             cell = f"COALESCE({cell}, 0)"
         selects.append(f"{cell} AS {_quote(name)}")
+        cells.append(f"COALESCE({cell}, 0)")
     if not spec["x"]:
         return f"SELECT {', '.join(selects)} FROM ({source})"
-    order = "1" if sort == "label" else "2 DESC, 1"
+    # "Maior valor" soma as séries: um grupo forte só na segunda série não cai para o fim.
+    order = "1" if sort == "label" else f"{' + '.join(cells)} DESC, 1"
     return f"SELECT COALESCE(x, 'Sem valor') AS {_quote(labels[0])}, {', '.join(selects)} FROM ({source}) GROUP BY x ORDER BY {order}"
 
 
@@ -371,11 +405,13 @@ def chart(params):
     spec = _chart_spec(params)
     try:
         with connect_dados(read_policy_for(contexto)) as conn:
-            legend_values = None
+            legend_values, legend_truncated = None, False
             if spec["legend"]:
                 legend_values = [row[0] for row in conn.execute(_chart_sql(contexto, spec, params["sort"])).fetchall()]
                 if not legend_values:
-                    return {"columns": [], "rows": [], "truncated": False, "sql": ""}
+                    return {"columns": [], "rows": [], "truncated": False, "legend_truncated": False, "sql": ""}
+                legend_truncated = len(legend_values) > LEGEND_MAX
+                legend_values = legend_values[:LEGEND_MAX]
             sql = _chart_sql(contexto, spec, params["sort"], legend_values)
             cursor = conn.execute(sql)
             columns = [d[0] for d in cursor.description or []]
@@ -387,6 +423,7 @@ def chart(params):
         "columns": columns,
         "rows": [_record(row) for row in fetched[:SQL_MAX_ROWS]],
         "truncated": len(fetched) > SQL_MAX_ROWS,
+        "legend_truncated": legend_truncated,
         "sql": sql,
     }
 

@@ -61,6 +61,8 @@ test.describe('Explorar dados', () => {
     await grafico.getByRole('button', { name: 'Projetos por campus e natureza' }).click()
     await expect(frase).toHaveText('Quantidade de projetos por campus, dividido por natureza projeto, só onde Parecer diretoria é APROVADO')
     await expect(grafico.getByText('2 grupos')).toBeVisible()
+    // O filtro padrão das rules aparece no passo 4 e vale só para a tabela dele.
+    await expect(page.getByRole('group', { name: 'Só considerar… (opcional)' }).getByText(/padrão, só nesta tabela/)).toBeVisible()
     await expect(grafico.getByText('SQL desta consulta')).toBeVisible()
     await expect(grafico.getByRole('button', { name: 'Copiar SQL' })).toBeVisible()
     // Comparar: marcar só alguns valores da coluna comparada e alternar lado a lado / empilhado.

@@ -838,6 +838,78 @@ class ExplorerTests(AppDbTestCase):
             {'view': 'v_fato_projeto', 'column': 'ano', 'op': 'eq', 'values': ['x'] * 101},
         ]).status_code, 400)
 
+    def add_bolsas_do_projeto_1(self):
+        """Três bolsas, todas do projeto 1 (ligação 1:N), com `valor` REAL."""
+        close_dados()
+        conn = sqlite3.connect(str(self.db_path))
+        try:
+            conn.execute('''
+                CREATE VIEW v_fato_bolsa AS
+                    SELECT id AS id_bolsa, 1 AS id_projeto, 'Iniciação' AS tipo, id * 1.0 AS valor FROM v_fato_projeto WHERE id <= 3;
+            ''')
+            conn.commit()
+        finally:
+            conn.close()
+        self.contexto.views.append({'name': 'v_fato_bolsa'})
+        self.contexto.update('views')
+
+    def test_chart_linked_view_does_not_repeat_base_rows(self):
+        self.add_bolsas_do_projeto_1()
+        projetos = {'view': 'v_fato_projeto', 'agg': 'count', 'label': 'Projetos'}
+        soma = {'view': 'v_fato_projeto', 'column': 'id', 'agg': 'sum', 'label': 'Soma'}
+        with patch.dict('rpc.explorer.LINKS', {('v_fato_projeto', 'v_fato_bolsa'): ('id', 'id_projeto')}):
+            by_tipo = self.chart(x={'view': 'v_fato_bolsa', 'column': 'tipo'}, values=[projetos, soma], sort='label')
+            filtered = self.chart(values=[projetos], filters=[
+                {'view': 'v_fato_bolsa', 'column': 'tipo', 'op': 'eq', 'value': 'Iniciação'},
+            ])
+        self.assertEqual(by_tipo.status_code, 200, by_tipo.data)
+        self.assertEqual(by_tipo.data['rows'][0], {'tipo': 'Iniciação', 'Projetos': 1, 'Soma': 1})
+        self.assertEqual(filtered.data['rows'][0]['Projetos'], 1)
+        self.assertEqual(self.sql(by_tipo.data['sql']).data['rows'], by_tipo.data['rows'])
+
+    def test_chart_own_filter_applies_only_to_its_view(self):
+        self.add_bolsas_do_projeto_1()
+        values = [{'view': 'v_fato_projeto', 'agg': 'count', 'label': 'Projetos'},
+                  {'view': 'v_fato_bolsa', 'agg': 'count', 'label': 'Bolsas'}]
+        own = {'view': 'v_fato_bolsa', 'column': 'id_bolsa', 'op': 'eq', 'value': '2', 'own': True}
+        # Sem ligação e sem coluna em comum: antes do `own`, o filtro padrão de uma view dava 400 nas outras.
+        response = self.chart(values=values, filters=[own])
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['rows'], [{'Projetos': 33, 'Bolsas': 1}])
+
+    def test_chart_eq_matches_real_columns_and_ignores_non_finite_numbers(self):
+        self.add_bolsas_do_projeto_1()
+        count = [{'view': 'v_fato_bolsa', 'agg': 'count'}]
+        for filters, expected in [
+            ([{'view': 'v_fato_bolsa', 'column': 'valor', 'op': 'eq', 'value': '2'}], 1),
+            ([{'view': 'v_fato_bolsa', 'column': 'valor', 'op': 'eq', 'values': ['2', '3.0']}], 2),
+            ([{'view': 'v_fato_bolsa', 'column': 'valor', 'op': 'between', 'value': '-inf', 'value2': 'nan'}], 0),
+        ]:
+            with self.subTest(filters=filters):
+                response = self.chart(values=count, filters=filters)
+                self.assertEqual(response.status_code, 200, response.data)
+                self.assertEqual(response.data['rows'][0]['Registros'], expected)
+
+    def test_chart_sorts_by_the_sum_of_the_series(self):
+        self.add_bolsas()
+        response = self.chart(x={'view': 'v_fato_projeto', 'column': 'area'}, values=[
+            {'view': 'v_fato_bolsa', 'agg': 'count', 'label': 'Bolsas'},
+            {'view': 'v_fato_projeto', 'agg': 'count', 'label': 'Projetos'},
+        ])
+        # Empate nas bolsas (2 e 2): decide a soma, Educação 19 x Computação 18, e não o nome.
+        self.assertEqual([row['area'] for row in response.data['rows']], ['Educação', 'Computação'])
+
+    def test_chart_warns_when_the_legend_is_cut(self):
+        response = self.chart(x={'view': 'v_fato_projeto', 'column': 'area'},
+                              legend={'view': 'v_fato_projeto', 'column': 'id'},
+                              values=[{'view': 'v_fato_projeto', 'agg': 'count'}])
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(len(response.data['columns']), 13)
+        self.assertTrue(response.data['legend_truncated'])
+        self.assertFalse(self.chart(x={'view': 'v_fato_projeto', 'column': 'area'},
+                                    legend={'view': 'v_fato_projeto', 'column': 'ano'},
+                                    values=[{'view': 'v_fato_projeto', 'agg': 'count'}]).data['legend_truncated'])
+
     def test_values_lists_the_most_frequent_and_hides_sensitive_columns(self):
         values = Resposta(*call('explorer.values', {'contexto_id': str(self.contexto.id), 'view': 'v_fato_projeto', 'column': 'area'}))
         self.assertEqual(values.data['values'], [{'value': 'Educação', 'count': 17}, {'value': 'Computação', 'count': 16}])

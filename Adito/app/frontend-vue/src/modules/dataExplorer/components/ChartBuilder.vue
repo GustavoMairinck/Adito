@@ -25,8 +25,9 @@ type Op = 'eq' | 'contains' | 'between' | 'empty'
 type Kind = ChatChartType | 'bar_stacked' | 'horizontal_bar_stacked' | 'matrix' | 'card'
 interface Field { view: string; column: string; label: string; numeric: boolean; time: boolean; count?: boolean }
 interface ValueField extends Field { agg: Agg }
-interface FilterField extends Field { op: Op; value: string; value2: string; values: string[]; search: string }
-interface ChartResult { columns: string[]; rows: Record<string, DataValue>[]; truncated: boolean; sql: string }
+// `own`: filtro padrão de uma tabela, que o núcleo aplica só na medida dessa tabela.
+interface FilterField extends Field { op: Op; value: string; value2: string; values: string[]; search: string; own?: boolean }
+interface ChartResult { columns: string[]; rows: Record<string, DataValue>[]; truncated: boolean; legend_truncated?: boolean; sql: string }
 interface Example { title: string; values: Array<{ view: string; column?: string; agg?: Agg }>; x: [string, string]; legend?: [string, string] }
 
 const AGGS: Record<Agg, string> = {
@@ -67,7 +68,7 @@ const x = ref<Field | null>(null)
 const legend = ref<Field | null>(null)
 const values = ref<ValueField[]>([])
 const filters = ref<FilterField[]>([])
-const expanded = ref<string[]>(props.tables[0] ? [props.tables[0].name] : [])
+const expanded = ref<string[]>([])
 const menuFor = ref('')
 const dragged = ref<Field | null>(null)
 const dropTarget = ref<Area | ''>('')
@@ -86,6 +87,7 @@ const samples = ref<Record<string, Array<{ value: DataValue; count: number }>>>(
 const { createWidget } = usePersonalDashboard()
 let timer: ReturnType<typeof setTimeout> | undefined
 let highlightTimer: ReturnType<typeof setTimeout> | undefined
+let hoverTimer: ReturnType<typeof setTimeout> | undefined
 let sequence = 0
 
 // Identificador e link não agrupam nem medem nada sozinhos; a contagem de cada pasta já cobre o ID.
@@ -124,7 +126,8 @@ const linked = (a: string, b: string) => a === b || props.links.some(([p, q]) =>
 const hasColumn = (view: string, column: string) => !!props.tables.find(table => table.name === view)?.columns.some(item => item.name === column)
 const reaches = (field: Field, view: string) => linked(field.view, view) || hasColumn(view, field.column)
 const measureViews = computed(() => [...new Set(values.value.map(value => value.view))])
-const dims = computed(() => [x.value, legend.value, ...filters.value].filter(Boolean) as Field[])
+// O filtro padrão não limita o que mais dá para medir: vale só na própria tabela.
+const dims = computed(() => [x.value, legend.value, ...filters.value.filter(filter => !filter.own)].filter(Boolean) as Field[])
 
 function canAdd(field: Field, area: Area): boolean {
   if (area === 'values') {
@@ -178,7 +181,7 @@ async function addDefaultFilter(view: string) {
   const preset = DEFAULT_FILTERS[view]
   const field = preset && allFields.value.find(item => item.view === view && item.column === preset.column && !item.count)
   if (!field || filters.value.some(item => item.view === view && item.column === preset.column)) return
-  const filter: FilterField = { ...field, op: 'eq', value: '', value2: '', values: [], search: '' }
+  const filter: FilterField = { ...field, op: 'eq', value: '', value2: '', values: [], search: '', own: true }
   filters.value = [...filters.value, filter]
   await loadSamples(field)
   const current = filters.value.find(item => item.view === view && item.column === preset.column)
@@ -223,6 +226,12 @@ function toggleFolder(name: string) {
   expanded.value = expanded.value.includes(name) ? expanded.value.filter(item => item !== name) : [...expanded.value, name]
 }
 
+// Passar o mouse pela árvore não dispara uma consulta por campo; só quando o mouse para nele.
+function hoverSamples(field: Field | null) {
+  clearTimeout(hoverTimer)
+  if (field) hoverTimer = setTimeout(() => void loadSamples(field), 300)
+}
+
 async function loadSamples(field: Field) {
   const key = `${field.view}.${field.column}`
   if (field.count || samples.value[key]) return
@@ -236,6 +245,8 @@ async function loadSamples(field: Field) {
     // Sem os exemplos, a coluna continua utilizável: o filtro aceita digitar o valor.
   }
 }
+// Colunas flag_ guardam 0/1; na tela, Sim/Não.
+const valueText = (field: Field, item: string) => (field.column.startsWith('flag_') ? ({ '1': 'Sim', '0': 'Não' }[item] ?? item) : item)
 const samplesOf = (field: Field) => samples.value[`${field.view}.${field.column}`] ?? []
 const exampleText = (field: Field) => samplesOf(field).slice(0, 3).map(item => String(item.value)).join(', ')
 const fieldTitle = (field: Field) => (field.count ? 'Clique para contar' : exampleText(field) ? `${field.label}. Exemplos: ${exampleText(field)}` : field.label)
@@ -299,7 +310,7 @@ const request = computed(() => (values.value.length ? {
   x: x.value && { view: x.value.view, column: x.value.column, label: x.value.label },
   legend: legend.value && { view: legend.value.view, column: legend.value.column },
   values: values.value.map(value => ({ view: value.view, column: value.column, agg: value.agg, label: valueLabel(value) })),
-  filters: filters.value.filter(filterReady).map(({ view, column, op, value, value2, values: checked }) => ({ view, column, op, value, value2, values: checked })),
+  filters: filters.value.filter(filterReady).map(({ view, column, op, value, value2, values: checked, own }) => ({ view, column, op, value, value2, values: checked, own: !!own })),
   sort: sort.value
 } : null))
 
@@ -335,6 +346,11 @@ watch(() => JSON.stringify(request.value), () => {
   timer = setTimeout(() => run(params), 300)
 })
 // Trocar de base invalida o gráfico: as colunas podem não existir na outra.
+// As tabelas chegam depois da montagem: a primeira pasta abre quando elas chegam.
+watch(() => props.tables, tables => {
+  if (!expanded.value.length && tables[0]) expanded.value = [tables[0].name]
+}, { immediate: true })
+
 watch(() => props.contextoId, () => {
   x.value = null
   legend.value = null
@@ -345,6 +361,7 @@ watch(() => props.contextoId, () => {
 onBeforeUnmount(() => {
   clearTimeout(timer)
   clearTimeout(highlightTimer)
+  clearTimeout(hoverTimer)
 })
 
 const chart = computed(() => {
@@ -382,7 +399,7 @@ function filterText(filter: FilterField): string {
   if (filter.op === 'empty') return `${filter.label} está vazio`
   if (filter.op === 'between') return `${filter.label} entre ${filter.value} e ${filter.value2}`
   if (filter.op === 'contains') return `${filter.label} contém "${filter.value}"`
-  return `${filter.label} é ${filter.values.length ? filter.values.join(', ') : filter.value}`
+  return `${filter.label} é ${filter.values.length ? filter.values.map(item => valueText(filter, item)).join(', ') : filter.value}`
 }
 /** A frase que explica o gráfico, em pedaços que levam ao passo correspondente. */
 const sentence = computed(() => {
@@ -492,7 +509,8 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
                   ]"
                   :title="fieldTitle(field)"
                   @click="onPick(field)"
-                  @mouseenter="loadSamples(field)"
+                  @mouseenter="hoverSamples(field)"
+                  @mouseleave="hoverSamples(null)"
                   @dragstart="dragged = field"
                   @dragend="dragged = null; dropTarget = ''"
                 >
@@ -539,6 +557,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
             <template v-if="result && values.length">
               {{ x ? `${result.rows.length.toLocaleString('pt-BR')} ${result.rows.length === 1 ? 'grupo' : 'grupos'}` : 'Resultado' }}
               <span v-if="result.truncated" class="text-text-muted">· mostrando os primeiros 1.000</span>
+              <span v-if="result.legend_truncated" class="text-text-muted">· só as 12 cores maiores</span>
             </template>
             <template v-else-if="!values.length">Comece por um exemplo ou pelo passo 1 à direita</template>
           </p>
@@ -753,7 +772,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
             <div class="max-h-36 space-y-0.5 overflow-y-auto">
               <label v-for="item in samplesOf(compareField).map(sample => String(sample.value))" :key="item" class="flex cursor-pointer items-start gap-2 rounded px-1 py-0.5 text-xs text-text-secondary hover:bg-surface">
                 <input type="checkbox" class="mt-0.5 accent-[var(--brand-primary)]" :checked="!!onlyFilter(compareField)?.values.includes(item)" @change="toggleOnly(compareField, item)" />
-                <span class="min-w-0 break-words">{{ item }}</span>
+                <span class="min-w-0 break-words">{{ valueText(compareField, item) }}</span>
               </label>
             </div>
           </template>
@@ -774,7 +793,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
         <div v-else class="space-y-2">
           <div v-for="(filter, position) in filters" :key="position" class="space-y-1.5 rounded-lg border border-border-subtle bg-surface-elevated p-2">
             <div class="flex items-start gap-2 text-sm text-text-primary">
-              <span class="min-w-0 flex-1 break-words">{{ filter.label }}<span class="block text-[11px] text-text-muted">{{ folderLabel(filter.view) }}</span></span>
+              <span class="min-w-0 flex-1 break-words">{{ filter.label }}<span class="block text-[11px] text-text-muted">{{ folderLabel(filter.view) }}{{ filter.own ? ' · padrão, só nesta tabela' : '' }}</span></span>
               <button type="button" :class="removeClass" :aria-label="`Remover filtro de ${filter.label}`" @click="filters.splice(position, 1)"><X :size="13" aria-hidden="true" /></button>
             </div>
             <ExplorerSelect :id="`builder-op-${position}`" :model-value="filter.op" :options="opOptions" size="sm" @update:model-value="filter.op = $event as Op" />
@@ -783,7 +802,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
               <div class="max-h-44 space-y-0.5 overflow-y-auto">
                 <label v-for="item in filterChoices(filter)" :key="item" class="flex cursor-pointer items-start gap-2 rounded px-1 py-0.5 text-xs text-text-secondary hover:bg-surface">
                   <input type="checkbox" class="mt-0.5 accent-[var(--brand-primary)]" :checked="filter.values.includes(item)" @change="toggleFilterValue(filter, item)" />
-                  <span class="min-w-0 break-words">{{ item }}</span>
+                  <span class="min-w-0 break-words">{{ valueText(filter, item) }}</span>
                 </label>
               </div>
             </template>
