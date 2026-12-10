@@ -155,6 +155,9 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
         titulo_projeto: i === 0 ? 'Robótica educacional 100%' : `Projeto ${String(i + 1).padStart(2, '0')}`,
         grande_area: AREAS[i % AREAS.length],
         ano: 2023 + (i % 2),
+        campus: i % 3 ? 'Serra' : 'Vitória',
+        natureza_projeto: i % 4 ? 'PESQUISA_APLICADA' : 'PESQUISA_BASICA',
+        parecer_diretoria: i % 7 === 3 ? 'RECUSADO' : 'APROVADO',
       })),
       vfact_orientacao_bolsa_resolved: [
         { id_orientacao: 1, modalidade: 'PIBIC', ano: 2024 },
@@ -185,18 +188,11 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
       })
       const pageSize = Number(params.page_size || 25)
       const page = Math.min(Number(params.page || 1), Math.max(1, Math.ceil(rows.length / pageSize)))
-      const groupBy = String(params.group_by || '')
-      const counts = new Map<unknown, number>()
-      if (groupBy) for (const row of rows) counts.set(row[groupBy], (counts.get(row[groupBy]) || 0) + 1)
       return {
         rows: rows.slice((page - 1) * pageSize, page * pageSize),
         total: rows.length,
         page,
         page_size: pageSize,
-        distribution: [...counts.entries()]
-          .map(([value, count]) => ({ value, count }))
-          .sort((a, b) => b.count - a.count)
-          .slice(0, 12),
       }
     }
     // Relatórios (EPIC-14): linhas e SQL de cada resposta do stream, para o relatório reexecutar.
@@ -493,9 +489,39 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
               columns: explorerColumns(view.name),
               available: explorerColumns(view.name).length > 0,
             })),
+            links: [['vfact_orientacao_bolsa_resolved', 'vfact_projeto_pesquisa_resolved']],
           }
+        case 'explorer.values': {
+          const counts = new Map<unknown, number>()
+          for (const row of explorerRows[String(params.view)] || []) counts.set(row[String(params.column)], (counts.get(row[String(params.column)]) || 0) + 1)
+          return { values: [...counts].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count) }
+        }
         case 'explorer.rows':
           return explorerQuery(params)
+        case 'explorer.chart': {
+          // Conta os projetos pela coluna de "Agrupar por" (e, com "Separar por cor", uma coluna por valor).
+          const x = params.x as { column: string; label: string } | null
+          const legend = params.legend as { column: string } | null
+          const measures = params.values as Array<{ label: string }>
+          const value = measures[0]
+          const checked = ((params.filters as Array<{ column: string; values?: string[] }>) || []).filter(item => item.values?.length)
+          const rows = explorerRows.vfact_projeto_pesquisa_resolved
+            .filter(row => checked.every(item => item.values!.includes(String(row[item.column]))))
+          if (!x) return { columns: [value.label], rows: [{ [value.label]: rows.length }], truncated: false, sql: 'SELECT 33' }
+          const groups = new Map<string, Record<string, unknown>>()
+          for (const row of rows) {
+            const key = String(row[x.column])
+            const group = groups.get(key) || { [x.label]: key }
+            for (const serie of legend ? [String(row[legend.column])] : measures.map(item => item.label)) {
+              group[serie] = Number(group[serie] || 0) + 1
+            }
+            groups.set(key, group)
+          }
+          const data = [...groups.values()]
+          // Ordem das colunas como no núcleo: o agrupamento primeiro (chaves numéricas reordenam o objeto).
+          const series = [...new Set(data.flatMap(row => Object.keys(row)))].filter(key => key !== x.label)
+          return { columns: [x.label, ...series], rows: data, truncated: false, sql: 'SELECT grande_area, COUNT(*) FROM vfact_projeto_pesquisa_resolved GROUP BY grande_area' }
+        }
         case 'explorer.sql': {
           // Respostas fixas: valor único, agrupamento ou erro de só leitura.
           const sql = String(params.sql || '').toLowerCase()
