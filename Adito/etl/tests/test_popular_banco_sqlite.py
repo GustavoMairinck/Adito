@@ -413,3 +413,97 @@ def test_curriculo_preserva_pos_doutorado_e_separa_outros_ifs_do_ifes(tmp_path):
     finally:
         conn.close()
 
+
+def test_views_epic23_categoria_bolsa_natureza_e_agencia_sem_financiadora(tmp_path: Path):
+    """Valida US-BI-01: categoria_bolsa_produtividade, natureza em SRC e 'Sem Agência Financiadora'."""
+    import importlib.util
+
+    repo_root = Path(__file__).resolve().parents[2]
+    script_path = repo_root / "scripts" / "popular_banco.py"
+    spec = importlib.util.spec_from_file_location("popular_banco_mod_epic23", script_path)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+
+    db_path = tmp_path / "epic23_views.db"
+    conn = mod.inicializar_banco_sqlite(db_path)
+    try:
+        conn.executescript(
+            """
+            INSERT INTO pessoa (id, nome) VALUES
+                (1, 'Bolsista PQ Curto'),
+                (2, 'Bolsista DT Longo'),
+                (3, 'Bolsista DT Curto'),
+                (4, 'Bolsista Apoio Tecnico'),
+                (5, 'Pesquisador Sem Bolsa'),
+                (6, 'Aluno Voluntario');
+            INSERT INTO pessoa_lattes (id, id_lattes, bolsa_produtividade) VALUES
+                (1, '1000000000000001', 'PQ'),
+                (2, '1000000000000002', 'Produtividade Desen. Tec. e Extensão Inovadora - Nível C'),
+                (3, '1000000000000003', 'DT'),
+                (4, '1000000000000004', 'Apoio Técnico em Extensão no País - Nível A'),
+                (5, '1000000000000005', NULL);
+
+            -- SRC: acao com natureza 'Ensino', atividade, participante e membro de equipe
+            INSERT OR IGNORE INTO natureza (nome) VALUES ('Ensino');
+            INSERT OR IGNORE INTO tipo_acao (nome) VALUES ('Projeto');
+            INSERT INTO iniciativa (id, nome) VALUES (100, 'Ação de Ensino Teste');
+            INSERT INTO acao (id, id_origem, id_tipo_acao, id_natureza, id_coordenador)
+            VALUES (
+                100,
+                'SRC-100',
+                (SELECT id FROM tipo_acao WHERE nome = 'Projeto'),
+                (SELECT id FROM natureza WHERE nome = 'Ensino'),
+                1
+            );
+            INSERT INTO atividade (id, id_acao, nome) VALUES (200, 100, 'Oficina Principal');
+            INSERT INTO registro_participante (id, id_atividade, id_pessoa, carga_horaria)
+            VALUES (300, 200, 6, 8.0);
+            INSERT INTO membro_grupo (id) VALUES (400);
+            INSERT INTO membro_equipe_execucao_src (id, id_atividade, id_pessoa)
+            VALUES (400, 200, 1);
+
+            -- SigPesq: orientacao voluntaria sem financiador -> 'Sem Agência Financiadora'
+            INSERT INTO pesquisador (id) VALUES (1);
+            INSERT INTO estudante (id) VALUES (6);
+            INSERT INTO iniciativa (id, nome) VALUES (500, 'Projeto SigPesq Teste');
+            INSERT INTO projeto_pesquisa (id, id_origem, id_coordenador, sigilo)
+            VALUES (500, 'SIG-500', 1, 0);
+            INSERT INTO plano_trabalho (id, id_projeto_pesquisa, titulo)
+            VALUES (600, 500, 'Plano Voluntário');
+            INSERT INTO orientacao (id, id_origem, id_plano_trabalho, id_orientador, id_orientado, modalidade, id_financiador)
+            VALUES (700, 'ORI-700', 600, 1, 6, 'VOLUNTARIO', NULL);
+            """
+        )
+
+        cats = dict(
+            conn.execute(
+                "SELECT id_pessoa_pesquisador, categoria_bolsa_produtividade "
+                "FROM vfact_pesquisador_curriculo_resolved"
+            ).fetchall()
+        )
+        assert cats == {
+            1: "PQ",
+            2: "DT",
+            3: "DT",
+            4: "Apoio Técnico",
+            5: "Sem Bolsa",
+        }
+
+        nat_part = conn.execute(
+            "SELECT natureza, tipo_acao FROM vfact_extensao_participacao_resolved WHERE id_participacao = 300"
+        ).fetchone()
+        assert nat_part == ("Ensino", "Projeto")
+
+        nat_eq = conn.execute(
+            "SELECT natureza, tipo_acao FROM vfact_extensao_equipe_execucao_resolved WHERE id_membro_equipe = 400"
+        ).fetchone()
+        assert nat_eq == ("Ensino", "Projeto")
+
+        agencia = conn.execute(
+            "SELECT agencia_financiadora FROM vfact_orientacao_bolsa_resolved WHERE id_orientacao = 700"
+        ).fetchone()[0]
+        assert agencia == "Sem Agência Financiadora"
+    finally:
+        conn.close()
+

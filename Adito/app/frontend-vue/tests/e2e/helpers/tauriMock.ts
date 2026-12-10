@@ -113,7 +113,7 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
         views: [
           { name: 'vfact_orientacao_bolsa_resolved', description: 'Orientações e Bolsas' },
           { name: 'vfact_projeto_pesquisa_resolved', description: 'Projetos de Pesquisa' },
-          { name: 'vfact_extensao_acao_resolved', description: 'Ações de Extensão' },
+          { name: 'vfact_extensao_acao_resolved', description: 'Ações' },
         ],
       },
     ]

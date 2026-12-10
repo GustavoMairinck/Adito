@@ -1,0 +1,82 @@
+{
+  "_sobre": "Índice leve das 8 views do contexto pesquisa-extensao-ifes, lido exclusivamente pelo context_selector dentro do bi_agent.",
+  "selector_rules": [
+    "Termos gerais sem especificar uma única base (ex.: \"projetos\" sem \"de pesquisa\"/\"de extensão\", \"bolsistas\", \"pesquisadores\" sem \"ativos\", \"coordenadores\", \"voluntários\", \"parcerias\", \"participação em extensão\", \"panorama geral\") exigem TODAS as views correspondentes.",
+    "\"projeto de pesquisa\" / \"projetos de pesquisa\" usa apenas vfact_projeto_pesquisa_resolved (não adicione vfact_extensao_acao_resolved, salvo se o usuário também pedir extensão/SRC).",
+    "\"pesquisadores ativos\" refere-se a vfact_grupo_pesquisa_membro_resolved; \"pesquisadores\" (geral) exige vfact_grupo_pesquisa_membro_resolved e vfact_pesquisador_curriculo_resolved."
+  ],
+  "views": [
+    {
+      "view": "vfact_extensao_acao_resolved",
+      "nome_amigavel": "Ações",
+      "grao": "1 linha = 1 ação cadastrada no SRC (id_acao)",
+      "descricao_curta": "Ações do SRC nas 4 naturezas (Extensão, Ensino, Pesquisa, Desenv. Institucional) e tipos (Projeto, Curso, Evento, Programa, Prestação de Serviço); traz coordenador, campus, órgão de fomento, relatório aprovado e contagens de atividades/equipe. Não tem data_fim nem valores em R$.",
+      "termos_usuario": ["ação", "ações", "projeto de extensão", "curso", "evento", "programa", "prestação de serviço", "SRC", "fomento externo", "PAEX", "relatório aprovado", "ação pai", "extensionista"],
+      "rule_file": "rules/vfact_extensao_acao_resolved.md",
+      "joins_permitidos": ["id_acao (SRC)", "id_pessoa_coordenador via CTE"]
+    },
+    {
+      "view": "vfact_extensao_equipe_execucao_resolved",
+      "nome_amigavel": "Equipe de Execução",
+      "grao": "1 linha = 1 vínculo de executor em atividade de ação do SRC (id_membro_equipe)",
+      "descricao_curta": "Executores, coordenadores, monitores, palestrantes, instrutores, organizadores, bolsistas, voluntários e alunos em atividade curricular nas 4 naturezas do SRC (coluna natureza direta); tem vínculo (Aluno/Servidor/Convidado), papel_membro e data_inicio/data_fim.",
+      "termos_usuario": ["equipe de execução", "bolsista de extensão", "voluntário de extensão", "curricularização", "monitor", "palestrante", "instrutor", "organizador", "colaborador", "tutor", "servidor", "convidado", "extensionista", "participou de extensão"],
+      "rule_file": "rules/vfact_extensao_equipe_execucao_resolved.md",
+      "joins_permitidos": ["id_acao ou id_atividade (SRC)", "id_pessoa_membro via CTE"]
+    },
+    {
+      "view": "vfact_extensao_participacao_resolved",
+      "nome_amigavel": "Público Atendido",
+      "grao": "1 linha = 1 inscrição/participação de público atendido em atividade do SRC (id_participacao)",
+      "descricao_curta": "Público atendido/inscritos em atividades nas 4 naturezas do SRC (coluna natureza direta); traz situação (Aprovado/Cursando/Reprovado), certificado, carga horária e ano de participação.",
+      "termos_usuario": ["público atendido", "participante", "participação", "inscrito", "certificado", "carga horária", "horas participadas", "cursando", "reprovado", "aprovado", "participou de projeto de extensão"],
+      "rule_file": "rules/vfact_extensao_participacao_resolved.md",
+      "joins_permitidos": ["id_acao ou id_atividade (SRC)", "id_pessoa_participante via CTE"]
+    },
+    {
+      "view": "vfact_projeto_pesquisa_resolved",
+      "nome_amigavel": "Projetos de Pesquisa",
+      "grao": "1 linha = 1 projeto de pesquisa não sigiloso no SigPesq (id_projeto)",
+      "descricao_curta": "Projetos de pesquisa do SigPesq (cadastros completos e inferidos de orientação); traz coordenador, campus, área de conhecimento, natureza (aplicada/básica), parecer da diretoria, parceiros demandantes, grupos vinculados e datas.",
+      "termos_usuario": ["projeto de pesquisa", "SigPesq", "pesquisa aplicada", "pesquisa básica", "parecer", "diretoria", "parceiro demandante", "cadastro completo", "projeto inferido", "coordenador de pesquisa"],
+      "rule_file": "rules/vfact_projeto_pesquisa_resolved.md",
+      "joins_permitidos": ["id_projeto (orientacao_bolsa)", "id_pessoa_coordenador via CTE"]
+    },
+    {
+      "view": "vfact_orientacao_bolsa_resolved",
+      "nome_amigavel": "Bolsas e Orientações",
+      "grao": "1 linha = 1 concessão de orientação ou bolsa de pesquisa no SigPesq (id_orientacao)",
+      "descricao_curta": "Orientações, bolsas e voluntários de IC/IT (PIBIC, PIBITI, PIVIC, etc.); traz orientador, orientando, agência financiadora (IFES/FAPES/CNPq), edital, nível do aluno, área, vigência, cancelamentos e investimento estimado em R$.",
+      "termos_usuario": ["bolsa", "bolsista", "orientação", "orientador", "orientando", "iniciação científica", "IC", "IT", "PIBIC", "PIBITI", "PIVIC", "investimento", "reais", "financiamento", "edital", "plano de trabalho", "cancelamento", "voluntário de pesquisa"],
+      "rule_file": "rules/vfact_orientacao_bolsa_resolved.md",
+      "joins_permitidos": ["id_projeto (projeto_pesquisa)", "id_pessoa_orientador ou id_pessoa_orientado via CTE"]
+    },
+    {
+      "view": "vfact_producao_cientifica_resolved",
+      "nome_amigavel": "Produção Científica",
+      "grao": "1 linha = 1 autoria de obra científica no Lattes (id_producao + id_pessoa_autor)",
+      "descricao_curta": "Artigos em periódicos, trabalhos em congressos, livros, capítulos, patentes, softwares e produções técnicas do Lattes; traz autor, título, ano, veículo de publicação e subtipo. Não possui grande_area.",
+      "termos_usuario": ["produção científica", "publicação", "artigo", "periódico", "congresso", "evento científico", "livro", "capítulo", "patente", "software", "obra", "coautoria", "autoria", "veículo de publicação"],
+      "rule_file": "rules/vfact_producao_cientifica_resolved.md",
+      "joins_permitidos": ["id_pessoa_autor via CTE (métrica complementar para docentes)"]
+    },
+    {
+      "view": "vfact_pesquisador_curriculo_resolved",
+      "nome_amigavel": "Currículos de Pesquisadores",
+      "grao": "1 linha = 1 pesquisador com currículo Lattes baixado (id_pessoa_pesquisador; subconjunto parcial da base)",
+      "descricao_curta": "Perfil acadêmico do subconjunto de pesquisadores com Lattes importado: titulação (Doutorado/Mestrado/etc.), bolsa de produtividade (categoria PQ/DT/Apoio Técnico), áreas/linhas de pesquisa, idiomas e formações. Sem coluna de ano; usar apenas LEFT JOIN a partir de outra base.",
+      "termos_usuario": ["currículo", "Lattes", "titulação", "doutorado", "mestrado", "bolsa PQ", "bolsa DT", "produtividade", "área de atuação", "linha de pesquisa", "idioma", "formação acadêmica", "link Lattes"],
+      "rule_file": "rules/vfact_pesquisador_curriculo_resolved.md",
+      "joins_permitidos": ["Apenas LEFT JOIN por id_pessoa_pesquisador a partir de outra base"]
+    },
+    {
+      "view": "vfact_grupo_pesquisa_membro_resolved",
+      "nome_amigavel": "Grupos de Pesquisa",
+      "grao": "1 linha = 1 vínculo de membro em grupo de pesquisa do CNPq DGP (id_membro_grupo)",
+      "descricao_curta": "Grupos de pesquisa do CNPq (certificados ou em preenchimento), líderes, pesquisadores, estudantes e técnicos (ativos ou egressos), linhas de pesquisa, instituições parceiras, campus, área e tempo de participação.",
+      "termos_usuario": ["grupo de pesquisa", "CNPq", "DGP", "líder", "pesquisador", "pesquisadores ativos", "membro ativo", "egresso", "grupo certificado", "instituição parceira", "tempo de atuação"],
+      "rule_file": "rules/vfact_grupo_pesquisa_membro_resolved.md",
+      "joins_permitidos": ["id_pessoa_membro via CTE"]
+    }
+  ]
+}

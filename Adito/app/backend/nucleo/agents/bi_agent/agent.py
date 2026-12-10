@@ -77,7 +77,6 @@ class BIAgent:
         on_progress: Optional[Callable[[str, dict], None]] = None,
         pergunta_original: str | None = None,
         sql_anterior: str | None = None,
-        dominios: list[str] | None = None,
     ) -> dict:
         """Processa a pergunta do usuário dentro de um contexto (views, regras e RAG do contexto)."""
         token = set_cancel_event(cancel_event) if cancel_event is not None else None
@@ -109,15 +108,18 @@ class BIAgent:
                 "user_input": question,
                 "pergunta_original": pergunta_original or question,
                 "sql_anterior": sql_anterior or "",
-                "dominios_sugeridos": dominios or [],
                 "tenant_id": str(tenant_id),
                 "contexto_id": str(contexto.id),
                 "allowed_views": contexto.view_names(),
+                "selected_views": [],
                 "messages": [HumanMessage(content=question)],
                 "system_prompt": system_prompt,
                 "full_system_prompt": system_prompt,
                 "extra_system_prompt": self.system_prompt,
                 "exemplos_modo": "",
+                "valores_reais": [],
+                "papeis_reais": [],
+                "pessoas_reais": [],
                 "context_expanded": False,
                 "heuristics_checked": False,
             }
@@ -158,7 +160,9 @@ class BIAgent:
                 "valid": valid,
                 "explanation": output.get("final_response"),
                 "data": data,
-                "field_formats": output.get("field_formats", {})
+                "field_formats": output.get("field_formats", {}),
+                "pessoas_reais": output.get("pessoas_reais", []),
+                "valores_reais": output.get("valores_reais", []),
             }
         finally:
             if token is not None:

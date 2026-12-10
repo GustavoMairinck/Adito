@@ -87,7 +87,8 @@ def criar_dados() -> None:
         ],
         "llm_row_limit": 20,
     }), encoding="utf-8")
-    (ctx / "rules.md").write_text("Investimento: SUM(investimento_total_estimado)\n", encoding="utf-8")
+    (ctx / "rules").mkdir(parents=True, exist_ok=True)
+    (ctx / "rules" / "core.md").write_text("Investimento: SUM(investimento_total_estimado)\n", encoding="utf-8")
     (ctx / "examples.json").write_text(json.dumps([
         {"question": "Investimento por ano?", "sql": f"SELECT ano, SUM(investimento_total_estimado) FROM {VIEW} GROUP BY ano"},
     ]), encoding="utf-8")
