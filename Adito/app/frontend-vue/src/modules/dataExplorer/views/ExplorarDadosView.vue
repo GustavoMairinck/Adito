@@ -45,13 +45,13 @@ let pageSyncedFromServer = false
 const kindLabels = { fact: 'Fato', dimension: 'Dimensão', entity: 'Entidade' }
 // Nomes para quem não lê o nome técnico da view; sem entrada aqui, vale o `label` do núcleo.
 const friendlyNames: Record<string, string> = {
-  vfact_extensao_acao_resolved: 'Ações de Extensão',
-  vfact_extensao_participacao_resolved: 'Participações em Extensão',
-  vfact_extensao_equipe_execucao_resolved: 'Equipe de Execução da Extensão',
+  vfact_extensao_acao_resolved: 'Ações',
+  vfact_extensao_participacao_resolved: 'Público Atendido',
+  vfact_extensao_equipe_execucao_resolved: 'Equipe de Execução',
   vfact_projeto_pesquisa_resolved: 'Projetos de Pesquisa',
   vfact_orientacao_bolsa_resolved: 'Bolsas e Orientações',
   vfact_producao_cientifica_resolved: 'Produção Científica',
-  vfact_pesquisador_curriculo_resolved: 'Currículo de Pesquisadores',
+  vfact_pesquisador_curriculo_resolved: 'Currículos de Pesquisadores',
   vfact_grupo_pesquisa_membro_resolved: 'Grupos de Pesquisa'
 }
 const tableLabel = (table: DataRelation) => friendlyNames[table.name] ?? table.label ?? table.name

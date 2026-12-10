@@ -2,16 +2,17 @@
   "contexto": "pesquisa-extensao-ifes",
   "ativo": true,
   "nome": "Pesquisa, Extensão e Produção Científica (Ifes)",
-  "descricao": "Dados analíticos unificados do Ifes abrangendo Ações, Participações e Equipe de Execução de Extensão (SRC), Projetos e Bolsas de Pesquisa (SigPesq), Produção Científica e Currículo de Pesquisadores (Lattes) e Grupos de Pesquisa (CNPq DGP).",
+  "descricao": "Dados analíticos unificados do Ifes abrangendo Ações, Participações e Equipe de Execução (SRC), Projetos e Bolsas de Pesquisa (SigPesq), Produção Científica e Currículo de Pesquisadores (Lattes) e Grupos de Pesquisa (CNPq DGP).",
   "views": [
     {
       "name": "vfact_extensao_acao_resolved",
-      "description": "1 linha = 1 Ação de Extensão/Ensino no SRC (grão: id_acao). Campos multivalor '; ': campus e orgao_fomento. Não possui data_fim nem valores monetários.",
+      "description": "1 linha = 1 Ação no SRC (grão: id_acao; abrange naturezas Extensão, Ensino, Pesquisa e Desenv. Institucional). Campos multivalor '; ': campus e orgao_fomento. Não possui data_fim nem valores monetários.",
       "sensitive_columns": [],
       "embed_columns": [
         "titulo_acao",
         "campus",
         "tipo_acao",
+        "natureza",
         "grande_area",
         "orgao_fomento"
       ],
@@ -26,14 +27,19 @@
     },
     {
       "name": "vfact_extensao_participacao_resolved",
-      "description": "1 linha = 1 inscrição/participação de público atendido em atividade de extensão no SRC (grão: id_participacao). Não possui coluna natureza.",
+      "description": "1 linha = 1 inscrição/participação de público atendido em atividade de ação no SRC (grão: id_participacao; abrange naturezas Extensão, Ensino, Pesquisa e Desenv. Institucional). campus é multivalor '; '.",
       "sensitive_columns": [],
       "embed_columns": [
         "titulo_acao",
         "nome_atividade",
         "tipo_atividade",
+        "tipo_acao",
+        "natureza",
         "campus",
         "situacao_participante"
+      ],
+      "multi_valor_columns": [
+        "campus"
       ],
       "local_search_columns": [
         "nome_participante"
@@ -41,12 +47,14 @@
     },
     {
       "name": "vfact_extensao_equipe_execucao_resolved",
-      "description": "1 linha = 1 vínculo na equipe de execução de atividade de extensão no SRC (grão: id_membro_equipe). campus é multivalor '; '. Não possui coluna natureza.",
+      "description": "1 linha = 1 vínculo na Equipe de Execução de atividade de ação no SRC (grão: id_membro_equipe; abrange naturezas Extensão, Ensino, Pesquisa e Desenv. Institucional). campus é multivalor '; '.",
       "sensitive_columns": [],
       "embed_columns": [
         "titulo_acao",
         "nome_atividade",
         "tipo_atividade",
+        "tipo_acao",
+        "natureza",
         "campus",
         "vinculo",
         "papel_membro"
@@ -61,7 +69,7 @@
     },
     {
       "name": "vfact_projeto_pesquisa_resolved",
-      "description": "1 linha = 1 Projeto de Pesquisa não sigiloso no SigPesq (grão: id_projeto). Inclui cadastros completos e inferidos de orientação; grupos_pesquisa e parceiros_demandantes são multivalor '; '.",
+      "description": "1 linha = 1 Projeto de Pesquisa não sigiloso no SigPesq (grão: id_projeto). Inclui cadastros completos e inferidos de orientação; grupos_pesquisa, grupos_externos e parceiros_demandantes são multivalor '; '.",
       "sensitive_columns": ["flag_sigilo"],
       "embed_columns": [
         "titulo_projeto",
@@ -71,6 +79,8 @@
         "natureza_projeto",
         "parecer_diretoria",
         "parceiros_demandantes",
+        "grupos_pesquisa",
+        "grupos_externos",
         "origem_registro"
       ],
       "local_search_columns": [
@@ -78,7 +88,9 @@
         "titulo_projeto"
       ],
       "multi_valor_columns": [
-        "parceiros_demandantes"
+        "parceiros_demandantes",
+        "grupos_pesquisa",
+        "grupos_externos"
       ]
     },
     {
@@ -119,12 +131,13 @@
     },
     {
       "name": "vfact_pesquisador_curriculo_resolved",
-      "description": "1 linha = 1 pesquisador com currículo Lattes (grão: id_pessoa_pesquisador). grandes_areas, areas_atuacao, linhas_pesquisa, idiomas e formacoes_academicas são multivalor '; '.",
+      "description": "1 linha = 1 pesquisador com currículo Lattes (grão: id_pessoa_pesquisador). categoria_bolsa_produtividade classifica PQ/DT/Apoio Técnico/Sem Bolsa; grandes_areas, areas_atuacao, linhas_pesquisa, idiomas e formacoes_academicas são multivalor '; '.",
       "sensitive_columns": [],
       "embed_columns": [
         "campus",
         "instituicao_vinculo",
         "titulacao",
+        "categoria_bolsa_produtividade",
         "bolsa_produtividade",
         "grandes_areas",
         "areas_atuacao",

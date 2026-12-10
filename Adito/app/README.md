@@ -108,15 +108,17 @@ Ela é criada na primeira abertura. Dentro dela o app espera:
 
 ```text
 dados.db               seus dados (SQLite, com as views que o agente pode consultar)
-contexts/<nome>/       um contexto por pasta: views.json, rules.md, examples.json
+contexts/<nome>/       um contexto por pasta: views.json, rules/, mapper.json, semantic_dictionary.json, examples.json
 ```
 
 ### Usar os seus próprios dados
 
 1. Gere um arquivo SQLite com as views que o agente pode ler e copie para `dados.db` na pasta acima. O app não cria views: tudo o que ele consulta precisa existir no arquivo.
 2. Crie uma pasta em `contexts/` seguindo o modelo de [contexts/pesquisa-extensao-ifes](contexts/pesquisa-extensao-ifes):
-   - `views.json` — views expostas, colunas sensíveis (nunca saem para a LLM), colunas indexadas para busca semântica e limite de linhas enviadas à LLM.
-   - `rules.md` — regras de negócio e métricas, em texto livre.
+   - `views.json` — views expostas, colunas sensíveis (nunca saem para a LLM), colunas indexadas para busca semântica/local e limite de linhas enviadas à LLM.
+   - `rules/` — regras de negócio modulares: `core.md` (regras universais) + `<nome_da_view>.md` (regras específicas de cada view).
+   - `mapper.json` — índice leve das views (nome amigável, grão, descrição curta, termos e joins) usado pelo seletor de contexto.
+   - `semantic_dictionary.json` — padrões multi-view, sinônimos de valores escopados por view/coluna e mapeamento de papéis de pessoa.
    - `examples.json` — pares pergunta → SQL que o agente usa como referência.
 
 ---

@@ -180,6 +180,36 @@ def compare_result_sets(
     return True, f"match semântico ({len(expected_rows)} linha(s))"
 
 
+def compare_with_key_values(
+    actual_rows: list[dict[str, Any]],
+    valores_esperados: list[Any],
+    *,
+    min_linhas: int | None = None,
+    max_linhas: int | None = None,
+) -> tuple[bool, str]:
+    """Validação determinística por valores-chave obrigatórios quando colunas/rótulos podem variar legitimamente."""
+    if not actual_rows:
+        return False, "nenhuma linha retornada"
+    if min_linhas is not None and len(actual_rows) < min_linhas:
+        return False, f"poucas linhas (mín={min_linhas}, obtido={len(actual_rows)})"
+    if max_linhas is not None and len(actual_rows) > max_linhas:
+        return False, f"linhas em excesso (máx={max_linhas}, obtido={len(actual_rows)})"
+
+    celulas = [v for row in actual_rows for v in row.values()]
+    faltando: list[Any] = []
+    for req in valores_esperados:
+        if isinstance(req, str):
+            req_norm = _norm_text(req)
+            achou = any(c is not None and req_norm in _norm_text(str(c)) for c in celulas)
+        else:
+            achou = any(_values_equal(req, c) for c in celulas)
+        if not achou:
+            faltando.append(req)
+    if faltando:
+        return False, f"valores-chave ausentes nos dados: {faltando}"
+    return True, f"match por valores-chave ({len(actual_rows)} linha(s), {len(valores_esperados)} valor(es) confirmados)"
+
+
 def percentile(values: list[float], p: float) -> float:
     if not values:
         return 0.0
@@ -215,6 +245,17 @@ def _prepare_isolated_env(banco_path: Path) -> Path:
 
     if DEFAULT_CONTEXT_SRC.is_dir():
         shutil.copytree(DEFAULT_CONTEXT_SRC, temp_dir / "contexts" / DEFAULT_CONTEXT_SRC.name)
+
+    if str(NUCLEO_DIR) not in sys.path:
+        sys.path.insert(0, str(NUCLEO_DIR))
+    from core.datastore import data_dir as _default_data_dir
+
+    user_models = _default_data_dir() / "models"
+    if user_models.is_dir():
+        try:
+            os.symlink(user_models, temp_dir / "models")
+        except OSError:
+            pass
 
     os.environ["ADITO_DATA_DIR"] = str(temp_dir)
     os.environ["ADITO_CHECKPOINT_DB"] = str(temp_dir / "eval_checkpoints.db")
@@ -412,6 +453,13 @@ async def run_evaluation(
                     l1_ok, l1_detail = compare_result_sets(
                         expected_rows, actual_rows, order_matters=bool(case.get("ordem_importa", False))
                     )
+                    if not l1_ok and case.get("valores_esperados"):
+                        l1_ok, l1_detail = compare_with_key_values(
+                            actual_rows,
+                            case["valores_esperados"],
+                            min_linhas=case.get("min_linhas"),
+                            max_linhas=case.get("max_linhas"),
+                        )
 
                 judge_passed: bool | None = None
                 judge_score: int | None = None

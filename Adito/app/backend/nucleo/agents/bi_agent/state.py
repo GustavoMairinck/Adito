@@ -13,17 +13,18 @@ class AgentState(TypedDict):
     extra_system_prompt: str
     retrieved_schema: str
     exemplos_modo: str
-    active_domains: list[str]
     selected_views: list[str]
     context_expanded: bool
     # pergunta como o usuário escreveu (user_input é a instrução resolvida pelo orquestrador)
     pergunta_original: str
     # SQL da resposta anterior da conversa (vazio na primeira pergunta)
     sql_anterior: str
-    # domínios sugeridos pelo orquestrador (só somam aos detectados)
-    dominios_sugeridos: list[str]
     # valores reais do banco achados na pergunta (nodes/value_resolver.py)
     valores_reais: list[dict[str, Any]]
+    # papéis de pessoa detectados via semantic_dictionary.json (nodes/value_resolver.py)
+    papeis_reais: list[dict[str, Any]]
+    # pessoas resolvidas localmente via local_search_columns → id_pessoa (nodes/value_resolver.py)
+    pessoas_reais: list[dict[str, Any]]
     # SQL generation
     generated_sql: str
     field_formats: dict[str, str]

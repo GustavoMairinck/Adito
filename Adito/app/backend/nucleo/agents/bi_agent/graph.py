@@ -60,9 +60,12 @@ def build_graph(
 ):
     workflow = StateGraph(BiAgentState)
 
+    workflow.add_node("value_resolver", _cancellable(partial(value_resolver, embedder=embedder, dados_path=dados_path)))
+    workflow.add_node(
+        "context_selector",
+        _cancellable(partial(context_selector, llm_model=llm_model, dados_path=dados_path)),
+    )
     workflow.add_node("extractor", _cancellable(partial(query_extractor, embedder=embedder)))
-    workflow.add_node("value_resolver", _cancellable(partial(value_resolver, embedder=embedder)))
-    workflow.add_node("context_selector", _cancellable(partial(context_selector, dados_path=dados_path)))
     workflow.add_node("generator", _cancellable(partial(sql_generator, llm_model=llm_model, dialect=dialect)))
     workflow.add_node(
         "validator",
@@ -79,10 +82,10 @@ def build_graph(
     workflow.add_node("corrector", _cancellable(partial(sql_corrector, llm_model=llm_model, dialect=dialect)))
     workflow.add_node("formatter", _cancellable(response_formatter))
 
-    workflow.set_entry_point("extractor")
-    workflow.add_edge("extractor", "value_resolver")
+    workflow.set_entry_point("value_resolver")
     workflow.add_edge("value_resolver", "context_selector")
-    workflow.add_edge("context_selector", "generator")
+    workflow.add_edge("context_selector", "extractor")
+    workflow.add_edge("extractor", "generator")
     workflow.add_edge("generator", "validator")
 
     workflow.add_conditional_edges(

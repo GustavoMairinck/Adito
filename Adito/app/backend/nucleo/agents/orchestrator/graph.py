@@ -13,6 +13,7 @@ from .conversational_agent import conversational_node
 from .guard import GUARD_INTENTS, INTENT_BLOCKED, INTENT_OUT_OF_SCOPE, guard_node
 from agents.bi_agent.agent import BIAgentCancelled
 from agents.config import checkpoint_db_path
+from rpc.errors import llm_error_message
 
 mcp_tools = []
 
@@ -79,8 +80,6 @@ async def mcp_tool_node(state: MultiAgentState):
                 if "sql_anterior" in tool_args:
                     # SQL da resposta anterior: "desses" passa a partir do mesmo conjunto, com os mesmos filtros.
                     invoke_args["sql_anterior"] = state.get("sql_anterior") or ""
-                if "dominios" in tool_args:
-                    invoke_args["dominios"] = state.get("dominios") or []
                 result = await t.ainvoke(invoke_args)
 
                 content_str = ""
@@ -135,7 +134,16 @@ async def mcp_tool_node(state: MultiAgentState):
                 raise
             except Exception as e:
                 print(f"[MCP ← {tool_name}] ERRO: {e}")
-                return {"messages": [AIMessage(content=f"Erro na ferramenta {tool_name}: {str(e)}")]}
+                if llm_error_message(e) is not None:
+                    raise
+                msg_segura = "Não foi possível concluir a consulta no momento. Tente reformular a pergunta."
+                return {
+                    "messages": [AIMessage(content=f"[{tool_name}]:\n{msg_segura}")],
+                    "final_response": msg_segura,
+                    "text_response": msg_segura,
+                    "type": "fallback",
+                    "message": msg_segura,
+                }
 
     print(f"[MCP] Ferramenta {tool_name!r} não encontrada. Disponíveis: {[t.name for t in mcp_tools]}")
     return {"messages": [AIMessage(content=f"Ferramenta MCP {tool_name} não encontrada.")]}
@@ -174,11 +182,9 @@ def route_from_orchestrator(state: MultiAgentState):
         # Uma chamada por ferramenta: o estado guarda um resultado só (final_response, graph, sql_used),
         # então chamadas paralelas à mesma ferramenta se sobrescreviam e o usuário via só uma.
         por_ferramenta: dict[str, list[str]] = {}
-        dominios: dict[str, set[str]] = {}
         continua: dict[str, bool] = {}
         for c in tool_calls:
             por_ferramenta.setdefault(c.get("intent"), []).append(c.get("delegation_instruction") or "")
-            dominios.setdefault(c.get("intent"), set()).update(c.get("dominios") or [])
             valor_continua = c.get("continua_anterior")
             continua_item = True if valor_continua is None else bool(valor_continua)
             continua[c.get("intent")] = continua.get(c.get("intent"), False) or continua_item
@@ -190,8 +196,7 @@ def route_from_orchestrator(state: MultiAgentState):
             sends.append(Send("mcp_tool_node", {**base, "tool_name": nome,
                                                 "delegation_instruction": state.get("user_input") if novo
                                                 else merge_instructions(instrucoes),
-                                                "sql_anterior": "" if novo else state.get("sql_used") or "",
-                                                "dominios": sorted(dominios[nome])}))
+                                                "sql_anterior": "" if novo else state.get("sql_used") or ""}))
         return sends
     if INTENT_OUT_OF_SCOPE in intents:
         return [Send("guard_node", {**base, "tool_name": INTENT_OUT_OF_SCOPE})]

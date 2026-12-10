@@ -46,19 +46,25 @@ def test_ddl_sqlite_execution_and_integrity():
     views = [row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='view' ORDER BY name;")]
     expected_views = {
         "vfact_extensao_acao_resolved": 20,
-        "vfact_extensao_equipe_execucao_resolved": 16,
-        "vfact_extensao_participacao_resolved": 18,
+        "vfact_extensao_equipe_execucao_resolved": 17,
+        "vfact_extensao_participacao_resolved": 19,
         "vfact_grupo_pesquisa_membro_resolved": 24,
         "vfact_orientacao_bolsa_resolved": 34,
-        "vfact_pesquisador_curriculo_resolved": 14,
+        "vfact_pesquisador_curriculo_resolved": 15,
         "vfact_producao_cientifica_resolved": 18,
         "vfact_projeto_pesquisa_resolved": 27,
     }
     assert set(views) == set(expected_views.keys()), f"Views esperadas {sorted(expected_views)}, encontradas {views}"
+    cols_by_view = {}
     for ev, expected_cols in expected_views.items():
         # Testa compilação da query da view e contagem exata de colunas
         cursor = conn.execute(f"SELECT * FROM {ev} LIMIT 0;")
         col_names = [desc[0] for desc in cursor.description]
         assert len(col_names) == expected_cols, f"View {ev}: esperadas {expected_cols} colunas, obtidas {len(col_names)}"
+        cols_by_view[ev] = set(col_names)
+
+    assert "natureza" in cols_by_view["vfact_extensao_participacao_resolved"]
+    assert "natureza" in cols_by_view["vfact_extensao_equipe_execucao_resolved"]
+    assert "categoria_bolsa_produtividade" in cols_by_view["vfact_pesquisador_curriculo_resolved"]
 
     conn.close()
