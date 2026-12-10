@@ -211,10 +211,10 @@
     },
     "extensionistas": {
       "termos": ["extensionista", "extensionistas"],
-      "regra_id": "Apenas executores (coordenadores de ação + equipe de execução), nunca público atendido.",
+      "regra_id": "Apenas executores em ações de extensão (coordenadores de ação + equipe de execução, com natureza LIKE 'Extensão'), nunca público atendido.",
       "mapeamento": [
-        {"view": "vfact_extensao_acao_resolved", "coluna_id": "id_pessoa_coordenador", "coluna_nome": "coordenador_nome", "filtro_extra": null},
-        {"view": "vfact_extensao_equipe_execucao_resolved", "coluna_id": "id_pessoa_membro", "coluna_nome": "nome_membro", "filtro_extra": null}
+        {"view": "vfact_extensao_acao_resolved", "coluna_id": "id_pessoa_coordenador", "coluna_nome": "coordenador_nome", "filtro_extra": "natureza LIKE 'Extensão'"},
+        {"view": "vfact_extensao_equipe_execucao_resolved", "coluna_id": "id_pessoa_membro", "coluna_nome": "nome_membro", "filtro_extra": "natureza LIKE 'Extensão'"}
       ]
     }
   }
