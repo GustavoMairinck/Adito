@@ -329,3 +329,14 @@ Reestruturação incremental da precisão semântica e de SQL do `bi_agent` em 6
 > - **Vertical Slice 4 (5 pts):** `US-BI-04` (`local_search_columns` → `id_pessoa` unificado + detecção de homônimos).  
 > - **Vertical Slice 5 (2 pts):** `US-BI-05` (`eval_dataset.json` atualizado + comparativo contra baseline).  
 > - **Vertical Slice 6 (3 pts):** `US-BI-06` (`answer_from_rows`, caveats, diagnóstico determinístico de `0` linhas, erro de API amigável e `PREVIEW_ROWS`).
+
+---
+
+### 🗂️ EPIC-24 — Refinamento Visual e de Conteúdo da Aba Início (Aprovado em 10/12/2026)
+
+| ID | Título | Epic | Estimativa (pts) | Prioridade | Depende de | Requisitos | Status |
+|----|--------|------|------------------|------------|------------|------------|--------|
+| [US-INICIO-05](stories/US-INICIO-05_refinamento-visao-geral-e-chat-inicio.md) | Refinar aba Início (4 KPIs por sub-aba, gráficos limpos, sem tabelas de diretório) e chamada do Chat | EPIC-24 | 5 | 🔴 Alta (slice único) | EPIC-22 | FR01–FR10, BR01–BR04, NFR01–NFR04, A01–A03 | 🔍 Review |
+
+> Total EPIC-24: 5 pts (Nível ScrumAIDev 1, branch `feat/refinar-aba-inicio`, Discovery: `Adito/docs/discovery/refinar-aba-inicio.md`, Requirements: `Adito/docs/requirements/refinar-aba-inicio.md`).  
+> - **Vertical Slice Único (5 pts):** `US-INICIO-05` (cabeçalho enxuto, 4 KPI cards limpos em cada uma das 3 sub-abas, remoção dos 2 atalhos grandes e das tabelas `InicioEntityTable` em favor de link discreto para `Explorar dados`, gráficos com escalas separadas + `publico_atendido` anual em `inicio.visao_geral`, chamada clara **"Perguntar no Chat"** nas 3 sub-abas e testes backend/frontend/E2E atualizados).
