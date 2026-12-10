@@ -23,7 +23,7 @@ A entrega da `EPIC-22` (PR #159) inaugurou a aba `Início` como tela padrão sem
 
 - **Discovery de origem:** `Adito/docs/discovery/refinar-aba-inicio.md` (`PROBLEM_READY`)
 - **Requirements de origem:** `Adito/docs/requirements/refinar-aba-inicio.md` (`REQUIREMENTS_READY`)
-- **Requisitos cobertos:** `FR01`–`FR10`, `BR01`–`BR04`, `NFR01`–`NFR04`, `A01`–`A03`
+- **Requisitos cobertos:** `FR01`–`FR12`, `BR01`–`BR04`, `NFR01`–`NFR04`, `A01`–`A03`
 
 ### Pontos de Esclarecimento
 
@@ -41,8 +41,8 @@ Nenhum ponto pendente.
 - [x] **Criterio 6 (Backend `inicio.*` enxuto e remoção de `inicio.lista` — FR07, NFR01):** `inicio.visao_geral` retorna `publico_atendido` na `evolucao_anual` e remove queries de itens retirados (`obras_unicas`, `pesquisadores_lattes`, `grupos_certificados`, `grandes_areas`); `inicio.pesquisa` e `inicio.extensao` removem KPIs/consultas não exibidos (`pesquisadores_lattes`, `bolsistas_produtividade`, `projetos_completos`, `projetos_inferidos`, `autores_distintos`, `projetos_por_natureza`, `acoes_fomento_externo`, `pendencias_relatorio`, `acoes_sem_participacao`); o RPC obsoleto `inicio.lista` é removido do núcleo e coberto por teste garantindo sua ausência no registry.
 - [x] **Criterio 7 (Bloco do Chat claro e direto nas 3 sub-abas — FR08):** `InicioChatBridge.vue` mantém o card discreto, troca o botão para **"Perguntar no Chat"** (iniciando uma nova conversa no `/chat` sem sobrescrever conversas anteriores) e exibe chamadas diretas nas 3 sub-abas (`Visão Geral`, `Pesquisa e Produção`, `Extensão e Comunidade`), preservando sugestões clicáveis com auto-envio e o aviso quando sem IA configurada.
 - [x] **Criterio 8 (Pesquisa e Extensão com 4 KPIs, gráficos sem mistura de escalas e sem tabelas — FR09, FR10):** `InicioPesquisaTab.vue` exibe 4 cards (*Projetos de pesquisa*, *Orientações e bolsas*, *Produção científica*, *Grupos certificados*) + 4 gráficos limpos (*Projetos e orientações por ano*, *Produção científica por ano*, *Orientações por programa*, *Produção por tipo*); `InicioExtensaoTab.vue` exibe 4 cards (*Ações cadastradas*, *Público atendido*, *Certificados emitidos*, *Extensionistas distintos*) + 4 gráficos limpos (*Ações cadastradas por ano*, *Ações por tipo*, *Temas e grandes áreas*, *Equipe por vínculo — pessoas distintas*); `InicioEntityTable.vue` removido em favor de link discreto para `/explorar`.
-- [x] **Criterio 9 (Anos sem registro temporal por base — FR11):** `inicio.visao_geral`, `inicio.pesquisa` e `inicio.extensao` retornam `anos_minimos` por base; nos gráficos com Projetos, anos anteriores ao primeiro ano com registro são emitidos como `null` (sem linha/barra zerada falsa, com **`Sem registro`** no tooltip e nota dinâmica no subtítulo); nos KPIs das 3 sub-abas, anos filtrados anteriores a `anos_minimos` exibem **`—`** com subtítulo **`Sem registro por ano antes de <ano>`**.
-- [x] **Criterio 10 (Tags de maturidade Beta/Alpha nos provedores de IA — FR12):** o campo `maturity` (`"beta"` para `gemini` e `mistral`; `"alpha"` para os demais provedores) é exposto de forma consistente no backend Python (`core/providers.py`), na casca Rust (`src-tauri/src/lib.rs`) e no frontend (`ProviderSelect.vue` / `ConfiguracoesView.vue`), listando provedores `Beta` no topo do seletor, exibindo badges discretos `Beta`/`Alpha` e apresentando aviso informativo quando um provedor `Alpha` estiver selecionado.
+- [x] **Criterio 9 (Anos sem registro temporal por base — FR11):** `inicio.visao_geral`, `inicio.pesquisa` e `inicio.extensao` retornam `anos_minimos` por base (em 1 query consolidada); nos gráficos multi-série, anos anteriores ao `anos_minimos` de cada série são emitidos como `null` (sem linha/barra zerada falsa, com **`Sem registro`** no tooltip e nota dinâmica no subtítulo); nos KPIs das 3 sub-abas, anos filtrados anteriores a `anos_minimos` exibem **`—`** com subtítulo **`Sem registro por ano antes de <ano>`**; `canUsePie` rejeita séries contendo `null`.
+- [x] **Criterio 10 (Tags de maturidade Beta/Alpha nos provedores de IA — FR12):** o campo `maturity` (`"beta"` para `gemini` e `mistral`; `"alpha"` para os demais provedores) é exposto de forma consistente no backend Python (`agents/providers.py`), na casca Rust (`src-tauri/src/lib.rs`) e no frontend (`llmKey.ts` / `ProviderSelect.vue` / `ConfiguracoesView.vue`), listando provedores `Beta` no topo do seletor, exibindo badges discretos `Beta`/`Alpha` e apresentando aviso informativo dinâmico quando um provedor `Alpha` estiver selecionado.
 - [x] **Criterio 11 (Validação completa — NFR03, NFR04):** `core.tests`, `core.test_inicio_rpc`, `scripts/teste_contrato.py`, `npm run build`, `npm run test:unit` e `npm run test:e2e` passam sem novas dependências.
 
 ---
@@ -61,12 +61,18 @@ Nenhum ponto pendente.
 - **BDD previsto:** N/A
 - **Gates opcionais aplicaveis:** N/A
 - **Touch List preliminar:**
+  - `Adito/app/backend/nucleo/agents/providers.py`
   - `Adito/app/backend/nucleo/rpc/inicio.py`
-  - `Adito/app/backend/nucleo/core/providers.py`
   - `Adito/app/backend/nucleo/core/test_inicio_rpc.py`
+  - `Adito/app/backend/nucleo/core/tests.py`
+  - `Adito/app/scripts/contrato/referencia.json`
   - `Adito/app/src-tauri/src/lib.rs`
+  - `Adito/app/frontend-vue/src/common/api/llmKey.ts`
   - `Adito/app/frontend-vue/src/modules/chat/types.ts`
+  - `Adito/app/frontend-vue/src/modules/chat/utils/chartType.ts`
+  - `Adito/app/frontend-vue/src/modules/chat/composables/useChatHistory.ts`
   - `Adito/app/frontend-vue/src/modules/chat/components/ChatResultChart.vue`
+  - `Adito/app/frontend-vue/src/modules/chat/views/ChatEstrategicoView.vue`
   - `Adito/app/frontend-vue/src/modules/inicio/types.ts`
   - `Adito/app/frontend-vue/src/modules/inicio/utils/chartOptions.ts`
   - `Adito/app/frontend-vue/src/modules/inicio/views/InicioView.vue`
@@ -78,7 +84,10 @@ Nenhum ponto pendente.
   - `Adito/app/frontend-vue/src/modules/settings/views/ConfiguracoesView.vue`
   - `Adito/app/frontend-vue/tests/unit/InicioView.spec.ts`
   - `Adito/app/frontend-vue/tests/unit/ConfiguracoesView.spec.ts`
+  - `Adito/app/frontend-vue/tests/unit/useChatHistory.spec.ts`
   - `Adito/app/frontend-vue/tests/e2e/inicio.spec.ts`
+  - `Adito/app/frontend-vue/tests/e2e/live-core.spec.ts`
+  - `Adito/app/frontend-vue/tests/e2e/navigation.spec.ts`
   - `Adito/app/frontend-vue/tests/e2e/helpers/tauriMock.ts`
 - **Task Issues previstas:** N/A
 
@@ -100,7 +109,7 @@ Nenhum ponto pendente.
 
 ### Consideracoes de Performance
 
-- Remoção das queries de `obras_unicas`, `pesquisadores_lattes`, `grupos_certificados` e `grandes_areas` em `inicio.visao_geral` reduz a carga inicial de **12 para 8 queries** SQL locais no SQLite.
+- Remoção das queries de `obras_unicas`, `pesquisadores_lattes`, `grupos_certificados` e `grandes_areas` em `inicio.visao_geral`, somada à consolidação de `anos_minimos` em 1 query SQL, reduz a carga inicial de **12 para 9 queries** SQL locais no SQLite.
 
 ---
 
@@ -146,4 +155,4 @@ Nenhum ponto pendente.
 - [x] Testes unitarios com cobertura adequada
 - [x] Testes E2E e build passando
 - [x] Documentacao atualizada (`US-INICIO-05`, `product_backlog.md`)
-- [ ] `Behavior change` documentado no PR
+- [x] `Behavior change` documentado no PR

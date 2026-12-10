@@ -14,7 +14,7 @@ Simplificar e dar foco imediato à abertura do Adito (**Início → Visão Geral
   2. **Ações de extensão e ensino** (`acoes_extensao`)
   3. **Orientações e bolsas** (`orientacoes_bolsas`)
   4. **Público atendido** (`publico_atendido`)
-  Removendo os 4 cards secundários (*Obras científicas únicas*, *Pesquisadores (Lattes)*, *Grupos certificados* e *Fomento estimado em bolsas*), que permanecem na sub-aba *Pesquisa e Produção*.
+  Removendo os 4 cards secundários (*Obras científicas únicas*, *Pesquisadores (Lattes)*, *Grupos certificados* e *Fomento estimado em bolsas*); *Produção científica* e *Grupos certificados* permanecem detalhados na sub-aba *Pesquisa e Produção* (e *Fomento estimado* segue no subtítulo do card *Orientações e bolsas* da Visão Geral).
 - **FR03 (Subtítulos limpos nos cards da Visão Geral):** Remover textos técnicos/burocráticos e badges redundantes dos 4 cards da Visão Geral (como *"SigPesq (sigilosos excluídos)"*, *"Registros consolidados de extensão"* e o badge repetitivo *"Estimativa"*), usando subtítulos curtos e legíveis para o usuário final (ex.: *"No Campus Serra"*, *"Ações registradas no campus"*, *"Fomento estimado: R$ ..."*, *"Pessoas distintas atendidas"*).
 - **FR04 (Remoção dos 2 botões grandes de atalho):** Remover da `InicioVisaoGeralTab.vue` os dois botões/cards grandes de navegação (*"Explorar projetos, bolsas, grupos CNPq e currículos Lattes"* e *"Explorar ações, público atendido, fomento e pendências"*), deixando a troca de seção exclusivamente pelas sub-abas do topo.
 - **FR05 (Gráfico 1 — Evolução anual de Projetos, Ações e Orientações):** Atualizar o primeiro gráfico da Visão Geral (`InicioVisaoGeralTab.vue`) para exibir apenas as **3 séries** de escala compatível — *Projetos de pesquisa*, *Ações de extensão e ensino* e *Orientações e bolsas* — em formato `line` por padrão (com seletor de formato do `InicioChartCard`), removendo *Obras científicas*.
@@ -25,8 +25,10 @@ Simplificar e dar foco imediato à abertura do Adito (**Início → Visão Geral
   - atualizar `avisos` da Visão Geral para mencionar apenas os recortes realmente exibidos na aba (sem citar Currículos Lattes ou Grupos CNPq).
 - **FR08 (Chamada mais clara e direta para o Chat nas 3 sub-abas):** Atualizar `InicioChatBridge.vue` e suas props nas 3 sub-abas (`InicioVisaoGeralTab.vue`, `InicioPesquisaTab.vue`, `InicioExtensaoTab.vue`), mantendo o **mesmo card discreto**, trocando o rótulo do botão de *"Aprofundar no Chat"* para **"Perguntar no Chat"** e adotando títulos/descrições diretos e claros sobre o objetivo (ex.: *"Quer saber algo mais específico? Pergunte ao Chat do Adito"* / *"Faça perguntas abertas em linguagem natural sobre pessoas, projetos, bolsas e ações da base."*), preservando os chips de perguntas clicáveis com auto-envio e o fluxo de aviso quando `llmConfigured` for `false`.
 
-- **FR09 (4 KPIs, gráficos limpos e remoção de tabela em Pesquisa e Produção):** Reduzir `InicioPesquisaTab.vue` para **4 KPI cards** em 1 linha (*Projetos de pesquisa*, *Orientações e bolsas*, *Produção científica* e *Grupos de pesquisa*), separar escalas nos gráficos (*Projetos e orientações por ano* + *Produção científica por ano*, mantendo *Orientações por programa* e *Produção por tipo*) e remover `InicioEntityTable` (substituindo por link discreto para `Explorar dados`).
-- **FR10 (4 KPIs, gráficos limpos e remoção de tabela em Extensão e Comunidade):** Reduzir `InicioExtensaoTab.vue` para **4 KPI cards** em 1 linha (*Ações cadastradas*, *Público atendido*, *Certificados emitidos* e *Extensionistas distintos*), limpar escalas nos gráficos (*Ações cadastradas por ano* em barras verticais e *Equipe por vínculo* apenas com pessoas distintas, mantendo *Ações por tipo* e *Temas e grandes áreas*) e remover `InicioEntityTable` (substituindo por link discreto para `Explorar dados`).
+- **FR09 (4 KPIs, gráficos limpos e remoção de tabela em Pesquisa e Produção):** Reduzir `InicioPesquisaTab.vue` para **4 KPI cards** em 1 linha (*Projetos de pesquisa*, *Orientações e bolsas*, *Produção científica* e *Grupos certificados*), separar escalas nos gráficos (*Projetos e orientações por ano* + *Produção científica por ano*, mantendo *Orientações por programa* e *Produção por tipo*) e remover `InicioEntityTable` (substituindo por link discreto para `Explorar dados`), além de remover o RPC obsoleto `inicio.lista` e consultas/KPIs não exibidos em `inicio.pesquisa`.
+- **FR10 (4 KPIs, gráficos limpos e remoção de tabela em Extensão e Comunidade):** Reduzir `InicioExtensaoTab.vue` para **4 KPI cards** em 1 linha (*Ações cadastradas*, *Público atendido*, *Certificados emitidos* e *Extensionistas distintos*), limpar escalas nos gráficos (*Ações cadastradas por ano* em barras verticais e *Equipe por vínculo* apenas com pessoas distintas, mantendo *Ações por tipo* e *Temas e grandes áreas*), remover `InicioEntityTable` (substituindo por link discreto para `Explorar dados`) e remover KPIs/consultas não exibidos em `inicio.extensao`.
+- **FR11 (Anos sem registro temporal por base):** Retornar `anos_minimos` consolidado em 1 query SQL em `inicio.visao_geral`, `inicio.pesquisa` e `inicio.extensao`; exibir **`—`** com subtítulo **`Sem registro por ano antes de <ano>`** nos KPIs quando o ano filtrado for anterior ao início da base e emitir `null` (**`Sem registro`** no tooltip, sem linha/barra zerada falsa) nas séries correspondentes dos gráficos multi-série, além de proteger `canUsePie` contra `null`.
+- **FR12 (Indicadores de maturidade Beta/Alpha nos provedores de IA):** Expor o campo `maturity` (`"beta"` para `gemini` e `mistral`; `"alpha"` para os demais provedores) de forma consistente no núcleo Python (`agents/providers.py`), na casca Rust (`src-tauri/src/lib.rs`) e no frontend (`llmKey.ts`, `ProviderSelect.vue`, `ConfiguracoesView.vue`), ordenando provedores `Beta` no topo do seletor, exibindo badges `Beta`/`Alpha` e apresentando aviso informativo dinâmico quando um provedor `Alpha` estiver selecionado.
 
 ## Business / Domain Rules
 - **BR01 (Campus Serra e filtro multivalor):** Todas as métricas e séries da Visão Geral continuam restritas ao **Campus Serra**, usando `campus LIKE 'Serra'` nas views de campus único (`vfact_projeto_pesquisa_resolved`, `vfact_orientacao_bolsa_resolved`) e `('; ' || campus || '; ') LIKE '%; Serra; %'` nas views multivalor do SRC (`vfact_extensao_acao_resolved`, `vfact_extensao_participacao_resolved`).
@@ -35,7 +37,7 @@ Simplificar e dar foco imediato à abertura do Adito (**Início → Visão Geral
 - **BR04 (Transparência de estimativa financeira):** Caso o valor monetário estimado de bolsas (`investimento_estimado`) seja exibido no subtítulo do card *Orientações e bolsas*, o texto deve deixar explícito que se trata de **estimativa** (ex.: *"Fomento estimado: R$ ..."*), sem exibir o badge duplicado *"Estimativa"*.
 
 ## Non-Functional Requirements
-- **NFR01 (Desempenho na abertura):** Ao remover as queries de `obras_unicas`, `pesquisadores_lattes`, `grupos_certificados` e `grandes_areas` de `inicio.visao_geral` (e adicionar apenas a agregação anual de `publico_atendido`), o número total de queries na abertura da tela inicial diminui de 12 para 8, mantendo resposta imediata sobre o SQLite local.
+- **NFR01 (Desempenho na abertura):** Ao remover as queries de `obras_unicas`, `pesquisadores_lattes`, `grupos_certificados` e `grandes_areas` de `inicio.visao_geral`, adicionar a agregação anual de `publico_atendido` e consolidar `anos_minimos` em 1 única query SQL, o total de queries na abertura da tela inicial diminui de 12 para 9, mantendo resposta imediata sobre o SQLite local.
 - **NFR02 (Consistência visual e acessibilidade):** Manter paleta neutra/institucional do Adito (claro e escuro), `data-testid` estáveis nos elementos preservados/novos, e acessibilidade (`aria-label`, botões com `type="button"`, seletor de tipo de gráfico do `InicioChartCard`).
 - **NFR03 (Zero novas dependências):** Não adicionar pacotes npm ou Python.
 - **NFR04 (Cobertura de testes):** Manter 100% dos testes passando após a mudança: `core.test_inicio_rpc`, `npm run build`, `npm run test:unit` (`InicioView.spec.ts`) e `npm run test:e2e` (`inicio.spec.ts` + `tauriMock.ts`).
@@ -71,13 +73,12 @@ Simplificar e dar foco imediato à abertura do Adito (**Início → Visão Geral
 ## Out of Scope
 - Alteração do estilo discreto do bloco do Chat para banner colorido.
 - Inclusão de outros campi ou expansão do teto anual além de `2026`.
-- Remoção do RPC `inicio.lista` do backend (preservado para compatibilidade).
 
 ## Open Questions
 - Nenhuma pergunta bloqueante aberta.
 
 ## Key Decisions Proposed
-1. **Payload enxuto em `inicio.visao_geral`:** substituir `obras_unicas`/`grandes_areas` por `publico_atendido` dentro de `evolucao_anual` e manter em `kpis` apenas os 4 indicadores exibidos + `investimento_estimado` (reduzindo de 12 para 8 queries na abertura da Visão Geral).
+1. **Payload enxuto em `inicio.visao_geral`:** substituir `obras_unicas`/`grandes_areas` por `publico_atendido` dentro de `evolucao_anual`, consolidar `anos_minimos` em 1 query SQL e manter em `kpis` apenas os 4 indicadores exibidos + `investimento_estimado` (reduzindo de 12 para 9 queries na abertura da Visão Geral).
 2. **Gráfico 2 em barras verticais (`bar`) com 1 série limpa:** *Público atendido por ano* (`COUNT(DISTINCT id_pessoa_participante)`), mantendo o seletor de tipo do `InicioChartCard` para o usuário alternar para linha/área/horizontal/pizza quando quiser.
 3. **CTA unificado no Chat (`InicioChatBridge.vue`):** botão **"Perguntar no Chat"** nas 3 sub-abas, com título direto *"Quer saber algo mais específico...? Pergunte ao Chat do Adito"* no mesmo card discreto.
 
@@ -91,7 +92,7 @@ O usuario pode **aprovar, editar, adicionar, remover ou reclassificar** qualquer
 - [x] Nenhuma pergunta bloqueante aberta
 
 ### User adjustments
-- Aprovado e expandido com `FR09` e `FR10` (4 KPIs, gráficos com escalas limpas e remoção das tabelas `InicioEntityTable` nas abas *Pesquisa e Produção* e *Extensão e Comunidade*).
+- Aprovado e expandido com `FR09` e `FR10` (4 KPIs, gráficos com escalas limpas, remoção de `InicioEntityTable`, `inicio.lista` e KPIs/consultas ociosos), `FR11` (`anos_minimos` + `Sem registro` em KPIs e gráficos) e `FR12` (tags `Beta`/`Alpha` com `maturity` nos provedores de IA).
 
 ## Gate G1 — REQUIREMENTS READY
 
