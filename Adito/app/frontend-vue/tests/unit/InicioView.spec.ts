@@ -222,15 +222,22 @@ describe('modules/inicio/views/InicioView.vue', () => {
       if (method === 'inicio.pesquisa') {
         return Promise.resolve({
           kpis: {
-            total_projetos: 22, projetos_aprovados: 20,
+            total_projetos: 4, projetos_aprovados: 4,
             total_orientacoes: 120, bolsistas_distintos: 40, voluntarios_distintos: 30,
             obras_unicas: 300, artigos_periodico: 100, softwares_patentes: 10,
             grupos_certificados: 10, membros_ativos_grupos: 80, lideres_grupos: 12,
           },
+          anos_minimos: {
+            projetos: 2022,
+            orientacoes: 2015,
+            producao: 1991,
+          },
           evolucao_anual: [
             { ano: 2020, projetos: 0, orientacoes: 47, obras_unicas: 157 },
             { ano: 2021, projetos: 0, orientacoes: 26, obras_unicas: 161 },
-            { ano: 2022, projetos: 2, orientacoes: 24, obras_unicas: 209 },
+            // Filtro secundário com 0 projetos reais em 2022 (já coberto por anos_minimos.projetos = 2022)
+            { ano: 2022, projetos: 0, orientacoes: 24, obras_unicas: 209 },
+            { ano: 2024, projetos: 4, orientacoes: 50, obras_unicas: 226 },
           ],
           bolsas_por_programa: [],
           producoes_por_tipo: [],
@@ -268,8 +275,9 @@ describe('modules/inicio/views/InicioView.vue', () => {
     const pesqChart = wrapper.find('[data-testid="inicio-chart-pesq-evolucao"]')
     expect(pesqChart.text()).toContain('Projetos com ano de início a partir de 2022.')
     const pesqSeries = pesqChart.findComponent({ name: 'VueApexCharts' }).props('series') as Array<{ name: string; data: Array<number | null> }>
-    expect(pesqSeries[0]).toEqual({ name: 'Projetos', data: [null, null, 2] })
-    expect(pesqSeries[1]).toEqual({ name: 'Orientações e bolsas', data: [47, 26, 24] })
+    // 2020-2021 anteriores a anos_minimos.projetos viram null; 2022 já coberto pela base mantém 0 real
+    expect(pesqSeries[0]).toEqual({ name: 'Projetos', data: [null, null, 0, 4] })
+    expect(pesqSeries[1]).toEqual({ name: 'Orientações e bolsas', data: [47, 26, 24, 50] })
   })
 
   it('exibe travessão e nota nos KPIs quando o ano selecionado é anterior ao início da base', async () => {

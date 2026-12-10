@@ -65,7 +65,7 @@ const evolucaoRows = computed(() =>
 )
 
 const firstProjetosYear = computed<number | null>(
-  () => evolucaoRows.value.find((r) => r.projetos_pesquisa > 0)?.ano ?? null,
+  () => props.data?.anos_minimos?.projetos_pesquisa ?? evolucaoRows.value.find((r) => r.projetos_pesquisa > 0)?.ano ?? null,
 )
 
 const hasLeadingMissingProjetos = computed(

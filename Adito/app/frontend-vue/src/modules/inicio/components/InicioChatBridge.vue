@@ -99,7 +99,7 @@ function goToProviderSettings() {
           O Chat com IA precisa de um provedor configurado.
         </p>
         <p class="opacity-85">
-          Você pode continuar explorando todos os gráficos e tabelas aqui em Início sem chave de API, ou configurar um provedor (nuvem ou Ollama local) em Configurações.
+          Você pode continuar explorando todos os indicadores e gráficos aqui em Início sem chave de API, ou configurar um provedor (nuvem ou Ollama local) em Configurações.
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">

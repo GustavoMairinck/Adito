@@ -42,7 +42,7 @@ Nenhum ponto pendente.
 - [x] **Criterio 7 (Bloco do Chat claro e direto nas 3 sub-abas — FR08):** `InicioChatBridge.vue` mantém o card discreto, troca o botão para **"Perguntar no Chat"** (iniciando uma nova conversa no `/chat` sem sobrescrever conversas anteriores) e exibe chamadas diretas nas 3 sub-abas (`Visão Geral`, `Pesquisa e Produção`, `Extensão e Comunidade`), preservando sugestões clicáveis com auto-envio e o aviso quando sem IA configurada.
 - [x] **Criterio 8 (Pesquisa e Extensão com 4 KPIs, gráficos sem mistura de escalas e sem tabelas — FR09, FR10):** `InicioPesquisaTab.vue` exibe 4 cards (*Projetos de pesquisa*, *Orientações e bolsas*, *Produção científica*, *Grupos certificados*) + 4 gráficos limpos (*Projetos e orientações por ano*, *Produção científica por ano*, *Orientações por programa*, *Produção por tipo*); `InicioExtensaoTab.vue` exibe 4 cards (*Ações cadastradas*, *Público atendido*, *Certificados emitidos*, *Extensionistas distintos*) + 4 gráficos limpos (*Ações cadastradas por ano*, *Ações por tipo*, *Temas e grandes áreas*, *Equipe por vínculo — pessoas distintas*); `InicioEntityTable.vue` removido em favor de link discreto para `/explorar`.
 - [x] **Criterio 9 (Anos sem registro temporal por base — FR11):** `inicio.visao_geral`, `inicio.pesquisa` e `inicio.extensao` retornam `anos_minimos` por base; nos gráficos com Projetos, anos anteriores ao primeiro ano com registro são emitidos como `null` (sem linha/barra zerada falsa, com **`Sem registro`** no tooltip e nota dinâmica no subtítulo); nos KPIs das 3 sub-abas, anos filtrados anteriores a `anos_minimos` exibem **`—`** com subtítulo **`Sem registro por ano antes de <ano>`**.
-- [x] **Criterio 10 (Tags de maturidade Beta/Alpha nos provedores de IA — FR12):** o campo `maturity` (`"beta"` para `gemini` e `mistral`; `"alpha"` para os demais provedores) é exposto de forma consistente no backend Python (`core/providers.py`), na casca Rust (`src-tauri/src/lib.rs`) e no frontend (`ProviderSelect.vue` / `SettingsLlmTab.vue`), listando provedores `Beta` no topo do seletor, exibindo badges discretos `Beta`/`Alpha` e apresentando aviso informativo quando um provedor `Alpha` estiver selecionado.
+- [x] **Criterio 10 (Tags de maturidade Beta/Alpha nos provedores de IA — FR12):** o campo `maturity` (`"beta"` para `gemini` e `mistral`; `"alpha"` para os demais provedores) é exposto de forma consistente no backend Python (`core/providers.py`), na casca Rust (`src-tauri/src/lib.rs`) e no frontend (`ProviderSelect.vue` / `ConfiguracoesView.vue`), listando provedores `Beta` no topo do seletor, exibindo badges discretos `Beta`/`Alpha` e apresentando aviso informativo quando um provedor `Alpha` estiver selecionado.
 - [x] **Criterio 11 (Validação completa — NFR03, NFR04):** `core.tests`, `core.test_inicio_rpc`, `scripts/teste_contrato.py`, `npm run build`, `npm run test:unit` e `npm run test:e2e` passam sem novas dependências.
 
 ---
@@ -75,7 +75,7 @@ Nenhum ponto pendente.
   - `Adito/app/frontend-vue/src/modules/inicio/components/InicioPesquisaTab.vue`
   - `Adito/app/frontend-vue/src/modules/inicio/components/InicioExtensaoTab.vue`
   - `Adito/app/frontend-vue/src/modules/settings/components/ProviderSelect.vue`
-  - `Adito/app/frontend-vue/src/modules/settings/components/SettingsLlmTab.vue`
+  - `Adito/app/frontend-vue/src/modules/settings/views/ConfiguracoesView.vue`
   - `Adito/app/frontend-vue/tests/unit/InicioView.spec.ts`
   - `Adito/app/frontend-vue/tests/unit/ConfiguracoesView.spec.ts`
   - `Adito/app/frontend-vue/tests/e2e/inicio.spec.ts`
