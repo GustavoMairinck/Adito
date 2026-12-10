@@ -47,10 +47,10 @@ const KINDS: Array<{ value: Kind; label: string }> = [
   { value: 'card', label: 'Cartão de número' }
 ]
 const STEPS: Array<{ id: Area; label: string; hint: string }> = [
-  { id: 'values', label: 'O que medir?', hint: 'Uma quantidade, ou uma coluna para somar, tirar média…' },
-  { id: 'x', label: 'Uma barra para cada…', hint: 'A coluna que separa os grupos, como campus ou ano.' },
-  { id: 'legend', label: 'Comparar com… (opcional)', hint: 'Outra medida, ou uma coluna em que cada valor ganha uma cor.' },
-  { id: 'filters', label: 'Só considerar… (opcional)', hint: 'Entram só as linhas que atendem a todos.' }
+  { id: 'values', label: 'Eixo Y', hint: 'O que medir: uma quantidade, ou uma coluna para somar, tirar média…' },
+  { id: 'x', label: 'Eixo X', hint: 'A coluna que separa os grupos, como campus ou ano.' },
+  { id: 'legend', label: 'Legenda (opcional)', hint: 'Compare com outra medida, ou com uma coluna em que cada valor ganha uma cor.' },
+  { id: 'filters', label: 'Filtros (opcional)', hint: 'Entram só as linhas que atendem a todos.' }
 ]
 const P = 'vfact_projeto_pesquisa_resolved'
 const B = 'vfact_orientacao_bolsa_resolved'
@@ -201,7 +201,7 @@ function onPick(field: Field) {
   }
 }
 
-// No passo "Comparar com…", uma quantidade vira outra medida; uma coluna, as cores.
+// Na Legenda, uma quantidade vira outra medida; uma coluna, as cores.
 const dropArea = (field: Field, area: Area): Area => (area === 'legend' && field.count ? 'values' : area)
 
 function onDrop(area: Area) {

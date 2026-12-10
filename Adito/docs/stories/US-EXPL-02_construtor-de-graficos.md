@@ -36,7 +36,7 @@ O PO pediu que os gráficos do Explorar funcionem como no Power BI. O modo Gráf
 - [x] **Criterio 2 (Clique e arrasto):** clicar numa coluna abre as quatro áreas; arrastar a coluna até uma área também funciona. "Quantidade de …" vai direto para "Contar/Somar".
 - [x] **Criterio 3 (Agregações):** contagem, contagem sem repetir, soma, média, mínimo, máximo, mediana e desvio padrão (amostral). Soma, média, mediana e desvio só para colunas numéricas. Mediana e desvio padrão são agregados registrados na conexão do `dados.db`.
 - [x] **Criterio 4 (Quantidade certa):** "Quantidade de …" conta sem repetir o ID que a pasta representa (ex.: `id_producao` na produção, que tem uma linha por autoria).
-- [x] **Criterio 5 (Comparar com…, 2026-12-09):** o passo 3 compara outra medida (pode ser de outra tabela) ou uma coluna (uma série por valor, até 12); caixinhas marcam só os valores que entram, e o botão Lado a lado / Empilhado troca o tipo de barra.
+- [x] **Criterio 5 (Comparar com…, 2026-12-09):** o passo 3 (Legenda) compara outra medida (pode ser de outra tabela) ou uma coluna (uma série por valor, até 12); caixinhas marcam só os valores que entram, e o botão Lado a lado / Empilhado troca o tipo de barra.
 - [x] **Criterio 6 (Filtros):** é igual a, contém (sem acento e sem caixa), está entre e está vazio.
 - [x] **Criterio 7 (Cruzar views):** `id_projeto` liga projetos e bolsas; `id_acao` liga ações, participações e equipe; a pessoa liga o currículo de pesquisadores às outras views. Nos outros pares, vale a coluna de mesmo nome; sem ela, aparece um aviso.
 - [x] **Criterio 8 (Tipos):** barras verticais e horizontais (agrupadas e empilhadas), linhas, área, pizza, matriz e cartão de número (sem "Agrupar por").
@@ -59,3 +59,5 @@ O PO pediu que os gráficos do Explorar funcionem como no Power BI. O modo Gráf
 - Datas não são agrupadas por mês ou ano; as views já trazem colunas de ano.
 - Colunas com vários valores (ex.: `grupos_pesquisa`, separados por `; `) agrupam o texto inteiro.
 - Nas rules, "projetos de pesquisa" também soma as ações de extensão de natureza Pesquisa do tipo Projeto; o construtor conta só o SigPesq.
+
+> Nota de 2026-12-10: a pedido do Gustavo, os passos passaram a usar os nomes do Power BI: Eixo Y (o que medir), Eixo X, Legenda (opcional) e Filtros (opcional).
