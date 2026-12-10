@@ -108,6 +108,9 @@ function clearLegacyChatStorage() {
 const conversations = ref<Conversation[]>([]);
 const currentConvId = ref<string | null>(null);
 let hasInitialized = false;
+// Conversa local vazia aberta explicitamente (ex.: botão "Nova conversa" ou "Perguntar no Chat" / ?novo=1):
+// não deve ser descartada caso um syncFromBackend() em voo resolva antes da 1ª mensagem.
+let requestedEmptyLocalId: string | null = null;
 
 function resetToEmptyConversation() {
   const initial = createConversation();
@@ -118,6 +121,7 @@ function resetToEmptyConversation() {
 export function resetChatHistoryForTests() {
   hasInitialized = false;
   localConversationSeq = 0;
+  requestedEmptyLocalId = null;
   conversations.value = [];
   currentConvId.value = null;
 }
@@ -215,11 +219,11 @@ export function useChatHistory() {
       const data = await call("chat.conversations.list");
       if (!Array.isArray(data)) return;
 
-      // Preserva conversas com stream ativo, locais já interagidas ou com aviso efêmero de interrupção.
+      // Preserva conversas com stream ativo, locais já interagidas, local vazia aberta explicitamente ou com aviso efêmero de interrupção.
       const preserved = conversations.value.filter(
         (c) =>
           isChatConversationLoading(c.id)
-          || (c.id.startsWith("local-") && c.messages.length > 1)
+          || (c.id.startsWith("local-") && (c.messages.length > 1 || c.id === requestedEmptyLocalId))
           || c.messages.some((m) => m.interrupted),
       );
 
@@ -260,13 +264,25 @@ export function useChatHistory() {
 
   const handleNewConversation = () => {
     const newConversation = createConversation();
+    requestedEmptyLocalId = newConversation.id;
     conversations.value = [newConversation, ...conversations.value];
     currentConvId.value = newConversation.id;
+  };
+
+  /** Garante foco em uma conversa local limpa, protegendo-a contra sobrescrita por syncFromBackend() em voo. */
+  const ensureFreshConversation = () => {
+    const current = conversations.value.find((c) => c.id === currentConvId.value);
+    if (current && current.id.startsWith("local-") && current.messages.length <= 1) {
+      requestedEmptyLocalId = current.id;
+      return;
+    }
+    handleNewConversation();
   };
 
   const handleDeleteConversation = async (id: string) => {
     // Cancela qualquer stream em andamento dessa conversa antes de removê-la.
     cancelChatStream(id);
+    if (requestedEmptyLocalId === id) requestedEmptyLocalId = null;
     if (!id.startsWith("local-")) {
       await call("chat.conversations.delete", { id });
     }
@@ -348,6 +364,7 @@ export function useChatHistory() {
 
   const replaceConversationId = (oldId: string, newId: string) => {
     if (!oldId || !newId || oldId === newId) return;
+    if (requestedEmptyLocalId === oldId) requestedEmptyLocalId = null;
     // Remove eventual cópia já vinda de syncFromBackend() com id === newId para evitar chaves duplicadas.
     conversations.value = conversations.value
       .filter((conversation) => conversation.id !== newId)
@@ -358,6 +375,9 @@ export function useChatHistory() {
   };
 
   const setCurrentConvId = (id: string) => {
+    if (requestedEmptyLocalId && id !== requestedEmptyLocalId) {
+      requestedEmptyLocalId = null;
+    }
     currentConvId.value = id;
     loadRows(id);
   };
@@ -398,6 +418,7 @@ export function useChatHistory() {
     reloadReports,
     setCurrentConvId,
     handleNewConversation,
+    ensureFreshConversation,
     handleDeleteConversation,
     handleRenameConversation,
     handleTogglePinConversation,

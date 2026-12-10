@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   AlertCircle,
@@ -10,7 +10,6 @@ import {
   LayoutGrid,
   RefreshCw,
 } from 'lucide-vue-next'
-import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
 import { useAuth } from '@/modules/auth/composables/useAuth'
 import InicioExtensaoTab from '../components/InicioExtensaoTab.vue'
 import InicioFiltersBar from '../components/InicioFiltersBar.vue'
@@ -22,9 +21,6 @@ import type { InicioFiltersState, InicioTabKey } from '../types'
 const route = useRoute()
 const router = useRouter()
 const { user } = useAuth()
-const { dadosReloadSeq } = useAtualizacoes()
-const manualReloadSeq = ref(0)
-const effectiveReloadSeq = computed(() => dadosReloadSeq.value + manualReloadSeq.value)
 
 const llmConfigured = computed(() => Boolean(user.value?.llm_configured))
 
@@ -88,7 +84,6 @@ function handleResetFilters() {
 }
 
 function handleRefresh() {
-  manualReloadSeq.value += 1
   void init()
 }
 
@@ -112,7 +107,7 @@ const activeAvisos = computed<string[]>(() => {
             Início
           </h1>
           <p class="max-w-3xl text-sm text-text-secondary">
-            Painel institucional de <strong>Pesquisa e Produção</strong> e <strong>Extensão e Comunidade</strong> do <strong>IFES Campus Serra</strong> alimentado localmente pela base do Adito — consulte indicadores, busque registros e exporte tabelas sem precisar de chave de API.
+            Indicadores de <strong>Pesquisa</strong> e <strong>Extensão</strong> do <strong>IFES Campus Serra</strong>.
           </p>
         </div>
 
@@ -132,7 +127,7 @@ const activeAvisos = computed<string[]>(() => {
       <div
         role="tablist"
         aria-label="Seções do painel Início"
-        class="flex w-fit max-w-full flex-wrap items-center gap-1 rounded-lg border border-border-subtle bg-surface-elevated/60 p-1"
+        class="flex w-fit max-w-full flex-wrap items-center gap-1.5 rounded-xl border border-border-standard/70 bg-surface p-1.5 shadow-sm"
       >
         <button
           v-for="tab in tabs"
@@ -142,10 +137,10 @@ const activeAvisos = computed<string[]>(() => {
           :aria-selected="activeTab === tab.key"
           :data-testid="`inicio-subtab-${tab.key}`"
           :class="[
-            'flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-all duration-150',
+            'flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm transition-all duration-150',
             activeTab === tab.key
-              ? 'border border-border-subtle bg-surface text-text-primary shadow-xs'
-              : 'border border-transparent text-text-secondary hover:bg-surface/50 hover:text-text-primary',
+              ? 'bg-accent font-semibold text-white shadow-sm'
+              : 'font-medium text-text-secondary hover:bg-accent-light/70 hover:text-text-primary',
           ]"
           @click="selectTab(tab.key)"
         >
@@ -193,7 +188,6 @@ const activeAvisos = computed<string[]>(() => {
         :campus-label="campusLabel"
         :ano="filters.ano"
         :llm-configured="llmConfigured"
-        @select-tab="selectTab"
       />
 
       <InicioPesquisaTab
@@ -203,7 +197,6 @@ const activeAvisos = computed<string[]>(() => {
         :filters="filters"
         :campus-label="campusLabel"
         :llm-configured="llmConfigured"
-        :reload-seq="effectiveReloadSeq"
       />
 
       <InicioExtensaoTab
@@ -213,7 +206,6 @@ const activeAvisos = computed<string[]>(() => {
         :filters="filters"
         :campus-label="campusLabel"
         :llm-configured="llmConfigured"
-        :reload-seq="effectiveReloadSeq"
       />
 
       <!-- Notas técnicas discretas sobre limites da base -->

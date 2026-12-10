@@ -11,7 +11,7 @@ export interface ChatSuggestion {
 
 export interface ChartSeries {
   name: string
-  data: number[]
+  data: Array<number | null>
 }
 
 export interface ChatChart {

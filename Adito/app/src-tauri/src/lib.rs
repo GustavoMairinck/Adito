@@ -40,9 +40,9 @@ const KEYRING_USER: &str = "gemini-api-key";
 const LLM_CONFIG_FILENAME: &str = "llm_config.json";
 const KNOWN_PROVIDERS: &[&str] = &[
     "gemini",
+    "mistral",
     "openai",
     "openrouter",
-    "mistral",
     "zai",
     "together",
     "fireworks",

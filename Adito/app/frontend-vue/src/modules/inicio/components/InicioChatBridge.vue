@@ -6,7 +6,7 @@ import type { InicioChatSuggestion } from '../types'
 
 const props = defineProps<{
   title: string
-  description: string
+  description?: string
   suggestions: InicioChatSuggestion[]
   llmConfigured: boolean
 }>()
@@ -26,7 +26,11 @@ function openChat(query?: string, autoSend = false) {
       state: { initialQuery: query, autoSend },
     })
   } else {
-    void router.push('/chat')
+    void router.push({
+      path: '/chat',
+      query: { novo: '1' },
+      state: { newChat: true },
+    })
   }
 }
 
@@ -36,7 +40,7 @@ function openChatAnyway() {
   if (q && q !== 'Quero fazer uma pergunta personalizada sobre os dados') {
     void router.push({ path: '/chat', query: { q }, state: { initialQuery: q } })
   } else {
-    void router.push('/chat')
+    void router.push({ path: '/chat', query: { novo: '1' }, state: { newChat: true } })
   }
 }
 
@@ -48,7 +52,7 @@ function goToProviderSettings() {
 
 <template>
   <section
-    aria-label="Aprofundar no Chat com IA"
+    aria-label="Perguntar no Chat com IA"
     class="rounded-xl border border-border-subtle bg-surface p-5 shadow-premium"
   >
     <div class="flex flex-wrap items-start justify-between gap-4">
@@ -57,7 +61,7 @@ function goToProviderSettings() {
           <Sparkles class="h-4.5 w-4.5 text-accent" />
           <h3 class="text-base font-semibold text-text-primary">{{ title }}</h3>
         </div>
-        <p class="text-sm text-text-secondary">{{ description }}</p>
+        <p v-if="description" class="text-sm text-text-secondary">{{ description }}</p>
       </div>
 
       <button
@@ -67,7 +71,7 @@ function goToProviderSettings() {
         @click="openChat()"
       >
         <MessageSquare class="h-4 w-4" />
-        Aprofundar no Chat
+        Perguntar no Chat
         <ArrowRight class="h-3.5 w-3.5" />
       </button>
     </div>
@@ -95,7 +99,7 @@ function goToProviderSettings() {
           O Chat com IA precisa de um provedor configurado.
         </p>
         <p class="opacity-85">
-          Você pode continuar explorando todos os gráficos e tabelas aqui em Início sem chave de API, ou configurar um provedor (nuvem ou Ollama local) em Configurações.
+          Você pode continuar explorando todos os indicadores e gráficos aqui em Início sem chave de API, ou configurar um provedor (nuvem ou Ollama local) em Configurações.
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">

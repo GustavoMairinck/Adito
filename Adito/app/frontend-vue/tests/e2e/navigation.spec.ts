@@ -7,7 +7,7 @@ test.describe('Navegação principal e layout', () => {
     await page.goto('/')
 
     await expect(page).toHaveURL(/#\/inicio/)
-    await expect(page.getByRole('heading', { name: 'Adito' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Adito', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Início' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Administração' })).toHaveCount(0)
 

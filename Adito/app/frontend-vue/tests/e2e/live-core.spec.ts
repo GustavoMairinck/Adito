@@ -21,7 +21,13 @@ test.describe('E2E Live — Frontend + Núcleo Python real (dados.db)', () => {
 
     await page.getByTestId('inicio-subtab-pesquisa').click()
     await expect(page.getByTestId('inicio-tab-pesquisa')).toBeVisible()
-    await expect(page.locator('table tbody tr').first()).toBeVisible()
+    const pesqProjetosKpi = page.getByTestId('kpi-pesq-projetos')
+    await expect.poll(async () => {
+      const txt = (await pesqProjetosKpi.textContent())?.trim() || ''
+      return txt !== '' && txt !== '…' && txt !== '0'
+    }, { timeout: 10000 }).toBe(true)
+    await expect(page.getByTestId('inicio-chart-pesq-evolucao')).toBeVisible()
+    await expect(page.getByTestId('inicio-pesq-ir-explorar')).toBeVisible()
 
     await page.goto('/#/configuracoes?aba=contextos')
     await expect(page.getByText('Contextos carregados')).toBeVisible()

@@ -35,25 +35,8 @@
     "base_url": "https://generativelanguage.googleapis.com/v1beta",
     "default_model": "gemini-3.5-flash-lite",
     "requires_key": true,
-    "allow_custom_base_url": false
-   },
-   {
-    "id": "openai",
-    "label": "OpenAI",
-    "protocol": "openai_compatible",
-    "base_url": "https://api.openai.com/v1",
-    "default_model": "gpt-4o-mini",
-    "requires_key": true,
-    "allow_custom_base_url": false
-   },
-   {
-    "id": "openrouter",
-    "label": "OpenRouter",
-    "protocol": "openai_compatible",
-    "base_url": "https://openrouter.ai/api/v1",
-    "default_model": "google/gemini-2.5-flash",
-    "requires_key": true,
-    "allow_custom_base_url": false
+    "allow_custom_base_url": false,
+    "maturity": "beta"
    },
    {
     "id": "mistral",
@@ -62,7 +45,28 @@
     "base_url": "https://api.mistral.ai/v1",
     "default_model": "ministral-8b-latest",
     "requires_key": true,
-    "allow_custom_base_url": false
+    "allow_custom_base_url": false,
+    "maturity": "beta"
+   },
+   {
+    "id": "openai",
+    "label": "OpenAI",
+    "protocol": "openai_compatible",
+    "base_url": "https://api.openai.com/v1",
+    "default_model": "gpt-4o-mini",
+    "requires_key": true,
+    "allow_custom_base_url": false,
+    "maturity": "alpha"
+   },
+   {
+    "id": "openrouter",
+    "label": "OpenRouter",
+    "protocol": "openai_compatible",
+    "base_url": "https://openrouter.ai/api/v1",
+    "default_model": "google/gemini-2.5-flash",
+    "requires_key": true,
+    "allow_custom_base_url": false,
+    "maturity": "alpha"
    },
    {
     "id": "zai",
@@ -71,7 +75,8 @@
     "base_url": "https://api.z.ai/api/paas/v4",
     "default_model": "glm-4.5-flash",
     "requires_key": true,
-    "allow_custom_base_url": true
+    "allow_custom_base_url": true,
+    "maturity": "alpha"
    },
    {
     "id": "together",
@@ -80,7 +85,8 @@
     "base_url": "https://api.together.xyz/v1",
     "default_model": "meta-llama/Llama-3.3-70B-Instruct-Turbo",
     "requires_key": true,
-    "allow_custom_base_url": false
+    "allow_custom_base_url": false,
+    "maturity": "alpha"
    },
    {
     "id": "fireworks",
@@ -89,7 +95,8 @@
     "base_url": "https://api.fireworks.ai/inference/v1",
     "default_model": "accounts/fireworks/models/llama-v3p3-70b-instruct",
     "requires_key": true,
-    "allow_custom_base_url": false
+    "allow_custom_base_url": false,
+    "maturity": "alpha"
    },
    {
     "id": "ollama",
@@ -98,7 +105,8 @@
     "base_url": "http://localhost:11434/v1",
     "default_model": "qwen2.5:7b",
     "requires_key": false,
-    "allow_custom_base_url": true
+    "allow_custom_base_url": true,
+    "maturity": "alpha"
    }
   ]
  },

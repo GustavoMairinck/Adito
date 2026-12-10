@@ -50,6 +50,7 @@ export function initialChartType(
 /** Pizza só faz sentido com uma série de valores, todos não negativos e algum maior que zero. */
 export function canUsePie(series: ChartSeries[] | null | undefined): boolean {
   if (!Array.isArray(series) || series.length !== 1) return false
+  if (series[0].data.some(value => value == null)) return false
   const values = series[0].data.map(value => Number(value))
   if (values.length === 0 || values.some(value => !Number.isFinite(value) || value < 0)) return false
   return values.some(value => value > 0)

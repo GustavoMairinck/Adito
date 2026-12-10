@@ -19,6 +19,7 @@ class ProviderSpec:
     default_model: str
     requires_key: bool = True
     allow_custom_base_url: bool = False
+    maturity: str = "alpha"  # "beta" (testado ponta a ponta) | "alpha" (experimental)
 
     def to_public_dict(self) -> dict[str, object]:
         return {
@@ -29,6 +30,7 @@ class ProviderSpec:
             "default_model": self.default_model,
             "requires_key": self.requires_key,
             "allow_custom_base_url": self.allow_custom_base_url,
+            "maturity": self.maturity,
         }
 
 
@@ -41,24 +43,7 @@ PROVIDER_CATALOG: tuple[ProviderSpec, ...] = (
         default_model=DEFAULT_GEMINI_MODEL,
         requires_key=True,
         allow_custom_base_url=False,
-    ),
-    ProviderSpec(
-        id="openai",
-        label="OpenAI",
-        protocol="openai_compatible",
-        base_url="https://api.openai.com/v1",
-        default_model="gpt-4o-mini",
-        requires_key=True,
-        allow_custom_base_url=False,
-    ),
-    ProviderSpec(
-        id="openrouter",
-        label="OpenRouter",
-        protocol="openai_compatible",
-        base_url="https://openrouter.ai/api/v1",
-        default_model="google/gemini-2.5-flash",
-        requires_key=True,
-        allow_custom_base_url=False,
+        maturity="beta",
     ),
     ProviderSpec(
         id="mistral",
@@ -68,6 +53,27 @@ PROVIDER_CATALOG: tuple[ProviderSpec, ...] = (
         default_model="ministral-8b-latest",
         requires_key=True,
         allow_custom_base_url=False,
+        maturity="beta",
+    ),
+    ProviderSpec(
+        id="openai",
+        label="OpenAI",
+        protocol="openai_compatible",
+        base_url="https://api.openai.com/v1",
+        default_model="gpt-4o-mini",
+        requires_key=True,
+        allow_custom_base_url=False,
+        maturity="alpha",
+    ),
+    ProviderSpec(
+        id="openrouter",
+        label="OpenRouter",
+        protocol="openai_compatible",
+        base_url="https://openrouter.ai/api/v1",
+        default_model="google/gemini-2.5-flash",
+        requires_key=True,
+        allow_custom_base_url=False,
+        maturity="alpha",
     ),
     ProviderSpec(
         id="zai",
@@ -77,6 +83,7 @@ PROVIDER_CATALOG: tuple[ProviderSpec, ...] = (
         default_model="glm-4.5-flash",
         requires_key=True,
         allow_custom_base_url=True,
+        maturity="alpha",
     ),
     ProviderSpec(
         id="together",
@@ -86,6 +93,7 @@ PROVIDER_CATALOG: tuple[ProviderSpec, ...] = (
         default_model="meta-llama/Llama-3.3-70B-Instruct-Turbo",
         requires_key=True,
         allow_custom_base_url=False,
+        maturity="alpha",
     ),
     ProviderSpec(
         id="fireworks",
@@ -95,6 +103,7 @@ PROVIDER_CATALOG: tuple[ProviderSpec, ...] = (
         default_model="accounts/fireworks/models/llama-v3p3-70b-instruct",
         requires_key=True,
         allow_custom_base_url=False,
+        maturity="alpha",
     ),
     ProviderSpec(
         id="ollama",
@@ -104,6 +113,7 @@ PROVIDER_CATALOG: tuple[ProviderSpec, ...] = (
         default_model="qwen2.5:7b",
         requires_key=False,
         allow_custom_base_url=True,
+        maturity="alpha",
     ),
 )
 
