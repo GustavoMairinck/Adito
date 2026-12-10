@@ -10,7 +10,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 from core.datastore import DEFAULT_REPO_SQLITE
-from rpc.errors import ApiError
 from rpc.registry import load_handlers
 
 
@@ -159,12 +158,13 @@ class InicioRpcSyntheticTests(unittest.TestCase):
             "inicio.visao_geral",
             "inicio.pesquisa",
             "inicio.extensao",
-            "inicio.lista",
             "dashboard.kpis",
             "dashboard.top_projects",
             "dashboard.charts",
         ):
             self.assertIn(name, methods, f"Método RPC ausente: {name}")
+        # Contrato: inicio.lista foi descontinuado com a remoção das tabelas de diretório
+        self.assertNotIn("inicio.lista", methods)
 
     def test_filtros_limita_exclusivamente_ao_campus_serra(self) -> None:
         from rpc import inicio
@@ -241,23 +241,41 @@ class InicioRpcSyntheticTests(unittest.TestCase):
         self.assertEqual(sem_campus["kpis"], outro_campus["kpis"])
         self.assertEqual(sem_campus["kpis"]["publico_atendido"], 3)
 
-    def test_pesquisa_kpis_graficos_e_aviso_de_estimativa(self) -> None:
+    def test_pesquisa_kpis_graficos_e_avisos(self) -> None:
         from rpc import inicio
 
         res = inicio.pesquisa({"campus": "Serra"})
         k = res["kpis"]
         self.assertEqual(k["total_projetos"], 2)
-        self.assertEqual(k["projetos_completos"], 1)
-        self.assertEqual(k["projetos_inferidos"], 1)
+        self.assertEqual(k["projetos_aprovados"], 1)
+        self.assertEqual(k["total_orientacoes"], 2)
         self.assertEqual(k["bolsistas_distintos"], 1)
         self.assertEqual(k["voluntarios_distintos"], 1)
-        self.assertEqual(k["investimento_estimado"], 8400.0)
         self.assertEqual(k["obras_unicas"], 3)
         self.assertEqual(k["artigos_periodico"], 2)
         self.assertEqual(k["softwares_patentes"], 1)
-        self.assertEqual(k["bolsistas_produtividade"], 1)
         self.assertEqual(k["grupos_certificados"], 1)
-        self.assertTrue(any("estimativa" in a.lower() for a in res["avisos"]))
+        self.assertEqual(k["membros_ativos_grupos"], 2)
+        self.assertEqual(k["lideres_grupos"], 1)
+        # Payload enxuto: KPIs/gráficos retirados da tela não são mais calculados
+        self.assertEqual(
+            set(k.keys()),
+            {
+                "total_projetos",
+                "projetos_aprovados",
+                "total_orientacoes",
+                "bolsistas_distintos",
+                "voluntarios_distintos",
+                "obras_unicas",
+                "artigos_periodico",
+                "softwares_patentes",
+                "grupos_certificados",
+                "membros_ativos_grupos",
+                "lideres_grupos",
+            },
+        )
+        self.assertNotIn("projetos_por_natureza", res)
+        self.assertTrue(any("sigilosos" in a.lower() for a in res["avisos"]))
         self.assertTrue(any("2015" in a for a in res["avisos"]))
 
         # Filtro por ano < 2015 (2014) retorna evolução anual não vazia em Pesquisa
@@ -276,7 +294,7 @@ class InicioRpcSyntheticTests(unittest.TestCase):
         self.assertEqual(res_2024["kpis"]["obras_unicas"], 1)
         self.assertTrue(any("inferidos" in a.lower() for a in res_2024["avisos"]))
 
-    def test_extensao_kpis_pendencias_sem_participacao_e_extensionistas_sem_publico(self) -> None:
+    def test_extensao_kpis_e_extensionistas_sem_publico(self) -> None:
         from rpc import inicio
 
         res = inicio.extensao({"campus": "Serra"})
@@ -289,80 +307,18 @@ class InicioRpcSyntheticTests(unittest.TestCase):
         self.assertEqual(k["carga_horaria_total"], 45.0)
         # Extensionistas Serra: p_ana (coord + equipe), p_bruno (coord), p_bols1 (equipe) = 3 (sem p_pub1/p_pub2!)
         self.assertEqual(k["extensionistas_distintos"], 3)
-        self.assertEqual(k["acoes_fomento_externo"], 1)  # apenas FAPES
-        self.assertEqual(k["pendencias_relatorio"], 2)  # ações 2 e 3
-        self.assertEqual(k["acoes_sem_participacao"], 2)  # ações 2 e 3
-
-    def test_lista_todas_entidades_busca_sem_acento_link_lattes_e_rejeicao_invalida(self) -> None:
-        from rpc import inicio
-
-        # 1. Projetos nunca expõe flag_sigilo e ano_inicio usa formato text (sem separador de milhar)
-        proj = inicio.lista({"entidade": "projetos", "campus": "Serra", "busca": "industria"})
-        self.assertEqual(proj["total"], 1)
-        self.assertEqual(proj["rows"][0]["titulo_projeto"], "IA na Indústria")
-        self.assertNotIn("flag_sigilo", proj["rows"][0])
-        self.assertEqual(proj["field_formats"].get("ano_inicio"), "text")
-
-        # 2. Produções deduplicadas por id_producao e busca por 1 autor preserva todos os coautores separados por ", "
-        prod = inicio.lista({"entidade": "producoes", "campus": "Serra", "ano": 2024, "busca": "Ana Silva"})
-        self.assertEqual(prod["total"], 1)
-        self.assertIn("Ana Silva", prod["rows"][0]["autores"])
-        self.assertIn("Bruno Costa", prod["rows"][0]["autores"])
-        self.assertIn(", ", prod["rows"][0]["autores"])
-
-        # 3. Pesquisadores monta link_lattes apenas para 16 dígitos
-        pesq = inicio.lista({"entidade": "pesquisadores", "campus": "Serra"})
-        self.assertEqual(pesq["total"], 2)
-        by_name = {r["nome_pesquisador"]: r for r in pesq["rows"]}
-        self.assertEqual(by_name["Ana Silva"]["link_lattes"], "http://lattes.cnpq.br/1234567890123456")
-        self.assertEqual(by_name["Bruno Costa"]["link_lattes"], "")
-
-        # 4. Grupos Serra não traz Centro-Serrano, deduplica membros_ativos e busca por membro preserva agregados
-        grp = inicio.lista({"entidade": "grupos", "campus": "Serra", "busca": "Estudante Um"})
-        self.assertEqual(grp["total"], 1)
-        self.assertEqual(grp["rows"][0]["nome_grupo"], "Núcleo de Robótica")
-        self.assertEqual(grp["rows"][0]["membros_ativos"], 2)
-        self.assertIn("Ana Silva", grp["rows"][0]["lideres"])
-
-        # 5. Extensão: fomento, pendências, sem_participacao, extensionistas (busca por ação preserva agregados da pessoa)
-        fom = inicio.lista({"entidade": "fomento", "campus": "Serra"})
-        self.assertEqual(fom["total"], 1)
-        self.assertEqual(fom["rows"][0]["orgao_fomento"], "FAPES")
-
-        pend = inicio.lista({"entidade": "pendencias", "campus": "Serra"})
-        self.assertEqual(pend["total"], 2)
-
-        sem_p = inicio.lista({"entidade": "sem_participacao", "campus": "Serra"})
-        self.assertEqual(sem_p["total"], 2)
-
-        ext = inicio.lista({"entidade": "extensionistas", "campus": "Serra"})
-        self.assertEqual(ext["total"], 3)
-        nomes_ext = {r["nome"] for r in ext["rows"]}
-        self.assertEqual(nomes_ext, {"Ana Silva", "Bruno Costa", "Aluno Bolsista"})
-
-        ext_busca = inicio.lista({"entidade": "extensionistas", "campus": "Serra", "busca": "Robótica"})
-        by_ext = {r["nome"]: r for r in ext_busca["rows"]}
-        self.assertIn("Ana Silva", by_ext)
-        # Ana Silva coordena ação 1 (Robótica) e ação 3 (Projeto Ensino Serra) — busca por Robótica preserva total=2 ações!
-        self.assertEqual(by_ext["Ana Silva"]["acoes_distintas"], 2)
-
-        # Busca por papel "Coordenador" encontra também quem só coordena ação (Bruno Costa não está em equipe_execucao)
-        ext_coord = inicio.lista({"entidade": "extensionistas", "campus": "Serra", "busca": "Coordenador"})
-        nomes_coord = {r["nome"] for r in ext_coord["rows"]}
-        self.assertIn("Bruno Costa", nomes_coord)
-        self.assertIn("Ana Silva", nomes_coord)
-
-        # 6. Exportação respeita flag truncated
-        with patch.object(inicio, "EXPORT_MAX_ROWS", 1):
-            exp_res = inicio.lista({"entidade": "pendencias", "campus": "Serra", "export": True})
-        self.assertEqual(len(exp_res["rows"]), 1)
-        self.assertEqual(exp_res["total"], 2)
-        self.assertTrue(exp_res["truncated"])
-
-        # 7. Entidade inválida rejeitada com 400
-        with self.assertRaises(ApiError) as ctx:
-            inicio.lista({"entidade": "tabela_inexistente"})
-        self.assertEqual(ctx.exception.status, 400)
+        self.assertEqual(
+            set(k.keys()),
+            {
+                "total_acoes",
+                "acoes_extensao",
+                "total_participacoes",
+                "publico_distinto",
+                "total_certificados",
+                "carga_horaria_total",
+                "extensionistas_distintos",
+            },
+        )
 
     def test_anos_minimos_por_base_preservados_mesmo_com_filtro_ano(self) -> None:
         from rpc import inicio
@@ -403,7 +359,6 @@ class InicioRpcRealDatabaseTests(unittest.TestCase):
             vg = inicio.visao_geral({"campus": "Serra"})
             pesq = inicio.pesquisa({"campus": "Serra"})
             ext = inicio.extensao({"campus": "Serra"})
-            lst = inicio.lista({"entidade": "projetos", "campus": "Serra", "page": 1, "page_size": 10})
             elapsed_ms = (time.monotonic() - t0) * 1000
 
         self.assertEqual(flt["campi"], ["Serra"])
@@ -415,10 +370,8 @@ class InicioRpcRealDatabaseTests(unittest.TestCase):
         self.assertGreater(vg["kpis"]["acoes_extensao"], 0)
         self.assertGreater(pesq["kpis"]["obras_unicas"], 0)
         self.assertGreater(ext["kpis"]["publico_distinto"], 0)
-        self.assertGreater(lst["total"], 0)
-        self.assertNotIn("flag_sigilo", lst["rows"][0])
-        # Todos os 5 endpoints juntos devem rodar rapidamente em SQLite local
-        self.assertLess(elapsed_ms, 1500, f"Soma dos 5 RPCs demorou {elapsed_ms:.1f} ms")
+        # Todos os 4 endpoints juntos devem rodar rapidamente em SQLite local
+        self.assertLess(elapsed_ms, 1500, f"Soma dos 4 RPCs demorou {elapsed_ms:.1f} ms")
 
 
 if __name__ == "__main__":

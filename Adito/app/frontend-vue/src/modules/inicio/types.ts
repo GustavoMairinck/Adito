@@ -1,9 +1,5 @@
 export type InicioTabKey = 'visao-geral' | 'pesquisa' | 'extensao'
 
-export type InicioPesquisaEntidade = 'projetos' | 'bolsas' | 'producoes' | 'pesquisadores' | 'grupos'
-export type InicioExtensaoEntidade = 'acoes' | 'fomento' | 'pendencias' | 'sem_participacao' | 'extensionistas'
-export type InicioListaEntidade = InicioPesquisaEntidade | InicioExtensaoEntidade
-
 export interface InicioFiltrosDisponiveis {
   campi: string[]
   campus_padrao: string
@@ -58,19 +54,13 @@ export interface InicioVisaoGeralData {
 export interface InicioPesquisaData {
   kpis: {
     total_projetos: number
-    projetos_completos: number
-    projetos_inferidos: number
     projetos_aprovados: number
     total_orientacoes: number
     bolsistas_distintos: number
     voluntarios_distintos: number
-    investimento_estimado: number
     obras_unicas: number
     artigos_periodico: number
     softwares_patentes: number
-    autores_distintos: number
-    pesquisadores_lattes: number
-    bolsistas_produtividade: number
     grupos_certificados: number
     membros_ativos_grupos: number
     lideres_grupos: number
@@ -97,10 +87,6 @@ export interface InicioPesquisaData {
     tipo: string
     obras_unicas: number
   }>
-  projetos_por_natureza: Array<{
-    natureza: string
-    total: number
-  }>
   avisos: string[]
 }
 
@@ -113,9 +99,6 @@ export interface InicioExtensaoData {
     total_certificados: number
     carga_horaria_total: number
     extensionistas_distintos: number
-    acoes_fomento_externo: number
-    pendencias_relatorio: number
-    acoes_sem_participacao: number
   }
   anos_minimos?: {
     acoes: number | null
@@ -125,8 +108,6 @@ export interface InicioExtensaoData {
   evolucao_anual: Array<{
     ano: number
     acoes: number
-    participacoes: number
-    publico_distinto: number
   }>
   acoes_por_tipo: Array<{
     tipo_acao: string
@@ -142,23 +123,6 @@ export interface InicioExtensaoData {
     pessoas_distintas: number
   }>
   avisos: string[]
-}
-
-export interface InicioListaColumn {
-  key: string
-  label: string
-}
-
-export interface InicioListaData {
-  entidade: InicioListaEntidade
-  columns: InicioListaColumn[]
-  field_formats: Record<string, string>
-  rows: Record<string, unknown>[]
-  total: number
-  page: number
-  page_size: number
-  truncated: boolean
-  export_limit: number
 }
 
 export interface InicioChatSuggestion {

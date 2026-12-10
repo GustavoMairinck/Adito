@@ -54,7 +54,7 @@ const kpiItems = computed<InicioKpiItem[]>(() => {
     },
     {
       key: 'pesq-grupos',
-      title: 'Grupos de pesquisa',
+      title: 'Grupos certificados',
       value: formatInt(k?.grupos_certificados),
       subtitle: `${formatInt(k?.membros_ativos_grupos)} membros ativos · ${formatInt(k?.lideres_grupos)} líderes`,
       icon: Award,

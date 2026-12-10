@@ -63,16 +63,15 @@ describe('modules/inicio/views/InicioView.vue', () => {
       if (method === 'inicio.pesquisa') {
         return Promise.resolve({
           kpis: {
-            total_projetos: 215, projetos_completos: 175, projetos_inferidos: 40, projetos_aprovados: 168,
-            total_orientacoes: 680, bolsistas_distintos: 210, voluntarios_distintos: 165, investimento_estimado: 320000,
-            obras_unicas: 1232, artigos_periodico: 410, softwares_patentes: 62, autores_distintos: 93,
-            pesquisadores_lattes: 93, bolsistas_produtividade: 9, grupos_certificados: 28, membros_ativos_grupos: 312, lideres_grupos: 42,
+            total_projetos: 215, projetos_aprovados: 168,
+            total_orientacoes: 680, bolsistas_distintos: 210, voluntarios_distintos: 165,
+            obras_unicas: 1232, artigos_periodico: 410, softwares_patentes: 62,
+            grupos_certificados: 28, membros_ativos_grupos: 312, lideres_grupos: 42,
           },
           evolucao_anual: [{ ano: 2024, projetos: 72, orientacoes: 145, obras_unicas: 420 }],
           bolsas_por_programa: [{ programa: 'pibic', bolsistas: 140, voluntarios: 20, total_orientacoes: 160, investimento_estimado: 190000 }],
           producoes_por_tipo: [{ tipo: 'ARTIGO_OU_EVENTO', obras_unicas: 890 }],
-          projetos_por_natureza: [{ natureza: 'PESQUISA_APLICADA', total: 145 }],
-          avisos: ['Investimento em bolsas é uma estimativa calculada.'],
+          avisos: ['Projetos sigilosos e orientações vinculadas são excluídos da base analítica.'],
         })
       }
       if (method === 'inicio.extensao') {
@@ -80,26 +79,15 @@ describe('modules/inicio/views/InicioView.vue', () => {
           kpis: {
             total_acoes: 207, acoes_extensao: 164, total_participacoes: 6741, publico_distinto: 4120,
             total_certificados: 4890, carga_horaria_total: 24600, extensionistas_distintos: 385,
-            acoes_fomento_externo: 34, pendencias_relatorio: 56, acoes_sem_participacao: 114,
           },
-          evolucao_anual: [{ ano: 2024, acoes: 68, participacoes: 2400, publico_distinto: 1520 }],
+          evolucao_anual: [{ ano: 2024, acoes: 68 }],
           acoes_por_tipo: [{ tipo_acao: 'Projeto', total: 84 }],
           acoes_por_area: [{ grande_area: 'Engenharias', total: 70 }],
           equipe_por_vinculo: [{ vinculo: 'Aluno', vinculos: 1120, pessoas_distintas: 240 }],
           avisos: ['Ações de extensão não possuem valores monetários.'],
         })
       }
-      return Promise.resolve({
-        entidade: 'projetos',
-        columns: [{ key: 'titulo_projeto', label: 'Título do projeto' }],
-        field_formats: {},
-        rows: [{ titulo_projeto: 'Projeto Teste' }],
-        total: 1,
-        page: 1,
-        page_size: 10,
-        truncated: false,
-        export_limit: 5000,
-      })
+      return Promise.resolve({})
     })
   })
 
@@ -134,6 +122,8 @@ describe('modules/inicio/views/InicioView.vue', () => {
     await flushPromises()
     expect(wrapper.find('[data-testid="inicio-tab-pesquisa"]').exists()).toBe(true)
     expect(wrapper.findAll('[data-testid^="kpi-pesq-"]')).toHaveLength(4)
+    expect(wrapper.find('[data-testid="inicio-tab-pesquisa"]').text()).toContain('Grupos certificados')
+    expect(wrapper.find('[data-testid="inicio-tab-pesquisa"]').text()).not.toContain('Grupos de pesquisa')
     expect(wrapper.find('[data-testid="inicio-pesq-ir-explorar"]').exists()).toBe(true)
     expect(callMock).toHaveBeenCalledWith('inicio.pesquisa', expect.objectContaining({ campus: 'Serra' }), expect.any(Object))
 
@@ -232,10 +222,10 @@ describe('modules/inicio/views/InicioView.vue', () => {
       if (method === 'inicio.pesquisa') {
         return Promise.resolve({
           kpis: {
-            total_projetos: 22, projetos_completos: 20, projetos_inferidos: 2, projetos_aprovados: 20,
-            total_orientacoes: 120, bolsistas_distintos: 40, voluntarios_distintos: 30, investimento_estimado: 50000,
-            obras_unicas: 300, artigos_periodico: 100, softwares_patentes: 10, autores_distintos: 20,
-            pesquisadores_lattes: 20, bolsistas_produtividade: 2, grupos_certificados: 10, membros_ativos_grupos: 80, lideres_grupos: 12,
+            total_projetos: 22, projetos_aprovados: 20,
+            total_orientacoes: 120, bolsistas_distintos: 40, voluntarios_distintos: 30,
+            obras_unicas: 300, artigos_periodico: 100, softwares_patentes: 10,
+            grupos_certificados: 10, membros_ativos_grupos: 80, lideres_grupos: 12,
           },
           evolucao_anual: [
             { ano: 2020, projetos: 0, orientacoes: 47, obras_unicas: 157 },
@@ -244,7 +234,6 @@ describe('modules/inicio/views/InicioView.vue', () => {
           ],
           bolsas_por_programa: [],
           producoes_por_tipo: [],
-          projetos_por_natureza: [],
           avisos: [],
         })
       }

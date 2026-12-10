@@ -1,14 +1,13 @@
-"""Endpoints RPC somente-leitura da aba Início (Pesquisa/Horizon e Extensão/SRC) sobre as 8 views do dados.db."""
+"""Endpoints RPC somente-leitura da aba Início (Pesquisa e Produção e Extensão e Comunidade) sobre as views do dados.db."""
 from __future__ import annotations
 
 from typing import Any
 
 from core.datastore import connect_dados
 
-from .params import Bool, Choice, Int, Str, validate
+from .params import Int, Str, validate
 from .registry import rpc
 
-EXPORT_MAX_ROWS = 5000
 CAMPUS_INICIO = "Serra"
 MIN_ANO_SERIE_HISTORICA = 2015
 MAX_ANO_INICIO = 2026
@@ -30,19 +29,6 @@ _SENTINEL_MISSING: tuple[str, ...] = (
     "Sem Ação Vinculante",
 )
 
-ENTIDADES_VALIDAS: tuple[str, ...] = (
-    "projetos",
-    "bolsas",
-    "producoes",
-    "pesquisadores",
-    "grupos",
-    "acoes",
-    "fomento",
-    "pendencias",
-    "sem_participacao",
-    "extensionistas",
-)
-
 _FILTROS_BASE_SPEC = {
     "campus": Str(default="", max_length=120, allow_blank=True, allow_null=True),
     "ano": Int(default=None, min_value=1900, allow_null=True),
@@ -60,17 +46,6 @@ _EXTENSAO_SPEC = {
     "grande_area": Str(default="", max_length=160, allow_blank=True, allow_null=True),
     "natureza": Str(default="", max_length=80, allow_blank=True, allow_null=True),
     "tipo_acao": Str(default="", max_length=80, allow_blank=True, allow_null=True),
-}
-
-_LISTA_SPEC = {
-    "entidade": Choice(required=True, choices=ENTIDADES_VALIDAS),
-    **_PESQUISA_SPEC,
-    "natureza": Str(default="", max_length=80, allow_blank=True, allow_null=True),
-    "tipo_acao": Str(default="", max_length=80, allow_blank=True, allow_null=True),
-    "busca": Str(default="", max_length=200, allow_blank=True, allow_null=True),
-    "page": Int(default=1, min_value=1),
-    "page_size": Choice(default=10, choices=(10, 20, 50)),
-    "export": Bool(default=False),
 }
 
 
@@ -123,15 +98,6 @@ def _evolucao_ano_clause(col: str, ano: int | None, alias: str = "") -> tuple[st
     if ano is None:
         return f"{target} IS NOT NULL AND {target} >= ?", [MIN_ANO_SERIE_HISTORICA]
     return f"{target} IS NOT NULL", []
-
-
-def _search_clause(columns: tuple[str, ...], busca: str | None) -> tuple[str | None, list[Any]]:
-    term = (busca or "").strip()
-    if not term:
-        return None, []
-    pat = f"%{_escape_like(term)}%"
-    sql = "(" + " OR ".join(f"{c} LIKE ? ESCAPE '\\'" for c in columns) + ")"
-    return sql, [pat] * len(columns)
 
 
 def _where(parts: list[tuple[str | None, list[Any]]]) -> tuple[str, list[Any]]:
@@ -510,8 +476,6 @@ def pesquisa(params: dict) -> dict[str, Any]:
             f"""
             SELECT
                 COUNT(DISTINCT id_projeto) AS total_projetos,
-                COUNT(DISTINCT CASE WHEN flag_projeto_completo = 1 THEN id_projeto END) AS projetos_completos,
-                COUNT(DISTINCT CASE WHEN flag_projeto_completo = 0 THEN id_projeto END) AS projetos_inferidos,
                 COUNT(DISTINCT CASE WHEN flag_aprovado = 1 THEN id_projeto END) AS projetos_aprovados
             FROM vfact_projeto_pesquisa_resolved{w_proj}
             """,
@@ -530,8 +494,7 @@ def pesquisa(params: dict) -> dict[str, Any]:
             SELECT
                 COUNT(DISTINCT id_orientacao) AS total_orientacoes,
                 COUNT(DISTINCT CASE WHEN modalidade = 'BOLSISTA' THEN id_pessoa_orientado END) AS bolsistas_distintos,
-                COUNT(DISTINCT CASE WHEN modalidade = 'VOLUNTARIO' THEN id_pessoa_orientado END) AS voluntarios_distintos,
-                ROUND(COALESCE(SUM(investimento_total_estimado), 0), 2) AS investimento_estimado
+                COUNT(DISTINCT CASE WHEN modalidade = 'VOLUNTARIO' THEN id_pessoa_orientado END) AS voluntarios_distintos
             FROM vfact_orientacao_bolsa_resolved{w_bolsa}
             """,
             p_bolsa,
@@ -548,26 +511,10 @@ def pesquisa(params: dict) -> dict[str, Any]:
             SELECT
                 COUNT(DISTINCT id_producao) AS obras_unicas,
                 COUNT(DISTINCT CASE WHEN flag_artigo_periodico = 1 THEN id_producao END) AS artigos_periodico,
-                COUNT(DISTINCT CASE WHEN flag_patente_software = 1 OR flag_software_sem_patente = 1 THEN id_producao END) AS softwares_patentes,
-                COUNT(DISTINCT id_pessoa_autor) AS autores_distintos
+                COUNT(DISTINCT CASE WHEN flag_patente_software = 1 OR flag_software_sem_patente = 1 THEN id_producao END) AS softwares_patentes
             FROM vfact_producao_cientifica_resolved{w_prod}
             """,
             p_prod,
-        )
-
-        w_cv, p_cv = _where([
-            _campus_clause("vfact_pesquisador_curriculo_resolved", campus),
-            _eq_or_like("grandes_areas", grande_area, exact_like=False),
-        ])
-        cv_kpis = _fetchone(
-            conn,
-            f"""
-            SELECT
-                COUNT(DISTINCT id_pessoa_pesquisador) AS pesquisadores_lattes,
-                COUNT(DISTINCT CASE WHEN flag_bolsista_produtividade = 1 THEN id_pessoa_pesquisador END) AS bolsistas_produtividade
-            FROM vfact_pesquisador_curriculo_resolved{w_cv}
-            """,
-            p_cv,
         )
 
         w_grp, p_grp = _where([
@@ -695,25 +642,6 @@ def pesquisa(params: dict) -> dict[str, Any]:
             p_pt,
         )
 
-        # Projetos por natureza e por parecer
-        w_pn, p_pn = _where([
-            _campus_clause("vfact_projeto_pesquisa_resolved", campus),
-            _nao_sigiloso_clause(),
-            _ano_clause("ano_inicio", ano),
-            _eq_or_like("grande_area", grande_area),
-            _eq_or_like("natureza_projeto", natureza_projeto),
-            ("natureza_projeto IS NOT NULL AND natureza_projeto <> 'Não Informado'", []),
-        ])
-        projetos_por_natureza = _fetchall(
-            conn,
-            f"""
-            SELECT natureza_projeto AS natureza, COUNT(DISTINCT id_projeto) AS total
-            FROM vfact_projeto_pesquisa_resolved{w_pn}
-            GROUP BY natureza_projeto
-            ORDER BY total DESC, natureza_projeto ASC
-            """,
-            p_pn,
-        )
         anos_minimos = {
             "projetos": _min_ano(
                 conn, "vfact_projeto_pesquisa_resolved", "ano_inicio", campus, [_nao_sigiloso_clause()]
@@ -723,7 +651,7 @@ def pesquisa(params: dict) -> dict[str, Any]:
         }
 
     avisos = [
-        "Investimento em bolsas é uma estimativa calculada (não folha de pagamento comprovada). Projetos sigilosos e orientações vinculadas são excluídos da base analítica.",
+        "Projetos sigilosos e orientações vinculadas são excluídos da base analítica.",
     ]
     if ano is None:
         avisos.append(
@@ -731,7 +659,7 @@ def pesquisa(params: dict) -> dict[str, Any]:
         )
     else:
         avisos.append(
-            "Projetos inferidos de orientações não possuem data de início e ficam fora do filtro por ano; currículos Lattes e grupos certificados do CNPq refletem o total do campus."
+            "Projetos inferidos de orientações não possuem data de início e ficam fora do filtro por ano; grupos certificados do CNPq refletem o total do campus."
         )
     if grande_area:
         avisos.append("A frente de produção científica (Lattes) não possui coluna de grande área e exibe o recorte por campus/ano.")
@@ -743,19 +671,13 @@ def pesquisa(params: dict) -> dict[str, Any]:
     return {
         "kpis": {
             "total_projetos": int(proj_kpis.get("total_projetos") or 0),
-            "projetos_completos": int(proj_kpis.get("projetos_completos") or 0),
-            "projetos_inferidos": int(proj_kpis.get("projetos_inferidos") or 0),
             "projetos_aprovados": int(proj_kpis.get("projetos_aprovados") or 0),
             "total_orientacoes": int(bolsa_kpis.get("total_orientacoes") or 0),
             "bolsistas_distintos": int(bolsa_kpis.get("bolsistas_distintos") or 0),
             "voluntarios_distintos": int(bolsa_kpis.get("voluntarios_distintos") or 0),
-            "investimento_estimado": float(bolsa_kpis.get("investimento_estimado") or 0.0),
             "obras_unicas": int(prod_kpis.get("obras_unicas") or 0),
             "artigos_periodico": int(prod_kpis.get("artigos_periodico") or 0),
             "softwares_patentes": int(prod_kpis.get("softwares_patentes") or 0),
-            "autores_distintos": int(prod_kpis.get("autores_distintos") or 0),
-            "pesquisadores_lattes": int(cv_kpis.get("pesquisadores_lattes") or 0),
-            "bolsistas_produtividade": int(cv_kpis.get("bolsistas_produtividade") or 0),
             "grupos_certificados": int(grp_kpis.get("grupos_certificados") or 0),
             "membros_ativos_grupos": int(grp_kpis.get("membros_ativos_grupos") or 0),
             "lideres_grupos": int(grp_kpis.get("lideres_grupos") or 0),
@@ -764,7 +686,6 @@ def pesquisa(params: dict) -> dict[str, Any]:
         "evolucao_anual": evolucao_anual,
         "bolsas_por_programa": bolsas_por_programa,
         "producoes_por_tipo": producoes_por_tipo,
-        "projetos_por_natureza": projetos_por_natureza,
         "avisos": avisos,
     }
 
@@ -785,12 +706,7 @@ def extensao(params: dict) -> dict[str, Any]:
             f"""
             SELECT
                 COUNT(DISTINCT a.id_acao) AS total_acoes,
-                COUNT(DISTINCT CASE WHEN a.natureza LIKE 'Extensão' THEN a.id_acao END) AS acoes_extensao,
-                COUNT(DISTINCT CASE WHEN a.orgao_fomento <> 'Recurso Próprio / Sem Fomento' AND a.orgao_fomento <> 'Não Informado' THEN a.id_acao END) AS acoes_fomento_externo,
-                COUNT(DISTINCT CASE WHEN a.flag_relatorio_aprovado = 0 THEN a.id_acao END) AS pendencias_relatorio,
-                COUNT(DISTINCT CASE WHEN NOT EXISTS (
-                    SELECT 1 FROM vfact_extensao_participacao_resolved p WHERE p.id_acao = a.id_acao
-                ) THEN a.id_acao END) AS acoes_sem_participacao
+                COUNT(DISTINCT CASE WHEN a.natureza LIKE 'Extensão' THEN a.id_acao END) AS acoes_extensao
             FROM vfact_extensao_acao_resolved a{w_acao}
             """,
             p_acao,
@@ -846,41 +762,21 @@ def extensao(params: dict) -> dict[str, Any]:
             [*p_coord, *p_eq],
         ).get("total", 0)
 
-        # Evolução anual (ações e público atendido)
-        series_map: dict[int, dict[str, int]] = {}
+        # Evolução anual (ações cadastradas)
         w_ay, p_ay = _where([
             *_extensao_acao_filter_parts(campus, ano, grande_area, natureza, tipo_acao, alias="a"),
             _evolucao_ano_clause("ano_cadastro", ano, alias="a"),
         ])
-        for r in _fetchall(
-            conn,
-            f"SELECT a.ano_cadastro AS ano, COUNT(DISTINCT a.id_acao) AS total "
-            f"FROM vfact_extensao_acao_resolved a{w_ay} GROUP BY a.ano_cadastro",
-            p_ay,
-        ):
-            yi = int(r["ano"])
-            series_map.setdefault(yi, {"ano": yi, "acoes": 0, "participacoes": 0, "publico_distinto": 0})
-            series_map[yi]["acoes"] = int(r["total"] or 0)
-
-        w_py, p_py = _where([
-            _campus_clause("vfact_extensao_participacao_resolved", campus, alias="p"),
-            _ano_clause("ano_participacao", ano, alias="p"),
-            _eq_or_like("grande_area", grande_area, alias="p"),
-            _eq_or_like("tipo_acao", tipo_acao, alias="p"),
-            _eq_or_like("natureza", natureza, alias="a") if natureza else (None, []),
-            _evolucao_ano_clause("ano_participacao", ano, alias="p"),
-        ])
-        for r in _fetchall(
-            conn,
-            f"SELECT p.ano_participacao AS ano, COUNT(*) AS participacoes, COUNT(DISTINCT p.id_pessoa_participante) AS publico "
-            f"FROM vfact_extensao_participacao_resolved p{join_a_part}{w_py} GROUP BY p.ano_participacao",
-            p_py,
-        ):
-            yi = int(r["ano"])
-            series_map.setdefault(yi, {"ano": yi, "acoes": 0, "participacoes": 0, "publico_distinto": 0})
-            series_map[yi]["participacoes"] = int(r["participacoes"] or 0)
-            series_map[yi]["publico_distinto"] = int(r["publico"] or 0)
-        evolucao_anual = [series_map[y] for y in sorted(series_map.keys())]
+        evolucao_anual = [
+            {"ano": int(r["ano"]), "acoes": int(r["total"] or 0)}
+            for r in _fetchall(
+                conn,
+                f"SELECT a.ano_cadastro AS ano, COUNT(DISTINCT a.id_acao) AS total "
+                f"FROM vfact_extensao_acao_resolved a{w_ay} GROUP BY a.ano_cadastro ORDER BY a.ano_cadastro ASC",
+                p_ay,
+            )
+            if r.get("ano") is not None
+        ]
 
         # Distribuições
         acoes_por_tipo = _fetchall(
@@ -953,9 +849,6 @@ def extensao(params: dict) -> dict[str, Any]:
             "total_certificados": int(part_kpis.get("total_certificados") or 0),
             "carga_horaria_total": float(part_kpis.get("carga_horaria_total") or 0.0),
             "extensionistas_distintos": int(extensionistas_distintos or 0),
-            "acoes_fomento_externo": int(acao_kpis.get("acoes_fomento_externo") or 0),
-            "pendencias_relatorio": int(acao_kpis.get("pendencias_relatorio") or 0),
-            "acoes_sem_participacao": int(acao_kpis.get("acoes_sem_participacao") or 0),
         },
         "anos_minimos": anos_minimos,
         "evolucao_anual": evolucao_anual,
@@ -965,413 +858,3 @@ def extensao(params: dict) -> dict[str, Any]:
         "avisos": avisos_ext,
     }
 
-
-def _lista_query_config(
-    entidade: str,
-    campus: str,
-    ano: int | None,
-    grande_area: str,
-    natureza_projeto: str,
-    programa_fomento: str,
-    natureza: str,
-    tipo_acao: str,
-    busca: str,
-) -> tuple[str, str, list[Any], list[dict[str, str]], dict[str, str]]:
-    """Devolve (count_sql, data_sql_sem_limit, params, columns_meta, field_formats)."""
-    if entidade == "projetos":
-        w, p = _where([
-            _campus_clause("vfact_projeto_pesquisa_resolved", campus),
-            _nao_sigiloso_clause(),
-            _ano_clause("ano_inicio", ano),
-            _eq_or_like("grande_area", grande_area),
-            _eq_or_like("natureza_projeto", natureza_projeto),
-            _search_clause(
-                ("titulo_projeto", "coordenador_nome", "grande_area", "area_conhecimento", "parceiros_demandantes", "palavras_chave"),
-                busca,
-            ),
-        ])
-        count_sql = f"SELECT COUNT(DISTINCT id_projeto) FROM vfact_projeto_pesquisa_resolved{w}"
-        data_sql = f"""
-            SELECT
-                titulo_projeto,
-                coordenador_nome,
-                natureza_projeto,
-                parecer_diretoria,
-                grande_area,
-                ano_inicio,
-                campus,
-                parceiros_demandantes
-            FROM vfact_projeto_pesquisa_resolved{w}
-            ORDER BY COALESCE(ano_inicio, 0) DESC, titulo_projeto ASC
-        """
-        cols = [
-            {"key": "titulo_projeto", "label": "Título do projeto"},
-            {"key": "coordenador_nome", "label": "Coordenador"},
-            {"key": "natureza_projeto", "label": "Natureza"},
-            {"key": "parecer_diretoria", "label": "Parecer"},
-            {"key": "grande_area", "label": "Grande área"},
-            {"key": "ano_inicio", "label": "Ano"},
-            {"key": "campus", "label": "Campus"},
-            {"key": "parceiros_demandantes", "label": "Parceiros demandantes"},
-        ]
-        fmts = {"ano_inicio": "text"}
-        return count_sql, data_sql, p, cols, fmts
-
-    if entidade == "bolsas":
-        w, p = _where([
-            _campus_clause("vfact_orientacao_bolsa_resolved", campus),
-            _ano_clause("ano", ano),
-            _eq_or_like("grande_area", grande_area),
-            _eq_or_like("programa_fomento", programa_fomento),
-            _search_clause(
-                ("titulo_plano_trabalho", "titulo_projeto", "nome_orientado", "nome_orientador", "programa_fomento", "agencia_financiadora"),
-                busca,
-            ),
-        ])
-        count_sql = f"SELECT COUNT(DISTINCT id_orientacao) FROM vfact_orientacao_bolsa_resolved{w}"
-        data_sql = f"""
-            SELECT
-                titulo_plano_trabalho,
-                titulo_projeto,
-                nome_orientado,
-                nome_orientador,
-                programa_fomento,
-                modalidade,
-                ano,
-                ROUND(COALESCE(investimento_total_estimado, 0), 2) AS investimento_total_estimado,
-                campus
-            FROM vfact_orientacao_bolsa_resolved{w}
-            ORDER BY COALESCE(ano, 0) DESC, investimento_total_estimado DESC, titulo_plano_trabalho ASC
-        """
-        cols = [
-            {"key": "titulo_plano_trabalho", "label": "Plano de trabalho"},
-            {"key": "titulo_projeto", "label": "Projeto"},
-            {"key": "nome_orientado", "label": "Orientando"},
-            {"key": "nome_orientador", "label": "Orientador"},
-            {"key": "programa_fomento", "label": "Programa"},
-            {"key": "modalidade", "label": "Modalidade"},
-            {"key": "ano", "label": "Ano"},
-            {"key": "investimento_total_estimado", "label": "Investimento estimado (R$)"},
-            {"key": "campus", "label": "Campus"},
-        ]
-        fmts = {"ano": "text", "investimento_total_estimado": "currency"}
-        return count_sql, data_sql, p, cols, fmts
-
-    if entidade == "producoes":
-        base_parts = [
-            _campus_clause("vfact_producao_cientifica_resolved", campus),
-            _ano_clause("ano", ano),
-        ]
-        search_part = _search_clause(
-            ("titulo_producao", "nome_autor", "veiculo_publicacao", "tipo_macro_producao", "subtipo_producao"),
-            busca,
-        )
-        if search_part[0]:
-            # Filtra primeiro os id_producao que casam com a busca para preservar todos os coautores no GROUP_CONCAT.
-            w_match, p_match = _where([*base_parts, search_part])
-            w, p = _where([
-                *base_parts,
-                (f"id_producao IN (SELECT DISTINCT id_producao FROM vfact_producao_cientifica_resolved{w_match})", p_match),
-            ])
-        else:
-            w, p = _where(base_parts)
-        count_sql = f"SELECT COUNT(DISTINCT id_producao) FROM vfact_producao_cientifica_resolved{w}"
-        data_sql = f"""
-            SELECT
-                MAX(titulo_producao) AS titulo_producao,
-                MAX(ano) AS ano,
-                MAX(tipo_macro_producao) AS tipo_macro_producao,
-                MAX(subtipo_producao) AS subtipo_producao,
-                MAX(veiculo_publicacao) AS veiculo_publicacao,
-                REPLACE(GROUP_CONCAT(DISTINCT nome_autor), ',', ', ') AS autores,
-                MAX(campus) AS campus
-            FROM vfact_producao_cientifica_resolved{w}
-            GROUP BY id_producao
-            ORDER BY COALESCE(MAX(ano), 0) DESC, MAX(titulo_producao) ASC
-        """
-        cols = [
-            {"key": "titulo_producao", "label": "Título da obra"},
-            {"key": "ano", "label": "Ano"},
-            {"key": "tipo_macro_producao", "label": "Tipo"},
-            {"key": "subtipo_producao", "label": "Subtipo"},
-            {"key": "veiculo_publicacao", "label": "Veículo"},
-            {"key": "autores", "label": "Autores"},
-            {"key": "campus", "label": "Campus"},
-        ]
-        fmts = {"ano": "text"}
-        return count_sql, data_sql, p, cols, fmts
-
-    if entidade == "pesquisadores":
-        w, p = _where([
-            _campus_clause("vfact_pesquisador_curriculo_resolved", campus),
-            _eq_or_like("grandes_areas", grande_area, exact_like=False),
-            _search_clause(
-                ("nome_pesquisador", "titulacao", "grandes_areas", "areas_atuacao", "linhas_pesquisa", "idiomas", "bolsa_produtividade"),
-                busca,
-            ),
-        ])
-        count_sql = f"SELECT COUNT(DISTINCT id_pessoa_pesquisador) FROM vfact_pesquisador_curriculo_resolved{w}"
-        data_sql = f"""
-            SELECT
-                nome_pesquisador,
-                titulacao,
-                bolsa_produtividade,
-                grandes_areas,
-                linhas_pesquisa,
-                campus,
-                CASE
-                    WHEN id_lattes IS NOT NULL
-                         AND LENGTH(TRIM(id_lattes)) = 16
-                         AND TRIM(id_lattes) NOT GLOB '*[^0-9]*'
-                    THEN 'http://lattes.cnpq.br/' || TRIM(id_lattes)
-                    ELSE ''
-                END AS link_lattes
-            FROM vfact_pesquisador_curriculo_resolved{w}
-            ORDER BY flag_bolsista_produtividade DESC, nome_pesquisador ASC
-        """
-        cols = [
-            {"key": "nome_pesquisador", "label": "Pesquisador"},
-            {"key": "titulacao", "label": "Titulação"},
-            {"key": "bolsa_produtividade", "label": "Bolsa PQ"},
-            {"key": "grandes_areas", "label": "Grandes áreas"},
-            {"key": "linhas_pesquisa", "label": "Linhas de pesquisa"},
-            {"key": "campus", "label": "Campus"},
-            {"key": "link_lattes", "label": "Currículo Lattes"},
-        ]
-        return count_sql, data_sql, p, cols, {}
-
-    if entidade == "grupos":
-        base_parts = [
-            _campus_clause("vfact_grupo_pesquisa_membro_resolved", campus),
-            _eq_or_like("grande_area", grande_area),
-            ("(ano_formacao IS NULL OR ano_formacao <= ?)", [MAX_ANO_INICIO]),
-        ]
-        search_part = _search_clause(
-            ("nome_grupo", "sigla_grupo", "nome_membro", "grande_area", "area_conhecimento", "linhas_pesquisa", "instituicoes_parceiras"),
-            busca,
-        )
-        if search_part[0]:
-            # Filtra primeiro os id_grupo_pesquisa que casam com a busca para preservar membros_ativos e lideres completos.
-            w_match, p_match = _where([*base_parts, search_part])
-            w, p = _where([
-                *base_parts,
-                (
-                    f"id_grupo_pesquisa IN (SELECT DISTINCT id_grupo_pesquisa FROM vfact_grupo_pesquisa_membro_resolved{w_match})",
-                    p_match,
-                ),
-            ])
-        else:
-            w, p = _where(base_parts)
-        count_sql = f"SELECT COUNT(DISTINCT id_grupo_pesquisa) FROM vfact_grupo_pesquisa_membro_resolved{w}"
-        data_sql = f"""
-            SELECT
-                nome_grupo,
-                MAX(situacao_grupo) AS situacao_grupo,
-                MAX(ano_formacao) AS ano_formacao,
-                MAX(grande_area) AS grande_area,
-                COUNT(DISTINCT CASE WHEN flag_ativo = 1 THEN id_pessoa_membro END) AS membros_ativos,
-                COALESCE(REPLACE(GROUP_CONCAT(DISTINCT CASE WHEN flag_lider = 1 THEN nome_membro END), ',', ', '), 'Não Informado') AS lideres,
-                MAX(instituicoes_parceiras) AS instituicoes_parceiras,
-                MAX(campus) AS campus
-            FROM vfact_grupo_pesquisa_membro_resolved{w}
-            GROUP BY id_grupo_pesquisa, nome_grupo
-            ORDER BY membros_ativos DESC, nome_grupo ASC
-        """
-        cols = [
-            {"key": "nome_grupo", "label": "Grupo de pesquisa"},
-            {"key": "situacao_grupo", "label": "Situação"},
-            {"key": "ano_formacao", "label": "Ano formação"},
-            {"key": "grande_area", "label": "Grande área"},
-            {"key": "membros_ativos", "label": "Membros ativos"},
-            {"key": "lideres", "label": "Líderes"},
-            {"key": "instituicoes_parceiras", "label": "Instituições parceiras"},
-            {"key": "campus", "label": "Campus"},
-        ]
-        fmts = {"ano_formacao": "text", "membros_ativos": "integer"}
-        return count_sql, data_sql, p, cols, fmts
-
-    if entidade in ("acoes", "fomento", "pendencias", "sem_participacao"):
-        extra: list[tuple[str | None, list[Any]]] = []
-        if entidade == "fomento":
-            extra.append(("a.orgao_fomento <> 'Recurso Próprio / Sem Fomento' AND a.orgao_fomento <> 'Não Informado'", []))
-        elif entidade == "pendencias":
-            extra.append(("a.flag_relatorio_aprovado = 0", []))
-        elif entidade == "sem_participacao":
-            extra.append((
-                "NOT EXISTS (SELECT 1 FROM vfact_extensao_participacao_resolved p WHERE p.id_acao = a.id_acao)",
-                [],
-            ))
-
-        w, p = _where([
-            *_extensao_acao_filter_parts(campus, ano, grande_area, natureza, tipo_acao, alias="a"),
-            *extra,
-            _search_clause(
-                ("a.titulo_acao", "a.coordenador_nome", "a.tipo_acao", "a.natureza", "a.grande_area", "a.orgao_fomento"),
-                busca,
-            ),
-        ])
-        count_sql = f"SELECT COUNT(DISTINCT a.id_acao) FROM vfact_extensao_acao_resolved a{w}"
-        data_sql = f"""
-            SELECT
-                a.titulo_acao,
-                a.tipo_acao,
-                a.natureza,
-                a.coordenador_nome,
-                a.grande_area,
-                a.ano_cadastro,
-                a.orgao_fomento,
-                CASE WHEN a.flag_relatorio_aprovado = 1 THEN 'Aprovado' ELSE 'Pendente' END AS status_relatorio,
-                a.qtd_equipe_execucao,
-                a.campus
-            FROM vfact_extensao_acao_resolved a{w}
-            ORDER BY COALESCE(a.ano_cadastro, 0) DESC, a.titulo_acao ASC
-        """
-        cols = [
-            {"key": "titulo_acao", "label": "Título da ação"},
-            {"key": "tipo_acao", "label": "Tipo"},
-            {"key": "natureza", "label": "Natureza"},
-            {"key": "coordenador_nome", "label": "Coordenador"},
-            {"key": "grande_area", "label": "Grande área"},
-            {"key": "ano_cadastro", "label": "Ano"},
-            {"key": "orgao_fomento", "label": "Órgão de fomento"},
-            {"key": "status_relatorio", "label": "Relatório"},
-            {"key": "qtd_equipe_execucao", "label": "Equipe"},
-            {"key": "campus", "label": "Campus"},
-        ]
-        fmts = {"ano_cadastro": "text", "qtd_equipe_execucao": "integer"}
-        return count_sql, data_sql, p, cols, fmts
-
-    # entidade == "extensionistas" (coordenadores + equipe de execução, sem público atendido — BR05)
-    coord_base_parts = [
-        *_extensao_acao_filter_parts(campus, ano, grande_area, natureza, tipo_acao, alias="a"),
-        ("a.id_pessoa_coordenador IS NOT NULL", []),
-    ]
-    join_a_eq = " INNER JOIN vfact_extensao_acao_resolved a ON e.id_acao = a.id_acao" if natureza else ""
-    eq_base_parts = [
-        _campus_clause("vfact_extensao_equipe_execucao_resolved", campus, alias="e"),
-        _ano_clause("ano_inicio", ano, alias="e"),
-        _eq_or_like("grande_area", grande_area, alias="e"),
-        _eq_or_like("tipo_acao", tipo_acao, alias="e"),
-        _eq_or_like("natureza", natureza, alias="a") if natureza else (None, []),
-        ("e.id_pessoa_membro IS NOT NULL", []),
-    ]
-    w_coord, p_coord = _where(coord_base_parts)
-    w_eq, p_eq = _where(eq_base_parts)
-    coord_search = _search_clause(("a.coordenador_nome", "a.titulo_acao", "'Coordenador(a)'"), busca)
-    eq_search = _search_clause(("e.nome_membro", "e.vinculo", "e.papel_membro", "e.titulo_acao"), busca)
-
-    pessoas_cte = f"""
-        pessoas AS (
-            SELECT
-                a.id_pessoa_coordenador AS id_pessoa,
-                a.coordenador_nome AS nome,
-                'Coordenador(a)' AS papel,
-                a.id_acao AS id_acao,
-                NULL AS id_membro_equipe,
-                a.campus AS campus
-            FROM vfact_extensao_acao_resolved a{w_coord}
-            UNION ALL
-            SELECT
-                e.id_pessoa_membro AS id_pessoa,
-                e.nome_membro AS nome,
-                COALESCE(NULLIF(TRIM(e.papel_membro), ''), e.vinculo, 'Equipe') AS papel,
-                e.id_acao AS id_acao,
-                e.id_membro_equipe AS id_membro_equipe,
-                e.campus AS campus
-            FROM vfact_extensao_equipe_execucao_resolved e{join_a_eq}{w_eq}
-        )
-    """
-    if coord_search[0] and eq_search[0]:
-        # Filtra primeiro os id_pessoa que casam com a busca para preservar papeis, acoes_distintas e vinculos_equipe completos.
-        w_coord_m, p_coord_m = _where([*coord_base_parts, coord_search])
-        w_eq_m, p_eq_m = _where([*eq_base_parts, eq_search])
-        cte = f"""
-            WITH {pessoas_cte},
-            matched_ids AS (
-                SELECT a.id_pessoa_coordenador AS id_pessoa
-                FROM vfact_extensao_acao_resolved a{w_coord_m}
-                UNION
-                SELECT e.id_pessoa_membro AS id_pessoa
-                FROM vfact_extensao_equipe_execucao_resolved e{join_a_eq}{w_eq_m}
-            )
-        """
-        filter_matched = " WHERE id_pessoa IN (SELECT id_pessoa FROM matched_ids)"
-        params_all = [*p_coord, *p_eq, *p_coord_m, *p_eq_m]
-    else:
-        cte = f"WITH {pessoas_cte}"
-        filter_matched = ""
-        params_all = [*p_coord, *p_eq]
-
-    count_sql = f"{cte} SELECT COUNT(DISTINCT id_pessoa) FROM pessoas{filter_matched}"
-    data_sql = f"""
-        {cte}
-        SELECT
-            MAX(nome) AS nome,
-            REPLACE(GROUP_CONCAT(DISTINCT papel), ',', ', ') AS papeis,
-            COUNT(DISTINCT id_acao) AS acoes_distintas,
-            COUNT(DISTINCT id_membro_equipe) AS vinculos_equipe,
-            MAX(campus) AS campus
-        FROM pessoas{filter_matched}
-        GROUP BY id_pessoa
-        ORDER BY acoes_distintas DESC, vinculos_equipe DESC, nome ASC
-    """
-    cols = [
-        {"key": "nome", "label": "Extensionista"},
-        {"key": "papeis", "label": "Papéis / Vínculos"},
-        {"key": "acoes_distintas", "label": "Ações distintas"},
-        {"key": "vinculos_equipe", "label": "Vínculos em atividades"},
-        {"key": "campus", "label": "Campus"},
-    ]
-    fmts = {"acoes_distintas": "integer", "vinculos_equipe": "integer"}
-    return count_sql, data_sql, params_all, cols, fmts
-
-
-@rpc("inicio.lista")
-def lista(params: dict) -> dict[str, Any]:
-    clean = validate(_LISTA_SPEC, params)
-    entidade = clean["entidade"]
-    campus = _norm_campus(clean.get("campus"))
-    ano = clean.get("ano")
-    grande_area = (clean.get("grande_area") or "").strip()
-    natureza_projeto = (clean.get("natureza_projeto") or "").strip()
-    programa_fomento = (clean.get("programa_fomento") or "").strip()
-    natureza = (clean.get("natureza") or "").strip()
-    tipo_acao = (clean.get("tipo_acao") or "").strip()
-    busca = (clean.get("busca") or "").strip()
-    page = int(clean["page"])
-    page_size = int(clean["page_size"])
-    export_mode = bool(clean["export"])
-
-    count_sql, data_sql, query_params, cols, fmts = _lista_query_config(
-        entidade=entidade,
-        campus=campus,
-        ano=ano,
-        grande_area=grande_area,
-        natureza_projeto=natureza_projeto,
-        programa_fomento=programa_fomento,
-        natureza=natureza,
-        tipo_acao=tipo_acao,
-        busca=busca,
-    )
-
-    with connect_dados() as conn:
-        total = int(conn.execute(count_sql, query_params).fetchone()[0] or 0)
-        if export_mode:
-            rows = _fetchall(conn, f"{data_sql} LIMIT ?", [*query_params, EXPORT_MAX_ROWS])
-            truncated = total > EXPORT_MAX_ROWS
-        else:
-            offset = (page - 1) * page_size
-            rows = _fetchall(conn, f"{data_sql} LIMIT ? OFFSET ?", [*query_params, page_size, offset])
-            truncated = False
-
-    return {
-        "entidade": entidade,
-        "columns": cols,
-        "field_formats": fmts,
-        "rows": rows,
-        "total": total,
-        "page": 1 if export_mode else page,
-        "page_size": EXPORT_MAX_ROWS if export_mode else page_size,
-        "truncated": truncated,
-        "export_limit": EXPORT_MAX_ROWS,
-    }
