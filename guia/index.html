@@ -161,17 +161,18 @@
   </div>
 </section>
 <section id="instalacao" class="section"><p class="eyebrow">04 / COMECE A USAR</p><h2>Instalação do Adito</h2><p class="intro">Baixe o instalador oficial do Adito pelo GitHub Releases. Na primeira abertura, o aplicativo solicita a chave institucional dos dados para baixar a base pela internet.</p>
-<article class="card install"><div><span class="tag">DOWNLOAD OFICIAL <span id="versao"></span></span><h3>Baixe o Adito</h3><p>Escolha o seu sistema. Os botões apontam sempre para o instalador da versão mais recente.</p></div><div class="downloads"><a class="button outline" data-sufixo="_x64-setup.exe" href="https://github.com/SmartIdea-ifes-serra/Adito/releases/latest">Windows</a><a class="button outline" data-sufixo="_aarch64.dmg" href="https://github.com/SmartIdea-ifes-serra/Adito/releases/latest">macOS (Apple Silicon)</a><a class="button outline" data-sufixo="_amd64.AppImage" href="https://github.com/SmartIdea-ifes-serra/Adito/releases/latest">Linux (AppImage)</a></div></article>
+<article class="card install"><div><span class="tag">DOWNLOAD OFICIAL <span id="versao"></span></span><h3>Baixe o Adito</h3><p>Escolha o seu sistema. Os botões apontam sempre para o instalador da versão mais recente.</p></div><div class="downloads"><a class="button outline" data-sufixo="_x64-setup.exe" href="https://github.com/SmartIdea-ifes-serra/Adito/releases/latest" target="_blank" rel="noopener noreferrer">Windows</a><a class="button outline" data-sufixo="_aarch64.dmg" href="https://github.com/SmartIdea-ifes-serra/Adito/releases/latest" target="_blank" rel="noopener noreferrer">macOS (Apple Silicon)</a><a class="button outline" data-sufixo="_amd64.AppImage" href="https://github.com/SmartIdea-ifes-serra/Adito/releases/latest" target="_blank" rel="noopener noreferrer">Linux (AppImage)</a></div></article>
 <h3 class="subheading">Passo a passo</h3>
 <details class="step" open>
   <summary><span class="num">1</span> Baixar o instalador</summary>
   <div class="step-body">
-    <p>Na página de Releases, localize a seção <strong>Assets</strong>. Escolha o instalador de 64 bits de acordo com seu sistema. Substitua <code>&lt;versão&gt;</code> pela versão presente no nome do arquivo.</p>
+    <p>Na <a href="https://github.com/SmartIdea-ifes-serra/Adito/releases/latest" target="_blank" rel="noopener noreferrer">página de Releases</a>, localize a seção <strong>Assets</strong>. Escolha o instalador de 64 bits de acordo com seu sistema. Substitua <code>&lt;versão&gt;</code> pela versão presente no nome do arquivo.</p>
     <div class="table-wrap"><table>
       <thead><tr><th scope="col">Sistema</th><th scope="col">Nome do instalador</th></tr></thead>
       <tbody>
         <tr><th scope="row">Windows (recomendado)</th><td><code>Adito_&lt;versão&gt;_x64-setup.exe</code></td></tr>
         <tr><th scope="row">Windows (alternativo)</th><td><code>Adito_&lt;versão&gt;_x64_en-US.msi</code></td></tr>
+        <tr><th scope="row">macOS (Apple Silicon)</th><td><code>Adito_&lt;versão&gt;_aarch64.dmg</code></td></tr>
         <tr><th scope="row">Linux (AppImage)</th><td><code>Adito_&lt;versão&gt;_amd64.AppImage</code></td></tr>
         <tr><th scope="row">Ubuntu / Debian</th><td><code>Adito_&lt;versão&gt;_amd64.deb</code></td></tr>
       </tbody>
@@ -184,6 +185,10 @@
   <div class="step-body">
     <h4>Windows</h4>
     <p>Abra o instalador <code>-setup.exe</code> ou <code>.msi</code> baixado e siga as instruções até concluir.</p>
+    <h4>macOS</h4>
+    <p>Abra o <code>.dmg</code> e arraste o Adito para a pasta <strong>Aplicativos</strong>. Na primeira abertura o macOS bloqueia o app, porque ele ainda não é assinado pela Apple: o aviso pode dizer que o app "não pode ser verificado" ou que "está danificado", mas o download não veio corrompido. Para liberar, execute no Terminal:</p>
+    <div class="example"><code>xattr -dr com.apple.quarantine /Applications/Adito.app</code></div>
+    <p>Se o aviso for "não pode ser verificado", também dá para abrir <strong>Ajustes do Sistema → Privacidade e Segurança</strong> e clicar em <strong>Abrir Mesmo Assim</strong>.</p>
     <h4>Linux</h4>
     <h5>Instalação pela interface gráfica (.deb)</h5>
     <p>No Ubuntu ou Debian, abra o pacote <code>.deb</code> com o instalador de aplicativos do sistema e selecione Instalar.</p>
