@@ -58,10 +58,14 @@ document.addEventListener('DOMContentLoaded', () => {
     window.fetch('https://api.github.com/repos/SmartIdea-ifes-serra/Adito/releases/latest')
       .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
       .then((release) => {
-        document.querySelector('#versao').textContent = `· ${release.tag_name}`;
+        if (!release?.tag_name || !Array.isArray(release.assets)) return;
+        const versao = document.querySelector('#versao');
+        if (versao) versao.textContent = `· ${release.tag_name}`;
         downloads.forEach((link) => {
-          const asset = release.assets.find((a) => a.name.endsWith(link.dataset.sufixo));
-          if (asset) link.href = asset.browser_download_url;
+          const asset = release.assets.find((a) => a.name?.endsWith(link.dataset.sufixo));
+          if (!asset) return;
+          link.href = asset.browser_download_url;
+          link.removeAttribute('target');
         });
       })
       .catch(() => {});
