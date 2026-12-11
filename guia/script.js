@@ -52,6 +52,21 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!themeChosen) applyTheme(loadTheme());
   });
 
+  // Sem a API (offline, limite de requisições), os botões ficam na página da última release.
+  const downloads = document.querySelectorAll('[data-sufixo]');
+  if (downloads.length && window.fetch) {
+    window.fetch('https://api.github.com/repos/SmartIdea-ifes-serra/Adito/releases/latest')
+      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
+      .then((release) => {
+        document.querySelector('#versao').textContent = `· ${release.tag_name}`;
+        downloads.forEach((link) => {
+          const asset = release.assets.find((a) => a.name.endsWith(link.dataset.sufixo));
+          if (asset) link.href = asset.browser_download_url;
+        });
+      })
+      .catch(() => {});
+  }
+
   const search = document.querySelector('#search');
   const filters = [...document.querySelectorAll('.filter')];
   const questions = [...document.querySelectorAll('.question')];

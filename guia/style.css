@@ -127,7 +127,7 @@ thead th{background:var(--elevated);font-weight:700}
 tbody th{width:40%;font-weight:650}
 tbody tr:last-child > *{border-bottom:0}
 .install{display:flex;align-items:center;gap:24px;justify-content:space-between;margin:20px 0}
-.install .button{flex:0 0 160px}
+.downloads{display:flex;flex-direction:column;gap:8px;flex:0 0 220px}
 .step{background:var(--surface);border:1px solid var(--line);border-radius:10px;margin:9px 0;overflow:hidden}
 .step summary{display:flex;align-items:center;gap:12px;padding:15px 18px;list-style:none;color:var(--ink)}
 .step summary::-webkit-details-marker{display:none}
@@ -192,7 +192,7 @@ footer strong{font-size:1.2rem;color:var(--ink)}
   .flow>span{display:none}
   .flow div{padding:12px}
   .install{display:block}
-  .install .button{margin-top:12px}
+  .downloads{margin-top:12px}
   .table-wrap{overflow:visible}
   table{font-size:.9rem;table-layout:fixed}
   th,td{padding:10px;overflow-wrap:anywhere}
