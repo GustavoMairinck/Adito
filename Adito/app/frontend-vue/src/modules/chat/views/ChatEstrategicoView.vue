@@ -146,7 +146,7 @@ const starterCategories = [
   {
     key: 'pesquisa',
     label: 'Pesquisa',
-    subtitle: 'Projetos & SigPesq',
+    subtitle: 'Projetos, Áreas & Coordenadores',
     questions: [
       'Quantos projetos de pesquisa estão cadastrados por área de conhecimento?',
       'Quais pesquisadores coordenam mais projetos de pesquisa aprovados?',
@@ -155,8 +155,8 @@ const starterCategories = [
   },
   {
     key: 'extensao',
-    label: 'Extensão',
-    subtitle: 'Ações, Equipes & Público',
+    label: 'Ações e Extensão',
+    subtitle: 'Fomento, Equipes & Público Atendido',
     questions: [
       'Quantas ações de extensão foram registradas por tipo de ação e órgão de fomento?',
       'Quantos extensionistas e bolsistas distintos atuam nas equipes de execução das ações de extensão?',
@@ -165,8 +165,8 @@ const starterCategories = [
   },
   {
     key: 'grupos',
-    label: 'Grupos CNPq',
-    subtitle: 'Diretório & Membros',
+    label: 'Grupos de Pesquisa',
+    subtitle: 'Certificação, Membros & Áreas',
     questions: [
       'Quais grupos de pesquisa estão certificados no diretório do CNPq?',
       'Quais grupos de pesquisa certificados possuem mais membros ativos?',
@@ -175,8 +175,8 @@ const starterCategories = [
   },
   {
     key: 'producao',
-    label: 'Produção Lattes',
-    subtitle: 'Artigos, Livros & Softwares',
+    label: 'Produção Científica',
+    subtitle: 'Artigos, Eventos & Patentes',
     questions: [
       'Qual a evolução anual de artigos em periódicos e trabalhos completos em congressos?',
       'Quantos livros, capítulos, patentes e softwares foram registrados pelos pesquisadores?',
@@ -186,7 +186,7 @@ const starterCategories = [
   {
     key: 'pesquisadores',
     label: 'Bolsas & Pesquisadores',
-    subtitle: 'IC/IT, Fomento & Currículos',
+    subtitle: 'Orientações, Fomento & Titulação',
     questions: [
       'Quantas bolsas de pesquisa foram concedidas por programa de fomento e qual o investimento total estimado?',
       'Qual a distribuição de bolsas e orientações de pesquisa por agência financiadora e modalidade?',
