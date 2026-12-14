@@ -2,7 +2,6 @@
 
 const themeKey = 'adito-guia-tema';
 const root = document.documentElement;
-const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
 
 function loadTheme() {
   try {
@@ -11,48 +10,50 @@ function loadTheme() {
   } catch {
     // O guia também funciona nos navegadores que bloqueiam o armazenamento.
   }
-  return systemTheme.matches ? 'dark' : 'light';
+  return 'light';
 }
 
 root.dataset.theme = loadTheme();
 
 document.addEventListener('DOMContentLoaded', () => {
   const toggle = document.querySelector('.theme-toggle');
+  const toggleLabel = toggle?.querySelector('.theme-label');
   const themeColor = document.querySelector('meta[name="theme-color"]');
   const brandAssets = document.querySelectorAll('[data-theme-brand]');
-  let themeChosen = false;
 
   function applyTheme(theme) {
     root.dataset.theme = theme;
     const action = theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro';
-    toggle.setAttribute('aria-label', action);
-    toggle.title = action;
-    themeColor.content = theme === 'dark' ? '#171B20' : '#173F35';
+    const visibleLabel = theme === 'dark' ? 'Modo claro' : 'Modo escuro';
+    if (toggle) {
+      toggle.setAttribute('aria-label', action);
+      toggle.title = action;
+    }
+    if (toggleLabel) toggleLabel.textContent = visibleLabel;
+    if (themeColor) themeColor.content = theme === 'dark' ? '#171B20' : '#173F35';
 
     brandAssets.forEach((asset) => {
       const attr = asset.tagName === 'LINK' ? 'href' : 'src';
       const url = asset.getAttribute(attr);
-      asset.setAttribute(attr, url.replace(/adito-(light|dark)\.png$/, `adito-${theme}.png`));
+      if (url) asset.setAttribute(attr, url.replace(/adito-(light|dark)\.png$/, `adito-${theme}.png`));
     });
   }
 
   applyTheme(root.dataset.theme);
-  toggle.hidden = false;
-  toggle.addEventListener('click', () => {
-    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
-    themeChosen = true;
-    applyTheme(next);
-    try {
-      localStorage.setItem(themeKey, next);
-    } catch {
-      // A escolha continua válida nesta página.
-    }
-  });
-  systemTheme.addEventListener('change', () => {
-    if (!themeChosen) applyTheme(loadTheme());
-  });
+  if (toggle) {
+    toggle.hidden = false;
+    toggle.addEventListener('click', () => {
+      const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      try {
+        localStorage.setItem(themeKey, next);
+      } catch {
+        // A escolha continua válida nesta página.
+      }
+    });
+  }
 
-  // Sem a API (offline, limite de requisições), os botões ficam na página da última release.
+  // Sem a API (offline ou limite de requisições), os botões mantêm o link para a última release.
   const downloads = document.querySelectorAll('[data-sufixo]');
   if (downloads.length && window.fetch) {
     window.fetch('https://api.github.com/repos/SmartIdea-ifes-serra/Adito/releases/latest')
@@ -61,6 +62,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!release?.tag_name || !Array.isArray(release.assets)) return;
         const versao = document.querySelector('#versao');
         if (versao) versao.textContent = `· ${release.tag_name}`;
+        const versaoCallout = document.querySelector('#versao-callout');
+        if (versaoCallout) versaoCallout.textContent = release.tag_name;
         downloads.forEach((link) => {
           const asset = release.assets.find((a) => a.name?.endsWith(link.dataset.sufixo));
           if (!asset) return;
@@ -71,32 +74,41 @@ document.addEventListener('DOMContentLoaded', () => {
       .catch(() => {});
   }
 
-  const search = document.querySelector('#search');
+  // Abas de instalação por sistema operacional.
+  const osTabs = [...document.querySelectorAll('.os-tab')];
+  const osPanels = [...document.querySelectorAll('.os-panel')];
+  osTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const target = tab.dataset.os;
+      osTabs.forEach((candidate) => {
+        const active = candidate === tab;
+        candidate.classList.toggle('active', active);
+        candidate.setAttribute('aria-selected', String(active));
+      });
+      osPanels.forEach((panel) => {
+        panel.hidden = panel.dataset.panel !== target;
+      });
+    });
+  });
+
+  // Filtros por categoria das perguntas de exemplo.
   const filters = [...document.querySelectorAll('.filter')];
   const questions = [...document.querySelectorAll('.question')];
   const feedback = document.querySelector('#feedback');
-  const empty = document.querySelector('#empty');
   let activeFilter = 'todos';
-  const copyStates = new WeakMap();
-
-  function normalize(text) {
-    return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  }
 
   function applyFilters() {
-    const term = normalize(search.value.trim());
     let count = 0;
     for (const question of questions) {
       const matchesCategory = activeFilter === 'todos' || question.dataset.category === activeFilter;
-      const searchableText = `${question.querySelector('p').textContent} ${question.querySelector('small').textContent}`;
-      question.hidden = !matchesCategory || !normalize(searchableText).includes(term);
+      question.hidden = !matchesCategory;
       if (!question.hidden) count++;
     }
-    empty.hidden = count !== 0;
-    feedback.textContent = count === 1 ? '1 pergunta encontrada.' : `${count} perguntas encontradas.`;
+    if (feedback) {
+      feedback.textContent = count === 1 ? '1 pergunta exibida.' : `${count} perguntas exibidas.`;
+    }
   }
 
-  search.addEventListener('input', applyFilters);
   filters.forEach((filter) => {
     filter.addEventListener('click', () => {
       activeFilter = filter.dataset.filter;
@@ -109,7 +121,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  async function copyQuestion(text, button) {
+  // Cópia de perguntas e do e-mail de suporte.
+  const copyStates = new WeakMap();
+
+  async function copyText(text, button, defaultLabel) {
     const previous = copyStates.get(button);
     if (previous?.timer !== undefined) clearTimeout(previous.timer);
     const state = { timer: undefined };
@@ -133,15 +148,15 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       if (copyStates.get(button) !== state) return;
       button.textContent = 'Copiado!';
-      feedback.textContent = 'Texto copiado.';
+      if (feedback) feedback.textContent = 'Texto copiado.';
     } catch {
       if (copyStates.get(button) !== state) return;
       button.textContent = 'Selecione o texto';
-      feedback.textContent = 'Selecione o texto para copiar a pergunta.';
+      if (feedback) feedback.textContent = 'Selecione o texto para copiar.';
     }
     state.timer = setTimeout(() => {
       if (copyStates.get(button) === state) {
-        button.textContent = 'Copiar';
+        button.textContent = defaultLabel;
         copyStates.delete(button);
       }
     }, 1700);
@@ -150,10 +165,36 @@ document.addEventListener('DOMContentLoaded', () => {
   questions.forEach((question) => {
     const button = question.querySelector('.copy');
     const text = question.querySelector('p').textContent;
+    const defaultLabel = button.textContent || 'Copiar';
     button.setAttribute('aria-label', `Copiar pergunta: ${text}`);
-    button.addEventListener('click', () => copyQuestion(text, button));
+    button.addEventListener('click', () => copyText(text, button, defaultLabel));
   });
 
+  const emailButton = document.querySelector('#copy-email');
+  if (emailButton) {
+    const emailText = emailButton.dataset.copyText || 'smartideaifes@gmail.com';
+    const defaultLabel = emailButton.textContent || 'Copiar e-mail';
+    emailButton.setAttribute('aria-label', `Copiar e-mail ${emailText}`);
+    emailButton.addEventListener('click', () => copyText(emailText, emailButton, defaultLabel));
+  }
+
+  // Botão flutuante para voltar ao topo.
+  const backToTop = document.querySelector('#back-to-top');
+  if (backToTop) {
+    backToTop.hidden = false;
+    const updateBackToTop = () => {
+      backToTop.classList.toggle('visible', (window.scrollY || 0) > 260);
+    };
+    if (window.addEventListener) {
+      window.addEventListener('scroll', updateBackToTop, { passive: true });
+    }
+    updateBackToTop();
+    backToTop.addEventListener('click', () => {
+      if (window.scrollTo) window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  // Destaque da seção atual na barra lateral.
   if ('IntersectionObserver' in window) {
     const links = [...document.querySelectorAll('.sidebar nav a')];
     const observer = new IntersectionObserver((entries) => {
@@ -166,7 +207,7 @@ document.addEventListener('DOMContentLoaded', () => {
           else link.removeAttribute('aria-current');
         });
       }
-    }, { rootMargin: '-12% 0px -70% 0px' });
+    }, { rootMargin: '-15% 0px -70% 0px' });
     document.querySelectorAll('main .section').forEach((section) => observer.observe(section));
   }
 });
