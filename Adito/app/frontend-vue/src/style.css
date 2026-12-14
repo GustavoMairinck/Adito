@@ -90,8 +90,8 @@
   }
 
   html[data-font-scale="muito-pequeno"] {
-    --font-scale: 0.90;
-    --font-scale-display: 0.95;
+    --font-scale: 0.85;
+    --font-scale-display: 0.90;
   }
 
   html[data-font-scale="pequeno"] {
@@ -105,13 +105,21 @@
   }
 
   html[data-font-scale="grande"] {
-    --font-scale: 1.18;
-    --font-scale-display: 1.09;
+    --font-scale: 1.30;
+    --font-scale-display: 1.20;
   }
 
   html[data-font-scale="muito-grande"] {
-    --font-scale: 1.30;
-    --font-scale-display: 1.15;
+    --font-scale: 1.55;
+    --font-scale-display: 1.35;
+  }
+
+  /* Suspende transições por 1 frame durante troca de escala para evitar piscadas. */
+  html[data-font-scaling],
+  html[data-font-scaling] *,
+  html[data-font-scaling] *::before,
+  html[data-font-scaling] *::after {
+    transition: none !important;
   }
 
   .dark {
@@ -277,7 +285,7 @@
     padding: 0.625rem 1rem;
     font-weight: 500;
     font-size: var(--text-sm);
-    transition: all 150ms ease;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
   }
 
   .btn-secondary:hover {

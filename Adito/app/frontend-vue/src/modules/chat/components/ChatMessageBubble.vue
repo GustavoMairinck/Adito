@@ -743,7 +743,7 @@ onBeforeUnmount(() => {
 
 .chat-markdown :deep(p) {
   margin: 0 0 0.875rem;
-  font-size: 0.9375rem;
+  font-size: calc(0.9375rem * var(--font-scale, 1));
   line-height: 1.7;
 }
 
@@ -763,7 +763,7 @@ onBeforeUnmount(() => {
 
 .chat-markdown :deep(li) {
   margin: 0.3rem 0;
-  font-size: 0.9375rem;
+  font-size: calc(0.9375rem * var(--font-scale, 1));
   line-height: 1.65;
 }
 
@@ -799,15 +799,15 @@ onBeforeUnmount(() => {
 }
 
 .chat-markdown :deep(h1) {
-  font-size: 1.125rem;
+  font-size: calc(1.125rem * var(--font-scale, 1));
 }
 
 .chat-markdown :deep(h2) {
-  font-size: 1rem;
+  font-size: calc(1rem * var(--font-scale, 1));
 }
 
 .chat-markdown :deep(h3) {
-  font-size: 0.9375rem;
+  font-size: calc(0.9375rem * var(--font-scale, 1));
 }
 
 /* Loading state */
@@ -870,7 +870,7 @@ onBeforeUnmount(() => {
 }
 
 .status-text {
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--text-secondary);
   letter-spacing: 0.01em;

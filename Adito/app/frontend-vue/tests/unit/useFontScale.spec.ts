@@ -24,7 +24,7 @@ describe('common/composables/useFontScale', () => {
   it('usa escala padrao por omissão e expõe os 5 níveis ordenados', () => {
     const { fontScale, currentOption, canDecrease, canIncrease, options } = useFontScale()
     expect(fontScale.value).toBe('padrao')
-    expect(currentOption.value.label).toBe('Médio (Padrão)')
+    expect(currentOption.value.label).toBe('Médio')
     expect(canDecrease.value).toBe(true)
     expect(canIncrease.value).toBe(true)
     expect(document.documentElement.dataset.fontScale).toBe('padrao')

@@ -578,7 +578,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
               :model-value="kind"
               :options="kindOptions"
               size="sm"
-              class="w-56"
+              class="w-full max-w-[14rem]"
               @update:model-value="chosenKind = $event as Kind"
             />
             <template v-if="x && kind !== 'card'">

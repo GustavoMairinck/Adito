@@ -639,7 +639,7 @@ describe('ConfiguracoesView.vue', () => {
 
     expect(wrapper.text()).toContain('Aparência e Leitura')
     expect(wrapper.get('[data-testid="font-scale-preview"]').text()).toContain('Pré-visualização ao vivo')
-    expect(wrapper.get('[data-testid="font-scale-current-label"]').text()).toBe('Médio (Padrão)')
+    expect(wrapper.get('[data-testid="font-scale-current-label"]').text()).toBe('Médio')
     expect(wrapper.find('[data-testid="font-scale-reset"]').exists()).toBe(false)
 
     const muitoPequenoBtn = wrapper.get('[data-testid="font-scale-muito-pequeno"]')

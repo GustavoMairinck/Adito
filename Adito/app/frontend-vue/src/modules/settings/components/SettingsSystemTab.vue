@@ -179,7 +179,7 @@ defineExpose({
       </div>
 
       <div class="space-y-4 px-6 py-5 md:px-8">
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex min-h-[36px] flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-2">
             <span data-testid="font-scale-current-label" class="text-sm font-semibold text-text-primary">
               {{ currentOption.label }}
@@ -192,89 +192,88 @@ defineExpose({
             </span>
           </div>
 
-          <button
-            v-if="fontScale !== 'padrao'"
-            type="button"
-            data-testid="font-scale-reset"
-            class="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:border-border-standard hover:bg-surface-elevated hover:text-text-primary"
-            @click="resetFontScale"
-          >
-            <RotateCcw class="h-3.5 w-3.5" aria-hidden="true" />
-            Restaurar padrão
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              v-if="fontScale !== 'padrao'"
+              type="button"
+              data-testid="font-scale-reset"
+              class="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:border-border-standard hover:bg-surface-elevated hover:text-text-primary"
+              @click="resetFontScale"
+            >
+              <RotateCcw class="h-3.5 w-3.5" aria-hidden="true" />
+              Restaurar padrão
+            </button>
+
+            <div class="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-elevated/60 p-1">
+              <button
+                type="button"
+                data-testid="font-scale-decrease"
+                aria-label="Diminuir tamanho da fonte"
+                :disabled="!canDecrease"
+                class="flex h-7 min-w-[34px] items-center justify-center rounded-full px-2.5 text-xs font-semibold text-text-primary transition-colors hover:bg-surface disabled:opacity-40"
+                @click="stepFontScale(-1)"
+              >
+                A-
+              </button>
+              <button
+                type="button"
+                data-testid="font-scale-increase"
+                aria-label="Aumentar tamanho da fonte"
+                :disabled="!canIncrease"
+                class="flex h-7 min-w-[34px] items-center justify-center rounded-full px-2.5 text-xs font-semibold text-text-primary transition-colors hover:bg-surface disabled:opacity-40"
+                @click="stepFontScale(1)"
+              >
+                A+
+              </button>
+            </div>
+          </div>
         </div>
 
-        <div class="flex items-stretch gap-2.5">
+        <div
+          role="radiogroup"
+          aria-label="Tamanho da fonte"
+          class="grid grid-cols-2 gap-1.5 rounded-2xl border border-border-subtle bg-surface-elevated/55 p-1.5 sm:grid-cols-5"
+        >
           <button
+            v-for="opt in fontScaleOptions"
+            :key="opt.value"
             type="button"
-            data-testid="font-scale-decrease"
-            aria-label="Diminuir tamanho da fonte"
-            :disabled="!canDecrease"
-            class="flex shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-surface px-3 py-2.5 text-sm font-semibold text-text-primary transition-colors hover:border-border-standard hover:bg-surface-elevated disabled:opacity-40"
-            @click="stepFontScale(-1)"
+            role="radio"
+            :aria-checked="fontScale === opt.value"
+            :aria-label="`${opt.label} (${opt.scaleLabel})`"
+            :data-testid="`font-scale-${opt.value}`"
+            :class="[
+              'flex min-w-0 flex-col items-center justify-between gap-1.5 rounded-xl px-2.5 py-3 text-center transition-colors',
+              fontScale === opt.value
+                ? 'border border-[var(--brand-primary)] bg-[var(--accent-light)] text-text-primary shadow-xs dark:border-[#68d388]'
+                : 'border border-transparent text-text-secondary hover:bg-surface hover:text-text-primary',
+            ]"
+            @click="setFontScale(opt.value)"
           >
-            A-
-          </button>
-
-          <div
-            role="radiogroup"
-            aria-label="Tamanho da fonte"
-            class="grid min-w-0 flex-1 grid-cols-5 gap-1.5 rounded-xl border border-border-subtle bg-surface-elevated/50 p-1.5"
-          >
-            <button
-              v-for="opt in fontScaleOptions"
-              :key="opt.value"
-              type="button"
-              role="radio"
-              :aria-checked="fontScale === opt.value"
-              :aria-label="`${opt.label} (${opt.scaleLabel})`"
-              :data-testid="`font-scale-${opt.value}`"
-              :class="[
-                'flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-center transition-all',
-                fontScale === opt.value
-                  ? 'border border-[var(--brand-primary)] bg-[var(--accent-light)] text-text-primary shadow-xs dark:border-[#68d388]'
-                  : 'border border-transparent text-text-secondary hover:bg-surface hover:text-text-primary',
-              ]"
-              @click="setFontScale(opt.value)"
+            <span
+              aria-hidden="true"
+              class="flex h-8 items-end justify-center font-semibold leading-none tracking-tight"
+              :style="{ fontSize: `${opt.previewSizePx}px` }"
             >
-              <span
-                aria-hidden="true"
-                :class="[
-                  'h-2 w-2 rounded-full transition-colors',
-                  fontScale === opt.value
-                    ? 'bg-[var(--brand-primary)] dark:bg-[#68d388]'
-                    : 'bg-border-standard',
-                ]"
-              />
-              <span class="w-full truncate text-xs font-medium leading-tight">
-                {{ opt.shortLabel }}
-              </span>
-            </button>
-          </div>
-
-          <button
-            type="button"
-            data-testid="font-scale-increase"
-            aria-label="Aumentar tamanho da fonte"
-            :disabled="!canIncrease"
-            class="flex shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-surface px-3 py-2.5 text-sm font-semibold text-text-primary transition-colors hover:border-border-standard hover:bg-surface-elevated disabled:opacity-40"
-            @click="stepFontScale(1)"
-          >
-            A+
+              Aa
+            </span>
+            <span class="text-[12px] font-medium leading-tight">
+              {{ opt.label }}
+            </span>
           </button>
         </div>
 
         <div
           data-testid="font-scale-preview"
-          class="rounded-xl border border-border-subtle bg-surface-elevated/60 px-4 py-3.5"
+          class="flex flex-col items-center justify-center rounded-2xl border border-border-subtle bg-surface-elevated/60 px-6 py-5 text-center"
         >
           <p class="text-xs font-semibold uppercase tracking-wider text-text-muted">
             Pré-visualização ao vivo
           </p>
-          <p class="mt-1 text-sm font-medium text-text-primary">
+          <p class="mt-1.5 max-w-xl text-sm font-medium text-text-primary">
             Explore projetos de pesquisa, ações de extensão e bolsas do IFES Campus Serra.
           </p>
-          <p class="mt-1 text-xs text-text-secondary">
+          <p class="mt-1 max-w-xl text-xs text-text-secondary">
             Somente o tamanho dos textos muda — margens, bordas e proporções da tela permanecem estáveis.
           </p>
         </div>
@@ -330,7 +329,7 @@ defineExpose({
     </div>
 
     <!-- Versão do Sistema + IA em Operação -->
-    <div class="grid gap-6 md:grid-cols-2">
+    <div class="grid gap-6 xl:grid-cols-2">
       <!-- Card Versão do Sistema -->
       <div class="premium-card flex flex-col justify-between p-6">
         <div>
@@ -356,11 +355,11 @@ defineExpose({
           <p class="mb-5 text-2xl font-semibold text-text-primary">{{ displayAppVersion }}</p>
 
           <div class="space-y-2.5 border-t border-border-subtle pt-4">
-            <div class="flex items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span class="text-text-secondary">Base de dados (dados.db)</span>
               <span class="font-mono text-text-primary">{{ baseVersionLabel }}</span>
             </div>
-            <div class="flex items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span class="text-text-secondary">Situação</span>
               <span class="text-right text-text-primary">{{ updateStatus.label }}</span>
             </div>

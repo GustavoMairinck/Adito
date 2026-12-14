@@ -5,9 +5,10 @@ export type FontScale = 'muito-pequeno' | 'pequeno' | 'padrao' | 'grande' | 'mui
 export interface FontScaleOption {
   value: FontScale
   label: string
-  shortLabel: string
   hint: string
   scaleLabel: string
+  /** Tamanho visual fixo do ícone "Aa" no botão para demonstrar a progressão entre níveis. */
+  previewSizePx: number
 }
 
 export const FONT_SCALE_STORAGE_KEY = 'adito_font_scale'
@@ -16,37 +17,37 @@ export const FONT_SCALE_OPTIONS: readonly FontScaleOption[] = [
   {
     value: 'muito-pequeno',
     label: 'Muito pequeno',
-    shortLabel: 'Muito peq.',
     hint: 'Máxima densidade de dados',
-    scaleLabel: '90%',
+    scaleLabel: '85%',
+    previewSizePx: 13,
   },
   {
     value: 'pequeno',
     label: 'Pequeno',
-    shortLabel: 'Pequeno',
     hint: 'Compacto (tamanho original)',
     scaleLabel: '100%',
+    previewSizePx: 16,
   },
   {
     value: 'padrao',
-    label: 'Médio (Padrão)',
-    shortLabel: 'Médio',
-    hint: 'Leitura confortável (recomendado)',
+    label: 'Médio',
+    hint: 'Padrão confortável (recomendado)',
     scaleLabel: '108%',
+    previewSizePx: 19,
   },
   {
     value: 'grande',
     label: 'Grande',
-    shortLabel: 'Grande',
-    hint: 'Conforto extra de leitura',
-    scaleLabel: '118%',
+    hint: 'Leitura ampliada e confortável',
+    scaleLabel: '130%',
+    previewSizePx: 23,
   },
   {
     value: 'muito-grande',
     label: 'Muito grande',
-    shortLabel: 'Muito grd.',
-    hint: 'Alta legibilidade / projetor',
-    scaleLabel: '130%',
+    hint: 'Máxima legibilidade / projetor',
+    scaleLabel: '155%',
+    previewSizePx: 27,
   },
 ]
 
@@ -59,10 +60,30 @@ function isValidFontScale(value: unknown): value is FontScale {
   return typeof value === 'string' && VALID_SCALES.has(value as FontScale)
 }
 
-/** Aplica o atributo `data-font-scale` no elemento raiz (`<html>`) para acionar os tokens `--text-*`. */
-export function applyFontScale(scale: FontScale): void {
+/**
+ * Aplica o atributo `data-font-scale` no `<html>` suspendendo transições CSS por 1 frame
+ * para que toda a interface repinte atomicamente sem piscadas nem tremida visual.
+ */
+export function applyFontScale(scale: FontScale, suppressTransition = false): void {
   if (typeof document === 'undefined') return
-  document.documentElement.dataset.fontScale = scale
+  const root = document.documentElement
+
+  if (suppressTransition) {
+    root.dataset.fontScaling = 'true'
+    root.dataset.fontScale = scale
+    // Força o recálculo síncrono de estilo antes de reabilitar transições no próximo frame.
+    void root.offsetHeight
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(() => {
+        delete root.dataset.fontScaling
+      })
+    } else {
+      delete root.dataset.fontScaling
+    }
+    return
+  }
+
+  root.dataset.fontScale = scale
 }
 
 /** Lê a preferência salva no `localStorage` e aplica imediatamente no `<html>`. */
@@ -79,15 +100,16 @@ export function initializeFontScale(): FontScale {
     // Ignora falha de acesso ao storage (ex.: ambiente restrito) mantendo o padrão.
   }
   fontScaleRef.value = resolved
-  applyFontScale(resolved)
+  applyFontScale(resolved, false)
   return resolved
 }
 
-/** Atualiza, aplica imediatamente e persiste a escala tipográfica escolhida pelo usuário. */
+/** Atualiza, aplica imediatamente sem piscada e persiste a escala tipográfica escolhida. */
 export function setFontScale(scale: FontScale): void {
   const next: FontScale = isValidFontScale(scale) ? scale : 'padrao'
+  const changed = fontScaleRef.value !== next
   fontScaleRef.value = next
-  applyFontScale(next)
+  applyFontScale(next, changed)
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(FONT_SCALE_STORAGE_KEY, next)

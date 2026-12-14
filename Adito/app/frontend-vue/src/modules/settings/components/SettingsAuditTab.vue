@@ -105,38 +105,38 @@ defineExpose({
 <template>
   <div class="space-y-6">
     <!-- Stats Cards -->
-    <div class="grid grid-cols-1 gap-6 sm:grid-cols-3">
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
       <div class="premium-card p-6">
-        <div class="flex items-start justify-between">
-          <div>
-            <p class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">Total de Consultas</p>
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-xs font-bold uppercase tracking-[0.14em] text-text-muted">Total de Consultas</p>
             <p class="mt-2 text-4xl font-semibold tracking-[-0.04em] text-text-primary">{{ auditStats.total }}</p>
           </div>
-          <div class="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--brand-primary)]/20 bg-[var(--brand-primary)]/10">
+          <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[var(--brand-primary)]/20 bg-[var(--brand-primary)]/10">
             <Code2 class="h-6 w-6 text-[var(--brand-primary)] dark:text-[#68d388]" stroke-width="1.75" />
           </div>
         </div>
       </div>
 
       <div class="premium-card p-6">
-        <div class="flex items-start justify-between">
-          <div>
-            <p class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">Consultas Válidas</p>
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-xs font-bold uppercase tracking-[0.14em] text-text-muted">Consultas Válidas</p>
             <p class="mt-2 text-4xl font-semibold tracking-[-0.04em] text-text-primary">{{ auditStats.valid }}</p>
           </div>
-          <div class="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--brand-primary)]/20 bg-[var(--brand-primary)]/10">
+          <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[var(--brand-primary)]/20 bg-[var(--brand-primary)]/10">
             <CheckCircle2 class="h-6 w-6 text-[var(--brand-primary)] dark:text-[#68d388]" stroke-width="1.75" />
           </div>
         </div>
       </div>
 
       <div class="premium-card p-6">
-        <div class="flex items-start justify-between">
-          <div>
-            <p class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">Consultas Inválidas</p>
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-xs font-bold uppercase tracking-[0.14em] text-text-muted">Consultas Inválidas</p>
             <p class="mt-2 text-4xl font-semibold tracking-[-0.04em] text-text-primary">{{ auditStats.invalid }}</p>
           </div>
-          <div class="flex h-12 w-12 items-center justify-center rounded-full border border-[#C50707]/20 bg-[#C50707]/10 dark:border-red-400/25 dark:bg-red-500/15">
+          <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#C50707]/20 bg-[#C50707]/10 dark:border-red-400/25 dark:bg-red-500/15">
             <XCircle class="h-6 w-6 text-[#C50707] dark:text-red-300" stroke-width="1.75" />
           </div>
         </div>
