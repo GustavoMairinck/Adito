@@ -418,7 +418,7 @@ onBeforeUnmount(() => {
                     class="min-h-[42px] w-full rounded-lg border border-border-subtle bg-surface py-2 pl-9 pr-3 text-sm text-text-primary shadow-card placeholder:text-text-muted transition-colors hover:border-[var(--brand-primary)]/50 focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 dark:hover:border-[#68d388]/50 dark:focus:border-[#68d388]"
                   />
                 </div>
-                <p class="mt-1.5 px-0.5 text-[11px] text-text-muted">Procura o termo em todas as colunas.</p>
+                <p class="mt-1.5 px-0.5 text-xs text-text-muted">Procura o termo em todas as colunas.</p>
               </div>
               <fieldset>
                 <legend class="eyebrow mb-2 flex w-full items-center justify-between px-0.5">

@@ -197,12 +197,12 @@ const listboxId = computed(() => `${props.id || 'llm-provider'}-listbox`)
             <span
               v-if="maturityOf(selectedProvider) === 'alpha'"
               :data-testid="`provider-maturity-selected-${selectedProvider.id}`"
-              :class="['shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold uppercase leading-none tracking-[0.04em]', maturityBadgeClass(selectedProvider)]"
+              :class="['shrink-0 rounded-full border px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase leading-none tracking-[0.04em]', maturityBadgeClass(selectedProvider)]"
             >
               {{ maturityLabel(selectedProvider) }}
             </span>
           </span>
-          <span class="truncate font-mono text-[11px] leading-tight text-text-muted">
+          <span class="truncate font-mono text-xs leading-tight text-text-muted">
             {{ subtitleFor(selectedProvider) }}
           </span>
         </span>
@@ -211,21 +211,21 @@ const listboxId = computed(() => `${props.id || 'llm-provider'}-listbox`)
       <span class="flex shrink-0 items-center gap-1.5">
         <span
           v-if="isInUse(selectedProvider.id)"
-          class="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-2.5 py-0.5 text-[10px] font-semibold tracking-tight text-white shadow-xs"
+          class="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-2.5 py-0.5 text-xs font-semibold tracking-tight text-white shadow-xs"
         >
           <span class="h-1.5 w-1.5 rounded-full bg-[#8ef0aa]" aria-hidden="true" />
           Em uso
         </span>
         <span
           v-else-if="hasSavedKey(selectedProvider.id)"
-          class="inline-flex items-center gap-1 rounded-full border border-[var(--brand-primary)]/25 bg-[var(--accent-light)] px-2 py-0.5 text-[10px] font-semibold tracking-tight text-[var(--brand-primary)] dark:border-[#68d388]/30 dark:text-[#68d388]"
+          class="inline-flex items-center gap-1 rounded-full border border-[var(--brand-primary)]/25 bg-[var(--accent-light)] px-2 py-0.5 text-xs font-semibold tracking-tight text-[var(--brand-primary)] dark:border-[#68d388]/30 dark:text-[#68d388]"
         >
           <KeyRound class="h-2.5 w-2.5" />
           Salva
         </span>
         <span
           v-else-if="selectedProvider.id === 'ollama'"
-          class="rounded-full border border-[var(--brand-primary)]/25 bg-[var(--accent-light)] px-2 py-0.5 text-[10px] font-semibold tracking-tight text-[var(--brand-primary)] dark:border-[#68d388]/30 dark:text-[#68d388]"
+          class="rounded-full border border-[var(--brand-primary)]/25 bg-[var(--accent-light)] px-2 py-0.5 text-xs font-semibold tracking-tight text-[var(--brand-primary)] dark:border-[#68d388]/30 dark:text-[#68d388]"
         >
           Local
         </span>
@@ -296,12 +296,12 @@ const listboxId = computed(() => `${props.id || 'llm-provider'}-listbox`)
                 <span
                   v-if="maturityOf(spec) === 'alpha'"
                   :data-testid="`provider-maturity-${spec.id}`"
-                  :class="['shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold uppercase leading-none tracking-[0.04em]', maturityBadgeClass(spec)]"
+                  :class="['shrink-0 rounded-full border px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase leading-none tracking-[0.04em]', maturityBadgeClass(spec)]"
                 >
                   {{ maturityLabel(spec) }}
                 </span>
               </span>
-              <span class="truncate font-mono text-[11px] leading-tight text-text-muted">
+              <span class="truncate font-mono text-xs leading-tight text-text-muted">
                 {{ subtitleFor(spec) }}
               </span>
             </span>
@@ -310,21 +310,21 @@ const listboxId = computed(() => `${props.id || 'llm-provider'}-listbox`)
           <span class="flex shrink-0 items-center gap-1.5">
             <span
               v-if="isInUse(spec.id)"
-              class="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-2.5 py-0.5 text-[10px] font-semibold text-white shadow-xs"
+              class="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-2.5 py-0.5 text-xs font-semibold text-white shadow-xs"
             >
               <span class="h-1.5 w-1.5 rounded-full bg-[#8ef0aa]" aria-hidden="true" />
               Em uso
             </span>
             <span
               v-else-if="hasSavedKey(spec.id)"
-              class="inline-flex items-center gap-1 rounded-full border border-[var(--brand-primary)]/25 bg-[var(--accent-light)] px-2 py-0.5 text-[10px] font-semibold text-[var(--brand-primary)] dark:border-[#68d388]/30 dark:text-[#68d388]"
+              class="inline-flex items-center gap-1 rounded-full border border-[var(--brand-primary)]/25 bg-[var(--accent-light)] px-2 py-0.5 text-xs font-semibold text-[var(--brand-primary)] dark:border-[#68d388]/30 dark:text-[#68d388]"
             >
               <KeyRound class="h-2.5 w-2.5" />
               Chave salva
             </span>
             <span
               v-else-if="spec.id === 'ollama'"
-              class="rounded-full border border-[var(--brand-primary)]/25 bg-[var(--accent-light)] px-2 py-0.5 text-[10px] font-semibold text-[var(--brand-primary)] dark:border-[#68d388]/30 dark:text-[#68d388]"
+              class="rounded-full border border-[var(--brand-primary)]/25 bg-[var(--accent-light)] px-2 py-0.5 text-xs font-semibold text-[var(--brand-primary)] dark:border-[#68d388]/30 dark:text-[#68d388]"
             >
               Local
             </span>

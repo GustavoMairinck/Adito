@@ -80,6 +80,7 @@ vi.mock('@/common/composables/useAtualizacoes', async () => {
 
 import ConfiguracoesView from '@/modules/settings/views/ConfiguracoesView.vue'
 import { _resetAtualizacoes, AUTO_UPDATE_STORAGE_KEY } from '@/common/composables/useAtualizacoes'
+import { FONT_SCALE_STORAGE_KEY } from '@/common/composables/useFontScale'
 
 function makeStatus(overrides: Partial<LlmConfigStatus> = {}): LlmConfigStatus {
   return {
@@ -626,6 +627,42 @@ describe('ConfiguracoesView.vue', () => {
     expect(wrapper.text()).toContain('v0.1.1')
     expect(wrapper.text()).toContain('IA em Operação')
     expect(wrapper.text()).toContain('Não configurada')
+  })
+
+  it('permite alterar e persistir o tamanho da fonte na aba Sistema', async () => {
+    localStorage.removeItem(FONT_SCALE_STORAGE_KEY)
+    delete document.documentElement.dataset.fontScale
+
+    const wrapper = trackMount(mount(ConfiguracoesView))
+    await flushPromises()
+    await clickTab(wrapper, 'Sistema')
+
+    expect(wrapper.text()).toContain('Aparência e Leitura')
+    expect(wrapper.get('[data-testid="font-scale-preview"]').text()).toContain('Pré-visualização ao vivo')
+
+    const padraoBtn = wrapper.get('[data-testid="font-scale-padrao"]')
+    const grandeBtn = wrapper.get('[data-testid="font-scale-grande"]')
+    const muitoGrandeBtn = wrapper.get('[data-testid="font-scale-muito-grande"]')
+
+    expect(padraoBtn.attributes('aria-checked')).toBe('true')
+    expect(grandeBtn.attributes('aria-checked')).toBe('false')
+    expect(muitoGrandeBtn.attributes('aria-checked')).toBe('false')
+
+    await grandeBtn.trigger('click')
+    expect(grandeBtn.attributes('aria-checked')).toBe('true')
+    expect(document.documentElement.dataset.fontScale).toBe('grande')
+    expect(localStorage.getItem(FONT_SCALE_STORAGE_KEY)).toBe('grande')
+
+    await muitoGrandeBtn.trigger('click')
+    expect(muitoGrandeBtn.attributes('aria-checked')).toBe('true')
+    expect(grandeBtn.attributes('aria-checked')).toBe('false')
+    expect(document.documentElement.dataset.fontScale).toBe('muito-grande')
+    expect(localStorage.getItem(FONT_SCALE_STORAGE_KEY)).toBe('muito-grande')
+
+    await padraoBtn.trigger('click')
+    expect(padraoBtn.attributes('aria-checked')).toBe('true')
+    expect(document.documentElement.dataset.fontScale).toBe('padrao')
+    expect(localStorage.getItem(FONT_SCALE_STORAGE_KEY)).toBe('padrao')
   })
 
   it('exibe avisos de busca semântica desligada e modelo local indisponível no card IA em Operação', async () => {

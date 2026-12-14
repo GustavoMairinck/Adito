@@ -110,7 +110,16 @@
 
   html {
     background: var(--bg-primary);
+    font-size: clamp(16px, 0.95rem + 0.14vw, 18px);
     overflow-x: clip;
+  }
+
+  html[data-font-scale="grande"] {
+    font-size: clamp(17.5px, 1.04rem + 0.16vw, 19.5px);
+  }
+
+  html[data-font-scale="muito-grande"] {
+    font-size: clamp(19px, 1.13rem + 0.18vw, 21px);
   }
 
   body {
@@ -164,7 +173,7 @@
   .shadow-card { box-shadow: var(--shadow-card, var(--shadow-premium)); }
   .eyebrow {
     color: var(--text-muted);
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.09em;
     text-transform: uppercase;

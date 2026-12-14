@@ -1167,7 +1167,7 @@ const getChartPixelHeight = (item: any): number => {
 
         <!-- Presets de Layout -->
         <div class="mt-4 flex flex-wrap items-center gap-2">
-          <span class="text-[10px] font-bold text-text-muted uppercase tracking-wider mr-1">Padrões de Layout:</span>
+          <span class="text-xs font-bold text-text-muted uppercase tracking-wider mr-1">Padrões de Layout:</span>
           <button @click="applyLayoutPreset('metrics_top')" class="cursor-pointer rounded-lg border border-border-subtle bg-surface p-2 text-text-secondary shadow-xs transition-all hover:border-[var(--brand-primary)]/45 hover:bg-surface-elevated hover:text-[var(--brand-primary)] dark:hover:text-[#68d388]" title="1. Métricas/KPIs no Topo">
             <PanelTop class="w-4 h-4" />
           </button>
@@ -1292,8 +1292,8 @@ const getChartPixelHeight = (item: any): number => {
                 <AlertTriangle v-if="item.widget.status === 'BROKEN'" class="w-4 h-4 text-red-500 shrink-0" title="Schema ou SQL quebrado" />
               </h3>
               <div class="flex items-center gap-1.5 opacity-60">
-                <span class="rounded-md border border-border-subtle bg-surface-elevated px-1.5 py-0.5 leading-none text-[9px] font-semibold uppercase tracking-[0.16em] text-text-muted">AI Insight</span>
-                <p class="text-[10px] text-gray-500 dark:text-gray-400 truncate font-semibold italic flex-1" :title="item.widget.question_original">
+                <span class="rounded-md border border-border-subtle bg-surface-elevated px-1.5 py-0.5 leading-none text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-text-muted">AI Insight</span>
+                <p class="text-xs text-gray-500 dark:text-gray-400 truncate font-semibold italic flex-1" :title="item.widget.question_original">
                   "{{ item.widget.question_original }}"
                 </p>
               </div>
@@ -1340,7 +1340,7 @@ const getChartPixelHeight = (item: any): number => {
               <p class="text-xs text-text-muted">
                 Os dados ou o contexto mudaram desde que ele foi salvo. Refaça a pergunta no chat e fixe a nova resposta, ou exclua este painel.
               </p>
-              <p class="line-clamp-3 break-words font-mono text-[11px] text-text-muted/80" :title="widgetError(item.widget) || ''">
+              <p class="line-clamp-3 break-words font-mono text-xs text-text-muted/80" :title="widgetError(item.widget) || ''">
                 {{ widgetError(item.widget) }}
               </p>
             </div>
@@ -1368,7 +1368,7 @@ const getChartPixelHeight = (item: any): number => {
             v-else-if="item.widget.chart_type === 'metric_card'"
             class="dashboard-metric flex h-full w-full flex-col items-center justify-center gap-1.5 px-3 py-2 text-center"
           >
-            <p class="text-[10px] font-medium tracking-wide text-text-muted">Métrica</p>
+            <p class="text-xs font-medium tracking-wide text-text-muted">Métrica</p>
             <h3 class="dashboard-metric-value font-semibold tracking-tight text-text-primary tabular-nums">
               {{ formatMetricValue(widgetData[item.widget.id][0]) }}
             </h3>

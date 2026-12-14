@@ -388,7 +388,7 @@ onBeforeUnmount(() => {
                   >
                     <div class="flex justify-between items-center text-xs">
                       <span class="line-clamp-2 pr-2">"{{ suggestion.question }}"</span>
-                      <span class="shrink-0 text-[10px] font-medium text-amber-800 dark:text-amber-300">Sugerido</span>
+                      <span class="shrink-0 text-xs font-medium text-amber-800 dark:text-amber-300">Sugerido</span>
                     </div>
                   </button>
                 </div>
@@ -410,10 +410,10 @@ onBeforeUnmount(() => {
                     :key="`attr-fallback-${index}`"
                     class="group relative"
                   >
-                    <span class="inline-flex items-center px-2 py-1 bg-amber-100/50 dark:bg-amber-900/30 border border-amber-200/60 dark:border-amber-700/50 text-amber-800 dark:text-amber-300 text-[11px] font-medium rounded-md cursor-help transition-colors hover:bg-amber-200/50">
+                    <span class="inline-flex items-center px-2 py-1 bg-amber-100/50 dark:bg-amber-900/30 border border-amber-200/60 dark:border-amber-700/50 text-amber-800 dark:text-amber-300 text-xs font-medium rounded-md cursor-help transition-colors hover:bg-amber-200/50">
                       {{ attribute.coluna }}
                     </span>
-                    <div class="absolute bottom-full left-0 mb-1 hidden group-hover:block w-48 p-2 bg-slate-800 text-white text-[10px] rounded shadow-lg z-10">
+                    <div class="absolute bottom-full left-0 mb-1 hidden group-hover:block w-48 p-2 bg-slate-800 text-white text-xs rounded shadow-lg z-10">
                       {{ attribute.descricao }}
                     </div>
                   </div>
@@ -546,7 +546,7 @@ onBeforeUnmount(() => {
           :field-formats="message.fieldFormats"
         />
         <div v-if="hasRenderableTable && !message.isScalarResult && tableRowCount > 1" class="mt-2 flex items-center justify-between px-1">
-          <p class="text-[11px] text-text-muted font-medium">
+          <p class="text-xs text-text-muted font-medium">
             Mostrando {{ displayedRows.length }} de {{ tableRowCount }} registros
           </p>
         </div>
@@ -624,11 +624,11 @@ onBeforeUnmount(() => {
 
         <div v-if="message.sql && message.showSQL" class="mt-3 min-w-0 max-w-full rounded-lg border border-border-subtle bg-surface-elevated overflow-hidden dark:border-white/[0.06] dark:bg-black/20">
           <div class="flex items-center justify-between px-3 py-2 border-b border-border-subtle/50 bg-surface/30">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-text-muted">Query SQL</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-text-muted">Query SQL</span>
             <button
               type="button"
               @click="copySqlToClipboard"
-              class="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-all text-primary dark:text-slate-300 hover:text-accent dark:hover:text-white hover:bg-surface/50"
+              class="flex items-center gap-1 px-2 py-1 rounded text-xs font-bold uppercase transition-all text-primary dark:text-slate-300 hover:text-accent dark:hover:text-white hover:bg-surface/50"
             >
               <transition mode="out-in">
                 <Check v-if="isSqlCopied" class="w-3 h-3 text-emerald-500" />
@@ -661,7 +661,7 @@ onBeforeUnmount(() => {
             >
               <div class="flex justify-between items-center text-xs">
                 <span class="line-clamp-2 pr-2 font-medium">"{{ suggestion.question }}"</span>
-                <span class="shrink-0 text-[10px] text-text-muted transition-colors group-hover:text-accent">Executar →</span>
+                <span class="shrink-0 text-xs text-text-muted transition-colors group-hover:text-accent">Executar →</span>
               </div>
             </button>
           </div>
@@ -682,10 +682,10 @@ onBeforeUnmount(() => {
                 :key="`attr-normal-${index}`"
                 class="group relative"
               >
-                <span class="inline-flex items-center px-2 py-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-white/5 text-slate-600 dark:text-slate-300 text-[11px] font-medium rounded-md cursor-help transition-colors hover:bg-slate-200 dark:hover:bg-slate-700">
+                <span class="inline-flex items-center px-2 py-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-white/5 text-slate-600 dark:text-slate-300 text-xs font-medium rounded-md cursor-help transition-colors hover:bg-slate-200 dark:hover:bg-slate-700">
                   {{ attribute.coluna }}
                 </span>
-                <div class="absolute bottom-full left-0 mb-1 hidden group-hover:block w-48 p-2 bg-slate-800 text-white text-[10px] rounded shadow-lg z-10">
+                <div class="absolute bottom-full left-0 mb-1 hidden group-hover:block w-48 p-2 bg-slate-800 text-white text-xs rounded shadow-lg z-10">
                   {{ attribute.descricao }}
                 </div>
               </div>
@@ -699,7 +699,7 @@ onBeforeUnmount(() => {
         <button
           type="button"
           @click="copyToClipboard"
-          class="flex items-center gap-1.5 px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all text-primary dark:text-slate-400 hover:text-accent dark:hover:text-white hover:bg-surface-elevated/50"
+          class="flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-bold uppercase tracking-wider transition-all text-primary dark:text-slate-400 hover:text-accent dark:hover:text-white hover:bg-surface-elevated/50"
           :title="isCopied ? 'Copiado!' : 'Copiar pergunta'"
         >
           <transition mode="out-in">

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getVersion } from '@tauri-apps/api/app'
-import { Activity, AlertTriangle, Brain, Server } from 'lucide-vue-next'
+import { Activity, AlertTriangle, Brain, Server, Type } from 'lucide-vue-next'
 import { call } from '@/common/api/core'
 import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
+import { initializeFontScale, useFontScale } from '@/common/composables/useFontScale'
 import { formatBaseVersion } from '@/modules/chat/utils/historyGroups'
 
 const props = defineProps<{
@@ -20,6 +21,12 @@ const {
   autoAtualizar,
   setAutoAtualizar,
 } = useAtualizacoes()
+
+const {
+  fontScale,
+  setFontScale,
+  options: fontScaleOptions,
+} = useFontScale()
 
 function handleAutoUpdateToggle(event: Event) {
   const checked = (event.target as HTMLInputElement).checked
@@ -129,6 +136,7 @@ async function resolveAppVersion() {
 }
 
 onMounted(() => {
+  initializeFontScale()
   void resolveAppVersion()
   void fetchSystemStatus()
   sysPolling = window.setInterval(() => {
@@ -151,6 +159,63 @@ defineExpose({
 
 <template>
   <div class="space-y-6">
+    <!-- Aparência e Leitura -->
+    <section class="premium-card overflow-hidden">
+      <div class="flex items-center gap-3 border-b border-border-subtle bg-surface/20 px-6 py-5 md:px-8">
+        <div class="rounded-lg bg-accent/10 p-2">
+          <Type class="h-5 w-5 text-accent" stroke-width="2" />
+        </div>
+        <div>
+          <h2 class="text-lg font-semibold text-text-primary">Aparência e Leitura</h2>
+          <p class="mt-0.5 text-xs text-text-secondary">
+            Ajuste o tamanho do texto em todo o aplicativo. Aplicado na hora e salvo automaticamente.
+          </p>
+        </div>
+      </div>
+
+      <div class="space-y-4 px-6 py-5 md:px-8">
+        <div
+          role="radiogroup"
+          aria-label="Tamanho da fonte"
+          class="grid gap-3 sm:grid-cols-3"
+        >
+          <button
+            v-for="opt in fontScaleOptions"
+            :key="opt.value"
+            type="button"
+            role="radio"
+            :aria-checked="fontScale === opt.value"
+            :data-testid="`font-scale-${opt.value}`"
+            :class="[
+              'flex flex-col items-start rounded-xl border px-4 py-3 text-left transition-all',
+              fontScale === opt.value
+                ? 'border-[var(--brand-primary)] bg-[var(--accent-light)] text-text-primary ring-1 ring-[var(--brand-primary)]/30 dark:border-[#68d388] dark:ring-[#68d388]/30'
+                : 'border-border-subtle bg-surface text-text-primary hover:border-border-standard hover:bg-surface-elevated/60',
+            ]"
+            @click="setFontScale(opt.value)"
+          >
+            <span class="text-sm font-semibold">{{ opt.label }}</span>
+            <span class="mt-0.5 text-xs text-text-muted">{{ opt.hint }}</span>
+          </button>
+        </div>
+
+        <div
+          data-testid="font-scale-preview"
+          class="rounded-xl border border-border-subtle bg-surface-elevated/60 px-4 py-3.5"
+        >
+          <p class="text-xs font-semibold uppercase tracking-wider text-text-muted">
+            Pré-visualização ao vivo
+          </p>
+          <p class="mt-1 text-sm font-medium text-text-primary">
+            Explore projetos de pesquisa, ações de extensão e bolsas do IFES Campus Serra.
+          </p>
+          <p class="mt-1 text-xs text-text-secondary">
+            O tamanho escolhido vale imediatamente para menus, chat, tabelas e configurações.
+          </p>
+        </div>
+      </div>
+    </section>
+
     <!-- Status do Ecossistema -->
     <div class="premium-card overflow-hidden">
       <div class="flex items-center gap-3 border-b border-border-subtle bg-surface/20 px-6 py-5 md:px-8">
@@ -181,14 +246,14 @@ defineExpose({
               <p class="text-sm font-semibold text-text-primary transition-colors group-hover:text-accent">
                 {{ svc.name }}
               </p>
-              <p class="mt-0.5 font-mono text-[11px] text-text-muted">{{ svc.url }}</p>
+              <p class="mt-0.5 font-mono text-xs text-text-muted">{{ svc.url }}</p>
             </div>
           </div>
           <div class="flex items-center gap-6">
             <span class="font-mono text-xs text-text-muted">{{ svc.latency }}</span>
             <span
               :class="[
-                'text-[10px] font-bold uppercase tracking-wider',
+                'text-xs font-bold uppercase tracking-wider',
                 svc.status === 'online' ? 'text-emerald-500' : 'text-red-500',
               ]"
             >
@@ -222,7 +287,7 @@ defineExpose({
             </span>
           </div>
 
-          <p class="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-text-muted">Versão do Sistema</p>
+          <p class="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-text-muted">Versão do Sistema</p>
           <p class="mb-5 text-2xl font-semibold text-text-primary">{{ displayAppVersion }}</p>
 
           <div class="space-y-2.5 border-t border-border-subtle pt-4">
@@ -294,7 +359,7 @@ defineExpose({
           </span>
         </div>
 
-        <p class="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-text-muted">IA em Operação</p>
+        <p class="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-text-muted">IA em Operação</p>
         <p class="mb-5 text-2xl font-semibold text-text-primary">
           {{ props.configured ? props.activeProviderLabel : 'Não configurada' }}
         </p>

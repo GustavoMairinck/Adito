@@ -46,7 +46,7 @@ defineProps<{
         </p>
         <span
           v-if="item.badge"
-          class="rounded-full border border-border-subtle bg-surface-elevated/80 px-2 py-0.5 text-[11px] font-medium text-text-secondary"
+          class="rounded-full border border-border-subtle bg-surface-elevated/80 px-2 py-0.5 text-xs font-medium text-text-secondary"
         >
           {{ item.badge }}
         </span>

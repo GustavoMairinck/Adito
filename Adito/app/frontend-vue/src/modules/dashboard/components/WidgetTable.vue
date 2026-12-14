@@ -24,7 +24,7 @@ const cell = (key: string, value: unknown) => {
     <table class="w-full text-sm">
       <thead>
         <tr class="border-b border-border-subtle bg-surface-elevated/60">
-          <th v-for="key in keys" :key="key" class="text-left py-3 px-4 text-text-primary font-bold uppercase tracking-[1px] text-[10px]">
+          <th v-for="key in keys" :key="key" class="text-left py-3 px-4 text-text-primary font-bold uppercase tracking-[1px] text-xs">
             {{ key }}
           </th>
         </tr>
@@ -37,7 +37,7 @@ const cell = (key: string, value: unknown) => {
         </tr>
       </tbody>
     </table>
-    <p v-if="data.length > 10" class="text-[9px] text-center text-text-muted mt-2 uppercase tracking-tighter">
+    <p v-if="data.length > 10" class="text-[0.6875rem] text-center text-text-muted mt-2 uppercase tracking-tighter">
       Exibindo as primeiras 10 linhas
     </p>
   </div>

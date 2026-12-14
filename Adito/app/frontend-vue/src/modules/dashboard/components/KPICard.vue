@@ -33,7 +33,7 @@ defineProps<Props>()
         </p>
 
         <div v-if="subtitle" class="flex items-center gap-1.5">
-          <p class="truncate text-[10px] font-medium text-text-secondary sm:text-xs md:text-sm">
+          <p class="truncate text-xs font-medium text-text-secondary md:text-sm">
             {{ subtitle }}
           </p>
         </div>

@@ -150,7 +150,7 @@ onBeforeUnmount(() => listen(false))
         <span :class="['truncate', selected ? 'font-medium' : 'text-text-muted']">
           {{ selected?.label ?? placeholder }}
         </span>
-        <span v-if="selected?.description && size === 'md'" class="shrink-0 truncate text-[11px] text-text-muted">
+        <span v-if="selected?.description && size === 'md'" class="shrink-0 truncate text-xs text-text-muted">
           {{ selected.description }}
         </span>
       </span>
@@ -200,7 +200,7 @@ onBeforeUnmount(() => listen(false))
               >
                 {{ option.label }}
               </span>
-              <span v-if="option.description" class="truncate text-[11px] leading-tight text-text-muted">
+              <span v-if="option.description" class="truncate text-xs leading-tight text-text-muted">
                 {{ option.description }}
               </span>
             </span>

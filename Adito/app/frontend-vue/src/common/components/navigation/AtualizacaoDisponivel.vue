@@ -175,7 +175,7 @@ onBeforeUnmount(() => {
                   </div>
                   <span
                     v-if="temAmbasAtualizacoes"
-                    class="rounded-full bg-[var(--accent-light)] px-2 py-0.5 text-[10px] font-semibold text-[var(--brand-primary)] dark:bg-[#2B7A42]/25 dark:text-[#68d388]"
+                    class="rounded-full bg-[var(--accent-light)] px-2 py-0.5 text-xs font-semibold text-[var(--brand-primary)] dark:bg-[#2B7A42]/25 dark:text-[#68d388]"
                   >
                     Recomendado primeiro
                   </span>

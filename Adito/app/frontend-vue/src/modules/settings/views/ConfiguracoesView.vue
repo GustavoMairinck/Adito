@@ -389,7 +389,7 @@ onBeforeUnmount(() => {
             v-if="configured"
             class="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-[var(--brand-primary)]/25 bg-[var(--accent-light)] px-3.5 py-2.5 text-xs dark:border-[#68d388]/30"
           >
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-2.5 py-0.5 text-[10px] font-semibold text-white">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-2.5 py-0.5 text-xs font-semibold text-white">
               <span class="h-1.5 w-1.5 rounded-full bg-[#8ef0aa]" aria-hidden="true" />
               Em uso
             </span>
