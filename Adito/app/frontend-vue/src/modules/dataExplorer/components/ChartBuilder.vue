@@ -72,6 +72,7 @@ const expanded = ref<string[]>([])
 const menuFor = ref('')
 const dragged = ref<Field | null>(null)
 const dropTarget = ref<Area | ''>('')
+const pressedField = ref<Field | null>(null)
 const highlighted = ref<Area | ''>('')
 const chosenKind = ref<Kind | ''>('')
 const limit = ref(12)
@@ -485,7 +486,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
 </script>
 
 <template>
-  <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[260px_minmax(0,1fr)_320px]">
+  <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[240px_minmax(0,1fr)_290px] 2xl:grid-cols-[260px_minmax(0,1fr)_310px]">
     <aside class="rounded-xl border border-border-subtle bg-surface p-3 shadow-card xl:sticky xl:top-4" aria-label="Tabelas e colunas">
       <p class="eyebrow mb-1 px-1.5">Tabelas e colunas</p>
       <p class="mb-2 px-1.5 text-xs text-text-muted">Clique numa coluna ou arraste para os passos à direita. As colunas apagadas não cruzam com o que você mede.</p>
@@ -519,11 +520,13 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
                     values.length && !field.count && !canAdd(field, 'x') && !canAdd(field, 'filters') ? 'opacity-40' : ''
                   ]"
                   :title="fieldTitle(field)"
-                  @click="onPick(field)"
+                  @mousedown="pressedField = field"
+                  @mouseup="pressedField = null"
+                  @click="pressedField = null; onPick(field)"
                   @mouseenter="hoverSamples(field)"
                   @mouseleave="hoverSamples(null)"
-                  @dragstart="dragged = field"
-                  @dragend="dragged = null; dropTarget = ''"
+                  @dragstart="dragged = pressedField ?? field; pressedField = null"
+                  @dragend="dragged = null; pressedField = null; dropTarget = ''"
                 >
                   <component :is="field.count ? Sigma : field.time ? Calendar : field.numeric ? Hash : Type" :size="13" class="mt-0.5 shrink-0 text-text-muted" aria-hidden="true" />
                   <span class="min-w-0 break-words">{{ field.label }}</span>
@@ -663,7 +666,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
       </div>
     </section>
 
-    <aside class="space-y-3 rounded-xl border border-border-subtle bg-surface p-4 shadow-card xl:sticky xl:top-4" aria-label="Montagem do gráfico">
+    <aside class="space-y-2.5 rounded-xl border border-border-subtle bg-surface p-3.5 shadow-card xl:sticky xl:top-4" aria-label="Montagem do gráfico">
       <div class="flex items-center justify-between gap-2">
         <p class="eyebrow">Montagem do gráfico</p>
         <button

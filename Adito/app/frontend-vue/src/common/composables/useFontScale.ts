@@ -54,6 +54,15 @@ export const FONT_SCALE_OPTIONS: readonly FontScaleOption[] = [
 const SCALE_VALUES: readonly FontScale[] = FONT_SCALE_OPTIONS.map((o) => o.value)
 const VALID_SCALES = new Set<FontScale>(SCALE_VALUES)
 
+/** Fator suavizado para textos dentro de gráficos SVG (ApexCharts), evitando cortes e colisões. */
+export const CHART_FONT_SCALE: Record<FontScale, number> = {
+  'muito-pequeno': 0.9,
+  pequeno: 1,
+  padrao: 1.06,
+  grande: 1.18,
+  'muito-grande': 1.3,
+}
+
 const fontScaleRef = ref<FontScale>('padrao')
 
 function isValidFontScale(value: unknown): value is FontScale {
@@ -132,6 +141,13 @@ export function resetFontScale(): void {
   setFontScale('padrao')
 }
 
+/** Calcula tamanho em px para textos de gráficos ApexCharts conforme a escala ativa. */
+export function scaleChartPx(basePx: number, scale: FontScale = fontScaleRef.value): string {
+  const factor = CHART_FONT_SCALE[scale] ?? 1
+  const scaled = Math.round(basePx * factor * 10) / 10
+  return `${scaled}px`
+}
+
 /** Estado reativo e ações do seletor global de tamanho de fonte. */
 export function useFontScale() {
   const currentIndex = computed(() => {
@@ -139,12 +155,15 @@ export function useFontScale() {
     return idx === -1 ? 2 : idx
   })
   const currentOption = computed(() => FONT_SCALE_OPTIONS[currentIndex.value])
+  const chartFontScale = computed(() => CHART_FONT_SCALE[fontScaleRef.value] ?? 1)
   const canDecrease = computed(() => currentIndex.value > 0)
   const canIncrease = computed(() => currentIndex.value < SCALE_VALUES.length - 1)
 
   return {
     fontScale: readonly(fontScaleRef),
     currentOption,
+    chartFontScale,
+    scaleChartPx,
     canDecrease,
     canIncrease,
     setFontScale,

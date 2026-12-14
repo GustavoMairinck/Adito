@@ -33,6 +33,7 @@ import type { ApexOptions } from 'apexcharts'
 import AppSelect, { type AppSelectOption } from '@/common/components/AppSelect.vue'
 import ConfirmModal from '@/common/components/feedback/ConfirmModal.vue'
 import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
+import { useFontScale } from '@/common/composables/useFontScale'
 import { usePersonalDashboard, type Widget } from '@/modules/dashboard/composables/usePersonalDashboard'
 import WidgetTable from '@/modules/dashboard/components/WidgetTable.vue'
 import { chartKeys } from '@/common/utils/chartKeys'
@@ -918,6 +919,9 @@ const buildChartTooltip = (
 
 // --- Chart Options ---
 
+const { fontScale, scaleChartPx } = useFontScale()
+const chartPx = (basePx: number) => scaleChartPx(basePx, fontScale.value)
+
 const getChartOptions = (widget: Widget): ApexOptions => {
   const chartType = widget.chart_type
   const model = getChartModel(widget)
@@ -944,7 +948,10 @@ const getChartOptions = (widget: Widget): ApexOptions => {
         }
       },
       labels: categories,
-      dataLabels: { enabled: true },
+      dataLabels: {
+        enabled: true,
+        style: { fontSize: chartPx(11), fontWeight: 600 }
+      },
       tooltip: {
         followCursor: true,
         theme: isDark.value ? 'dark' : 'light',
@@ -1019,7 +1026,7 @@ const getChartOptions = (widget: Widget): ApexOptions => {
         text: isHorizontalBar ? 'Valor' : formatSeriesLabel(model.dimensionLabel),
         offsetY: isHorizontalBar ? 0 : 12,
         style: {
-          fontSize: '11px',
+          fontSize: chartPx(11),
           fontWeight: 600,
           color: isDark.value ? 'rgba(255,255,255,0.72)' : '#465249'
         }
@@ -1032,7 +1039,7 @@ const getChartOptions = (widget: Widget): ApexOptions => {
         trim: true,
         maxHeight,
         style: {
-          fontSize: isHorizontalBar ? '10px' : fontSize,
+          fontSize: chartPx(isHorizontalBar ? 10 : parseFloat(fontSize)),
           fontWeight: 600,
           colors: isDark.value ? 'rgba(255,255,255,0.72)' : '#465249'
         },
@@ -1046,7 +1053,7 @@ const getChartOptions = (widget: Widget): ApexOptions => {
       title: {
         text: isHorizontalBar ? formatSeriesLabel(model.dimensionLabel) : 'Valor',
         style: {
-          fontSize: '11px',
+          fontSize: chartPx(11),
           fontWeight: 600,
           color: isDark.value ? 'rgba(255,255,255,0.72)' : '#465249'
         }
@@ -1054,7 +1061,7 @@ const getChartOptions = (widget: Widget): ApexOptions => {
       labels: {
         show: true,
         style: {
-          fontSize: '11px',
+          fontSize: chartPx(11),
           fontWeight: 600,
           colors: isDark.value ? 'rgba(255,255,255,0.72)' : '#465249'
         },
@@ -1102,7 +1109,7 @@ const getChartOptions = (widget: Widget): ApexOptions => {
       show: model.series.length > 1,
       position: 'top',
       horizontalAlign: 'left',
-      fontSize: '12px',
+      fontSize: chartPx(12),
       formatter: (seriesName: string) => formatSeriesLabel(seriesName),
       labels: {
         colors: isDark.value ? '#9baabf' : '#4a5568'
