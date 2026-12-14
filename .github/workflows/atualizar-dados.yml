@@ -26,8 +26,11 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Conferir se a chave é a mesma da release publicada
+        env:
+          ETL_ENV: ${{ secrets.ADITO_CREDENCIAIS }}
         run: |
           [ -n "$ADITO_DADOS_CHAVE" ] || { echo "::error::Secret ADITO_DADOS_CHAVE vazio."; exit 1; }
+          [ -n "$ETL_ENV" ] || { echo "::error::Secret ADITO_CREDENCIAIS vazio."; exit 1; }
           publicada="$(gh release download dados -R "$ADITO_REPO" -p manifest.json -O - | jq -r .chave_id)"
           local_="$(python3 -c "import hashlib,os; k=bytes.fromhex(''.join(os.environ['ADITO_DADOS_CHAVE'].split()).lower()); print(hashlib.sha256(b'adito-dados-chave-id\0'+k).hexdigest()[:16])")"
           if [ "$publicada" != "$local_" ]; then
@@ -61,7 +64,6 @@ jobs:
           ETL_ENV: ${{ secrets.ADITO_CREDENCIAIS }}
         run: |
           make setup
-          [ -n "$ETL_ENV" ] || { echo "::error::Secret ADITO_CREDENCIAIS vazio."; exit 1; }
           printf '%s\n' "$ETL_ENV" > Adito/etl/.env
           Adito/etl/.venv/bin/playwright install --with-deps chromium
           # o empacotador compila o app, que exige a pasta do build do frontend
