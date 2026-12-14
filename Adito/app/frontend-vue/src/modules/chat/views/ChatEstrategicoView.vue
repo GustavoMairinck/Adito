@@ -149,48 +149,48 @@ const starterCategories = [
     subtitle: 'Projetos & SigPesq',
     questions: [
       'Quantos projetos de pesquisa estão cadastrados por área de conhecimento?',
-      'Quais pesquisadores coordenam mais projetos de pesquisa ativos?',
+      'Quais pesquisadores coordenam mais projetos de pesquisa aprovados?',
       'Qual a distribuição de projetos de pesquisa por campus e natureza?'
     ]
   },
   {
     key: 'extensao',
     label: 'Extensão',
-    subtitle: 'Ações & SRC',
+    subtitle: 'Ações, Equipe & Público',
     questions: [
-      'Quantas ações e atividades de extensão foram registradas por área?',
-      'Qual o total de participantes certificados nas atividades de extensão?',
-      'Quais ações de extensão possuem maior carga horária acumulada?'
+      'Quantas ações de extensão foram registradas por tipo de ação e órgão de fomento?',
+      'Quantos extensionistas e bolsistas distintos atuam na equipe de execução de extensão?',
+      'Qual o total de público atendido certificado e a carga horária acumulada nas ações de extensão?'
     ]
   },
   {
     key: 'grupos',
     label: 'Grupos CNPq',
-    subtitle: 'Diretório & Linhas',
+    subtitle: 'Diretório & Membros',
     questions: [
       'Quais grupos de pesquisa estão certificados no diretório do CNPq?',
-      'Quantas linhas de pesquisa e membros ativos existem por grupo?',
-      'Qual a evolução de criação dos grupos de pesquisa por ano?'
+      'Quais grupos de pesquisa certificados possuem mais membros ativos?',
+      'Qual a evolução de criação dos grupos de pesquisa por ano e área de conhecimento?'
     ]
   },
   {
     key: 'producao',
     label: 'Produção Lattes',
-    subtitle: 'Artigos, Livros & Patentes',
+    subtitle: 'Artigos, Livros & Software',
     questions: [
-      'Qual a evolução anual de artigos publicados e trabalhos em eventos?',
-      'Quantos livros, capítulos e patentes foram registrados pelos pesquisadores?',
-      'Quais grandes áreas concentram o maior volume de produção científica?'
+      'Qual a evolução anual de artigos em periódicos e trabalhos completos em congressos?',
+      'Quantos livros, capítulos, patentes e softwares foram registrados pelos pesquisadores?',
+      'Quais são os 10 veículos de publicação com maior número de artigos em periódicos?'
     ]
   },
   {
     key: 'pesquisadores',
-    label: 'Pesquisadores',
-    subtitle: 'Docentes & Orientações',
+    label: 'Bolsas & Pesquisadores',
+    subtitle: 'IC/IT, Fomento & Currículos',
     questions: [
-      'Qual a distribuição de pesquisadores por titulação acadêmica?',
-      'Quantas orientações concluídas e em andamento constam nos currículos?',
-      'Quais pesquisadores possuem bolsa de produtividade ou mais orientações?'
+      'Quantas bolsas de pesquisa foram concedidas por programa de fomento e qual o investimento total estimado?',
+      'Qual a distribuição de bolsas e orientações de pesquisa por agência financiadora e modalidade?',
+      'Qual a distribuição dos pesquisadores com currículo Lattes por titulação e bolsa de produtividade?'
     ]
   }
 ]
