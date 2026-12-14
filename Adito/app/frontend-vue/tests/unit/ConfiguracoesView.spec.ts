@@ -230,12 +230,12 @@ describe('ConfiguracoesView.vue', () => {
     document.body.innerHTML = ''
   })
 
-  it('exibe as 4 abas unificadas sem Base de conhecimento e abre Provedor de IA por padrão', async () => {
+  it('exibe as 5 abas unificadas sem Base de conhecimento e abre Provedor de IA por padrão', async () => {
     const wrapper = trackMount(mount(ConfiguracoesView))
     await flushPromises()
 
     const tabLabels = wrapper.findAll('[role="tab"]').map((t) => t.text().trim())
-    expect(tabLabels).toEqual(['Provedor de IA', 'Contextos de dados', 'Auditoria SQL', 'Sistema'])
+    expect(tabLabels).toEqual(['Provedor de IA', 'Contextos de dados', 'Auditoria SQL', 'Aparência', 'Sistema'])
     expect(wrapper.text()).not.toContain('Base de conhecimento')
     expect(wrapper.text()).not.toContain('Wipe & Retrain')
 
@@ -629,15 +629,15 @@ describe('ConfiguracoesView.vue', () => {
     expect(wrapper.text()).toContain('Não configurada')
   })
 
-  it('permite alterar e persistir os 5 níveis de tamanho da fonte via régua e botões A-/A+ na aba Sistema', async () => {
+  it('permite alterar e persistir os 5 níveis de tamanho da fonte via régua e botões A-/A+ na aba Aparência', async () => {
     localStorage.removeItem(FONT_SCALE_STORAGE_KEY)
     delete document.documentElement.dataset.fontScale
 
     const wrapper = trackMount(mount(ConfiguracoesView))
     await flushPromises()
-    await clickTab(wrapper, 'Sistema')
+    await clickTab(wrapper, 'Aparência')
 
-    expect(wrapper.text()).toContain('Aparência e Leitura')
+    expect(wrapper.text()).toContain('Tamanho da fonte')
     expect(wrapper.get('[data-testid="font-scale-preview"]').text()).toContain('Pré-visualização ao vivo')
     expect(wrapper.get('[data-testid="font-scale-current-label"]').text()).toBe('Médio')
     expect(wrapper.find('[data-testid="font-scale-reset"]').exists()).toBe(false)

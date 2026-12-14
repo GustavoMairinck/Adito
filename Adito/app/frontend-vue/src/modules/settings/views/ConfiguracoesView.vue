@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  Palette,
   RefreshCw,
   Server,
   Settings,
@@ -32,18 +33,20 @@ import ConfirmModal from '@/common/components/feedback/ConfirmModal.vue'
 import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
 import { useAuth } from '@/modules/auth/composables/useAuth'
 import ProviderSelect from '@/modules/settings/components/ProviderSelect.vue'
+import SettingsAppearanceTab from '@/modules/settings/components/SettingsAppearanceTab.vue'
 import SettingsAuditTab from '@/modules/settings/components/SettingsAuditTab.vue'
 import SettingsContextsTab from '@/modules/settings/components/SettingsContextsTab.vue'
 import SettingsSystemTab from '@/modules/settings/components/SettingsSystemTab.vue'
 
-type SettingsTabKey = 'ia' | 'contextos' | 'auditoria' | 'sistema'
+type SettingsTabKey = 'ia' | 'contextos' | 'auditoria' | 'aparencia' | 'sistema'
 
-const VALID_TABS: SettingsTabKey[] = ['ia', 'contextos', 'auditoria', 'sistema']
+const VALID_TABS: SettingsTabKey[] = ['ia', 'contextos', 'auditoria', 'aparencia', 'sistema']
 
 const tabs = [
   { key: 'ia' as const, label: 'Provedor de IA', icon: KeyRound },
   { key: 'contextos' as const, label: 'Contextos de dados', icon: RefreshCw },
   { key: 'auditoria' as const, label: 'Auditoria SQL', icon: Code2 },
+  { key: 'aparencia' as const, label: 'Aparência', icon: Palette },
   { key: 'sistema' as const, label: 'Sistema', icon: Server },
 ]
 
@@ -609,7 +612,12 @@ onBeforeUnmount(() => {
         ref="auditTabRef"
       />
 
-      <!-- ABA 4: SISTEMA -->
+      <!-- ABA 4: APARÊNCIA -->
+      <SettingsAppearanceTab
+        v-if="activeTab === 'aparencia'"
+      />
+
+      <!-- ABA 5: SISTEMA -->
       <SettingsSystemTab
         v-if="activeTab === 'sistema'"
         ref="systemTabRef"
