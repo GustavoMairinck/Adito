@@ -195,6 +195,7 @@ const listboxId = computed(() => `${props.id || 'llm-provider'}-listbox`)
               {{ selectedProvider.label }}
             </span>
             <span
+              v-if="maturityOf(selectedProvider) === 'alpha'"
               :data-testid="`provider-maturity-selected-${selectedProvider.id}`"
               :class="['shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold uppercase leading-none tracking-[0.04em]', maturityBadgeClass(selectedProvider)]"
             >
@@ -293,6 +294,7 @@ const listboxId = computed(() => `${props.id || 'llm-provider'}-listbox`)
                   {{ spec.label }}
                 </span>
                 <span
+                  v-if="maturityOf(spec) === 'alpha'"
                   :data-testid="`provider-maturity-${spec.id}`"
                   :class="['shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold uppercase leading-none tracking-[0.04em]', maturityBadgeClass(spec)]"
                 >

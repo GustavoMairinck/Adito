@@ -454,8 +454,7 @@ onBeforeUnmount(() => {
                   <template v-for="(bp, idx) in betaProviders" :key="bp.id">
                     <template v-if="idx > 0">{{ idx === betaProviders.length - 1 ? ' ou ' : ', ' }}</template>
                     <strong>{{ bp.label }}</strong>
-                  </template>
-                  (Beta).
+                  </template>.
                 </template>
               </span>
             </div>
