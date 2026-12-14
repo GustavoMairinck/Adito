@@ -156,10 +156,10 @@ const starterCategories = [
   {
     key: 'extensao',
     label: 'Extensão',
-    subtitle: 'Ações, Equipe & Público',
+    subtitle: 'Ações, Equipes & Público',
     questions: [
       'Quantas ações de extensão foram registradas por tipo de ação e órgão de fomento?',
-      'Quantos extensionistas e bolsistas distintos atuam na equipe de execução de extensão?',
+      'Quantos extensionistas e bolsistas distintos atuam nas equipes de execução das ações de extensão?',
       'Qual o total de público atendido certificado e a carga horária acumulada nas ações de extensão?'
     ]
   },
@@ -176,7 +176,7 @@ const starterCategories = [
   {
     key: 'producao',
     label: 'Produção Lattes',
-    subtitle: 'Artigos, Livros & Software',
+    subtitle: 'Artigos, Livros & Softwares',
     questions: [
       'Qual a evolução anual de artigos em periódicos e trabalhos completos em congressos?',
       'Quantos livros, capítulos, patentes e softwares foram registrados pelos pesquisadores?',
