@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getVersion } from '@tauri-apps/api/app'
-import { Activity, AlertTriangle, Brain, Server, Type } from 'lucide-vue-next'
+import { Activity, AlertTriangle, Brain, RotateCcw, Server, Type } from 'lucide-vue-next'
 import { call } from '@/common/api/core'
 import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
 import { initializeFontScale, useFontScale } from '@/common/composables/useFontScale'
@@ -24,7 +24,12 @@ const {
 
 const {
   fontScale,
+  currentOption,
+  canDecrease,
+  canIncrease,
   setFontScale,
+  stepFontScale,
+  resetFontScale,
   options: fontScaleOptions,
 } = useFontScale()
 
@@ -174,28 +179,88 @@ defineExpose({
       </div>
 
       <div class="space-y-4 px-6 py-5 md:px-8">
-        <div
-          role="radiogroup"
-          aria-label="Tamanho da fonte"
-          class="grid gap-3 sm:grid-cols-3"
-        >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span data-testid="font-scale-current-label" class="text-sm font-semibold text-text-primary">
+              {{ currentOption.label }}
+            </span>
+            <span class="rounded-full border border-border-subtle bg-surface-elevated px-2.5 py-0.5 font-mono text-xs font-medium text-text-secondary tabular-nums">
+              {{ currentOption.scaleLabel }}
+            </span>
+            <span class="text-xs text-text-muted">
+              {{ currentOption.hint }}
+            </span>
+          </div>
+
           <button
-            v-for="opt in fontScaleOptions"
-            :key="opt.value"
+            v-if="fontScale !== 'padrao'"
             type="button"
-            role="radio"
-            :aria-checked="fontScale === opt.value"
-            :data-testid="`font-scale-${opt.value}`"
-            :class="[
-              'flex flex-col items-start rounded-xl border px-4 py-3 text-left transition-all',
-              fontScale === opt.value
-                ? 'border-[var(--brand-primary)] bg-[var(--accent-light)] text-text-primary ring-1 ring-[var(--brand-primary)]/30 dark:border-[#68d388] dark:ring-[#68d388]/30'
-                : 'border-border-subtle bg-surface text-text-primary hover:border-border-standard hover:bg-surface-elevated/60',
-            ]"
-            @click="setFontScale(opt.value)"
+            data-testid="font-scale-reset"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:border-border-standard hover:bg-surface-elevated hover:text-text-primary"
+            @click="resetFontScale"
           >
-            <span class="text-sm font-semibold">{{ opt.label }}</span>
-            <span class="mt-0.5 text-xs text-text-muted">{{ opt.hint }}</span>
+            <RotateCcw class="h-3.5 w-3.5" aria-hidden="true" />
+            Restaurar padrão
+          </button>
+        </div>
+
+        <div class="flex items-stretch gap-2.5">
+          <button
+            type="button"
+            data-testid="font-scale-decrease"
+            aria-label="Diminuir tamanho da fonte"
+            :disabled="!canDecrease"
+            class="flex shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-surface px-3 py-2.5 text-sm font-semibold text-text-primary transition-colors hover:border-border-standard hover:bg-surface-elevated disabled:opacity-40"
+            @click="stepFontScale(-1)"
+          >
+            A-
+          </button>
+
+          <div
+            role="radiogroup"
+            aria-label="Tamanho da fonte"
+            class="grid min-w-0 flex-1 grid-cols-5 gap-1.5 rounded-xl border border-border-subtle bg-surface-elevated/50 p-1.5"
+          >
+            <button
+              v-for="opt in fontScaleOptions"
+              :key="opt.value"
+              type="button"
+              role="radio"
+              :aria-checked="fontScale === opt.value"
+              :aria-label="`${opt.label} (${opt.scaleLabel})`"
+              :data-testid="`font-scale-${opt.value}`"
+              :class="[
+                'flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-center transition-all',
+                fontScale === opt.value
+                  ? 'border border-[var(--brand-primary)] bg-[var(--accent-light)] text-text-primary shadow-xs dark:border-[#68d388]'
+                  : 'border border-transparent text-text-secondary hover:bg-surface hover:text-text-primary',
+              ]"
+              @click="setFontScale(opt.value)"
+            >
+              <span
+                aria-hidden="true"
+                :class="[
+                  'h-2 w-2 rounded-full transition-colors',
+                  fontScale === opt.value
+                    ? 'bg-[var(--brand-primary)] dark:bg-[#68d388]'
+                    : 'bg-border-standard',
+                ]"
+              />
+              <span class="w-full truncate text-xs font-medium leading-tight">
+                {{ opt.shortLabel }}
+              </span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            data-testid="font-scale-increase"
+            aria-label="Aumentar tamanho da fonte"
+            :disabled="!canIncrease"
+            class="flex shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-surface px-3 py-2.5 text-sm font-semibold text-text-primary transition-colors hover:border-border-standard hover:bg-surface-elevated disabled:opacity-40"
+            @click="stepFontScale(1)"
+          >
+            A+
           </button>
         </div>
 
@@ -210,7 +275,7 @@ defineExpose({
             Explore projetos de pesquisa, ações de extensão e bolsas do IFES Campus Serra.
           </p>
           <p class="mt-1 text-xs text-text-secondary">
-            O tamanho escolhido vale imediatamente para menus, chat, tabelas e configurações.
+            Somente o tamanho dos textos muda — margens, bordas e proporções da tela permanecem estáveis.
           </p>
         </div>
       </div>

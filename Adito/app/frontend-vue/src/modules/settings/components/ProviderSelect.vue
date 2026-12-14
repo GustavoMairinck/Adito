@@ -197,7 +197,7 @@ const listboxId = computed(() => `${props.id || 'llm-provider'}-listbox`)
             <span
               v-if="maturityOf(selectedProvider) === 'alpha'"
               :data-testid="`provider-maturity-selected-${selectedProvider.id}`"
-              :class="['shrink-0 rounded-full border px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase leading-none tracking-[0.04em]', maturityBadgeClass(selectedProvider)]"
+              :class="['shrink-0 rounded-full border px-1.5 py-0.5 text-[calc(0.6875rem*var(--font-scale))] font-semibold uppercase leading-none tracking-[0.04em]', maturityBadgeClass(selectedProvider)]"
             >
               {{ maturityLabel(selectedProvider) }}
             </span>
@@ -296,7 +296,7 @@ const listboxId = computed(() => `${props.id || 'llm-provider'}-listbox`)
                 <span
                   v-if="maturityOf(spec) === 'alpha'"
                   :data-testid="`provider-maturity-${spec.id}`"
-                  :class="['shrink-0 rounded-full border px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase leading-none tracking-[0.04em]', maturityBadgeClass(spec)]"
+                  :class="['shrink-0 rounded-full border px-1.5 py-0.5 text-[calc(0.6875rem*var(--font-scale))] font-semibold uppercase leading-none tracking-[0.04em]', maturityBadgeClass(spec)]"
                 >
                   {{ maturityLabel(spec) }}
                 </span>

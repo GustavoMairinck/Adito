@@ -37,7 +37,7 @@ const cell = (key: string, value: unknown) => {
         </tr>
       </tbody>
     </table>
-    <p v-if="data.length > 10" class="text-[0.6875rem] text-center text-text-muted mt-2 uppercase tracking-tighter">
+    <p v-if="data.length > 10" class="text-[calc(0.6875rem*var(--font-scale))] text-center text-text-muted mt-2 uppercase tracking-tighter">
       Exibindo as primeiras 10 linhas
     </p>
   </div>

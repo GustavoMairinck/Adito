@@ -1292,7 +1292,7 @@ const getChartPixelHeight = (item: any): number => {
                 <AlertTriangle v-if="item.widget.status === 'BROKEN'" class="w-4 h-4 text-red-500 shrink-0" title="Schema ou SQL quebrado" />
               </h3>
               <div class="flex items-center gap-1.5 opacity-60">
-                <span class="rounded-md border border-border-subtle bg-surface-elevated px-1.5 py-0.5 leading-none text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-text-muted">AI Insight</span>
+                <span class="rounded-md border border-border-subtle bg-surface-elevated px-1.5 py-0.5 leading-none text-[calc(0.6875rem*var(--font-scale))] font-semibold uppercase tracking-[0.16em] text-text-muted">AI Insight</span>
                 <p class="text-xs text-gray-500 dark:text-gray-400 truncate font-semibold italic flex-1" :title="item.widget.question_original">
                   "{{ item.widget.question_original }}"
                 </p>

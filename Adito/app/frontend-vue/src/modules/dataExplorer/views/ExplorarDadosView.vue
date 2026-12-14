@@ -404,7 +404,7 @@ onBeforeUnmount(() => {
             :links="links"
           />
           <div v-show="mode === 'table'" class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
-            <aside class="space-y-5 rounded-xl border border-border-subtle bg-surface p-4 shadow-card lg:sticky lg:top-4" aria-label="Busca e colunas">
+            <aside class="min-w-0 space-y-5 rounded-xl border border-border-subtle bg-surface p-4 shadow-card lg:sticky lg:top-4" aria-label="Busca e colunas">
               <div>
                 <label for="explorer-search" class="eyebrow mb-1.5 block px-0.5">Buscar nos registros</label>
                 <div class="relative">
@@ -420,10 +420,12 @@ onBeforeUnmount(() => {
                 </div>
                 <p class="mt-1.5 px-0.5 text-xs text-text-muted">Procura o termo em todas as colunas.</p>
               </div>
-              <fieldset>
-                <legend class="eyebrow mb-2 flex w-full items-center justify-between px-0.5">
-                  Colunas visíveis
-                  <span class="font-normal normal-case tracking-normal">{{ shownColumns.length }}/{{ currentTable.columns.length }}</span>
+              <fieldset class="min-w-0">
+                <legend class="mb-2 block w-full px-0.5">
+                  <span class="eyebrow flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                    <span>Colunas visíveis</span>
+                    <span class="shrink-0 font-normal normal-case tracking-normal tabular-nums">{{ shownColumns.length }}/{{ currentTable.columns.length }}</span>
+                  </span>
                 </legend>
                 <!-- A lista rola: sem este atalho, as marcadas lá embaixo passam despercebidas. -->
                 <button

@@ -514,7 +514,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
                   draggable="true"
                   :aria-expanded="field.count ? undefined : menuFor === fieldKey(field)"
                   :class="[
-                    'flex w-full cursor-grab items-start gap-1.5 rounded-md px-1.5 py-1 text-left text-[13px] transition-colors hover:bg-[var(--conv-hover)] active:cursor-grabbing',
+                    'flex w-full cursor-grab items-start gap-1.5 rounded-md px-1.5 py-1 text-left text-xs transition-colors hover:bg-[var(--conv-hover)] active:cursor-grabbing',
                     field.count ? 'font-medium text-text-primary' : 'text-text-secondary',
                     values.length && !field.count && !canAdd(field, 'x') && !canAdd(field, 'filters') ? 'opacity-40' : ''
                   ]"
