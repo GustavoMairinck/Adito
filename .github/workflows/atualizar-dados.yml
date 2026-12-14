@@ -19,14 +19,14 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 180
     env:
-      GH_TOKEN: ${{ github.token }}
       ADITO_REPO: ${{ github.repository }}
-      ADITO_DADOS_CHAVE: ${{ secrets.ADITO_DADOS_CHAVE }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Conferir se a chave é a mesma da release publicada
         env:
+          GH_TOKEN: ${{ github.token }}
+          ADITO_DADOS_CHAVE: ${{ secrets.ADITO_DADOS_CHAVE }}
           ETL_ENV: ${{ secrets.ADITO_CREDENCIAIS }}
         run: |
           [ -n "$ADITO_DADOS_CHAVE" ] || { echo "::error::Secret ADITO_DADOS_CHAVE vazio."; exit 1; }
@@ -73,6 +73,10 @@ jobs:
         # qualquer falha de extração para o job aqui, sem publicar dados parciais
         run: make etl SEM_EMBEDDINGS=1
 
+      - name: Remover as credenciais do ETL
+        if: always()
+        run: rm -f Adito/etl/.env
+
       - name: Validar o dados.db
         run: |
           Adito/app/.venv/bin/python - <<'PY'
@@ -97,4 +101,7 @@ jobs:
           PY
 
       - name: Publicar na release dados
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ADITO_DADOS_CHAVE: ${{ secrets.ADITO_DADOS_CHAVE }}
         run: make publicar-dados
