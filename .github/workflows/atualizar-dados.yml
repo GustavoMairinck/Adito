@@ -22,15 +22,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       ADITO_REPO: ${{ github.repository }}
       ADITO_DADOS_CHAVE: ${{ secrets.ADITO_DADOS_CHAVE }}
-      # Credenciais do SRC e do SigPesq: Infisical (padrão) ou `env` (variável ADITO_CREDENCIAIS).
-      ADITO_CREDENCIAIS: ${{ vars.ADITO_CREDENCIAIS || 'infisical' }}
-      INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
-      INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
-      INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
-      SRC_USER: ${{ secrets.SRC_USER }}
-      SRC_PASSWORD: ${{ secrets.SRC_PASSWORD }}
-      SIGPESQ_USER: ${{ secrets.SIGPESQ_USER }}
-      SIGPESQ_PASSWORD: ${{ secrets.SIGPESQ_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -65,9 +56,13 @@ jobs:
           python-version: '3.13'
 
       - name: Preparar ambientes
+        env:
+          # conteúdo do etl/.env (ADITO_CREDENCIAIS=... e as credenciais), num secret só
+          ETL_ENV: ${{ secrets.ADITO_CREDENCIAIS }}
         run: |
           make setup
-          rm -f Adito/etl/.env # as credenciais vêm do ambiente, não do modelo .env.example
+          [ -n "$ETL_ENV" ] || { echo "::error::Secret ADITO_CREDENCIAIS vazio."; exit 1; }
+          printf '%s\n' "$ETL_ENV" > Adito/etl/.env
           Adito/etl/.venv/bin/playwright install --with-deps chromium
           # o empacotador compila o app, que exige a pasta do build do frontend
           mkdir -p Adito/app/frontend-vue/dist && touch Adito/app/frontend-vue/dist/index.html
