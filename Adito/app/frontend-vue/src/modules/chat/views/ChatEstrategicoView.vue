@@ -146,7 +146,7 @@ const starterCategories = [
   {
     key: 'pesquisa',
     label: 'Pesquisa',
-    subtitle: 'Projetos, Orientações e Coordenadores',
+    subtitle: 'Projetos e Orientações',
     questions: [
       'Quantos projetos de pesquisa estão cadastrados por área de conhecimento?',
       'Quais pesquisadores coordenam mais projetos de pesquisa aprovados?',
@@ -155,8 +155,8 @@ const starterCategories = [
   },
   {
     key: 'extensao',
-    label: 'Ações e Extensão',
-    subtitle: 'Fomento, Equipes e Público Atendido',
+    label: 'Extensão',
+    subtitle: 'Ações, Equipes e Público Atendido',
     questions: [
       'Quantas ações de extensão foram registradas por tipo de ação e órgão de fomento?',
       'Quantos extensionistas e bolsistas distintos atuam nas equipes de execução das ações de extensão?',
@@ -166,7 +166,7 @@ const starterCategories = [
   {
     key: 'grupos',
     label: 'Grupos de Pesquisa',
-    subtitle: 'Grupos, Membros e Certificação',
+    subtitle: 'Grupos e Membros',
     questions: [
       'Quais grupos de pesquisa estão certificados no diretório do CNPq?',
       'Quais grupos de pesquisa certificados possuem mais membros ativos?',
