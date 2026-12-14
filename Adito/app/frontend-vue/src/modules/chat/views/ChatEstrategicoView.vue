@@ -197,8 +197,13 @@ const starterCategories = [
 
 const scrollToBottom = async () => {
   await nextTick()
+  const container = document.querySelector<HTMLElement>('[data-testid="chat-scroll-container"]')
+  if (container) {
+    container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' })
+    return
+  }
   const anchor = document.getElementById('chat-bottom-anchor')
-  anchor?.scrollIntoView({ behavior: 'smooth' })
+  anchor?.scrollIntoView({ behavior: 'smooth', block: 'end' })
 }
 
 // Só rola com mensagem nova ou texto chegando no fim; abrir SQL ou trocar gráfico lá em cima não rola.

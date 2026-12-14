@@ -324,7 +324,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-primary p-4 text-text-primary md:p-8">
+  <div class="min-h-full bg-primary p-4 text-text-primary md:p-8">
     <div class="mx-auto max-w-6xl space-y-6">
       <!-- Cabeçalho -->
       <div class="space-y-1.5">
@@ -350,7 +350,7 @@ onBeforeUnmount(() => {
           role="tab"
           :aria-selected="activeTab === tab.key"
           :class="[
-            'flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-all duration-150',
+            'flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors duration-150',
             activeTab === tab.key
               ? 'border border-border-subtle bg-surface text-text-primary shadow-xs'
               : 'border border-transparent text-text-secondary hover:bg-surface/50 hover:text-text-primary',

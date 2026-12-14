@@ -1131,7 +1131,7 @@ const getChartPixelHeight = (item: any): number => {
 </script>
 
 <template>
-  <div class="p-4 md:p-8 min-h-screen">
+  <div class="p-4 md:p-8 min-h-full">
     <transition
       enter-active-class="transition duration-300 ease-out"
       enter-from-class="opacity-0 translate-y-2"
