@@ -146,7 +146,7 @@ const starterCategories = [
   {
     key: 'pesquisa',
     label: 'Pesquisa',
-    subtitle: 'Projetos, Áreas & Coordenadores',
+    subtitle: 'Projetos, Orientações e Coordenadores',
     questions: [
       'Quantos projetos de pesquisa estão cadastrados por área de conhecimento?',
       'Quais pesquisadores coordenam mais projetos de pesquisa aprovados?',
@@ -156,7 +156,7 @@ const starterCategories = [
   {
     key: 'extensao',
     label: 'Ações e Extensão',
-    subtitle: 'Fomento, Equipes & Público Atendido',
+    subtitle: 'Fomento, Equipes e Público Atendido',
     questions: [
       'Quantas ações de extensão foram registradas por tipo de ação e órgão de fomento?',
       'Quantos extensionistas e bolsistas distintos atuam nas equipes de execução das ações de extensão?',
@@ -166,7 +166,7 @@ const starterCategories = [
   {
     key: 'grupos',
     label: 'Grupos de Pesquisa',
-    subtitle: 'Certificação, Membros & Áreas',
+    subtitle: 'Grupos, Membros e Certificação',
     questions: [
       'Quais grupos de pesquisa estão certificados no diretório do CNPq?',
       'Quais grupos de pesquisa certificados possuem mais membros ativos?',
@@ -176,7 +176,7 @@ const starterCategories = [
   {
     key: 'producao',
     label: 'Produção Científica',
-    subtitle: 'Artigos, Eventos & Patentes',
+    subtitle: 'Artigos, Eventos e Patentes',
     questions: [
       'Qual a evolução anual de artigos em periódicos e trabalhos completos em congressos?',
       'Quantos livros, capítulos, patentes e softwares foram registrados pelos pesquisadores?',
@@ -185,12 +185,12 @@ const starterCategories = [
   },
   {
     key: 'pesquisadores',
-    label: 'Bolsas & Pesquisadores',
-    subtitle: 'Orientações, Fomento & Titulação',
+    label: 'Pesquisadores',
+    subtitle: 'Currículos, Titulação e Áreas',
     questions: [
-      'Quantas bolsas de pesquisa foram concedidas por programa de fomento e qual o investimento total estimado?',
-      'Qual a distribuição de bolsas e orientações de pesquisa por agência financiadora e modalidade?',
-      'Qual a distribuição dos pesquisadores com currículo Lattes por titulação e bolsa de produtividade?'
+      'Qual a distribuição dos pesquisadores com currículo Lattes por titulação acadêmica?',
+      'Quantos pesquisadores com currículo Lattes possuem doutorado ou pós-doutorado por campus?',
+      'Quais pesquisadores possuem o currículo Lattes atualizado mais recentemente?'
     ]
   }
 ]
