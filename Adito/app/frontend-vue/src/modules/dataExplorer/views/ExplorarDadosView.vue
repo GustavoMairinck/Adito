@@ -212,7 +212,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="min-h-full bg-primary p-4 md:p-8">
-    <div class="mx-auto max-w-7xl space-y-6">
+    <div class="mx-auto max-w-[1600px] space-y-6">
       <header class="flex flex-wrap items-end justify-between gap-5">
         <div>
           <h1 class="text-3xl font-semibold text-primary">

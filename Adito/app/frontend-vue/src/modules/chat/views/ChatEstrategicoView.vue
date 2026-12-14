@@ -150,7 +150,7 @@ const starterCategories = [
     questions: [
       'Quantos projetos de pesquisa estão cadastrados por área de conhecimento?',
       'Quais pesquisadores coordenam mais projetos de pesquisa aprovados?',
-      'Qual a distribuição de projetos de pesquisa por campus e natureza?'
+      'Quantas orientações de pesquisa existem por modalidade (bolsistas e voluntários) e por agência financiadora?'
     ]
   },
   {
@@ -189,7 +189,7 @@ const starterCategories = [
     subtitle: 'Currículos, Titulação e Áreas',
     questions: [
       'Qual a distribuição dos pesquisadores com currículo Lattes por titulação acadêmica?',
-      'Quantos pesquisadores com currículo Lattes possuem doutorado ou pós-doutorado por campus?',
+      'Quais grandes áreas de atuação concentram mais pesquisadores com currículo Lattes?',
       'Quais pesquisadores possuem o currículo Lattes atualizado mais recentemente?'
     ]
   }
