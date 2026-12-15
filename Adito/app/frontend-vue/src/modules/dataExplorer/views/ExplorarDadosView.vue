@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { AlertCircle, BarChart2, Check, Eye, EyeOff, ChevronLeft, ChevronRight, Code2, Database, Loader2, Pencil, Plus, RefreshCw, Search, Table2, X } from 'lucide-vue-next'
+import { AlertCircle, BarChart2, Check, Eye, EyeOff, ChevronLeft, ChevronRight, Code2, Database, Loader2, Pencil, RefreshCw, Search, Table2, X } from 'lucide-vue-next'
 import { CoreError, call } from '@/common/api/core'
 import { isIdKey } from '@/common/utils/chartKeys'
 import { useContextos } from '@/common/composables/useContextos'
@@ -359,10 +359,11 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="btn-secondary flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs"
+            title="Abre uma aba para escrever sua própria consulta SQL"
             @click="addSqlTab"
           >
-            <Plus :size="14" aria-hidden="true" />
-            Nova consulta SQL
+            <Code2 :size="14" aria-hidden="true" />
+            Consulta SQL
           </button>
           <div v-if="activeTab === 'table'" class="ml-auto flex shrink-0 gap-1 rounded-lg bg-surface-elevated p-1" role="group" aria-label="Visualização dos dados">
             <button

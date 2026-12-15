@@ -132,7 +132,7 @@ test.describe('Explorar dados', () => {
     await installTauriMock(page)
     await page.goto('/#/explorar')
 
-    await page.getByRole('button', { name: 'Nova consulta SQL' }).click()
+    await page.getByRole('button', { name: 'Consulta SQL', exact: true }).click()
     await expect(page.getByRole('tab', { name: 'Consulta 1' })).toHaveAttribute('aria-selected', 'true')
     const editor = page.getByLabel('Consulta SQL')
 
@@ -158,18 +158,18 @@ test.describe('Explorar dados', () => {
     await expect(page.getByRole('region', { name: 'Consulta da tabela' })).toBeVisible()
 
     // Numeração reaproveita o número livre, e a aba pode ser renomeada.
-    await page.getByRole('button', { name: 'Nova consulta SQL' }).click()
+    await page.getByRole('button', { name: 'Consulta SQL', exact: true }).click()
     await expect(page.getByRole('tab', { name: 'Consulta 1' })).toBeVisible()
     await page.getByRole('button', { name: 'Renomear Consulta 1' }).click()
     await page.getByLabel('Nome de Consulta 1').fill('Bolsas por ano')
     await page.getByLabel('Nome de Consulta 1').press('Enter')
     await expect(page.getByRole('tab', { name: 'Bolsas por ano' })).toBeVisible()
-    await page.getByRole('button', { name: 'Nova consulta SQL' }).click()
+    await page.getByRole('button', { name: 'Consulta SQL', exact: true }).click()
     await expect(page.getByRole('tab', { name: 'Consulta 2' })).toBeVisible()
     // Abas ligadas aos painéis e botão de nova consulta fora da lista de abas.
     await expect(page.getByRole('tab', { name: 'Consulta 2' })).toHaveAttribute('aria-controls', 'panel-sql-2')
     await expect(page.getByRole('tabpanel', { name: 'Consulta 2' })).toBeVisible()
-    await expect(page.getByRole('tablist').getByRole('button', { name: 'Nova consulta SQL' })).toHaveCount(0)
+    await expect(page.getByRole('tablist').getByRole('button', { name: 'Consulta SQL', exact: true })).toHaveCount(0)
 
     expect(getErrors()).toEqual([])
   })
