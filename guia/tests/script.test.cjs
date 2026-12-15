@@ -109,11 +109,15 @@ const pending = [];
 let defer = false;
 const storage = new Map();
 let scrolledTo = null;
+let reducedMotion = false;
 const winListeners = {};
 
 const winObj = {
   scrollY: 0,
-  matchMedia() {
+  matchMedia(query) {
+    if (query === '(prefers-reduced-motion: reduce)') {
+      return element({ matches: reducedMotion });
+    }
     // Mesmo que o SO esteja em modo escuro, a primeira abertura do guia deve ser clara.
     return element({ matches: true });
   },
@@ -282,7 +286,7 @@ vm.runInNewContext(scriptSource, ctx);
   advance(1700);
   assert.equal(copyEmail.textContent, 'Copiar e-mail');
 
-  // 6. Botão flutuante voltar ao topo
+  // 6. Botão flutuante voltar ao topo (respeitando prefers-reduced-motion)
   assert.equal(backToTop.hidden, false);
   assert.equal(backToTop.classList.contains('visible'), false);
   winObj.scrollY = 400;
@@ -291,6 +295,11 @@ vm.runInNewContext(scriptSource, ctx);
   backToTop.click();
   assert.equal(scrolledTo.top, 0);
   assert.equal(scrolledTo.behavior, 'smooth');
+  reducedMotion = true;
+  backToTop.click();
+  assert.equal(scrolledTo.top, 0);
+  assert.equal(scrolledTo.behavior, 'auto');
+  reducedMotion = false;
 
   // 7. Fallback: resposta sem assets ou API indisponível mantém os botões na página da release
   for (const res of [{ ok: true, json: () => ({ message: 'API rate limit exceeded' }) }, { ok: false }]) {

@@ -190,7 +190,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     updateBackToTop();
     backToTop.addEventListener('click', () => {
-      if (window.scrollTo) window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (!window.scrollTo) return;
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
     });
   }
 

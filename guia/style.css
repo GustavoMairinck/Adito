@@ -25,7 +25,7 @@
   --warn-ink: #8A5300;
   --radius: 12px;
   scroll-behavior: smooth;
-  scroll-padding-top: 96px;
+  scroll-padding-top: 84px;
 }
 
 :root[data-theme="dark"] {
@@ -51,8 +51,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--ink); background: var(--paper); font: 16px/1.65 "IBM Plex Sans", system-ui, sans-serif; }
 a { color: var(--accent-text); text-underline-offset: 3px; }
-button, input { font: inherit; }
-button { cursor: pointer; }
+button { font: inherit; cursor: pointer; }
 a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 h1, h2, h3, h4, h5, p { margin-top: 0; }
 h1, h2, h3, h4, h5 { font-weight: 600; line-height: 1.2; letter-spacing: -.025em; }
@@ -200,7 +199,7 @@ code {
 .mini-axis { display: flex; justify-content: space-around; font-size: .72rem; color: var(--muted); margin-top: 6px; }
 
 /* Seções e cards */
-.section { padding: 46px 0 38px; border-bottom: 1px solid var(--line); scroll-margin-top: 92px; }
+.section { padding: 46px 0 38px; border-bottom: 1px solid var(--line); }
 .intro { font-size: 1.04rem; color: var(--muted); max-width: none; }
 .grid { display: grid; gap: 14px; margin: 22px 0; }
 .two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -472,7 +471,7 @@ footer strong { font-size: 1.15rem; color: var(--ink); }
 }
 
 @media (max-width: 760px) {
-  :root { scroll-padding-top: 120px; }
+  :root { scroll-padding-top: 124px; }
   .shell { padding-left: 16px; padding-right: 16px; }
   .top-inner { min-height: 60px; gap: 10px; }
   .brand { font-size: 1.45rem; }
@@ -511,7 +510,7 @@ footer strong { font-size: 1.15rem; color: var(--ink); }
   .hero { display: block; padding: 24px 18px; min-height: auto; border-radius: 14px; }
   .hero-break { display: none; }
   .hero-visual { margin: 24px auto 0; max-width: 350px; }
-  .section { padding: 32px 0 26px; scroll-margin-top: 118px; }
+  .section { padding: 32px 0 26px; }
   .two, .compare, .source-links { grid-template-columns: 1fr; }
   .card, .step-card { padding: 18px; }
   .table-wrap { overflow: visible; }
