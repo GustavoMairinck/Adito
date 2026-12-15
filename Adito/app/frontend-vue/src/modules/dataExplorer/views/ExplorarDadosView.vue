@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { AlertCircle, BarChart2, Check, SquareCheck, ChevronLeft, ChevronRight, Code2, Database, Loader2, Pencil, Plus, RefreshCw, Search, Square, Table2, X } from 'lucide-vue-next'
+import { AlertCircle, BarChart2, Check, Eye, EyeOff, ChevronLeft, ChevronRight, Code2, Database, Loader2, Pencil, Plus, RefreshCw, Search, Table2, X } from 'lucide-vue-next'
 import { CoreError, call } from '@/common/api/core'
 import { isIdKey } from '@/common/utils/chartKeys'
 import { useContextos } from '@/common/composables/useContextos'
@@ -59,10 +59,8 @@ const tableOptions = computed(() => catalog.value.map(table => ({
 })))
 const pageSizeOptions = ['25', '50', '100'].map(value => ({ value, label: value }))
 const tabClass = (active: boolean) => [
-  'group flex shrink-0 items-center gap-2 rounded-t-lg border border-b-0 px-3.5 py-2 text-sm transition-colors',
-  active
-    ? 'relative -mb-px border-border-subtle bg-surface font-medium text-text-primary'
-    : 'border-transparent text-text-secondary hover:bg-[var(--conv-hover)] hover:text-text-primary'
+  'group flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors',
+  active ? 'bg-surface font-medium text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary'
 ]
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -294,8 +292,9 @@ onBeforeUnmount(() => {
       </div>
 
       <template v-else>
-        <div class="flex flex-wrap items-end gap-1 border-b border-border-subtle">
-          <div class="flex min-w-0 items-end gap-1 overflow-x-auto" role="tablist" aria-label="Abas de consulta">
+        <!-- Abas numa barra alternável, como o Tabela/Gráfico; sem a borda de aba, nada vaza e não aparece barra de rolagem. -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex min-w-0 max-w-full gap-1 overflow-x-auto rounded-lg bg-surface-elevated p-1" role="tablist" aria-label="Abas de consulta">
           <button
             id="tab-table"
             type="button"
@@ -356,13 +355,13 @@ onBeforeUnmount(() => {
           </div>
           <button
             type="button"
-            class="mb-1 ml-1 flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-text-secondary transition-colors hover:bg-[var(--conv-hover)] hover:text-text-primary"
+            class="btn-secondary flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs"
             @click="addSqlTab"
           >
             <Plus :size="14" aria-hidden="true" />
             Nova consulta SQL
           </button>
-          <div v-if="activeTab === 'table'" class="mb-1 ml-auto flex shrink-0 gap-1 rounded-lg bg-surface-elevated p-1" role="group" aria-label="Visualização dos dados">
+          <div v-if="activeTab === 'table'" class="ml-auto flex shrink-0 gap-1 rounded-lg bg-surface-elevated p-1" role="group" aria-label="Visualização dos dados">
             <button
               :aria-pressed="mode === 'table'"
               :class="['flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors', mode === 'table' ? 'bg-surface text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary']"
@@ -436,10 +435,15 @@ onBeforeUnmount(() => {
                 <!-- A lista rola: sem este atalho, as marcadas lá embaixo passam despercebidas. -->
                 <button
                   type="button"
-                  class="btn-secondary mb-2 flex items-center gap-1.5 px-2.5 py-1.5 text-xs"
+                  :class="[
+                    'mb-2 flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors',
+                    shownColumns.length
+                      ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/20'
+                      : 'border-[var(--brand-primary)] text-accent hover:bg-[var(--brand-primary)]/10'
+                  ]"
                   @click="shownColumns = shownColumns.length ? [] : currentTable.columns.map(column => column.name)"
                 >
-                  <component :is="shownColumns.length ? Square : SquareCheck" :size="14" aria-hidden="true" />
+                  <component :is="shownColumns.length ? EyeOff : Eye" :size="14" aria-hidden="true" />
                   {{ shownColumns.length ? 'Desmarcar todas' : 'Marcar todas' }}
                 </button>
                 <div class="max-h-[50vh] space-y-0.5 overflow-y-auto pr-1">
