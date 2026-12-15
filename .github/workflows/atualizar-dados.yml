@@ -1,0 +1,107 @@
+# Roda o ETL toda quarta e publica um dados.db novo na release `dados`, com a MESMA chave (ADR-0007).
+# Agendamento só vale na branch padrão (main); para testar antes, use "Run workflow".
+name: Atualizar dados
+
+on:
+  schedule:
+    - cron: '0 11 * * 3' # quarta, 8h em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atualizar-dados
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      ADITO_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir se a chave é a mesma da release publicada
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ADITO_DADOS_CHAVE: ${{ secrets.ADITO_DADOS_CHAVE }}
+          ETL_ENV: ${{ secrets.ADITO_CREDENCIAIS }}
+        run: |
+          [ -n "$ADITO_DADOS_CHAVE" ] || { echo "::error::Secret ADITO_DADOS_CHAVE vazio."; exit 1; }
+          [ -n "$ETL_ENV" ] || { echo "::error::Secret ADITO_CREDENCIAIS vazio."; exit 1; }
+          publicada="$(gh release download dados -R "$ADITO_REPO" -p manifest.json -O - | jq -r .chave_id)"
+          local_="$(python3 -c "import hashlib,os; k=bytes.fromhex(''.join(os.environ['ADITO_DADOS_CHAVE'].split()).lower()); print(hashlib.sha256(b'adito-dados-chave-id\0'+k).hexdigest()[:16])")"
+          if [ "$publicada" != "$local_" ]; then
+            echo "::error::A chave do secret ($local_) não é a da release dados ($publicada). Nada foi publicado."
+            exit 1
+          fi
+          echo "Chave confere: $local_"
+
+      - name: Instalar dependências do sistema (Tauri)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsecret-1-dev
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: Adito/app/src-tauri
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Preparar ambientes
+        env:
+          # conteúdo do etl/.env (ADITO_CREDENCIAIS=... e as credenciais), num secret só
+          ETL_ENV: ${{ secrets.ADITO_CREDENCIAIS }}
+        run: |
+          make setup
+          printf '%s\n' "$ETL_ENV" > Adito/etl/.env
+          Adito/etl/.venv/bin/playwright install --with-deps chromium
+          # o empacotador compila o app, que exige a pasta do build do frontend
+          mkdir -p Adito/app/frontend-vue/dist && touch Adito/app/frontend-vue/dist/index.html
+
+      - name: Rodar o ETL
+        # qualquer falha de extração para o job aqui, sem publicar dados parciais
+        run: make etl SEM_EMBEDDINGS=1
+
+      - name: Remover as credenciais do ETL
+        if: always()
+        run: rm -f Adito/etl/.env
+
+      - name: Validar o dados.db
+        run: |
+          Adito/app/.venv/bin/python - <<'PY'
+          import sqlite3, sys
+          db = sqlite3.connect("Adito/app/data/dados.db")
+          erros = []
+          if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+              erros.append("integrity_check falhou")
+          if db.execute("PRAGMA foreign_key_check").fetchall():
+              erros.append("foreign_key_check com pendências")
+          views = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='view' AND name LIKE 'vfact_%'")}
+          if len(views) != 8:
+              erros.append(f"esperava 8 views vfact_, achei {len(views)}")
+          for t in ("pessoa", "pesquisador", "grupo_pesquisa", "projeto_pesquisa", "acao", "producao"):
+              n = db.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+              print(f"{t}: {n}")
+              if n == 0:
+                  erros.append(f"tabela {t} vazia")
+          if erros:
+              print("\n".join(erros), file=sys.stderr)
+              sys.exit(1)
+          PY
+
+      - name: Publicar na release dados
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ADITO_DADOS_CHAVE: ${{ secrets.ADITO_DADOS_CHAVE }}
+        run: make publicar-dados

@@ -35,7 +35,7 @@ Perder a chave privada impede atualizar quem já instalou: guarde uma cópia num
 make chave-dados
 ```
 
-O comando imprime 64 caracteres hexadecimais. Guarde a chave num cofre da equipe e repasse só por canal interno. Ela **não** vai para o GitHub nem para o código.
+O comando imprime 64 caracteres hexadecimais. Guarde a chave num cofre da equipe e repasse só por canal interno. Ela **não** vai para o código. No GitHub, fica só no secret do workflow semanal (veja "Atualização semanal automática").
 
 ## Publicar uma carga nova dos dados
 
@@ -52,6 +52,16 @@ O script ([`Adito/scripts/publicar_dados.sh`](../scripts/publicar_dados.sh)) faz
 4. sobe tudo na release `dados`, marcada como pré-lançamento para nunca virar o "release mais recente" do app.
 
 O pacote novo sobe antes do manifesto e o anterior é mantido, então ninguém que esteja no meio de um download quebra. Outro arquivo ou outra versão: `make publicar-dados ARGS="caminho/dados.db 2026-12-01"`.
+
+### Atualização semanal automática
+
+O workflow [`atualizar-dados.yml`](../../.github/workflows/atualizar-dados.yml) faz o mesmo processo toda quarta às 8h (horário de Brasília). Também dá para rodar na mão, em Actions → **Atualizar dados** → Run workflow. Ele roda `make etl`, valida o `dados.db` e chama `make publicar-dados`. Se a chave não for a da release publicada, ou se algum extrator falhar, ele para sem publicar.
+
+Ele precisa de dois secrets no repositório (Settings → Secrets and variables → Actions):
+- `ADITO_DADOS_CHAVE`: a chave institucional atual. Troque o secret junto quando trocar a chave.
+- `ADITO_CREDENCIAIS`: o conteúdo do `Adito/etl/.env` (`ADITO_CREDENCIAIS=env` e os usuários e senhas do SRC e do SigPesq).
+
+O agendamento só vale para o arquivo que está na `main`.
 
 **Trocar a chave** (vazamento ou rotina): gere outra com `make chave-dados` e publique com ela. Quem tiver a chave antiga vê o pedido da nova no painel de atualização.
 
@@ -98,7 +108,7 @@ O Adito acha os valores citados na pergunta (campus, programa, área, título...
 ## Pendências conhecidas
 
 - **Compactação:** o ADR-0007 fala em compactar antes de cifrar. Hoje o pacote só é cifrado (~7,6 MB). Compactar exige mais uma biblioteca e fica para quando o tamanho pesar.
-- **`.deb` e `.msi`:** o atualizador do Tauri cobre `.exe` (NSIS) e `.AppImage`. Quem instalou por `.deb`/`.msi` vê o erro no painel e precisa baixar manualmente da página de releases.
+- **`.deb` e `.msi`:** o atualizador do Tauri v2 também suporta `.deb` e `.msi` (ambos publicados e assinados no `latest.json`), mas nesses formatos o sistema operacional solicita a senha de administrador para aplicar a atualização. Caso prefira, o usuário sempre pode baixar o instalador manualmente na página de releases.
 
 ## Onde está no código
 
