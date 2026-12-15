@@ -85,10 +85,6 @@ def gerar_lista(saida: Path, fonte: Path = DEFAULT_FONTE, force: bool = False) -
     return True, len(registros)
 
 
-# Alias de retrocompatibilidade para eventuais importadores internos.
-gerar_csv = gerar_lista
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Gera Adito/etl/entradas/lattes.list a partir do ROSTER_IDS.")
     parser.add_argument("--fonte", type=Path, default=DEFAULT_FONTE, help="Arquivo Python contendo ROSTER_IDS")

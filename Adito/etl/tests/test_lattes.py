@@ -356,7 +356,7 @@ def test_ler_lista_formato_list_com_html_comentarios_e_deduplicacao(tmp_path):
     assert lista_padrao().name == "lattes.list"
     lista = tmp_path / "lattes.list"
     lista.write_text(
-        "# Lista exportada do Horizon\n"
+        '# "Lista exportada do Horizon (com aspa não fechada no comentário)\n'
         "\n"
         "0691840402264190,Abrahao Alexandre Alden Elesbon\n"
         "6602170181573151,Larissa Itami O&#039;Hara Salim\n"
@@ -372,6 +372,33 @@ def test_ler_lista_formato_list_com_html_comentarios_e_deduplicacao(tmp_path):
         ("Larissa Itami O'Hara Salim", "6602170181573151"),
     ]
     assert len(invalidos) == 3
+
+
+def test_ler_lista_csv_com_colunas_extras_cabecalho_invertido_e_virgula_no_nome(tmp_path):
+    """Suporta CSV com colunas extras, cabeçalho `lattes_id,nome` e nome contendo vírgula entre aspas."""
+    csv_extra = tmp_path / "extra.csv"
+    csv_extra.write_text(
+        'nome,lattes_id,campus\n'
+        '"Silva, Ana",1234567890123456,Serra\n'
+        'Bruno Lima,6543210987654321,Vitória\n',
+        encoding="utf-8",
+    )
+    validos, invalidos = ler_lista(csv_extra)
+    assert validos == [
+        ("Silva, Ana", "1234567890123456"),
+        ("Bruno Lima", "6543210987654321"),
+    ]
+    assert invalidos == []
+
+    csv_inv = tmp_path / "invertido.csv"
+    csv_inv.write_text(
+        "lattes_id,nome\n"
+        "1234567890123456,Ana Souza\n",
+        encoding="utf-8",
+    )
+    validos_inv, invalidos_inv = ler_lista(csv_inv)
+    assert validos_inv == [("Ana Souza", "1234567890123456")]
+    assert invalidos_inv == []
 
 
 def test_agencia_da_orientacao():

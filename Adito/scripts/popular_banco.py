@@ -293,16 +293,25 @@ class Carga:
             re.search(r"santo\s*[-–]\s*(?!ifes\b)([A-Za-zÀ-ú][A-Za-zÀ-ú ]*)$", nome, re.I)
         return self.campus(m.group(1).strip()) if m else self.ifes()
 
+    def _ifes_id(self) -> int | None:
+        return self.cache.get(("organizacao", ("Instituicao", forma("Instituto Federal do Espírito Santo"))))
+
     def eh_campus_ifes(self, org_id: int | None) -> bool:
         if org_id is None:
             return False
+        ifes_id = self._ifes_id()
+        if ifes_id is None:
+            return False
         linha = self.linhas["organizacao"].get(org_id, {})
-        return linha.get("id_organizacao_pai") == self.ifes()
+        return linha.get("id_organizacao_pai") == ifes_id
 
     def eh_ifes_ou_campus(self, org_id: int | None) -> bool:
         if org_id is None:
             return False
-        if org_id == self.ifes():
+        ifes_id = self._ifes_id()
+        if ifes_id is None:
+            return False
+        if org_id == ifes_id:
             return True
         return self.eh_campus_ifes(org_id)
 
@@ -423,7 +432,7 @@ class Carga:
                 # Prioriza campus específico do Ifes > Ifes genérico > outra instituição.
                 if self.eh_campus_ifes(organizacao):
                     atual_pesq["id_organizacao"] = organizacao
-                elif organizacao == self.ifes():
+                elif organizacao == self._ifes_id():
                     if not self.eh_campus_ifes(atual_org):
                         atual_pesq["id_organizacao"] = organizacao
                 elif atual_org is None:
@@ -730,10 +739,11 @@ class Carga:
                 self.aviso("atuação sem instituição (NOT NULL; não gravada)", ident)
                 continue
             if forma(a.get("ano_fim")) == "atual":
-                if self.eh_campus_ifes(inst) and not self.eh_campus_ifes(atual_ifes):
-                    atual_ifes = inst
-                elif self.eh_ifes_ou_campus(inst) and atual_ifes is None:
-                    atual_ifes = inst
+                if self.eh_ifes_ou_campus(inst):
+                    if self.eh_campus_ifes(inst) and not self.eh_campus_ifes(atual_ifes):
+                        atual_ifes = inst
+                    elif atual_ifes is None:
+                        atual_ifes = inst
                 elif atual_outro is None:
                     atual_outro = inst
             self.novo("atuacao_profissional", ano_inicio=ano(a.get("ano_inicio")), ano_fim=ano(a.get("ano_fim")),

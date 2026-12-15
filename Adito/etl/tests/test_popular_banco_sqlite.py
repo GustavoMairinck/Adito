@@ -511,6 +511,7 @@ def test_views_epic23_categoria_bolsa_natureza_e_agencia_sem_financiadora(tmp_pa
 def test_pesquisador_preserva_campus_especifico_frente_a_ifes_generico(tmp_path: Path):
     """IFES genérico vindo do Lattes não deve sobrescrever campus específico do SigPesq/Lattes."""
     import importlib.util
+    import json
 
     repo_root = Path(__file__).resolve().parents[2]
     script_path = repo_root / "scripts" / "popular_banco.py"
@@ -518,8 +519,6 @@ def test_pesquisador_preserva_campus_especifico_frente_a_ifes_generico(tmp_path:
     mod = importlib.util.module_from_spec(spec)
     assert spec and spec.loader
     spec.loader.exec_module(mod)
-
-    import json
 
     etl_dir = tmp_path / "etl"
     (etl_dir / "brutos").mkdir(parents=True)
@@ -580,5 +579,3 @@ def test_pesquisador_preserva_campus_especifico_frente_a_ifes_generico(tmp_path:
     )
     pid3 = carga.pessoa("Carla Mendes", "lattes", "9999888877776666")
     assert carga.linhas["pesquisador"][pid3]["id_organizacao"] == carga.campus("Colatina")
-
-

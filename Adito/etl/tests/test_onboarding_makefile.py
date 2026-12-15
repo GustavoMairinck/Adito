@@ -126,8 +126,9 @@ class TestGerarListaLattes:
         assert proc.returncode == 0, proc.stderr
         with saida.open(encoding="utf-8", newline="") as f:
             rows = list(csv.reader(f))
-        assert len(rows) >= 80
+        assert len(rows) >= 400
         assert all(len(r) == 2 and len(r[0]) == 16 and r[0].isdigit() and bool(r[1].strip()) for r in rows)
+        assert not any("&#" in r[1] for r in rows)
 
 
 # ── Issues #84 e #87: rodar_desktop.sh ───────────────────────────────────────

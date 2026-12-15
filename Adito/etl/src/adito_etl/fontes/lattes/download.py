@@ -40,44 +40,62 @@ def lista_padrao() -> Path:
     return base_dir() / "entradas" / "lattes.list"
 
 
-def _eh_cabecalho(col0: str, col1: str) -> bool:
-    a, b = col0.lower(), col1.lower()
-    return (a in _CABECALHOS_NOME and b in _CABECALHOS_ID) or (
-        a in _CABECALHOS_ID and b in _CABECALHOS_NOME
-    )
+def _indices_cabecalho(row: list[str]) -> tuple[int, int] | None:
+    """Se a linha for um cabeçalho CSV com colunas de nome e id, retorna `(idx_nome, idx_id)`."""
+    normalizadas = [c.strip().lower() for c in row]
+    idx_nome = next((i for i, c in enumerate(normalizadas) if c in _CABECALHOS_NOME), None)
+    idx_id = next((i for i, c in enumerate(normalizadas) if c in _CABECALHOS_ID), None)
+    if idx_nome is not None and idx_id is not None and idx_nome != idx_id:
+        return idx_nome, idx_id
+    return None
 
 
 def ler_lista(path: Path) -> tuple[list[tuple[str, str]], list[str]]:
-    """Lê `.list` (`lattes_id,nome`, sem cabeçalho) ou `.csv` (`nome,lattes_id`).
+    """Lê `.list` (`lattes_id,nome`, sem cabeçalho) ou `.csv` (`nome,lattes_id`, com ou sem colunas extras).
 
     Devolve `(válidos sem repetição como (nome, lattes_id), linhas inválidas)`.
     """
     validos: list[tuple[str, str]] = []
     invalidos: list[str] = []
     vistos: set[str] = set()
+    col_cabecalho: tuple[int, int] | None = None
+    primeira_linha_dados = True
+
     with path.open(encoding="utf-8-sig", newline="") as f:
-        for row in csv.reader(f):
+        linhas_uteis = (
+            linha for linha in f
+            if (stripped := linha.strip()) and not stripped.startswith("#")
+        )
+        for row in csv.reader(linhas_uteis):
             if not row or not any(c.strip() for c in row):
                 continue
-            primeiro = row[0].strip()
-            if primeiro.startswith("#"):
-                continue
+
+            if primeira_linha_dados:
+                primeira_linha_dados = False
+                col_cabecalho = _indices_cabecalho(row)
+                if col_cabecalho is not None:
+                    continue
+
             if len(row) < 2:
-                invalidos.append(f"{primeiro or '?'},?")
-                continue
-            if len(row) == 2 and _eh_cabecalho(primeiro, row[1].strip()):
+                invalidos.append(f"{row[0].strip() or '?'},?")
                 continue
 
-            ultimo = row[-1].strip()
-            if LATTES_ID.fullmatch(primeiro):
-                ident = primeiro
-                nome = html.unescape(",".join(row[1:])).strip()
-            elif LATTES_ID.fullmatch(ultimo):
-                ident = ultimo
-                nome = html.unescape(",".join(row[:-1])).strip()
+            if col_cabecalho is not None:
+                idx_nome, idx_id = col_cabecalho
+                nome = html.unescape(row[idx_nome]).strip() if idx_nome < len(row) else ""
+                ident = row[idx_id].strip() if idx_id < len(row) else ""
             else:
-                nome = html.unescape(primeiro).strip()
-                ident = ultimo
+                primeiro = row[0].strip()
+                ultimo = row[-1].strip()
+                if LATTES_ID.fullmatch(primeiro):
+                    ident = primeiro
+                    nome = html.unescape(",".join(row[1:])).strip()
+                elif LATTES_ID.fullmatch(ultimo):
+                    ident = ultimo
+                    nome = html.unescape(",".join(row[:-1])).strip()
+                else:
+                    nome = html.unescape(primeiro).strip()
+                    ident = ultimo
 
             if not LATTES_ID.fullmatch(ident) or not nome:
                 invalidos.append(f"{nome or '?'},{ident or '?'}")
