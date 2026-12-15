@@ -507,3 +507,78 @@ def test_views_epic23_categoria_bolsa_natureza_e_agencia_sem_financiadora(tmp_pa
     finally:
         conn.close()
 
+
+def test_pesquisador_preserva_campus_especifico_frente_a_ifes_generico(tmp_path: Path):
+    """IFES genérico vindo do Lattes não deve sobrescrever campus específico do SigPesq/Lattes."""
+    import importlib.util
+
+    repo_root = Path(__file__).resolve().parents[2]
+    script_path = repo_root / "scripts" / "popular_banco.py"
+    spec = importlib.util.spec_from_file_location("popular_banco_mod_campus", script_path)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+
+    import json
+
+    etl_dir = tmp_path / "etl"
+    (etl_dir / "brutos").mkdir(parents=True)
+    (etl_dir / "trabalho").mkdir(parents=True)
+    (etl_dir / "trabalho" / "pessoas.json").write_text(
+        json.dumps(
+            [
+                {"nome": "Maria Silva", "nome_normalizado": "maria silva", "variantes": [], "fontes": {}},
+                {"nome": "João Souza", "nome_normalizado": "joao souza", "variantes": [], "fontes": {}},
+                {"nome": "Carla Mendes", "nome_normalizado": "carla mendes", "variantes": [], "fontes": {}},
+            ],
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    carga = mod.Carga(etl_dir)
+    carga.carregar_pessoas()
+
+    campus_vitoria = carga.campus("Vitória")
+    campus_serra = carga.campus("Serra")
+    ifes_raiz = carga.ifes()
+    ufes = carga.instituicao_lattes("Universidade Federal do Espírito Santo, UFES, Brasil")
+
+    # 1) SigPesq define Campus Vitória -> Lattes traz IFES genérico -> mantém Campus Vitória
+    pid1 = carga.pesquisador("Maria Silva", "sigpesq", organizacao=campus_vitoria)
+    carga.pesquisador("Maria Silva", "lattes", organizacao=ifes_raiz)
+    assert carga.linhas["pesquisador"][pid1]["id_organizacao"] == campus_vitoria
+
+    # 2) Instituição externa -> IFES genérico -> Campus Serra (upgrade progressivo)
+    pid2 = carga.pesquisador("João Souza", "lattes", organizacao=ufes)
+    assert carga.linhas["pesquisador"][pid2]["id_organizacao"] == ufes
+    carga.pesquisador("João Souza", "lattes", organizacao=ifes_raiz)
+    assert carga.linhas["pesquisador"][pid2]["id_organizacao"] == ifes_raiz
+    carga.pesquisador("João Souza", "sigpesq", organizacao=campus_serra)
+    assert carga.linhas["pesquisador"][pid2]["id_organizacao"] == campus_serra
+
+    # 3) Dentro do mesmo currículo Lattes, atuação atual com campus específico vence IFES genérico
+    carga.um_curriculo(
+        {
+            "informacoes_pessoais": {
+                "id_lattes": "9999888877776666",
+                "nome_completo": "Carla Mendes",
+            },
+            "atuacao_profissional": [
+                {
+                    "instituicao": "Instituto Federal de Educação, Ciência e Tecnologia do Espírito Santo",
+                    "ano_inicio": "2018",
+                    "ano_fim": "Atual",
+                },
+                {
+                    "instituicao": "Instituto Federal do Espírito Santo - Campus Colatina",
+                    "ano_inicio": "2020",
+                    "ano_fim": "Atual",
+                },
+            ],
+        },
+        "9999888877776666",
+    )
+    pid3 = carga.pessoa("Carla Mendes", "lattes", "9999888877776666")
+    assert carga.linhas["pesquisador"][pid3]["id_organizacao"] == carga.campus("Colatina")
+
+
