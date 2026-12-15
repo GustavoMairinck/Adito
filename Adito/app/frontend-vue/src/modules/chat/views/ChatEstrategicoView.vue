@@ -186,10 +186,10 @@ const starterCategories = [
   {
     key: 'pesquisadores',
     label: 'Pesquisadores',
-    subtitle: 'Currículos, Titulação e Áreas',
+    subtitle: 'Currículos, Titulação e Bolsas',
     questions: [
       'Qual a distribuição dos pesquisadores com currículo Lattes por titulação acadêmica?',
-      'Quais grandes áreas de atuação concentram mais pesquisadores com currículo Lattes?',
+      'Quantos pesquisadores com currículo Lattes possuem bolsa de produtividade do CNPq (PQ ou DT) por categoria?',
       'Quais pesquisadores possuem o currículo Lattes atualizado mais recentemente?'
     ]
   }
