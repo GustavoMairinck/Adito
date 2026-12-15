@@ -12,7 +12,7 @@ Referências: `../docs/discovery/adito.md` (rev. 4), `../docs/requirements/adito
 | Extração SRC (participações) | Área autenticada: público-alvo e equipe de cada atividade, sem CPF/e-mail | `adito-etl src-participacoes` | US-ETL-02 |
 | Extração SigPesq | Baixa grupos, projetos e orientações e converte para JSON filtrado | `adito-etl sigpesq` | US-ETL-03 |
 | Extração CNPq/DGP | Espelho de cada grupo do SigPesq (URL em `Column1`) | `adito-etl cnpq` | US-ETL-04 |
-| Extração Lattes | Currículos da lista `entradas/lattes.csv` via API pública do CNPq (`httpx`) | `adito-etl lattes` | US-ETL-05 / EPIC-20 |
+| Extração Lattes | Currículos da lista `entradas/lattes.list` via API pública do CNPq (`httpx`) | `adito-etl lattes` | US-ETL-05 / EPIC-20 |
 | Cruzamento | Liga pessoas entre as fontes pelo nome (inferência do horizon) | `adito-etl cruzar` | US-ETL-06 |
 | Montagem | Parquet + `abrir.sql` + `manifesto.json` | — | fora deste recorte |
 
@@ -31,17 +31,18 @@ cp .env.example .env                     # ADITO_CREDENCIAIS=infisical + INFISIC
 .venv/bin/adito-etl src-participacoes             # brutos/src/participacoes/ (credencial do SRC)
 .venv/bin/adito-etl sigpesq                       # brutos/sigpesq/ (credencial do SigPesq)
 .venv/bin/adito-etl cnpq                          # brutos/cnpq/ (precisa do bruto do SigPesq)
-.venv/bin/adito-etl lattes                        # brutos/lattes/ (lista em entradas/lattes.csv, ver abaixo)
+.venv/bin/adito-etl lattes                        # brutos/lattes/ (lista em entradas/lattes.list, ver abaixo)
 .venv/bin/adito-etl cruzar                        # trabalho/pessoas.json + relatorio_cruzamento.md
 .venv/bin/adito-etl verificar-pii                 # confere brutos/ e trabalho/
 .venv/bin/python -m pytest                        # testes (inclui a varredura de PII sobre os dados reais)
 ```
 
-O roster padrão de docentes (nomes e IDs públicos do Lattes, sem CPF/e-mail/telefone) fica versionado
+O roster padrão de pesquisadores (nomes e IDs públicos do Lattes, sem CPF/e-mail/telefone) fica versionado
 em `Adito/scripts/roster_lattes.py` e é usado por `Adito/scripts/gerar_lista_lattes.py` para gerar
-`entradas/lattes.csv` automaticamente ao executar `make etl-lattes`. O diretório `entradas/` segue no
-`.gitignore` para preservar listas locais ou customizadas (`nome,lattes_id`, uma linha por pesquisador;
-`--lista <arquivo>` aponta para outro caminho).
+`entradas/lattes.list` automaticamente ao executar `make etl-lattes`. O diretório `entradas/` segue no
+`.gitignore` para preservar listas locais ou customizadas (formato `.list`: `lattes_id,nome`, sem cabeçalho,
+uma linha por pesquisador; `--lista <arquivo>` aponta para outro caminho e também aceita `.csv` `nome,lattes_id`
+por retrocompatibilidade).
 
 Outros comandos:
 - `adito-etl src-acoes --max 3` grava só 3 ações (teste). A listagem ordena por Processo nº, é sempre em série e confere o "Total" da consulta (sem ordem fixa, a consulta repete e omite ações: 159 de 207 em paralelo, 196-197 em série, em 2026-11-10).

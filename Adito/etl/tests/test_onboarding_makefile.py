@@ -37,18 +37,18 @@ def _make_executable(path: Path, content: str) -> Path:
 
 
 class TestGerarListaLattes:
-    def test_gera_csv_de_annassign_e_deduplica(self, tmp_path: Path) -> None:
+    def test_gera_list_de_annassign_e_deduplica(self, tmp_path: Path) -> None:
         fonte = tmp_path / "fonte.py"
         fonte.write_text(
             'ROSTER_IDS: dict[str, str] = {\n'
             '    "Docente Um": "1234567890123456",\n'
-            '    "Docente Dois": "6543210987654321",\n'
+            '    "Docente O&#039;Hara": "6543210987654321",\n'
             '    "Duplicado": "1234567890123456",\n'
             '    "Invalido": "123",\n'
             '}\n',
             encoding="utf-8",
         )
-        saida = tmp_path / "entradas" / "lattes.csv"
+        saida = tmp_path / "entradas" / "lattes.list"
 
         proc = subprocess.run(
             [sys.executable, str(GERAR_LATTES), "--fonte", str(fonte), "--saida", str(saida)],
@@ -58,16 +58,16 @@ class TestGerarListaLattes:
         assert proc.returncode == 0, proc.stderr
         assert saida.is_file()
         with saida.open(encoding="utf-8", newline="") as f:
-            rows = list(csv.DictReader(f))
+            rows = list(csv.reader(f))
         assert rows == [
-            {"nome": "Docente Um", "lattes_id": "1234567890123456"},
-            {"nome": "Docente Dois", "lattes_id": "6543210987654321"},
+            ["1234567890123456", "Docente Um"],
+            ["6543210987654321", "Docente O'Hara"],
         ]
 
-    def test_gera_csv_de_assign_simples(self, tmp_path: Path) -> None:
+    def test_gera_list_de_assign_simples(self, tmp_path: Path) -> None:
         fonte = tmp_path / "fonte.py"
         fonte.write_text('ROSTER_IDS = {"Docente Tres": "1111222233334444"}\n', encoding="utf-8")
-        saida = tmp_path / "lattes.csv"
+        saida = tmp_path / "lattes.list"
 
         proc = subprocess.run(
             [sys.executable, str(GERAR_LATTES), "--fonte", str(fonte), "--saida", str(saida)],
@@ -75,13 +75,13 @@ class TestGerarListaLattes:
             text=True,
         )
         assert proc.returncode == 0, proc.stderr
-        assert "Docente Tres,1111222233334444" in saida.read_text(encoding="utf-8")
+        assert saida.read_text(encoding="utf-8").strip() == "1111222233334444,Docente Tres"
 
-    def test_preserva_csv_customizado_sem_force(self, tmp_path: Path) -> None:
+    def test_preserva_list_customizado_sem_force(self, tmp_path: Path) -> None:
         fonte = tmp_path / "fonte.py"
         fonte.write_text('ROSTER_IDS = {"Docente Novo": "9999888877776666"}\n', encoding="utf-8")
-        saida = tmp_path / "lattes.csv"
-        conteudo_custom = "nome,lattes_id\nMinha Lista,0000111122223333\n"
+        saida = tmp_path / "lattes.list"
+        conteudo_custom = "0000111122223333,Minha Lista\n"
         saida.write_text(conteudo_custom, encoding="utf-8")
 
         proc = subprocess.run(
@@ -98,11 +98,11 @@ class TestGerarListaLattes:
             text=True,
         )
         assert proc_force.returncode == 0
-        assert "Docente Novo,9999888877776666" in saida.read_text(encoding="utf-8")
+        assert "9999888877776666,Docente Novo" in saida.read_text(encoding="utf-8")
 
     def test_falha_com_instrucao_clara_quando_fonte_ausente(self, tmp_path: Path) -> None:
         fonte_inexistente = tmp_path / "nao_existe.py"
-        saida = tmp_path / "entradas" / "lattes.csv"
+        saida = tmp_path / "entradas" / "lattes.list"
 
         proc = subprocess.run(
             [sys.executable, str(GERAR_LATTES), "--fonte", str(fonte_inexistente), "--saida", str(saida)],
@@ -110,14 +110,14 @@ class TestGerarListaLattes:
             text=True,
         )
         assert proc.returncode == 1
-        assert "nome,lattes_id" in proc.stderr
+        assert "lattes_id,nome" in proc.stderr
         assert str(saida) in proc.stderr
         assert not saida.exists()
 
     def test_gera_lista_real_do_repositorio_em_tmp(self, tmp_path: Path) -> None:
         fonte_real = SCRIPTS_DIR / "roster_lattes.py"
         assert fonte_real.is_file(), f"Fonte canônica ROSTER_IDS ausente: {fonte_real}"
-        saida = tmp_path / "lattes.csv"
+        saida = tmp_path / "lattes.list"
         proc = subprocess.run(
             [sys.executable, str(GERAR_LATTES), "--saida", str(saida)],
             capture_output=True,
@@ -125,9 +125,9 @@ class TestGerarListaLattes:
         )
         assert proc.returncode == 0, proc.stderr
         with saida.open(encoding="utf-8", newline="") as f:
-            rows = list(csv.DictReader(f))
+            rows = list(csv.reader(f))
         assert len(rows) >= 80
-        assert all(len(r["lattes_id"]) == 16 and r["lattes_id"].isdigit() for r in rows)
+        assert all(len(r) == 2 and len(r[0]) == 16 and r[0].isdigit() and bool(r[1].strip()) for r in rows)
 
 
 # ── Issues #84 e #87: rodar_desktop.sh ───────────────────────────────────────
