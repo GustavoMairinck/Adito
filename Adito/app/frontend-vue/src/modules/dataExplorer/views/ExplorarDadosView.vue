@@ -426,7 +426,8 @@ onBeforeUnmount(() => {
                 </div>
                 <p class="mt-1.5 px-0.5 text-[11px] text-text-muted">Procura o termo em todas as colunas.</p>
               </div>
-              <fieldset>
+              <!-- min-w-0: o fieldset cresce até o nome de coluna mais longo e vaza da lateral. -->
+              <fieldset class="min-w-0">
                 <legend class="eyebrow mb-2 flex w-full items-center justify-between px-0.5">
                   Colunas visíveis
                   <span class="font-normal normal-case tracking-normal">{{ shownColumns.length }}/{{ currentTable.columns.length }}</span>
