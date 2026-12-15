@@ -108,7 +108,7 @@ O Adito acha os valores citados na pergunta (campus, programa, área, título...
 ## Pendências conhecidas
 
 - **Compactação:** o ADR-0007 fala em compactar antes de cifrar. Hoje o pacote só é cifrado (~7,6 MB). Compactar exige mais uma biblioteca e fica para quando o tamanho pesar.
-- **`.deb` e `.msi`:** o atualizador do Tauri cobre `.exe` (NSIS) e `.AppImage`. Quem instalou por `.deb`/`.msi` vê o erro no painel e precisa baixar manualmente da página de releases.
+- **`.deb` e `.msi`:** o atualizador do Tauri v2 também suporta `.deb` e `.msi` (ambos publicados e assinados no `latest.json`), mas nesses formatos o sistema operacional solicita a senha de administrador para aplicar a atualização. Caso prefira, o usuário sempre pode baixar o instalador manualmente na página de releases.
 
 ## Onde está no código
 
