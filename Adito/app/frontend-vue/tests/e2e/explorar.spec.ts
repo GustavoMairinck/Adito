@@ -19,6 +19,15 @@ test.describe('Explorar dados', () => {
     const consulta = page.getByRole('region', { name: 'Consulta da tabela' })
     await expect(consulta.getByText('1 – 25 de 33')).toBeVisible()
     await expect(consulta.getByText('Página 1 de 2')).toBeVisible()
+    // Cabeçalho com nome amigável, e o ID interno começa oculto.
+    await expect(consulta.getByRole('columnheader', { name: /Título projeto/ })).toBeVisible()
+    await expect(consulta.getByRole('columnheader', { name: /ID projeto/ })).toHaveCount(0)
+    await expect(page.getByRole('checkbox', { name: 'ID projeto' })).not.toBeChecked()
+
+    // Recarregar continua na tabela escolhida, em vez de voltar para a primeira.
+    await page.getByRole('button', { name: 'Recarregar tabelas' }).click()
+    await expect(page.locator('#explorer-table')).toContainText('Projetos de Pesquisa')
+    await expect(consulta.getByText('1 – 25 de 33')).toBeVisible()
 
     await consulta.getByRole('button', { name: 'Próxima página' }).click()
     await expect(consulta.getByText('26 – 33 de 33')).toBeVisible()
@@ -47,6 +56,8 @@ test.describe('Explorar dados', () => {
 
   test('monta gráfico em passos, com exemplo, clique, arrasto, filtro e fixa no painel', async ({ page }) => {
     const getErrors = trackPageErrors(page)
+    // Janela larga: o construtor fica em três colunas, com a coluna arrastada e o passo 3 visíveis juntos.
+    await page.setViewportSize({ width: 1920, height: 1080 })
     await installTauriMock(page)
     await page.goto('/#/explorar')
 

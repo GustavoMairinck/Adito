@@ -485,11 +485,13 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
 </script>
 
 <template>
-  <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[260px_minmax(0,1fr)_320px]">
-    <aside class="rounded-xl border border-border-subtle bg-surface p-3 shadow-card xl:sticky xl:top-4" aria-label="Tabelas e colunas">
+  <!-- Mede a largura da área, não da janela: com a barra lateral aberta, 3 colunas espremiam o gráfico. Médio: gráfico à esquerda, tabelas e passos empilhados à direita. -->
+  <div class="@container">
+  <div class="grid grid-cols-1 items-start gap-5 @3xl:grid-cols-[minmax(0,1fr)_300px] @6xl:grid-cols-[260px_minmax(0,1fr)_320px]">
+    <aside class="rounded-xl border border-border-subtle bg-surface p-3 shadow-card @3xl:col-start-2 @3xl:row-start-1 @6xl:sticky @6xl:top-4 @6xl:col-start-1" aria-label="Tabelas e colunas">
       <p class="eyebrow mb-1 px-1.5">Tabelas e colunas</p>
       <p class="mb-2 px-1.5 text-[11px] text-text-muted">Clique numa coluna ou arraste para os passos à direita. As colunas apagadas não cruzam com o que você mede.</p>
-      <ul class="max-h-[70vh] space-y-0.5 overflow-y-auto pr-1" role="tree" aria-label="Tabelas">
+      <ul class="max-h-[40vh] space-y-0.5 overflow-y-auto pr-1 @6xl:max-h-[70vh]" role="tree" aria-label="Tabelas">
         <li v-for="folder in folders" :key="folder.name" role="treeitem" :aria-expanded="expanded.includes(folder.name)">
           <button
             type="button"
@@ -548,7 +550,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
       </ul>
     </aside>
 
-    <section class="min-w-0 overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-sm" aria-label="Gráfico montado">
+    <section class="min-w-0 overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-sm @3xl:col-start-1 @3xl:row-span-2 @3xl:row-start-1 @6xl:col-start-2" aria-label="Gráfico montado">
       <div class="space-y-3 border-b border-border-subtle p-4">
         <p v-if="sentence.length" class="text-base text-text-primary" aria-label="O que o gráfico mostra">
           <template v-for="(part, index) in sentence" :key="index">
@@ -663,13 +665,14 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
       </div>
     </section>
 
-    <aside class="space-y-3 rounded-xl border border-border-subtle bg-surface p-4 shadow-card xl:sticky xl:top-4" aria-label="Montagem do gráfico">
+    <aside class="space-y-3 rounded-xl border border-border-subtle bg-surface p-4 shadow-card @3xl:col-start-2 @3xl:row-start-2 @6xl:sticky @6xl:top-4 @6xl:col-start-3 @6xl:row-start-1" aria-label="Montagem do gráfico">
       <div class="flex items-center justify-between gap-2">
         <p class="eyebrow">Montagem do gráfico</p>
         <button
           v-if="values.length || x || filters.length"
           type="button"
           class="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-text-secondary transition-colors hover:bg-[var(--conv-hover)] hover:text-text-primary"
+          title="Recomeçar o gráfico: tira Eixo Y, Eixo X, Legenda e Filtros e volta aos exemplos"
           @click="clearAll"
         >
           <X :size="13" aria-hidden="true" />
@@ -838,5 +841,6 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
       @close="pinOpen = false"
       @save="savePin"
     />
+  </div>
   </div>
 </template>

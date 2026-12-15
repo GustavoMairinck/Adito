@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { AlertCircle, BarChart2, Check, ChevronLeft, ChevronRight, Code2, Database, Loader2, Pencil, Plus, RefreshCw, Search, Table2, X } from 'lucide-vue-next'
+import { AlertCircle, BarChart2, Check, SquareCheck, ChevronLeft, ChevronRight, Code2, Database, Loader2, Pencil, Plus, RefreshCw, Search, Square, Table2, X } from 'lucide-vue-next'
 import { CoreError, call } from '@/common/api/core'
+import { isIdKey } from '@/common/utils/chartKeys'
 import { useContextos } from '@/common/composables/useContextos'
 import ChartBuilder from '../components/ChartBuilder.vue'
 import DataTable from '../components/DataTable.vue'
 import ExplorerSelect from '../components/ExplorerSelect.vue'
 import SqlConsole from '../components/SqlConsole.vue'
 import type { DataRelation, ExplorerResult } from '../types'
-import { viewLabel } from '../utils/friendlyNames'
+import { columnLabel, viewLabel } from '../utils/friendlyNames'
 
 const { contextos, selectedId, loadContextos, select } = useContextos()
 const ready = ref(false)
@@ -43,7 +44,9 @@ let pageSyncedFromServer = false
 const kindLabels = { fact: 'Fato', dimension: 'Dimensão', entity: 'Entidade' }
 const tableLabel = (table: DataRelation) => viewLabel(table.name, table.label)
 const currentTable = computed(() => catalog.value.find(table => table.name === tableName.value))
-const visibleColumns = computed(() => currentTable.value?.columns.filter(column => shownColumns.value.includes(column.name)) ?? [])
+const visibleColumns = computed(() => currentTable.value?.columns
+  .filter(column => shownColumns.value.includes(column.name))
+  .map(column => ({ ...column, label: columnLabel(column.name) })) ?? [])
 const pages = computed(() => Math.max(1, Math.ceil((result.value?.total ?? 0) / Number(pageSize.value))))
 const firstRecord = computed(() => result.value?.total ? (result.value.page - 1) * result.value.page_size + 1 : 0)
 const lastRecord = computed(() => firstRecord.value + (result.value?.rows.length ?? 0) - (firstRecord.value ? 1 : 0))
@@ -99,6 +102,8 @@ async function fetchCatalog() {
   rowsController?.abort()
   const controller = new AbortController()
   catalogController = controller
+  // Recarregar não troca a tabela escolhida; só cai na primeira se ela sumiu.
+  const previous = tableName.value
   catalog.value = []
   tableName.value = ''
   catalogError.value = ''
@@ -111,7 +116,7 @@ async function fetchCatalog() {
     if (controller.signal.aborted) return
     catalog.value = data.tables
     links.value = data.links ?? []
-    tableName.value = data.tables.find(table => table.available)?.name ?? ''
+    tableName.value = (data.tables.find(table => table.available && table.name === previous) ?? data.tables.find(table => table.available))?.name ?? ''
   } catch (error) {
     if (!controller.signal.aborted) catalogError.value = errorMessage(error, 'Não foi possível carregar as tabelas. Verifique o núcleo local do Adito.')
   } finally {
@@ -188,7 +193,9 @@ watch(currentTable, table => {
   search.value = ''
   sort.value = table?.columns[0]?.name ?? ''
   direction.value = 'asc'
-  shownColumns.value = table?.columns.map(column => column.name) ?? []
+  // IDs internos começam ocultos; tabela só de IDs mostra tudo.
+  const columns = table?.columns.map(column => column.name) ?? []
+  shownColumns.value = columns.some(name => !isIdKey(name)) ? columns.filter(name => !isIdKey(name)) : columns
   page.value = 1
 })
 watch([search, sort, direction, pageSize], () => { page.value = 1 })
@@ -247,7 +254,7 @@ onBeforeUnmount(() => {
           <button
             class="btn-secondary flex h-[42px] w-[42px] shrink-0 items-center justify-center p-0 disabled:opacity-50"
             aria-label="Recarregar tabelas"
-            title="Recarregar tabelas"
+            title="Recarregar tabelas e registros da base (continua na tabela escolhida)"
             :disabled="catalogLoading"
             @click="initialize"
           >
@@ -287,8 +294,8 @@ onBeforeUnmount(() => {
       </div>
 
       <template v-else>
-        <div class="flex items-end gap-1 overflow-x-auto border-b border-border-subtle">
-          <div class="flex items-end gap-1" role="tablist" aria-label="Abas de consulta">
+        <div class="flex flex-wrap items-end gap-1 border-b border-border-subtle">
+          <div class="flex min-w-0 items-end gap-1 overflow-x-auto" role="tablist" aria-label="Abas de consulta">
           <button
             id="tab-table"
             type="button"
@@ -425,12 +432,14 @@ onBeforeUnmount(() => {
                   Colunas visíveis
                   <span class="font-normal normal-case tracking-normal">{{ shownColumns.length }}/{{ currentTable.columns.length }}</span>
                 </legend>
+                <p class="mb-2 px-0.5 text-[11px] text-text-muted">As colunas de ID começam ocultas; marque para ver.</p>
                 <!-- A lista rola: sem este atalho, as marcadas lá embaixo passam despercebidas. -->
                 <button
                   type="button"
-                  class="mb-1 rounded-md px-2 py-1 text-xs text-text-secondary transition-colors hover:bg-[var(--conv-hover)] hover:text-text-primary"
+                  class="btn-secondary mb-2 flex items-center gap-1.5 px-2.5 py-1.5 text-xs"
                   @click="shownColumns = shownColumns.length ? [] : currentTable.columns.map(column => column.name)"
                 >
+                  <component :is="shownColumns.length ? Square : SquareCheck" :size="14" aria-hidden="true" />
                   {{ shownColumns.length ? 'Desmarcar todas' : 'Marcar todas' }}
                 </button>
                 <div class="max-h-[50vh] space-y-0.5 overflow-y-auto pr-1">
@@ -451,7 +460,7 @@ onBeforeUnmount(() => {
                     >
                       <Check v-if="shownColumns.includes(column.name)" :size="13" :stroke-width="3" class="text-white" />
                     </span>
-                    <span :class="['truncate', shownColumns.includes(column.name) ? 'text-text-primary' : 'text-text-muted']" :title="column.name">{{ column.name }}</span>
+                    <span :class="['truncate', shownColumns.includes(column.name) ? 'text-text-primary' : 'text-text-muted']" :title="`Nome no SQL: ${column.name}`">{{ columnLabel(column.name) }}</span>
                   </label>
                 </div>
               </fieldset>

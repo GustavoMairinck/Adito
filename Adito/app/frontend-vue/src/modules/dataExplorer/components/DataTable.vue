@@ -63,15 +63,15 @@ const formatValue = (value: DataValue) => {
                 'group flex w-full items-center gap-1.5 whitespace-nowrap px-4 py-3 transition-colors hover:bg-[var(--conv-hover)] hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--brand-primary)]/40',
                 sort === column.name ? 'text-[var(--brand-primary)] dark:text-[#68d388]' : '',
               ]"
-              :title="`Ordenar por ${column.name}`"
+              :title="`Ordenar por ${column.label ?? column.name}`"
               @click="$emit('sort', column.name)"
             >
-              {{ column.name }}
+              {{ column.label ?? column.name }}
               <ArrowUp v-if="sort === column.name && direction === 'asc'" :size="13" aria-hidden="true" />
               <ArrowDown v-else-if="sort === column.name" :size="13" aria-hidden="true" />
               <ArrowUp v-else :size="13" class="opacity-0 transition-opacity group-hover:opacity-50" aria-hidden="true" />
             </button>
-            <span v-else class="block whitespace-nowrap px-4 py-3">{{ column.name }}</span>
+            <span v-else class="block whitespace-nowrap px-4 py-3">{{ column.label ?? column.name }}</span>
           </th>
         </tr>
       </thead>
