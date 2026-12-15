@@ -33,14 +33,14 @@ defineProps<Props>()
         </p>
 
         <div v-if="subtitle" class="flex items-center gap-1.5">
-          <p class="truncate text-[10px] font-medium text-text-secondary sm:text-xs md:text-sm">
+          <p class="truncate text-xs font-medium text-text-secondary md:text-sm">
             {{ subtitle }}
           </p>
         </div>
 
         <div v-if="trend" class="mt-2 flex items-center gap-1.5">
           <span :class="[
-            'rounded-md px-2 py-0.5 text-[13px] font-semibold',
+            'rounded-md px-2 py-0.5 text-xs font-semibold',
             trend.positive ? 'bg-green-500/10 text-green-700 dark:text-green-400' : 'bg-red-500/10 text-red-700 dark:text-red-400'
           ]">
             {{ trend.positive ? '↑' : '↓' }} {{ trend.value }}

@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
 import { escapeTooltipHtml, formatSeriesLabel } from '@/modules/chat/utils/format'
+import { resetFontScale, setFontScale } from '@/common/composables/useFontScale'
 
 const capturedOptions: any[] = []
 
@@ -97,5 +98,35 @@ describe('modules/chat/components/ChatResultChart', () => {
     expect(formatSeriesLabel('qtdAcoes')).toBe('Qtd Acoes')
     expect(formatSeriesLabel('series-1')).toBe('Série 1')
     expect(escapeTooltipHtml('<script>"x"</script>')).toBe('&lt;script&gt;&quot;x&quot;&lt;/script&gt;')
+  })
+
+  it('ajusta fontes de legendas e eixos conforme a escala global sem afetar modo impressão', () => {
+    capturedOptions.length = 0
+    const chart = {
+      categories: ['Serra', 'Vitória'],
+      series: [{ name: 'total_projetos', data: [12, 8] }],
+    }
+
+    setFontScale('pequeno')
+    const wSmall = mount(ChatResultChart, { props: { chart, type: 'pie' } })
+    const optsSmall = capturedOptions.at(-1)
+    expect(optsSmall.legend.fontSize).toBe('12px')
+    expect(optsSmall.dataLabels.style.fontSize).toBe('11px')
+    wSmall.unmount()
+
+    setFontScale('muito-grande')
+    const wLarge = mount(ChatResultChart, { props: { chart, type: 'pie' } })
+    const optsLarge = capturedOptions.at(-1)
+    expect(optsLarge.legend.fontSize).toBe('15.6px')
+    expect(optsLarge.dataLabels.style.fontSize).toBe('14.3px')
+    wLarge.unmount()
+
+    const wPrint = mount(ChatResultChart, { props: { chart, type: 'pie', print: true } })
+    const optsPrint = capturedOptions.at(-1)
+    expect(optsPrint.legend.fontSize).toBe('12px')
+    expect(optsPrint.dataLabels.style.fontSize).toBe('11px')
+    wPrint.unmount()
+
+    resetFontScale()
   })
 })

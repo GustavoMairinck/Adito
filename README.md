@@ -64,7 +64,7 @@ O Adito é um aplicativo desktop que reúne informações de pesquisa, extensão
   <tr>
     <td valign="top">
       <strong>Configurações</strong><br><br>
-      Gerencie o aplicativo em quatro abas: Provedor de IA, Contextos de dados, Auditoria SQL e Sistema. Escolha qual inteligência artificial deseja usar no chat, informe sua chave de API quando necessária, acompanhe a auditoria SQL e consulte atualizações.
+      Gerencie o aplicativo em cinco abas: Provedor de IA, Contextos de dados, Auditoria SQL, Aparência e Sistema. Escolha qual inteligência artificial deseja usar no chat, informe sua chave de API quando necessária, acompanhe a auditoria SQL, ajuste o tamanho da fonte e consulte atualizações.
     </td>
     <td valign="top">
       <strong>Atualizações</strong><br><br>

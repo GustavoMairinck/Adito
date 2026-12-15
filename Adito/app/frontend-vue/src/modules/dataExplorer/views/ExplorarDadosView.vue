@@ -211,7 +211,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="min-h-full bg-primary p-4 md:p-8 lg:p-10">
+  <div class="min-h-full bg-primary p-4 md:p-8">
     <div class="mx-auto max-w-[1600px] space-y-6">
       <header class="flex flex-wrap items-end justify-between gap-5">
         <div>
@@ -404,7 +404,7 @@ onBeforeUnmount(() => {
             :links="links"
           />
           <div v-show="mode === 'table'" class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
-            <aside class="space-y-5 rounded-xl border border-border-subtle bg-surface p-4 shadow-card lg:sticky lg:top-4" aria-label="Busca e colunas">
+            <aside class="min-w-0 space-y-5 rounded-xl border border-border-subtle bg-surface p-4 shadow-card lg:sticky lg:top-4" aria-label="Busca e colunas">
               <div>
                 <label for="explorer-search" class="eyebrow mb-1.5 block px-0.5">Buscar nos registros</label>
                 <div class="relative">
@@ -418,12 +418,14 @@ onBeforeUnmount(() => {
                     class="min-h-[42px] w-full rounded-lg border border-border-subtle bg-surface py-2 pl-9 pr-3 text-sm text-text-primary shadow-card placeholder:text-text-muted transition-colors hover:border-[var(--brand-primary)]/50 focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 dark:hover:border-[#68d388]/50 dark:focus:border-[#68d388]"
                   />
                 </div>
-                <p class="mt-1.5 px-0.5 text-[11px] text-text-muted">Procura o termo em todas as colunas.</p>
+                <p class="mt-1.5 px-0.5 text-xs text-text-muted">Procura o termo em todas as colunas.</p>
               </div>
-              <fieldset>
-                <legend class="eyebrow mb-2 flex w-full items-center justify-between px-0.5">
-                  Colunas visíveis
-                  <span class="font-normal normal-case tracking-normal">{{ shownColumns.length }}/{{ currentTable.columns.length }}</span>
+              <fieldset class="min-w-0">
+                <legend class="mb-2 block w-full px-0.5">
+                  <span class="eyebrow flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                    <span>Colunas visíveis</span>
+                    <span class="shrink-0 font-normal normal-case tracking-normal tabular-nums">{{ shownColumns.length }}/{{ currentTable.columns.length }}</span>
+                  </span>
                 </legend>
                 <!-- A lista rola: sem este atalho, as marcadas lá embaixo passam despercebidas. -->
                 <button

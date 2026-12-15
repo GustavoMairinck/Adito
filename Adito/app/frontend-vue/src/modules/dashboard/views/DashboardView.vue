@@ -342,10 +342,10 @@ const lineChartSeries = computed(() => [{
         <table class="w-full">
           <thead>
             <tr class="border-b border-border dark:border-white/5">
-              <th class="hidden sm:table-cell text-left py-4 px-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">#</th>
-              <th class="text-left py-4 px-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">Projeto</th>
-              <th class="text-left py-4 px-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">Investimento</th>
-              <th class="text-left py-4 px-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">Categoria</th>
+              <th class="hidden sm:table-cell text-left py-4 px-4 text-xs font-bold uppercase tracking-widest text-muted-foreground/80">#</th>
+              <th class="text-left py-4 px-4 text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Projeto</th>
+              <th class="text-left py-4 px-4 text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Investimento</th>
+              <th class="text-left py-4 px-4 text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Categoria</th>
             </tr>
           </thead>
           <tbody>
@@ -363,7 +363,7 @@ const lineChartSeries = computed(() => [{
               </td>
               <td class="py-4 px-4">
                 <span
-                  class="inline-flex items-center px-3 py-1 rounded-md text-[10px] font-semibold uppercase tracking-[0.14em]"
+                  class="inline-flex items-center px-3 py-1 rounded-md text-xs font-semibold uppercase tracking-[0.14em]"
                   :class="[
                     project.status?.toLowerCase().includes('ativo') || project.status?.toLowerCase().includes('execu')
                       ? 'bg-green-500/10 text-green-600 dark:text-green-400'

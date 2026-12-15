@@ -104,7 +104,7 @@ onBeforeUnmount(() => {
       :aria-expanded="aberto"
       :title="props.collapsed ? 'Atualização disponível' : undefined"
       :class="[
-        'flex w-full items-center gap-2.5 rounded-lg border border-white/[0.14] bg-white/[0.06] text-[14.5px] font-medium text-white transition-colors hover:bg-white/[0.12]',
+        'flex w-full items-center gap-2.5 rounded-lg border border-white/[0.14] bg-white/[0.06] text-sm font-medium text-white transition-colors hover:bg-white/[0.12]',
         props.collapsed ? 'justify-center p-2.5' : 'px-3.5 py-2.5'
       ]"
       @click="alternar"
@@ -175,7 +175,7 @@ onBeforeUnmount(() => {
                   </div>
                   <span
                     v-if="temAmbasAtualizacoes"
-                    class="rounded-full bg-[var(--accent-light)] px-2 py-0.5 text-[10px] font-semibold text-[var(--brand-primary)] dark:bg-[#2B7A42]/25 dark:text-[#68d388]"
+                    class="rounded-full bg-[var(--accent-light)] px-2 py-0.5 text-xs font-semibold text-[var(--brand-primary)] dark:bg-[#2B7A42]/25 dark:text-[#68d388]"
                   >
                     Recomendado primeiro
                   </span>

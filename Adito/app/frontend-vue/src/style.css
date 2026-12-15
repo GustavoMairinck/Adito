@@ -73,6 +73,53 @@
 
     --conv-selected: rgba(43, 122, 66, 0.10);
     --conv-hover:    rgba(43, 122, 66, 0.05);
+
+    /* Escala tipográfica desacoplada do layout (--spacing permanece fixo em 16px base). */
+    --font-scale: 1.08;
+    --font-scale-display: 1.04;
+    --text-xs:   calc(0.75rem  * var(--font-scale));
+    --text-sm:   calc(0.875rem * var(--font-scale));
+    --text-base: calc(1rem     * var(--font-scale));
+    --text-lg:   calc(1.125rem * var(--font-scale));
+    --text-xl:   calc(1.25rem  * var(--font-scale-display));
+    --text-2xl:  calc(1.5rem   * var(--font-scale-display));
+    --text-3xl:  calc(1.875rem * var(--font-scale-display));
+    --text-4xl:  calc(2.25rem  * var(--font-scale-display));
+    --text-5xl:  calc(3rem     * var(--font-scale-display));
+    --text-7xl:  calc(4.5rem   * var(--font-scale-display));
+  }
+
+  html[data-font-scale="muito-pequeno"] {
+    --font-scale: 0.85;
+    --font-scale-display: 0.90;
+  }
+
+  html[data-font-scale="pequeno"] {
+    --font-scale: 1.00;
+    --font-scale-display: 1.00;
+  }
+
+  html[data-font-scale="padrao"] {
+    --font-scale: 1.08;
+    --font-scale-display: 1.04;
+  }
+
+  html[data-font-scale="grande"] {
+    --font-scale: 1.30;
+    --font-scale-display: 1.20;
+  }
+
+  html[data-font-scale="muito-grande"] {
+    --font-scale: 1.55;
+    --font-scale-display: 1.35;
+  }
+
+  /* Suspende transições por 1 frame durante troca de escala para evitar piscadas. */
+  html[data-font-scaling],
+  html[data-font-scaling] *,
+  html[data-font-scaling] *::before,
+  html[data-font-scaling] *::after {
+    transition: none !important;
   }
 
   .dark {
@@ -110,6 +157,7 @@
 
   html {
     background: var(--bg-primary);
+    font-size: 16px;
     overflow-x: clip;
   }
 
@@ -117,6 +165,7 @@
     background: var(--bg-primary);
     color: var(--text-primary);
     font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    font-size: var(--text-base);
     font-weight: 400;
     line-height: 1.5;
     letter-spacing: -0.01em;
@@ -164,7 +213,8 @@
   .shadow-card { box-shadow: var(--shadow-card, var(--shadow-premium)); }
   .eyebrow {
     color: var(--text-muted);
-    font-size: 0.68rem;
+    font-size: var(--text-xs);
+    line-height: 1.35;
     font-weight: 600;
     letter-spacing: 0.09em;
     text-transform: uppercase;
@@ -202,7 +252,7 @@
     border-radius: 8px;
     padding: 0.625rem 1rem;
     font-weight: 500;
-    font-size: 0.875rem;
+    font-size: var(--text-sm);
     letter-spacing: -0.005em;
     transition: background-color 150ms ease, border-color 150ms ease, transform 100ms ease;
   }
@@ -234,8 +284,8 @@
     border-radius: 8px;
     padding: 0.625rem 1rem;
     font-weight: 500;
-    font-size: 0.875rem;
-    transition: all 150ms ease;
+    font-size: var(--text-sm);
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
   }
 
   .btn-secondary:hover {
@@ -261,7 +311,7 @@
     border-radius: 8px;
     padding: 0.625rem 1rem;
     font-weight: 500;
-    font-size: 0.875rem;
+    font-size: var(--text-sm);
     letter-spacing: -0.005em;
     transition: background-color 150ms ease;
   }
