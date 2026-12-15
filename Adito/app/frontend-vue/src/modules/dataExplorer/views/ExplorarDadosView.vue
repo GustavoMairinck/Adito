@@ -44,9 +44,14 @@ let pageSyncedFromServer = false
 const kindLabels = { fact: 'Fato', dimension: 'Dimensão', entity: 'Entidade' }
 const tableLabel = (table: DataRelation) => viewLabel(table.name, table.label)
 const currentTable = computed(() => catalog.value.find(table => table.name === tableName.value))
-const visibleColumns = computed(() => currentTable.value?.columns
+// IDs internos não aparecem na Tabela; uma tabela só de IDs mostra tudo.
+const tableColumns = computed(() => {
+  const columns = currentTable.value?.columns ?? []
+  return columns.some(column => !isIdKey(column.name)) ? columns.filter(column => !isIdKey(column.name)) : columns
+})
+const visibleColumns = computed(() => tableColumns.value
   .filter(column => shownColumns.value.includes(column.name))
-  .map(column => ({ ...column, label: columnLabel(column.name) })) ?? [])
+  .map(column => ({ ...column, label: columnLabel(column.name) })))
 const pages = computed(() => Math.max(1, Math.ceil((result.value?.total ?? 0) / Number(pageSize.value))))
 const firstRecord = computed(() => result.value?.total ? (result.value.page - 1) * result.value.page_size + 1 : 0)
 const lastRecord = computed(() => firstRecord.value + (result.value?.rows.length ?? 0) - (firstRecord.value ? 1 : 0))
@@ -54,7 +59,7 @@ const contextOptions = computed(() => contextos.value.map(context => ({ value: c
 const tableOptions = computed(() => catalog.value.map(table => ({
   value: table.name,
   label: tableLabel(table),
-  description: table.available ? `${kindLabels[table.kind]} · ${table.columns.length} colunas` : 'Indisponível',
+  description: table.available ? `${kindLabels[table.kind]} · ${table.columns.filter(column => !isIdKey(column.name)).length || table.columns.length} colunas` : 'Indisponível',
   disabled: !table.available
 })))
 const pageSizeOptions = ['25', '50', '100'].map(value => ({ value, label: value }))
@@ -191,9 +196,7 @@ watch(currentTable, table => {
   search.value = ''
   sort.value = table?.columns[0]?.name ?? ''
   direction.value = 'asc'
-  // IDs internos começam ocultos; tabela só de IDs mostra tudo.
-  const columns = table?.columns.map(column => column.name) ?? []
-  shownColumns.value = columns.some(name => !isIdKey(name)) ? columns.filter(name => !isIdKey(name)) : columns
+  shownColumns.value = tableColumns.value.map(column => column.name)
   page.value = 1
 })
 watch([search, sort, direction, pageSize], () => { page.value = 1 })
@@ -430,9 +433,8 @@ onBeforeUnmount(() => {
               <fieldset class="min-w-0">
                 <legend class="eyebrow mb-2 flex w-full items-center justify-between px-0.5">
                   Colunas visíveis
-                  <span class="font-normal normal-case tracking-normal">{{ shownColumns.length }}/{{ currentTable.columns.length }}</span>
+                  <span class="font-normal normal-case tracking-normal">{{ shownColumns.length }}/{{ tableColumns.length }}</span>
                 </legend>
-                <p class="mb-2 px-0.5 text-[11px] text-text-muted">As colunas de ID começam ocultas; marque para ver.</p>
                 <!-- A lista rola: sem este atalho, as marcadas lá embaixo passam despercebidas. -->
                 <button
                   type="button"
@@ -442,14 +444,14 @@ onBeforeUnmount(() => {
                       ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/20'
                       : 'border-[var(--brand-primary)] text-accent hover:bg-[var(--brand-primary)]/10'
                   ]"
-                  @click="shownColumns = shownColumns.length ? [] : currentTable.columns.map(column => column.name)"
+                  @click="shownColumns = shownColumns.length ? [] : tableColumns.map(column => column.name)"
                 >
                   <component :is="shownColumns.length ? EyeOff : Eye" :size="14" aria-hidden="true" />
                   {{ shownColumns.length ? 'Desmarcar todas' : 'Marcar todas' }}
                 </button>
-                <div class="max-h-[50vh] space-y-0.5 overflow-y-auto pr-1">
+                <div class="max-h-[50vh] space-y-0.5 overflow-y-auto overscroll-contain pr-1">
                   <label
-                    v-for="column in currentTable.columns"
+                    v-for="column in tableColumns"
                     :key="column.name"
                     class="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-[var(--conv-hover)]"
                   >

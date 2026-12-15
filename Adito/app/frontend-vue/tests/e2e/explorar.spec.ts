@@ -19,10 +19,10 @@ test.describe('Explorar dados', () => {
     const consulta = page.getByRole('region', { name: 'Consulta da tabela' })
     await expect(consulta.getByText('1 – 25 de 33')).toBeVisible()
     await expect(consulta.getByText('Página 1 de 2')).toBeVisible()
-    // Cabeçalho com nome amigável, e o ID interno começa oculto.
+    // Cabeçalho com nome amigável, e o ID interno não aparece nem na lista de colunas.
     await expect(consulta.getByRole('columnheader', { name: /Título projeto/ })).toBeVisible()
     await expect(consulta.getByRole('columnheader', { name: /ID projeto/ })).toHaveCount(0)
-    await expect(page.getByRole('checkbox', { name: 'ID projeto' })).not.toBeChecked()
+    await expect(page.getByRole('checkbox', { name: 'ID projeto' })).toHaveCount(0)
 
     // Recarregar continua na tabela escolhida, em vez de voltar para a primeira.
     await page.getByRole('button', { name: 'Recarregar tabelas' }).click()
