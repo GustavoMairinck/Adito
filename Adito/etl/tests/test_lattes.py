@@ -340,12 +340,38 @@ def test_leitor_lattes(base, tmp_path):
 
 
 def test_ler_lista(tmp_path):
+    """Mantém retrocompatibilidade com CSV `nome,lattes_id`."""
     csv = tmp_path / "lattes.csv"
     csv.write_text("nome,lattes_id\nAna,1234567890123456\nBia,123\nAna,1234567890123456\n,1111111111111111\n",
                    encoding="utf-8")
     validos, invalidos = ler_lista(csv)
     assert validos == [("Ana", "1234567890123456")]
     assert len(invalidos) == 2
+
+
+def test_ler_lista_formato_list_com_html_comentarios_e_deduplicacao(tmp_path):
+    """Lê formato nativo `.list` (`lattes_id,nome` sem cabeçalho), normaliza HTML e deduplica."""
+    from adito_etl.fontes.lattes.download import lista_padrao
+
+    assert lista_padrao().name == "lattes.list"
+    lista = tmp_path / "lattes.list"
+    lista.write_text(
+        "# Lista exportada do Horizon\n"
+        "\n"
+        "0691840402264190,Abrahao Alexandre Alden Elesbon\n"
+        "6602170181573151,Larissa Itami O&#039;Hara Salim\n"
+        "0691840402264190,Duplicado Com Mesmo ID\n"
+        "123,ID Curto\n"
+        "1111111111111111,\n"
+        "LinhaSemVirgula\n",
+        encoding="utf-8",
+    )
+    validos, invalidos = ler_lista(lista)
+    assert validos == [
+        ("Abrahao Alexandre Alden Elesbon", "0691840402264190"),
+        ("Larissa Itami O'Hara Salim", "6602170181573151"),
+    ]
+    assert len(invalidos) == 3
 
 
 def test_agencia_da_orientacao():
@@ -363,11 +389,11 @@ def test_agencia_da_orientacao():
 
 
 def test_extracao_api_completa_mapeamento_pii_e_leitor(base, tmp_path):
-    csv_path = tmp_path / "lattes.csv"
-    csv_path.write_text(f"nome,lattes_id\nAna Souza,{ID}\n", encoding="utf-8")
+    lista_path = tmp_path / "lattes.list"
+    lista_path.write_text(f"{ID},Ana Souza\n", encoding="utf-8")
 
     transport = _mock_transport({ID: _api_fixture(ID, "Ana Souza")})
-    exe = extrair_lattes(csv_path, workers=1, transport=transport, dormir=lambda _: None, log=lambda _: None)
+    exe = extrair_lattes(lista_path, workers=1, transport=transport, dormir=lambda _: None, log=lambda _: None)
 
     assert exe.contagens["curriculos"] == 1
     assert exe.contagens["orientacoes_com_financiador"] == 1

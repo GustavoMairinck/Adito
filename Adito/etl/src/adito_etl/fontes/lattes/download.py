@@ -2,7 +2,7 @@
 
 Substitui o antigo fluxo baseado em `scriptLattes`/Playwright (quebrado após a
 migração do portal Lattes para a SPA `busca-cv-lattes.cnpq.br` em 27/11/2026):
-- lê a lista de pesquisadores em `etl/entradas/lattes.csv` (`nome,lattes_id`, fora do git);
+- lê a lista de pesquisadores em `etl/entradas/lattes.list` (`lattes_id,nome`, sem cabeçalho, fora do git; também aceita `.csv` `nome,lattes_id` por retrocompatibilidade);
 - consulta a API pública oficial (`api_cnpq.ClienteLattesAPI`) por ID de 16 dígitos
   com retry/backoff exponencial e concorrência controlada (`--workers`);
 - mapeia JSON + XML para o contrato de `brutos/lattes/<id16>.json` (`mapeador.mapear_curriculo`),
@@ -15,6 +15,7 @@ migração do portal Lattes para a SPA `busca-cv-lattes.cnpq.br` em 27/11/2026):
 from __future__ import annotations
 
 import csv
+import html
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -31,19 +32,53 @@ from .mapeador import mapear_curriculo
 Log = Callable[[str], None]
 
 
+_CABECALHOS_NOME = frozenset({"nome", "name", "pesquisador"})
+_CABECALHOS_ID = frozenset({"lattes_id", "id_lattes", "id"})
+
+
 def lista_padrao() -> Path:
-    return base_dir() / "entradas" / "lattes.csv"
+    return base_dir() / "entradas" / "lattes.list"
+
+
+def _eh_cabecalho(col0: str, col1: str) -> bool:
+    a, b = col0.lower(), col1.lower()
+    return (a in _CABECALHOS_NOME and b in _CABECALHOS_ID) or (
+        a in _CABECALHOS_ID and b in _CABECALHOS_NOME
+    )
 
 
 def ler_lista(path: Path) -> tuple[list[tuple[str, str]], list[str]]:
-    """Lê `nome,lattes_id`. Devolve (válidos sem repetição, linhas inválidas)."""
+    """Lê `.list` (`lattes_id,nome`, sem cabeçalho) ou `.csv` (`nome,lattes_id`).
+
+    Devolve `(válidos sem repetição como (nome, lattes_id), linhas inválidas)`.
+    """
     validos: list[tuple[str, str]] = []
     invalidos: list[str] = []
     vistos: set[str] = set()
-    with path.open(encoding="utf-8", newline="") as f:
-        for linha in csv.DictReader(f):
-            nome = (linha.get("nome") or "").strip()
-            ident = (linha.get("lattes_id") or "").strip()
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        for row in csv.reader(f):
+            if not row or not any(c.strip() for c in row):
+                continue
+            primeiro = row[0].strip()
+            if primeiro.startswith("#"):
+                continue
+            if len(row) < 2:
+                invalidos.append(f"{primeiro or '?'},?")
+                continue
+            if len(row) == 2 and _eh_cabecalho(primeiro, row[1].strip()):
+                continue
+
+            ultimo = row[-1].strip()
+            if LATTES_ID.fullmatch(primeiro):
+                ident = primeiro
+                nome = html.unescape(",".join(row[1:])).strip()
+            elif LATTES_ID.fullmatch(ultimo):
+                ident = ultimo
+                nome = html.unescape(",".join(row[:-1])).strip()
+            else:
+                nome = html.unescape(primeiro).strip()
+                ident = ultimo
+
             if not LATTES_ID.fullmatch(ident) or not nome:
                 invalidos.append(f"{nome or '?'},{ident or '?'}")
                 continue
