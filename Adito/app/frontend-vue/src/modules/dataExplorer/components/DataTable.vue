@@ -39,7 +39,8 @@ const formatValue = (value: DataValue) => {
       Altere a busca para consultar outros registros.
     </p>
   </div>
-  <div v-else class="max-h-[65vh] overflow-auto">
+  <!-- Altura que cabe na janela com o cabeçalho e a paginação: a página não rola junto; overscroll-contain impede que a rolagem passe para fora no fim. -->
+  <div v-else class="max-h-[max(16rem,calc(100vh-29rem))] overflow-auto overscroll-contain xl:max-h-[max(16rem,calc(100vh-26rem))]">
     <table class="w-full min-w-max border-separate border-spacing-0 text-sm">
       <caption class="sr-only">
         Registros da tabela selecionada.

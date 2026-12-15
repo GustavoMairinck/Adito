@@ -491,7 +491,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
     <aside class="rounded-xl border border-border-subtle bg-surface p-3 shadow-card @3xl:col-start-2 @3xl:row-start-1 @6xl:sticky @6xl:top-4 @6xl:col-start-1" aria-label="Tabelas e colunas">
       <p class="eyebrow mb-1 px-1.5">Tabelas e colunas</p>
       <p class="mb-2 px-1.5 text-[11px] text-text-muted">Clique numa coluna ou arraste para os passos à direita. As colunas apagadas não cruzam com o que você mede.</p>
-      <ul class="max-h-[40vh] space-y-0.5 overflow-y-auto pr-1 @6xl:max-h-[70vh]" role="tree" aria-label="Tabelas">
+      <ul class="max-h-[40vh] space-y-0.5 overflow-y-auto overscroll-contain pr-1 @6xl:max-h-[70vh]" role="tree" aria-label="Tabelas">
         <li v-for="folder in folders" :key="folder.name" role="treeitem" :aria-expanded="expanded.includes(folder.name)">
           <button
             type="button"
@@ -660,7 +660,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
               {{ sqlCopied ? 'Copiado' : 'Copiar SQL' }}
             </button>
           </div>
-          <pre class="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface-elevated p-3 font-mono text-[11px] text-text-secondary">{{ result.sql }}</pre>
+          <pre class="max-h-48 overflow-auto overscroll-contain whitespace-pre-wrap break-words rounded-lg bg-surface-elevated p-3 font-mono text-[11px] text-text-secondary">{{ result.sql }}</pre>
         </div>
       </div>
     </section>
@@ -783,7 +783,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
           </template>
           <template v-if="compareField && samplesOf(compareField).length">
             <p class="pt-1 text-[11px] text-text-muted">Só estes valores de {{ compareField.label.toLowerCase() }} (nenhum marcado = todos):</p>
-            <div class="max-h-36 space-y-0.5 overflow-y-auto">
+            <div class="max-h-36 space-y-0.5 overflow-y-auto overscroll-contain">
               <label v-for="item in samplesOf(compareField).map(sample => String(sample.value))" :key="item" class="flex cursor-pointer items-start gap-2 rounded px-1 py-0.5 text-xs text-text-secondary hover:bg-surface">
                 <input type="checkbox" class="mt-0.5 accent-[var(--brand-primary)]" :checked="!!onlyFilter(compareField)?.values.includes(item)" @change="toggleOnly(compareField, item)" />
                 <span class="min-w-0 break-words">{{ valueText(compareField, item) }}</span>
@@ -813,7 +813,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
             <ExplorerSelect :id="`builder-op-${position}`" :model-value="filter.op" :options="opOptions" size="sm" @update:model-value="filter.op = $event as Op; unown(filter)" />
             <template v-if="filter.op === 'eq' && samplesOf(filter).length">
               <input v-if="samplesOf(filter).length > 8" v-model="filter.search" :class="inputClass" :aria-label="`Procurar valor de ${filter.label}`" placeholder="Procurar valor" />
-              <div class="max-h-44 space-y-0.5 overflow-y-auto">
+              <div class="max-h-44 space-y-0.5 overflow-y-auto overscroll-contain">
                 <label v-for="item in filterChoices(filter)" :key="item" class="flex cursor-pointer items-start gap-2 rounded px-1 py-0.5 text-xs text-text-secondary hover:bg-surface">
                   <input type="checkbox" class="mt-0.5 accent-[var(--brand-primary)]" :checked="filter.values.includes(item)" @change="toggleFilterValue(filter, item)" />
                   <span class="min-w-0 break-words">{{ valueText(filter, item) }}</span>
