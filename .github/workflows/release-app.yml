@@ -169,17 +169,16 @@ jobs:
             | Linux (Ubuntu / Debian) | [`Adito_${{ steps.versao.outputs.versao }}_amd64.deb`](https://github.com/SmartIdea-ifes-serra/Adito/releases/download/${{ env.TAG }}/Adito_${{ steps.versao.outputs.versao }}_amd64.deb) | Instala integrado ao menu de aplicativos (pede senha de administrador na instalação e nas atualizações). |
 
             <details>
-            <summary>Por que existem 14 arquivos na seção Assets abaixo?</summary>
+            <summary>Por que existem outros arquivos na seção Assets abaixo?</summary>
 
-            O GitHub lista todos os anexos da release em ordem alfabética, sem separar instaladores de arquivos internos. Os 14 itens são:
+            O GitHub lista todos os anexos da release em ordem alfabética, sem separar os instaladores dos arquivos auxiliares. Além dos instaladores listados na tabela acima, podem aparecer:
 
-            - **5 instaladores** para usuários finais (os 5 listados na tabela acima);
-            - **5 arquivos `.sig`** — assinaturas digitais geradas pelo Tauri para validar a segurança das atualizações;
-            - **1 pacote `Adito_aarch64.app.tar.gz`** — arquivo interno usado pelo atualizador automático no macOS;
-            - **1 arquivo `latest.json`** — manifesto lido pelo Adito para detectar novas versões;
-            - **2 pacotes `Source code` (`.zip` e `.tar.gz`)** — código-fonte anexado automaticamente pelo GitHub.
+            - **Arquivos `.sig`** — assinaturas digitais geradas pelo Tauri para validar a segurança das atualizações;
+            - **Pacote `.app.tar.gz`** — arquivo interno usado pelo atualizador automático no macOS;
+            - **Arquivo `latest.json`** — manifesto lido pelo Adito para detectar novas versões;
+            - **Pacotes `Source code` (`.zip` e `.tar.gz`)** — código-fonte anexado automaticamente pelo GitHub.
 
-            **Você não precisa baixar nenhum dos 9 arquivos técnicos acima.**
+            **Você não precisa baixar nenhum desses arquivos auxiliares.**
 
             </details>
 
