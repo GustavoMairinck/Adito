@@ -24,7 +24,7 @@ test.describe('Configurações unificadas', () => {
     await expect(page.getByText(/provedor local/i)).toBeVisible()
   })
 
-  test('redireciona /admin para /configuracoes e exibe as 4 abas, aviso de busca semântica e sem Base de conhecimento nem SQLite Vec', async ({ page }) => {
+  test('redireciona /admin para /configuracoes e exibe as 5 abas, Aparência com tamanho da fonte, aviso de busca semântica e sem Base de conhecimento nem SQLite Vec', async ({ page }) => {
     await installTauriMock(page, { llmProvider: 'openai', semVetores: true })
     await page.goto('/#/admin')
 
@@ -32,12 +32,17 @@ test.describe('Configurações unificadas', () => {
     await expect(page.getByRole('tab', { name: 'Provedor de IA' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Contextos de dados' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Auditoria SQL' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Aparência' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Sistema' })).toBeVisible()
     await expect(page.getByText('Base de conhecimento')).toHaveCount(0)
 
     await page.getByRole('tab', { name: 'Contextos de dados' }).click()
     await expect(page.getByText('Contextos carregados')).toBeVisible()
     await expect(page.getByText('pesquisa-extensao-ifes')).toBeVisible()
+
+    await page.getByRole('tab', { name: 'Aparência' }).click()
+    await expect(page.getByRole('heading', { name: 'Tamanho da fonte' })).toBeVisible()
+    await expect(page.getByTestId('font-scale-preview')).toBeVisible()
 
     await page.getByRole('tab', { name: 'Sistema' }).click()
     await expect(page.getByText('Status do Ecossistema')).toBeVisible()

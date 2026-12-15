@@ -29,7 +29,10 @@ const routes: RouteRecordRaw[] = [
 // Hash history: o webview do Tauri serve arquivos estáticos, sem fallback para rotas profundas.
 const router = createRouter({
   history: createWebHashHistory(),
-  routes
+  routes,
+  scrollBehavior() {
+    return { top: 0, left: 0 }
+  }
 })
 
 export default router

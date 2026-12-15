@@ -122,7 +122,7 @@ const generate = () => {
               item.checked && !item.title.trim() ? 'border-error' : 'border-border-subtle'
             ]"
           >
-          <p v-if="item.title.trim() !== item.question" class="mt-1 truncate text-[11px] text-text-muted" :title="item.question">
+          <p v-if="item.title.trim() !== item.question" class="mt-1 truncate text-xs text-text-muted" :title="item.question">
             Pergunta: {{ item.question }}
           </p>
         </div>

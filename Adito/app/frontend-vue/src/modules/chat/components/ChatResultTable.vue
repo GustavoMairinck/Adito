@@ -49,7 +49,7 @@ const numericColumns = computed(() => {
             v-for="key in columns"
             :key="key"
             :class="[
-              print ? 'report-print-th' : 'py-2.5 px-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-text-muted select-none',
+              print ? 'report-print-th' : 'py-2.5 px-4 text-xs font-semibold uppercase tracking-[0.14em] text-text-muted select-none',
               numericColumns[key] ? 'text-right' : 'text-left'
             ]"
           >

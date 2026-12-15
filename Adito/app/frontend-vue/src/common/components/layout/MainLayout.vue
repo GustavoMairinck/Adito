@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import SidebarNav from '@/common/components/navigation/SidebarNav.vue'
 import { CheckCircle2, Menu, RefreshCw, X } from 'lucide-vue-next'
 
@@ -8,6 +9,29 @@ import PrimeiroUsoDados from '@/common/components/feedback/PrimeiroUsoDados.vue'
 import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
 
 const isSidebarOpen = ref(false)
+const mainRef = ref<HTMLElement | null>(null)
+const route = useRoute()
+
+/** Rotas que gerenciam a própria rolagem interna (ex.: Chat) não devem rolar o `<main>`. */
+const lockMainScroll = computed(() => route.path === '/chat')
+
+function resetMainScroll() {
+  if (mainRef.value) {
+    mainRef.value.scrollTop = 0
+    mainRef.value.scrollLeft = 0
+  }
+  if (typeof window !== 'undefined') {
+    window.scrollTo(0, 0)
+  }
+}
+
+watch(
+  () => [route.path, route.query.aba],
+  () => {
+    resetMainScroll()
+    void nextTick(resetMainScroll)
+  },
+)
 
 // Monitora atualizações ao abrir, a cada 30 min e ao retornar foco (cooldown 15 min).
 const {
@@ -55,7 +79,13 @@ function toggleSidebar() {
 
     <SidebarNav v-model:isOpen="isSidebarOpen" />
 
-    <main class="min-w-0 flex-1 overflow-y-auto overflow-x-hidden pt-16 md:pt-0">
+    <main
+      ref="mainRef"
+      :class="[
+        'min-w-0 flex-1 overflow-x-hidden pt-16 md:pt-0',
+        lockMainScroll ? 'overflow-hidden' : 'overflow-y-auto',
+      ]"
+    >
       <RouterView />
     </main>
 

@@ -154,7 +154,7 @@ const selectCls = `w-full min-h-[44px] rounded-lg border border-border-subtle bg
       >
         <span
           v-if="temFiltroAtivo"
-          class="whitespace-nowrap rounded-md border border-accent/20 bg-accent/8 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-accent"
+          class="whitespace-nowrap rounded-md border border-accent/20 bg-accent/8 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-accent"
         >
           {{ Object.values(filtros).filter(v => v).length }} ativo(s)
         </span>
