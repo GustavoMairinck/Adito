@@ -14,19 +14,25 @@ import type { DataRelation, DataValue } from '../types'
 
 /**
  * Construtor de gráficos do Explorar (issue #153): as views viram pastas, e o gráfico se monta em
- * quatro passos (Eixo Y, Eixo X, Legenda e Filtros), por clique, arrastando ou pelos seletores de cada passo.
+ * quatro passos (Eixo Y, Eixo X, Comparar com e Filtros), por clique, arrastando ou pelos seletores de cada passo.
  * O núcleo monta o SQL (`explorer.chart`), cruzando views quando os campos vêm de pastas diferentes.
  */
 const props = withDefaults(defineProps<{ contextoId: string; tables: DataRelation[]; links?: string[][] }>(), { links: () => [] })
 
 type Area = 'values' | 'x' | 'legend' | 'filters'
 type Agg = 'count' | 'count_distinct' | 'sum' | 'avg' | 'min' | 'max' | 'median' | 'stddev'
-type Op = 'eq' | 'contains' | 'between' | 'empty'
+type Op = 'eq' | 'not_in' | 'contains' | 'not_contains' | 'between' | 'gt' | 'lt' | 'empty' | 'not_empty' | 'includes' | 'period'
+type Period = 'this_year' | 'last_year' | 'last' | 'years' | 'range'
+type Unit = 'day' | 'month' | 'year'
 type Kind = ChatChartType | 'bar_stacked' | 'horizontal_bar_stacked' | 'matrix' | 'card'
 interface Field { view: string; column: string; label: string; numeric: boolean; time: boolean; count?: boolean }
 interface ValueField extends Field { agg: Agg }
 // `own`: filtro padrão de uma tabela, que o núcleo aplica só na medida dessa tabela.
-interface FilterField extends Field { op: Op; value: string; value2: string; values: string[]; search: string; own?: boolean }
+// `open`: o filtro aparece aberto (editando) ou numa linha só, com o resumo. `shortcut`: o atalho Período, que vale para cada tabela medida na data dela.
+interface FilterField extends Field {
+  op: Op; value: string; value2: string; values: string[]; search: string; own?: boolean; open?: boolean; shortcut?: boolean
+  period?: Period; n?: number; unit?: Unit; rangeKind?: 'month' | 'date'; active?: boolean
+}
 interface ChartResult { columns: string[]; rows: Record<string, DataValue>[]; truncated: boolean; legend_truncated?: boolean; sql: string }
 interface Example { title: string; values: Array<{ view: string; column?: string; agg?: Agg }>; x: [string, string]; legend?: [string, string] }
 
@@ -34,7 +40,31 @@ const AGGS: Record<Agg, string> = {
   count: 'Contagem', count_distinct: 'Contagem sem repetir', sum: 'Soma', avg: 'Média',
   min: 'Mínimo', max: 'Máximo', median: 'Mediana', stddev: 'Desvio padrão'
 }
-const OPS: Record<Op, string> = { eq: 'é um destes', contains: 'contém', between: 'está entre', empty: 'está vazio' }
+const OPS: Record<Op, string> = {
+  eq: 'é um destes', not_in: 'não é nenhum destes', contains: 'contém', not_contains: 'não contém', between: 'está entre',
+  gt: 'maior que', lt: 'menor que', empty: 'está vazio', not_empty: 'não está vazio', includes: 'inclui algum destes', period: 'no período'
+}
+// Os operadores mudam com o tipo da coluna; o primeiro é o que o filtro novo usa.
+const KIND_OPS: Record<string, Op[]> = {
+  date: ['period', 'gt', 'lt', 'empty', 'not_empty'],
+  year: ['period', 'eq', 'between', 'empty'],
+  number: ['gt', 'lt', 'between', 'eq', 'empty'],
+  flag: ['eq'],
+  list: ['includes', 'contains', 'empty'],
+  category: ['eq', 'not_in', 'contains', 'not_contains', 'empty', 'not_empty']
+}
+const PERIODS: Array<{ label: string; period: Period; n?: number; unit?: Unit; rangeKind?: 'month' | 'date' }> = [
+  { label: 'Este ano', period: 'this_year' },
+  { label: 'Ano passado', period: 'last_year' },
+  { label: 'Últimos 12 meses', period: 'last', n: 12, unit: 'month' },
+  { label: 'Últimos 5 anos', period: 'last', n: 5, unit: 'year' },
+  { label: 'Escolher anos', period: 'years' },
+  { label: 'De mês a mês', period: 'range', rangeKind: 'month' },
+  { label: 'Entre datas', period: 'range', rangeKind: 'date' }
+]
+const UNITS: Record<Unit, [string, string]> = { day: ['dia', 'dias'], month: ['mês', 'meses'], year: ['ano', 'anos'] }
+const unitOptions = (Object.keys(UNITS) as Unit[]).map(unit => ({ value: unit, label: UNITS[unit][1] }))
+const YEARS = Array.from({ length: 15 }, (_, index) => String(new Date().getFullYear() - index))
 const KINDS: Array<{ value: Kind; label: string }> = [
   { value: 'bar', label: 'Barras verticais' },
   { value: 'bar_stacked', label: 'Barras verticais empilhadas' },
@@ -49,7 +79,7 @@ const KINDS: Array<{ value: Kind; label: string }> = [
 const STEPS: Array<{ id: Area; label: string; hint: string }> = [
   { id: 'values', label: 'Eixo Y', hint: 'O que medir: uma quantidade, ou uma coluna para somar, tirar média…' },
   { id: 'x', label: 'Eixo X', hint: 'A coluna que separa os grupos, como campus ou ano.' },
-  { id: 'legend', label: 'Legenda (opcional)', hint: 'Compare com outra medida, ou com uma coluna em que cada valor ganha uma cor.' },
+  { id: 'legend', label: 'Comparar com (opcional)', hint: 'Ponha outra medida ao lado, ou separe cada barra pelos valores de uma coluna.' },
   { id: 'filters', label: 'Filtros (opcional)', hint: 'Entram só as linhas que atendem a todos.' }
 ]
 const P = 'vfact_projeto_pesquisa_resolved'
@@ -85,6 +115,7 @@ const pinTitle = ref('')
 const pinning = ref(false)
 const pinned = ref(false)
 const samples = ref<Record<string, Array<{ value: DataValue; count: number }>>>({})
+const multi = ref<Record<string, boolean>>({})
 const { createWidget } = usePersonalDashboard()
 let timer: ReturnType<typeof setTimeout> | undefined
 let highlightTimer: ReturnType<typeof setTimeout> | undefined
@@ -120,7 +151,13 @@ const valueLabel = (value: ValueField) => (value.count ? value.label : `${AGGS[v
 const aggOptions = (value: ValueField) => (Object.keys(AGGS) as Agg[])
   .filter(agg => value.numeric || ['count', 'count_distinct', 'min', 'max'].includes(agg))
   .map(agg => ({ value: agg, label: AGGS[agg] }))
-const opOptions = (Object.keys(OPS) as Op[]).map(op => ({ value: op, label: OPS[op] }))
+const kindOf = (field: Field) => field.column.startsWith('flag_') ? 'flag'
+  : field.column.startsWith('data') ? 'date'
+    : field.column.startsWith('ano') ? 'year'
+      : multi.value[`${field.view}.${field.column}`] ? 'list' : field.numeric ? 'number' : 'category'
+const opOptions = (filter: FilterField) => KIND_OPS[kindOf(filter)].map(op => ({
+  value: op, label: kindOf(filter) === 'date' && (op === 'gt' || op === 'lt') ? (op === 'gt' ? 'depois de' : 'antes de') : OPS[op]
+}))
 
 // Mesmas regras do núcleo: mesma view, views ligadas por chave, ou coluna de mesmo nome nas duas.
 const linked = (a: string, b: string) => a === b || props.links.some(([p, q]) => (p === a && q === b) || (p === b && q === a))
@@ -166,10 +203,58 @@ function add(field: Field, area: Area) {
     void addDefaultFilter(view)
   }
   else {
-    filters.value = [...filters.value, { ...base, op: 'eq', value: '', value2: '', values: [], search: '' }]
-    void loadSamples(base)
+    filters.value = [...filters.value, { ...base, op: KIND_OPS[kindOf(base)][0], value: '', value2: '', values: [], search: '', open: true }]
+    const filter = filters.value[filters.value.length - 1]
+    // Só a resposta dos valores diz que a coluna é multivalor; aí o filtro passa a "inclui".
+    void loadSamples(base).then(() => { if (kindOf(filter) === 'list' && filter.op === 'eq') filter.op = 'includes' })
   }
 }
+
+// Data de cada tabela que o atalho Período usa; sem entrada aqui, vale `data_inicio`.
+const PERIOD_COLUMNS: Record<string, string> = {
+  vfact_extensao_acao_resolved: 'data_cadastro',
+  vfact_producao_cientifica_resolved: 'ano_atual',
+  vfact_pesquisador_curriculo_resolved: 'data_atualizacao_cv'
+}
+// O filtro de categoria mais usado de cada tabela, como atalho no passo 4.
+const SHORTCUTS: Record<string, string[]> = {
+  vfact_projeto_pesquisa_resolved: ['natureza_projeto'],
+  vfact_orientacao_bolsa_resolved: ['modalidade', 'programa_fomento'],
+  vfact_extensao_acao_resolved: ['natureza', 'tipo_acao'],
+  vfact_extensao_participacao_resolved: ['natureza'],
+  vfact_extensao_equipe_execucao_resolved: ['natureza'],
+  vfact_producao_cientifica_resolved: ['tipo_macro_producao']
+}
+function periodColumn(view: string) {
+  const column = PERIOD_COLUMNS[view] ?? 'data_inicio'
+  return hasColumn(view, column) ? column : undefined
+}
+// Com a data de fim na mesma tabela, dá para contar quem estava ativo no período, e não só quem começou nele.
+const endColumn = (view: string, column: string) => (column === 'data_inicio' ? ['data_fim', 'data_termino'].find(end => hasColumn(view, end)) ?? '' : '')
+const periodViews = computed(() => measureViews.value.filter(view => periodColumn(view)))
+const shortcutFields = computed(() => measureViews.value
+  .flatMap(view => (SHORTCUTS[view] ?? []).map(column => allFields.value.find(field => field.view === view && field.column === column && !field.count)))
+  .filter((field): field is Field => !!field && !filters.value.some(filter => filter.view === field.view && filter.column === field.column)))
+
+function addPeriod() {
+  const view = periodViews.value[0]
+  if (!view || filters.value.some(filter => filter.shortcut)) return
+  const column = periodColumn(view)!
+  filters.value = [...filters.value, {
+    view, column, label: 'Período', numeric: false, time: true, op: 'period', value: '', value2: '', values: [], search: '', own: true, shortcut: true, open: true
+  }]
+}
+
+function pickPeriod(filter: FilterField, preset: typeof PERIODS[number]) {
+  Object.assign(filter, { period: preset.period, n: preset.n ?? filter.n ?? 3, unit: preset.unit ?? filter.unit ?? 'month', rangeKind: preset.rangeKind, value: '', value2: '' })
+  if (preset.period !== 'years') filter.values = []
+}
+const presetOn = (filter: FilterField, preset: typeof PERIODS[number]) => filter.period === preset.period
+  && (preset.period !== 'last' || (filter.n === preset.n && filter.unit === preset.unit))
+  && (preset.period !== 'range' || filter.rangeKind === preset.rangeKind)
+const yearChoices = (filter: FilterField) => (kindOf(filter) === 'year' && samplesOf(filter).length
+  ? samplesOf(filter).map(item => String(item.value)).sort().reverse()
+  : YEARS)
 
 // Filtro com que cada tabela abre, conforme as rules do contexto; fica visível no passo 4 e sai com um clique.
 const DEFAULT_FILTERS: { [view: string]: { column: string; keep: (value: string) => boolean } } = {
@@ -182,7 +267,7 @@ async function addDefaultFilter(view: string) {
   const preset = DEFAULT_FILTERS[view]
   const field = preset && allFields.value.find(item => item.view === view && item.column === preset.column && !item.count)
   if (!field || filters.value.some(item => item.view === view && item.column === preset.column)) return
-  const filter: FilterField = { ...field, op: 'eq', value: '', value2: '', values: [], search: '', own: true }
+  const filter: FilterField = { ...field, op: 'eq', value: '', value2: '', values: [], search: '', own: true, open: false }
   filters.value = [...filters.value, filter]
   await loadSamples(field)
   const current = filters.value.find(item => item.view === view && item.column === preset.column)
@@ -202,7 +287,7 @@ function onPick(field: Field) {
   }
 }
 
-// Na Legenda, uma quantidade vira outra medida; uma coluna, as cores.
+// Em "Comparar com", uma quantidade vira outra medida; uma coluna, as cores.
 const dropArea = (field: Field, area: Area): Area => (area === 'legend' && field.count ? 'values' : area)
 
 function onDrop(area: Area) {
@@ -214,7 +299,7 @@ function onDrop(area: Area) {
 function removeValue(index: number) {
   values.value = values.value.filter((_, item) => item !== index)
   // O filtro padrão sem a medida da tabela dele não vale mais em nada; sai junto, para a frase não mentir.
-  filters.value = filters.value.filter(filter => !filter.own || values.value.some(value => value.view === filter.view))
+  filters.value = filters.value.filter(filter => (filter.shortcut ? periodViews.value.length > 0 : !filter.own || values.value.some(value => value.view === filter.view)))
 }
 
 function clearAll() {
@@ -241,10 +326,11 @@ function loadSamples(field: Field): Promise<void> {
   const key = `${field.view}.${field.column}`
   if (field.count || samples.value[key]) return Promise.resolve()
   if (!samplesLoading.has(key)) {
-    samplesLoading.set(key, call<{ values: Array<{ value: DataValue; count: number }> }>('explorer.values', {
+    samplesLoading.set(key, call<{ values: Array<{ value: DataValue; count: number }>; multi?: boolean }>('explorer.values', {
       contexto_id: props.contextoId, view: field.view, column: field.column
     }).then(data => {
       samples.value = { ...samples.value, [key]: data.values }
+      if (data.multi) multi.value = { ...multi.value, [key]: true }
     }).catch(() => {
       // Sem os exemplos, a coluna continua utilizável: o filtro aceita digitar o valor.
     }).finally(() => samplesLoading.delete(key)))
@@ -274,7 +360,7 @@ function toggleOnly(field: Field, item: string) {
 
 // Filtro padrão editado passa a valer para todas as medidas, se todas alcançam a coluna; senão o núcleo daria 400 nas outras.
 function unown(filter: FilterField) {
-  if (filter.own && measureViews.value.every(view => reaches(filter, view))) filter.own = false
+  if (filter.own && !filter.shortcut && measureViews.value.every(view => reaches(filter, view))) filter.own = false
 }
 
 function toggleFilterValue(filter: FilterField, item: string) {
@@ -315,14 +401,25 @@ const optionsFor = (area: Area) => folders.value.flatMap(folder => folder.fields
   .filter(field => !field.count && canAdd(field, area))
   .map(field => ({ value: fieldKey(field), label: `${field.label}`, description: folder.label })))
 
-const filterReady = (filter: FilterField) => filter.op === 'empty'
-  || (filter.op === 'eq' ? filter.values.length > 0 || !!filter.value.trim() : filter.op === 'between' ? !!filter.value.trim() && !!filter.value2.trim() : !!filter.value.trim())
+const filterReady = (filter: FilterField) => {
+  if (filter.op === 'empty' || filter.op === 'not_empty') return true
+  if (filter.op === 'period') return filter.period === 'years' ? filter.values.length > 0 : filter.period === 'range' ? !!filter.value && !!filter.value2 : !!filter.period
+  if (['eq', 'not_in', 'includes'].includes(filter.op)) return filter.values.length > 0 || !!filter.value.trim()
+  return filter.op === 'between' ? !!filter.value.trim() && !!filter.value2.trim() : !!filter.value.trim()
+}
+const filterParams = (filter: FilterField, view: string, column: string) => ({
+  view, column, op: filter.op, value: filter.value, value2: filter.value2, values: filter.values, own: !!filter.own,
+  period: filter.period ?? 'this_year', n: filter.n ?? 1, unit: filter.unit ?? 'month', end_column: filter.active ? endColumn(view, column) : ''
+})
 const request = computed(() => (values.value.length ? {
   contexto_id: props.contextoId,
   x: x.value && { view: x.value.view, column: x.value.column, label: x.value.label },
   legend: legend.value && { view: legend.value.view, column: legend.value.column },
   values: values.value.map(value => ({ view: value.view, column: value.column, agg: value.agg, label: valueLabel(value) })),
-  filters: filters.value.filter(filterReady).map(({ view, column, op, value, value2, values: checked, own }) => ({ view, column, op, value, value2, values: checked, own: !!own })),
+  // O atalho Período vira um filtro por tabela medida, cada um na data dela.
+  filters: filters.value.filter(filterReady).flatMap(filter => (filter.shortcut
+    ? periodViews.value.map(view => filterParams(filter, view, periodColumn(view)!))
+    : [filterParams(filter, filter.view, filter.column)])),
   sort: sort.value
 } : null))
 
@@ -369,6 +466,7 @@ watch(() => props.contextoId, () => {
   values.value = []
   filters.value = []
   samples.value = {}
+  multi.value = {}
 })
 onBeforeUnmount(() => {
   clearTimeout(timer)
@@ -407,18 +505,34 @@ const shown = computed(() => Math.max(1, kind.value === 'pie' ? Math.min(limit.v
 const sortOptions = [{ value: 'value', label: 'Maior valor' }, { value: 'label', label: 'Ordem do grupo' }]
 const formatCard = (value: DataValue) => (typeof value === 'number' ? value.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : String(value ?? '—'))
 
-function filterText(filter: FilterField): string {
-  if (filter.op === 'empty') return `${filter.label} está vazio`
-  if (filter.op === 'between') return `${filter.label} entre ${filter.value} e ${filter.value2}`
-  if (filter.op === 'contains') return `${filter.label} contém "${filter.value}"`
-  return `${filter.label} é ${filter.values.length ? filter.values.map(item => valueText(filter, item)).join(', ') : filter.value}`
+const monthText = (value: string) => value.split('-').slice(0, 3).reverse().join('/')
+function periodText(filter: FilterField): string {
+  const text = filter.period === 'this_year' ? 'neste ano'
+    : filter.period === 'last_year' ? 'no ano passado'
+      : filter.period === 'last' ? `nos últimos ${filter.n} ${UNITS[filter.unit ?? 'month'][filter.n === 1 ? 0 : 1]}`
+        : filter.period === 'years' ? `em ${filter.values.slice().sort().join(', ')}`
+          : `de ${monthText(filter.value)} a ${monthText(filter.value2)}`
+  return filter.active ? `${text} (ativos no período)` : text
 }
+/** O que o filtro pede, sem o nome da coluna: vai no resumo do filtro fechado e na frase. */
+function filterValue(filter: FilterField): string {
+  if (!filterReady(filter)) return 'escolha o valor'
+  if (filter.op === 'period') return periodText(filter)
+  if (filter.op === 'empty' || filter.op === 'not_empty' || filter.op === 'contains' || filter.op === 'not_contains') {
+    return filter.op.endsWith('empty') ? OPS[filter.op] : `${OPS[filter.op]} "${filter.value}"`
+  }
+  if (filter.op === 'between') return `entre ${filter.value} e ${filter.value2}`
+  if (filter.op === 'gt' || filter.op === 'lt') return `${opOptions(filter).find(option => option.value === filter.op)?.label} ${kindOf(filter) === 'date' ? monthText(filter.value) : filter.value}`
+  const list = filter.values.length ? filter.values.map(item => valueText(filter, item)).join(', ') : filter.value
+  return filter.op === 'eq' ? `é ${list}` : filter.op === 'includes' ? `inclui ${list}` : `não é ${list}`
+}
+const filterText = (filter: FilterField) => `${filter.label} ${filterValue(filter)}`
 /** A frase que explica o gráfico, em pedaços que levam ao passo correspondente. */
 const sentence = computed(() => {
   if (!values.value.length) return []
   const parts: Array<{ text: string; area?: Area }> = [{ text: values.value.map(valueLabel).join(' e '), area: 'values' }]
   if (x.value) parts.push({ text: ' por ' }, { text: x.value.label.toLowerCase(), area: 'x' })
-  if (legend.value) parts.push({ text: ', dividido por ' }, { text: legend.value.label.toLowerCase(), area: 'legend' })
+  if (legend.value) parts.push({ text: ', comparando por ' }, { text: legend.value.label.toLowerCase(), area: 'legend' })
   const ready = filters.value.filter(filterReady)
   if (ready.length) parts.push({ text: ', só onde ' }, { text: ready.map(filterText).join(' e '), area: 'filters' })
   return parts
@@ -482,6 +596,8 @@ async function savePin() {
 
 const chipClass = 'flex min-w-0 items-start gap-2 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-sm text-text-primary'
 const inputClass = 'min-h-[34px] w-full min-w-0 rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/20 dark:focus:border-[#68d388]'
+const pillClass = 'rounded-full border border-border-subtle px-2.5 py-1 text-xs text-text-secondary transition-colors hover:border-[var(--brand-primary)]/50 hover:text-text-primary'
+const pillOnClass = 'rounded-full border border-[var(--brand-primary)] bg-[var(--brand-primary)]/10 px-2.5 py-1 text-xs font-semibold text-accent'
 const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-text-primary'
 </script>
 
@@ -767,7 +883,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
             <button type="button" :class="removeClass" :aria-label="`Remover ${legend.label}`" @click="legend = null"><X :size="13" aria-hidden="true" /></button>
           </div>
           <template v-else-if="x">
-            <p class="text-xs text-text-muted">Outra medida (pode ser de outra tabela):</p>
+            <p class="text-xs text-text-muted">Outra medida (pode ser de outra tabela)</p>
             <div class="flex flex-wrap gap-1.5">
               <button
                 v-for="folder in folders.filter(item => canAdd(item.fields[0], 'values'))"
@@ -780,7 +896,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
               </button>
             </div>
             <template v-if="values.length === 1">
-              <p class="text-xs text-text-muted">Ou uma coluna:</p>
+              <p class="text-xs text-text-muted">Ou separar por uma coluna</p>
               <ExplorerSelect id="builder-pick-legend" model-value="" :options="optionsFor('legend')" placeholder="Escolha a coluna" size="sm" @update:model-value="addFromSelect($event, 'legend')" />
             </template>
           </template>
@@ -808,27 +924,111 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
         </div>
 
         <div v-else class="space-y-2">
-          <div v-for="(filter, position) in filters" :key="position" class="space-y-1.5 rounded-lg border border-border-subtle bg-surface-elevated p-2">
+          <div v-if="values.length && (periodViews.length || shortcutFields.length)" class="flex flex-wrap gap-1.5" role="group" aria-label="Atalhos de filtro">
+            <button
+              v-if="periodViews.length && !filters.some(filter => filter.shortcut)"
+              type="button"
+              :class="pillClass"
+              @click="addPeriod"
+            >
+              + Período
+            </button>
+            <button v-for="field in shortcutFields" :key="fieldKey(field)" type="button" :class="pillClass" @click="add(field, 'filters')">
+              + {{ field.label }}
+            </button>
+          </div>
+          <div v-for="(filter, position) in filters" :key="position" class="rounded-lg border border-border-subtle bg-surface-elevated p-2">
             <div class="flex items-start gap-2 text-sm text-text-primary">
-              <span class="min-w-0 flex-1 break-words">{{ filter.label }}<span class="block text-xs text-text-muted">{{ folderLabel(filter.view) }}{{ filter.own ? ' · padrão, só nesta tabela' : '' }}</span></span>
+              <button
+                type="button"
+                class="flex min-w-0 flex-1 items-start gap-1.5 text-left"
+                :aria-expanded="!!filter.open"
+                :aria-label="`${filter.open ? 'Fechar' : 'Abrir'} filtro de ${filter.label}`"
+                @click="filter.open = !filter.open"
+              >
+                <ChevronRight :size="14" :class="['mt-0.5 shrink-0 text-text-muted transition-transform', filter.open ? 'rotate-90' : '']" aria-hidden="true" />
+                <span class="min-w-0 break-words">
+                  {{ filter.label }} <span :class="filterReady(filter) ? 'text-accent' : 'text-text-muted'">{{ filterValue(filter) }}</span>
+                  <span class="block text-xs text-text-muted">{{ filter.shortcut ? `${periodViews.map(folderLabel).join(', ')} · cada tabela pela sua data` : folderLabel(filter.view) }}{{ filter.own && !filter.shortcut ? ' · padrão, só nesta tabela' : '' }}</span>
+                </span>
+              </button>
               <button type="button" :class="removeClass" :aria-label="`Remover filtro de ${filter.label}`" @click="filters.splice(position, 1)"><X :size="13" aria-hidden="true" /></button>
             </div>
-            <ExplorerSelect :id="`builder-op-${position}`" :model-value="filter.op" :options="opOptions" size="sm" @update:model-value="filter.op = $event as Op; unown(filter)" />
-            <template v-if="filter.op === 'eq' && samplesOf(filter).length">
-              <input v-if="samplesOf(filter).length > 8" v-model="filter.search" :class="inputClass" :aria-label="`Procurar valor de ${filter.label}`" placeholder="Procurar valor" />
-              <div class="max-h-44 space-y-0.5 overflow-y-auto overscroll-contain">
-                <label v-for="item in filterChoices(filter)" :key="item" class="flex cursor-pointer items-start gap-2 rounded px-1 py-0.5 text-xs text-text-secondary hover:bg-surface">
-                  <input type="checkbox" class="mt-0.5 accent-[var(--brand-primary)]" :checked="filter.values.includes(item)" @change="toggleFilterValue(filter, item)" />
-                  <span class="min-w-0 break-words">{{ valueText(filter, item) }}</span>
-                </label>
+            <div v-if="filter.open" class="mt-2 space-y-1.5">
+              <div v-if="kindOf(filter) === 'flag'" class="flex gap-1 rounded-lg bg-surface p-1" role="group" :aria-label="filter.label">
+                <button
+                  v-for="option in [{ values: ['1'], label: 'Sim' }, { values: ['0'], label: 'Não' }, { values: [], label: 'Tanto faz' }]"
+                  :key="option.label"
+                  type="button"
+                  :aria-pressed="filter.values.join() === option.values.join()"
+                  :class="['flex-1 rounded-md px-2 py-1 text-xs transition-colors', filter.values.join() === option.values.join() ? 'bg-surface-elevated text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary']"
+                  @click="unown(filter); filter.values = option.values"
+                >
+                  {{ option.label }}
+                </button>
               </div>
-            </template>
-            <div v-else-if="filter.op !== 'empty'" class="flex items-center gap-1.5">
-              <input v-model="filter.value" @input="unown(filter)" :class="inputClass" maxlength="200" :aria-label="`Valor do filtro de ${filter.label}`" :placeholder="filter.op === 'between' ? 'De' : 'Valor'" />
-              <template v-if="filter.op === 'between'">
-                <span class="text-xs text-text-muted">e</span>
-                <input v-model="filter.value2" @input="unown(filter)" :class="inputClass" maxlength="200" :aria-label="`Valor final do filtro de ${filter.label}`" placeholder="Até" />
+              <ExplorerSelect v-else-if="!filter.shortcut" :id="`builder-op-${position}`" :model-value="filter.op" :options="opOptions(filter)" size="sm" @update:model-value="filter.op = $event as Op; unown(filter)" />
+              <template v-if="filter.op === 'period'">
+                <div class="flex flex-wrap gap-1.5" role="group" :aria-label="`Período de ${filter.label}`">
+                  <button
+                    v-for="preset in PERIODS"
+                    :key="preset.label"
+                    type="button"
+                    :aria-pressed="presetOn(filter, preset)"
+                    :class="presetOn(filter, preset) ? pillOnClass : pillClass"
+                    @click="unown(filter); pickPeriod(filter, preset)"
+                  >
+                    {{ preset.label }}
+                  </button>
+                </div>
+                <div v-if="filter.period === 'last'" class="grid grid-cols-[auto_4rem_minmax(0,1fr)] items-center gap-1.5 text-xs text-text-secondary">
+                  Últimos
+                  <input v-model.number="filter.n" type="number" min="1" max="120" :class="inputClass" :aria-label="`Quantos, no filtro de ${filter.label}`" />
+                  <ExplorerSelect :id="`builder-unit-${position}`" :model-value="filter.unit ?? 'month'" :options="unitOptions" size="sm" @update:model-value="filter.unit = $event as Unit" />
+                </div>
+                <div v-else-if="filter.period === 'years'" class="grid max-h-36 grid-cols-3 gap-0.5 overflow-y-auto">
+                  <label v-for="year in yearChoices(filter)" :key="year" class="flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 text-xs text-text-secondary hover:bg-surface">
+                    <input type="checkbox" class="accent-[var(--brand-primary)]" :checked="filter.values.includes(year)" @change="toggleFilterValue(filter, year)" />
+                    {{ year }}
+                  </label>
+                </div>
+                <div v-else-if="filter.period === 'range'" class="flex items-center gap-1.5">
+                  <input v-model="filter.value" :type="filter.rangeKind ?? 'month'" :class="inputClass" :aria-label="`Começo do período de ${filter.label}`" />
+                  <span class="text-xs text-text-muted">a</span>
+                  <input v-model="filter.value2" :type="filter.rangeKind ?? 'month'" :class="inputClass" :aria-label="`Fim do período de ${filter.label}`" />
+                </div>
+                <div v-if="filter.shortcut ? periodViews.some(view => endColumn(view, periodColumn(view)!)) : endColumn(filter.view, filter.column)" class="space-y-1">
+                  <p class="text-xs text-text-muted">Contar quem</p>
+                  <div class="flex gap-1 rounded-lg bg-surface p-1" role="group" aria-label="Contar quem">
+                    <button
+                      v-for="option in [{ active: false, label: 'Começou no período' }, { active: true, label: 'Estava ativo' }]"
+                      :key="option.label"
+                      type="button"
+                      :aria-pressed="!!filter.active === option.active"
+                      :class="['flex-1 rounded-md px-2 py-1 text-xs transition-colors', !!filter.active === option.active ? 'bg-surface-elevated text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary']"
+                      @click="filter.active = option.active"
+                    >
+                      {{ option.label }}
+                    </button>
+                  </div>
+                </div>
               </template>
+              <template v-else-if="kindOf(filter) !== 'flag' && ['eq', 'not_in', 'includes'].includes(filter.op) && samplesOf(filter).length">
+                <input v-if="samplesOf(filter).length > 8" v-model="filter.search" :class="inputClass" :aria-label="`Procurar valor de ${filter.label}`" placeholder="Procurar valor" />
+                <div class="max-h-44 space-y-0.5 overflow-y-auto overscroll-contain">
+                  <label v-for="item in filterChoices(filter)" :key="item" class="flex cursor-pointer items-start gap-2 rounded px-1 py-0.5 text-xs text-text-secondary hover:bg-surface">
+                    <input type="checkbox" class="mt-0.5 accent-[var(--brand-primary)]" :checked="filter.values.includes(item)" @change="toggleFilterValue(filter, item)" />
+                    <span class="min-w-0 break-words">{{ valueText(filter, item) }}</span>
+                  </label>
+                </div>
+              </template>
+              <div v-else-if="kindOf(filter) !== 'flag' && filter.op !== 'empty' && filter.op !== 'not_empty'" class="flex items-center gap-1.5">
+                <input v-model="filter.value" @input="unown(filter)" :type="kindOf(filter) === 'date' ? 'date' : 'text'" :class="inputClass" maxlength="200" :aria-label="`Valor do filtro de ${filter.label}`" :placeholder="filter.op === 'between' ? 'De' : 'Valor'" />
+                <template v-if="filter.op === 'between'">
+                  <span class="text-xs text-text-muted">e</span>
+                  <input v-model="filter.value2" @input="unown(filter)" :class="inputClass" maxlength="200" :aria-label="`Valor final do filtro de ${filter.label}`" placeholder="Até" />
+                </template>
+              </div>
             </div>
           </div>
           <ExplorerSelect v-if="values.length" id="builder-pick-filter" model-value="" :options="optionsFor('filters')" placeholder="Adicionar filtro" size="sm" @update:model-value="addFromSelect($event, 'filters')" />

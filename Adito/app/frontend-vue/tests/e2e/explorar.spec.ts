@@ -82,14 +82,14 @@ test.describe('Explorar dados', () => {
 
     // Exemplo pronto monta o gráfico e a frase explica o que ele mostra.
     await grafico.getByRole('button', { name: 'Projetos por campus e natureza' }).click()
-    await expect(frase).toHaveText('Quantidade de projetos por campus, dividido por natureza projeto, só onde Parecer diretoria é APROVADO')
+    await expect(frase).toHaveText('Quantidade de projetos por campus, comparando por natureza projeto, só onde Parecer diretoria é APROVADO')
     await expect(grafico.getByText('2 grupos')).toBeVisible()
     // O filtro padrão das rules aparece no passo 4 e vale só para a tabela dele.
     await expect(page.getByRole('group', { name: 'Filtros (opcional)' }).getByText(/padrão, só nesta tabela/)).toBeVisible()
     await expect(grafico.getByText('SQL desta consulta')).toBeVisible()
     await expect(grafico.getByRole('button', { name: 'Copiar SQL' })).toBeVisible()
     // Comparar: marcar só alguns valores da coluna comparada e alternar lado a lado / empilhado.
-    const comparar = page.getByRole('group', { name: 'Legenda (opcional)' })
+    const comparar = page.getByRole('group', { name: 'Comparar com (opcional)' })
     await comparar.getByRole('checkbox', { name: 'PESQUISA_BASICA' }).check()
     await expect(frase).toContainText('Natureza projeto é PESQUISA_BASICA')
     await comparar.getByRole('checkbox', { name: 'PESQUISA_BASICA' }).uncheck()
@@ -110,13 +110,13 @@ test.describe('Explorar dados', () => {
     await arvore.getByRole('button', { name: 'Grande área', exact: true }).click()
     const menu = arvore.getByRole('group', { name: 'Usar Grande área em' })
     await expect(menu.getByText(/Exemplos: /)).toBeVisible()
-    await expect(menu.getByRole('button', { name: 'Legenda' })).toBeDisabled()
+    await expect(menu.getByRole('button', { name: 'Comparar com' })).toBeDisabled()
     await menu.getByRole('button', { name: 'Eixo X' }).click()
     await expect(grafico.getByText('4 grupos')).toBeVisible()
 
     // Arrastar a coluna para o passo 3 divide cada barra por ano.
-    await arvore.getByRole('button', { name: 'Ano', exact: true }).dragTo(page.getByRole('group', { name: 'Legenda (opcional)' }))
-    await expect(frase).toContainText('dividido por ano')
+    await arvore.getByRole('button', { name: 'Ano', exact: true }).dragTo(page.getByRole('group', { name: 'Comparar com (opcional)' }))
+    await expect(frase).toContainText('comparando por ano')
 
     // Filtro com caixinhas dos valores que existem.
     await page.locator('#builder-pick-filter').click()

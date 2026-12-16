@@ -26,11 +26,39 @@ describe('ChartBuilder', () => {
     const wrapper = mount(ChartBuilder, { props: { contextoId: 'c1', tables, links: [] } })
     await wrapper.findAll('button').find(button => button.text() === 'Pesquisa e extensão por campus')!.trigger('click')
     await flushPromises()
+    // O filtro padrão chega fechado: abre pelo nome.
+    await wrapper.find('[aria-label="Abrir filtro de Parecer diretoria"]').trigger('click')
     await wrapper.find('#builder-step-filters').findAll('label').find(label => label.text() === 'RECUSADO')!.find('input').setValue(true)
     vi.advanceTimersByTime(400)
     await flushPromises()
     const params = callMock.mock.calls.filter(([method]) => method === 'explorer.chart').at(-1)![1]
     expect(params.filters).toEqual([expect.objectContaining({ column: 'parecer_diretoria', values: ['APROVADO', 'RECUSADO'], own: true })])
+    vi.useRealTimers()
+  })
+
+  it('atalho Período vira um filtro por tabela medida, cada um na data dela, e conta quem estava ativo', async () => {
+    vi.useFakeTimers()
+    callMock.mockImplementation((method: string) => Promise.resolve(method === 'explorer.values'
+      ? { values: [] }
+      : { columns: [], rows: [], truncated: false, sql: '' }))
+    const dated = [
+      { ...tables[0], columns: [...tables[0].columns, column('data_inicio'), column('data_fim')] },
+      { ...tables[1], columns: [...tables[1].columns, column('data_cadastro')] },
+    ]
+    const wrapper = mount(ChartBuilder, { props: { contextoId: 'c1', tables: dated, links: [] } })
+    await wrapper.findAll('button').find(button => button.text() === 'Pesquisa e extensão por campus')!.trigger('click')
+    await flushPromises()
+    await wrapper.findAll('button').find(button => button.text() === '+ Período')!.trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'Últimos 5 anos')!.trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'Estava ativo')!.trigger('click')
+    vi.advanceTimersByTime(400)
+    await flushPromises()
+    const params = callMock.mock.calls.filter(([method]) => method === 'explorer.chart').at(-1)![1]
+    expect(params.filters.filter((item: { op: string }) => item.op === 'period')).toEqual([
+      expect.objectContaining({ view: P, column: 'data_inicio', period: 'last', n: 5, unit: 'year', end_column: 'data_fim', own: true }),
+      expect.objectContaining({ view: A, column: 'data_cadastro', end_column: '', own: true }),
+    ])
+    expect(wrapper.text()).toContain('Período nos últimos 5 anos (ativos no período)')
     vi.useRealTimers()
   })
 })

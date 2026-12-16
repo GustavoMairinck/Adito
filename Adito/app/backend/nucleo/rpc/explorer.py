@@ -40,14 +40,23 @@ AGGREGATES = {
 VALUE = {**FIELD, "agg": Choice(choices=tuple(AGGREGATES), required=True)}
 FILTER = {
     **FIELD,
-    "op": Choice(choices=("eq", "contains", "between", "empty"), required=True),
+    "op": Choice(choices=("eq", "not_in", "contains", "not_contains", "between", "gt", "lt", "empty", "not_empty",
+                          "includes", "period"), required=True),
     "value": Str(default="", max_length=200),
     "value2": Str(default="", max_length=200),
     # "é igual a" com vários valores marcados vira IN.
     "values": Field(default=[]),
     # Filtro padrão de uma tabela: vale só para a medida dessa tabela, não para as outras.
     "own": Field(default=False),
+    # Período (op "period"): `values` são os anos de "years"; `value`/`value2`, o começo e o fim de "range".
+    "period": Choice(choices=("this_year", "last_year", "last", "years", "range"), default="this_year"),
+    "n": Int(min_value=1, default=1),
+    "unit": Choice(choices=("day", "month", "year"), default="month"),
+    # Com a coluna de fim, conta quem estava ativo no período, e não só quem começou nele.
+    "end_column": Str(default="", max_length=255),
 }
+_YEAR = re.compile(r"^\d{4}$")
+_DATE = re.compile(r"^\d{4}-\d{2}(-\d{2})?$")
 CHART = {
     **CATALOG,
     "x": Field(allow_null=True, default=None),
@@ -150,16 +159,26 @@ def column_values(params):
         if params["column"] not in [name for name, _ in visible_columns(contexto, params["view"])]:
             raise bad_request({"column": "Selecione uma coluna disponível."})
         column, source = _quote(params["column"]), _quote(params["view"])
+        multi = params["column"] in contexto.view_config(params["view"]).get("multi_valor_columns", [])
         with connect_dados(read_policy_for(contexto)) as conn:
             rows = conn.execute(
                 f"SELECT {column} AS value, COUNT(*) AS count FROM {source} "
                 f"WHERE {column} IS NOT NULL AND CAST({column} AS TEXT) <> '' "
-                f"GROUP BY {column} ORDER BY COUNT(*) DESC, {column} LIMIT 100"
+                f"GROUP BY {column} ORDER BY COUNT(*) DESC, {column}{'' if multi else ' LIMIT 100'}"
             ).fetchall()
     except (FileNotFoundError, PermissionError, sqlite3.Error):
         logger.exception("Falha ao ler os valores de %s.%s", params["view"], params["column"])
         raise _unavailable() from None
-    return {"values": [_record(row) for row in rows]}
+    if not multi:
+        return {"values": [_record(row) for row in rows], "multi": False}
+    # Coluna multivalor: cada valor separado, para o filtro "inclui" marcar Serra e achar "Serra; Vitória".
+    counts = {}
+    for row in rows:
+        for part in str(row[0]).split(";"):
+            if part.strip():
+                counts[part.strip()] = counts.get(part.strip(), 0) + row[1]
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:100]
+    return {"values": [{"value": value, "count": count} for value, count in ranked], "multi": True}
 
 
 @rpc("explorer.rows")
@@ -253,20 +272,72 @@ def _number_or_text(value):
     return _literal(value if number is None else number)
 
 
-def _condition(item, expr):
+def _like(term):
+    return term.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+
+
+def _period_bounds(item):
+    """Os intervalos [começo, fim] do período, como expressões de data do SQLite."""
+    if item["period"] == "this_year":
+        return [("date('now', 'start of year')", "date('now', 'start of year', '+1 year', '-1 day')")]
+    if item["period"] == "last_year":
+        return [("date('now', 'start of year', '-1 year')", "date('now', 'start of year', '-1 day')")]
+    if item["period"] == "last":
+        # "Últimos 5 anos" é o ano atual e os 4 anteriores; dias e meses contam para trás a partir de hoje.
+        start = f"date('now', 'start of year', '-{item['n'] - 1} years')" if item["unit"] == "year" \
+            else f"date('now', '-{item['n']} {item['unit']}s')"
+        return [(start, "date('now')")]
+    if item["period"] == "years":
+        return [(f"'{year}-01-01'", f"'{year}-12-31'") for year in item["values"]]
+    start = item["value"] if len(item["value"]) == 10 else item["value"] + "-01"
+    end = _literal(item["value2"]) if len(item["value2"]) == 10 else f"date('{item['value2']}-01', '+1 month', '-1 day')"
+    return [(_literal(start), end)]
+
+
+def _period(item, expr, end_expr):
+    # Coluna ano_* guarda o número do ano; as outras, a data em texto ISO (com ou sem hora).
+    if item["column"].startswith("ano"):
+        as_date = lambda e: f"CAST({e} AS INTEGER)"  # noqa: E731
+        bound = lambda b: f"CAST(strftime('%Y', {b}) AS INTEGER)"  # noqa: E731
+    else:
+        as_date = lambda e: f"date({e})"  # noqa: E731
+        bound = lambda b: b  # noqa: E731
+    parts = []
+    for start, end in _period_bounds(item):
+        if end_expr:
+            parts.append(f"({as_date(expr)} <= {bound(end)} AND ({end_expr} IS NULL OR CAST({end_expr} AS TEXT) = ''"
+                         f" OR {as_date(end_expr)} >= {bound(start)}))")
+        else:
+            parts.append(f"{as_date(expr)} BETWEEN {bound(start)} AND {bound(end)}")
+    return "(" + " OR ".join(parts) + ")"
+
+
+def _condition(item, expr, end_expr=None):
     """O teste do filtro sobre a expressão da coluna."""
-    if item["op"] == "eq":
+    if item["op"] in ("eq", "not_in"):
         texts = item["values"] or [item["value"]]
         # REAL inteiro vira '400.0' no CAST; comparar também como número acha o 400 marcado.
         numbers = [number for number in map(_number, texts) if number is not None]
         condition = f"CAST({expr} AS TEXT) IN ({', '.join(map(_literal, texts))})"
-        return f"({condition} OR {expr} IN ({', '.join(map(_literal, numbers))}))" if numbers else condition
-    if item["op"] == "contains":
-        term = item["value"].replace("!", "!!").replace("%", "!%").replace("_", "!_")
-        return f"{expr} LIKE {_literal('%' + term + '%')} ESCAPE '!'"
+        if numbers:
+            condition = f"({condition} OR {expr} IN ({', '.join(map(_literal, numbers))}))"
+        return condition if item["op"] == "eq" else f"({expr} IS NULL OR NOT {condition})"
+    if item["op"] in ("contains", "not_contains"):
+        condition = f"{expr} LIKE {_literal('%' + _like(item['value']) + '%')} ESCAPE '!'"
+        return condition if item["op"] == "contains" else f"({expr} IS NULL OR NOT {condition})"
+    if item["op"] == "includes":
+        # Coluna multivalor ("Serra; Vitória"): procura o valor inteiro entre os separadores.
+        cell = f"(';' || REPLACE(CAST({expr} AS TEXT), '; ', ';') || ';')"
+        return "(" + " OR ".join(f"{cell} LIKE {_literal('%;' + _like(value) + ';%')} ESCAPE '!'"
+                                 for value in item["values"] or [item["value"]]) + ")"
     if item["op"] == "between":
         return f"{expr} BETWEEN {_number_or_text(item['value'])} AND {_number_or_text(item['value2'])}"
-    return f"({expr} IS NULL OR CAST({expr} AS TEXT) = '')"
+    if item["op"] in ("gt", "lt"):
+        return f"{expr} {'>' if item['op'] == 'gt' else '<'} {_number_or_text(item['value'])}"
+    if item["op"] == "period":
+        return _period(item, expr, end_expr)
+    empty = f"({expr} IS NULL OR CAST({expr} AS TEXT) = '')"
+    return empty if item["op"] == "empty" else f"NOT {empty}"
 
 
 def _chart_spec(params):
@@ -293,6 +364,15 @@ def _chart_spec(params):
         "values": fields(VALUE, params["values"]),
         "filters": fields(FILTER, params["filters"]),
     }
+    for item in spec["filters"]:
+        if item["op"] != "period":
+            continue
+        if item["n"] > 120:
+            raise bad_request({"filters": "Use no máximo 120 dias, meses ou anos."})
+        if item["period"] == "years" and not (item["values"] and all(_YEAR.match(year) for year in item["values"])):
+            raise bad_request({"filters": "Escolha os anos com quatro dígitos."})
+        if item["period"] == "range" and not (_DATE.match(item["value"]) and _DATE.match(item["value2"])):
+            raise bad_request({"filters": "Use datas no formato AAAA-MM-DD ou AAAA-MM."})
     if spec["legend"] and len(spec["values"]) > 1:
         raise bad_request({"legend": "Para separar por cor, use um valor só."})
     if spec["legend"] and not spec["x"]:
@@ -312,6 +392,8 @@ def _chart_sql(contexto, spec, sort, legend_values=None):
             columns[field["view"]] = {name for name, _ in visible_columns(contexto, field["view"])}
         if (need_column or field["column"]) and field["column"] not in columns[field["view"]]:
             raise bad_request({"detail": f'Coluna "{field["column"]}" indisponível.'})
+        if field.get("end_column") and field["end_column"] not in columns[field["view"]]:
+            raise bad_request({"detail": f'Coluna "{field["end_column"]}" indisponível.'})
 
     for field in [spec["x"], spec["legend"], *spec["filters"]]:
         if field:
@@ -346,9 +428,14 @@ def _chart_sql(contexto, spec, sort, legend_values=None):
                 # Filtro em tabela ligada vira EXISTS: o JOIN repetiria a linha base uma vez por linha ligada.
                 # Se a tabela já está no JOIN (eixo X ou legenda), o filtro vai na própria coluna dela, senão o eixo mostraria os outros valores.
                 where.append(f"EXISTS (SELECT 1 FROM {_quote(item['view'])} AS f WHERE f.{_quote(link[1])} = b.{_quote(link[0])}"
-                             f" AND {_condition(item, 'f.' + _quote(item['column']))})")
+                             f" AND {_condition(item, 'f.' + _quote(item['column']), item['end_column'] and 'f.' + _quote(item['end_column']))})")
             else:
-                where.append(_condition(item, ref(item)))
+                expr = ref(item)
+                # shortcut: a coluna de fim usa o mesmo alias da de início; numa dimensão compartilhada ela precisa existir na base.
+                end = item["end_column"] and expr[: -len(_quote(item["column"]))] + _quote(item["end_column"])
+                if end and item["view"] != base and item["view"] not in joins and item["end_column"] not in columns[base]:
+                    raise bad_request({"detail": f'Coluna "{item["end_column"]}" indisponível em {base}.'})
+                where.append(_condition(item, expr, end))
         join_sql = "".join(
             f' LEFT JOIN {_quote(view)} AS {alias} ON b.{_quote(_link(base, view)[0])} = {alias}.{_quote(_link(base, view)[1])}'
             for view, alias in joins.items()
