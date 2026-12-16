@@ -78,7 +78,7 @@ function fmtMoney(val: unknown): string {
 </script>
 
 <template>
-  <div class="min-h-screen bg-primary p-4 text-text-primary md:p-8">
+  <div class="min-h-full bg-primary p-4 text-text-primary md:p-8">
     <div class="mx-auto max-w-6xl space-y-6">
       <!-- Cabeçalho fixo padronizado com o Painel -->
       <header class="flex flex-wrap items-start justify-between gap-4">

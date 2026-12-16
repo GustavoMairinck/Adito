@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from 'vue'
+import { initializeFontScale } from '@/common/composables/useFontScale'
 
 /**
  * App.vue — Componente raiz.
@@ -19,6 +20,7 @@ function initializeTheme() {
 
 onMounted(() => {
   initializeTheme()
+  initializeFontScale()
 
   const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
   if (favicon) {

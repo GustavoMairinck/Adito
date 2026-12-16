@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  Palette,
   RefreshCw,
   Server,
   Settings,
@@ -32,18 +33,20 @@ import ConfirmModal from '@/common/components/feedback/ConfirmModal.vue'
 import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
 import { useAuth } from '@/modules/auth/composables/useAuth'
 import ProviderSelect from '@/modules/settings/components/ProviderSelect.vue'
+import SettingsAppearanceTab from '@/modules/settings/components/SettingsAppearanceTab.vue'
 import SettingsAuditTab from '@/modules/settings/components/SettingsAuditTab.vue'
 import SettingsContextsTab from '@/modules/settings/components/SettingsContextsTab.vue'
 import SettingsSystemTab from '@/modules/settings/components/SettingsSystemTab.vue'
 
-type SettingsTabKey = 'ia' | 'contextos' | 'auditoria' | 'sistema'
+type SettingsTabKey = 'ia' | 'contextos' | 'auditoria' | 'aparencia' | 'sistema'
 
-const VALID_TABS: SettingsTabKey[] = ['ia', 'contextos', 'auditoria', 'sistema']
+const VALID_TABS: SettingsTabKey[] = ['ia', 'contextos', 'auditoria', 'aparencia', 'sistema']
 
 const tabs = [
   { key: 'ia' as const, label: 'Provedor de IA', icon: KeyRound },
   { key: 'contextos' as const, label: 'Contextos de dados', icon: RefreshCw },
   { key: 'auditoria' as const, label: 'Auditoria SQL', icon: Code2 },
+  { key: 'aparencia' as const, label: 'Aparência', icon: Palette },
   { key: 'sistema' as const, label: 'Sistema', icon: Server },
 ]
 
@@ -324,7 +327,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-primary p-4 text-text-primary md:p-8">
+  <div class="min-h-full bg-primary p-4 text-text-primary md:p-8">
     <div class="mx-auto max-w-6xl space-y-6">
       <!-- Cabeçalho -->
       <div class="space-y-1.5">
@@ -350,7 +353,7 @@ onBeforeUnmount(() => {
           role="tab"
           :aria-selected="activeTab === tab.key"
           :class="[
-            'flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-all duration-150',
+            'flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors duration-150',
             activeTab === tab.key
               ? 'border border-border-subtle bg-surface text-text-primary shadow-xs'
               : 'border border-transparent text-text-secondary hover:bg-surface/50 hover:text-text-primary',
@@ -389,7 +392,7 @@ onBeforeUnmount(() => {
             v-if="configured"
             class="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-[var(--brand-primary)]/25 bg-[var(--accent-light)] px-3.5 py-2.5 text-xs dark:border-[#68d388]/30"
           >
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-2.5 py-0.5 text-[10px] font-semibold text-white">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-2.5 py-0.5 text-xs font-semibold text-white">
               <span class="h-1.5 w-1.5 rounded-full bg-[#8ef0aa]" aria-hidden="true" />
               Em uso
             </span>
@@ -454,8 +457,7 @@ onBeforeUnmount(() => {
                   <template v-for="(bp, idx) in betaProviders" :key="bp.id">
                     <template v-if="idx > 0">{{ idx === betaProviders.length - 1 ? ' ou ' : ', ' }}</template>
                     <strong>{{ bp.label }}</strong>
-                  </template>
-                  (Beta).
+                  </template>.
                 </template>
               </span>
             </div>
@@ -610,7 +612,12 @@ onBeforeUnmount(() => {
         ref="auditTabRef"
       />
 
-      <!-- ABA 4: SISTEMA -->
+      <!-- ABA 4: APARÊNCIA -->
+      <SettingsAppearanceTab
+        v-if="activeTab === 'aparencia'"
+      />
+
+      <!-- ABA 5: SISTEMA -->
       <SettingsSystemTab
         v-if="activeTab === 'sistema'"
         ref="systemTabRef"

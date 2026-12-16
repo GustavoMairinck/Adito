@@ -6,6 +6,7 @@ import type { ApexOptions } from 'apexcharts'
 import type { ChatChart } from '@/modules/chat/types'
 import { apexChartType, type ChatChartType } from '@/modules/chat/utils/chartType'
 import { escapeTooltipHtml, fmt, formatNumber, formatSeriesLabel } from '@/modules/chat/utils/format'
+import { useFontScale } from '@/common/composables/useFontScale'
 
 /**
  * Gráfico de uma resposta: agrupamento em "Outros", limite de linhas, formatação e tema.
@@ -41,6 +42,9 @@ onMounted(() => {
 onBeforeUnmount(() => {
   observer?.disconnect()
 })
+
+const { fontScale, scaleChartPx } = useFontScale()
+const chartPx = (basePx: number) => (props.print ? `${basePx}px` : scaleChartPx(basePx, fontScale.value))
 
 const showOriginalChart = ref(false)
 const displayedRowLimit = computed(() => (props.rowLimit === 'all' ? props.chart.categories.length : props.rowLimit))
@@ -264,7 +268,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
       dataLabels: {
         enabled: true,
         formatter: (value: number) => `${fmt(Number(value), 1)}%`,
-        style: { fontSize: '11px', fontWeight: 600 },
+        style: { fontSize: chartPx(11), fontWeight: 600 },
         dropShadow: { enabled: false }
       },
       stroke: {
@@ -283,7 +287,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
         show: true,
         position: 'bottom',
         horizontalAlign: 'center',
-        fontSize: '12px',
+        fontSize: chartPx(12),
         labels: { colors: labelColor }
       },
       colors: chartColors
@@ -323,7 +327,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
             show: true,
             formatter: (value: number) => formatNumber(Number(value)),
             style: {
-              fontSize: '11px',
+              fontSize: chartPx(11),
               fontWeight: 600,
               colors: labelColor
             }
@@ -345,7 +349,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
             trim: true,
             maxHeight: 100,
             style: {
-              fontSize: '10px',
+              fontSize: chartPx(10),
               fontWeight: 600,
               colors: labelColor
             }
@@ -359,7 +363,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
           labels: {
             formatter: (value: unknown) => String(value ?? ''),
             style: {
-              fontSize: '10px',
+              fontSize: chartPx(10),
               fontWeight: 600,
               colors: labelColor
             }
@@ -374,7 +378,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
           labels: {
             formatter: (value: number) => formatNumber(value),
             style: {
-              fontSize: '11px',
+              fontSize: chartPx(11),
               fontWeight: 600,
               colors: labelColor
             }
@@ -420,7 +424,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
       show: seriesCount > 1,
       position: 'top',
       horizontalAlign: 'left',
-      fontSize: '12px',
+      fontSize: chartPx(12),
       formatter: (seriesName: string) => formatSeriesLabel(seriesName),
       labels: {
         colors: labelColor

@@ -162,4 +162,22 @@ test.describe('Explorar dados', () => {
 
     expect(getErrors()).toEqual([])
   })
+
+  test('mantém área do gráfico ampla no construtor em tela Full HD (1920x1080)', async ({ page }) => {
+    const getErrors = trackPageErrors(page)
+    await page.setViewportSize({ width: 1920, height: 1080 })
+    await installTauriMock(page)
+    await page.goto('/#/explorar')
+
+    await page.getByRole('button', { name: 'Gráfico', exact: true }).click()
+    const grafico = page.getByRole('region', { name: 'Gráfico montado' })
+    await expect(grafico).toBeVisible()
+
+    const box = await grafico.boundingBox()
+    expect(box).not.toBeNull()
+    // Em 1920px com container max-w-[1600px] e 3 colunas, a área central do gráfico fica em ~860px (vs ~670px com max-w-7xl).
+    expect(box!.width).toBeGreaterThanOrEqual(800)
+
+    expect(getErrors()).toEqual([])
+  })
 })

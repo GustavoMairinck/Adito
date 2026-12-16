@@ -162,7 +162,7 @@ function select(key: string) {
               <span class="text-xs font-semibold uppercase tracking-widest text-[var(--brand-primary)] dark:text-[#68d388]">
                 {{ selectedCategory()?.label }}
               </span>
-              <span v-if="selectedCategory()?.subtitle" class="text-[11px] text-text-muted">
+              <span v-if="selectedCategory()?.subtitle" class="text-xs text-text-muted">
                 {{ selectedCategory()?.subtitle }}
               </span>
             </div>

@@ -181,14 +181,14 @@ defineExpose({
               <p class="text-sm font-semibold text-text-primary transition-colors group-hover:text-accent">
                 {{ svc.name }}
               </p>
-              <p class="mt-0.5 font-mono text-[11px] text-text-muted">{{ svc.url }}</p>
+              <p class="mt-0.5 font-mono text-xs text-text-muted">{{ svc.url }}</p>
             </div>
           </div>
           <div class="flex items-center gap-6">
             <span class="font-mono text-xs text-text-muted">{{ svc.latency }}</span>
             <span
               :class="[
-                'text-[10px] font-bold uppercase tracking-wider',
+                'text-xs font-bold uppercase tracking-wider',
                 svc.status === 'online' ? 'text-emerald-500' : 'text-red-500',
               ]"
             >
@@ -200,7 +200,7 @@ defineExpose({
     </div>
 
     <!-- Versão do Sistema + IA em Operação -->
-    <div class="grid gap-6 md:grid-cols-2">
+    <div class="grid gap-6 xl:grid-cols-2">
       <!-- Card Versão do Sistema -->
       <div class="premium-card flex flex-col justify-between p-6">
         <div>
@@ -222,15 +222,15 @@ defineExpose({
             </span>
           </div>
 
-          <p class="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-text-muted">Versão do Sistema</p>
+          <p class="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-text-muted">Versão do Sistema</p>
           <p class="mb-5 text-2xl font-semibold text-text-primary">{{ displayAppVersion }}</p>
 
           <div class="space-y-2.5 border-t border-border-subtle pt-4">
-            <div class="flex items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span class="text-text-secondary">Base de dados (dados.db)</span>
               <span class="font-mono text-text-primary">{{ baseVersionLabel }}</span>
             </div>
-            <div class="flex items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span class="text-text-secondary">Situação</span>
               <span class="text-right text-text-primary">{{ updateStatus.label }}</span>
             </div>
@@ -294,7 +294,7 @@ defineExpose({
           </span>
         </div>
 
-        <p class="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-text-muted">IA em Operação</p>
+        <p class="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-text-muted">IA em Operação</p>
         <p class="mb-5 text-2xl font-semibold text-text-primary">
           {{ props.configured ? props.activeProviderLabel : 'Não configurada' }}
         </p>

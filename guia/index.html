@@ -1,306 +1,543 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Guia do Adito, assistente de inteligência de dados de pesquisa, extensão e produção científica do Ifes.">
-<title>Adito | Guia do usuário</title><link rel="icon" type="image/png" href="assets/adito-light.png" data-theme-brand><meta name="theme-color" content="#173F35"><link rel="stylesheet" href="style.css"><script src="script.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Guia do Adito, aplicativo desktop para análise visual e consultas em linguagem natural sobre pesquisa, extensão e produção científica do Ifes.">
+  <title>Adito | Guia do usuário</title>
+  <link rel="icon" type="image/png" href="assets/adito-light.png" data-theme-brand>
+  <meta name="theme-color" content="#173F35">
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js"></script>
 </head>
-<body>
+<body id="topo">
 <a class="skip" href="#conteudo">Pular para o conteúdo</a>
-<header class="top"><div class="shell top-inner"><a class="brand" href="#inicio" aria-label="Adito, início"><img class="brand-icon" src="assets/adito-light.png" data-theme-brand alt="" width="40" height="40"><span>Adito</span></a><a class="repo" href="https://github.com/SmartIdea-ifes-serra/Adito" target="_blank" rel="noopener noreferrer">Repositório</a>
-  <button class="theme-toggle" type="button" aria-label="Ativar modo escuro" title="Ativar modo escuro" hidden>
-    <svg class="theme-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6.5 6.5 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>
-    </svg>
-    <svg class="theme-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="4"/>
-      <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>
-    </svg>
-  </button>
-</div></header>
+
+<header class="top">
+  <div class="shell top-inner">
+    <a class="brand" href="#topo" aria-label="Adito, início">
+      <img class="brand-icon" src="assets/adito-light.png" data-theme-brand alt="" width="38" height="38">
+      <span>Adito</span>
+    </a>
+    <a class="repo" href="https://github.com/SmartIdea-ifes-serra/Adito" target="_blank" rel="noopener noreferrer">
+      <span>GitHub</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+        <polyline points="15 3 21 3 21 9"/>
+        <line x1="10" y1="14" x2="21" y2="3"/>
+      </svg>
+    </a>
+    <button class="theme-toggle" type="button" aria-label="Ativar modo escuro" title="Ativar modo escuro" hidden>
+      <svg class="theme-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6.5 6.5 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>
+      </svg>
+      <svg class="theme-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>
+      </svg>
+      <span class="theme-label">Modo escuro</span>
+    </button>
+  </div>
+</header>
+
 <div class="shell layout" id="inicio">
-<aside class="sidebar"><nav aria-label="Seções do guia"><p class="nav-title">NESTE GUIA</p><a href="#visao-geral">01 <span>Visão geral</span></a><a href="#escopo">02 <span>O que consultar</span></a><a href="#limites">03 <span>Limitações</span></a><a href="#instalacao">04 <span>Instalação</span></a><a href="#primeiro-acesso">05 <span>Primeiro acesso</span></a><a href="#consultas">06 <span>Como perguntar</span></a><a href="#ajuda">07 <span>Ajuda e suporte</span></a></nav></aside>
-<main id="conteudo">
+  <aside class="sidebar">
+    <nav aria-label="Seções do guia">
+      <p class="nav-title">NESTE GUIA</p>
+      <a href="#visao-geral">01 <span>Visão geral</span></a>
+      <a href="#escopo">02 <span>O que consultar</span></a>
+      <a href="#limites">03 <span>Limitações</span></a>
+      <a href="#instalacao">04 <span>Instalação</span></a>
+      <a href="#primeiro-acesso">05 <span>Primeiro acesso</span></a>
+      <a href="#consultas">06 <span>Como perguntar</span></a>
+      <a href="#ajuda">07 <span>Perguntas e suporte</span></a>
+    </nav>
+  </aside>
 
-<section class="hero" aria-labelledby="hero-title"><div class="hero-copy"><p class="eyebrow"><span class="status-dot"></span> IFES CAMPUS SERRA · SMARTIDEA</p><h1 id="hero-title">Dados acadêmicos.<br><em>Respostas em linguagem natural.</em></h1><p>Conheça o Adito, descubra quais informações estão disponíveis e aprenda a consultar os dados de pesquisa e extensão com a ajuda da inteligência artificial.</p><div class="actions"><a class="button primary" href="#instalacao">Começar a usar</a><a class="button secondary" href="#escopo">Explorar possibilidades</a></div></div><div class="hero-visual" aria-hidden="true"><div class="mini-app"><div class="mini-head"><img class="mini-brand" src="assets/adito-light.png" data-theme-brand alt="" width="22" height="22"><span>Adito / consulta</span></div><div class="mini-question">Quantos projetos de extensão foram cadastrados por ano?</div><div class="mini-response"><span class="mini-label">EXEMPLO ILUSTRATIVO · SEM DADOS REAIS</span><strong>Projetos de extensão por ano de cadastro</strong><div class="bars"><i style="--h:48%"></i><i style="--h:78%"></i><i style="--h:57%"></i><i style="--h:91%"></i><i style="--h:66%"></i></div><div class="mini-axis"><span>Ano 1</span><span>Ano 2</span><span>Ano 3</span><span>Ano 4</span><span>Ano 5</span></div></div></div></div></section>
-<div class="facts"><div><strong>4</strong><span>fontes integradas</span></div><div><strong>8</strong><span>views analíticas</span></div><div><strong>1</strong><span>assistente desktop</span></div></div>
-<section id="visao-geral" class="section"><p class="eyebrow">01 / ENTENDA A FERRAMENTA</p><h2>O que é o Adito?</h2><p class="intro">O Adito é um assistente que ajuda a consultar e analisar dados acadêmicos do Ifes. Com ele, você pode obter informações sobre pesquisa, extensão e produção científica fazendo perguntas em linguagem natural, sem precisar saber SQL.</p><div class="grid two"><article class="card"><span class="icon">◎</span><h3>Para quem é?</h3><p>Para qualquer pessoa que queira explorar os dados acadêmicos do Ifes e tenha acesso autorizado à chave institucional dos dados.</p></article><article class="card"><span class="icon">↗</span><h3>O que faz?</h3><p>Interpreta perguntas em linguagem natural, gera e valida consultas SQL de leitura e apresenta resultados em texto, tabelas e gráficos quando apropriado.</p></article></div><h3 class="subheading">Principais funcionalidades</h3>
-<div class="grid two">
-  <article class="card"><h4>Chat com IA</h4><p>Faça perguntas sobre a base acadêmica e receba respostas em texto, tabelas ou gráficos, quando apropriado.</p></article>
-  <article class="card"><h4>Meu painel</h4><p>Monte seu próprio dashboard analítico: salve resultados do chat, como gráficos, tabelas e indicadores, e organize os cartões conforme suas necessidades.</p></article>
-  <article class="card"><h4>Explorar dados</h4><p>Consulte as oito visões analíticas disponíveis, com filtros e agrupamentos, sem enviar perguntas à IA nem consumir cota de LLM.</p></article>
-  <article class="card"><h4>Relatórios em PDF</h4><p>Monte relatórios a partir das respostas do chat e utilize a opção de exportar em PDF.</p></article>
-  <article class="card"><h4>Exportação CSV e Excel</h4><p>Exporte os dados das tabelas e dos gráficos do chat em CSV ou Excel (.xlsx), quando a opção estiver disponível.</p></article>
-  <article class="card"><h4>Configurações</h4><p>Configure a IA e consulte as opções de atualização disponíveis no aplicativo.</p></article>
+  <main id="conteudo">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="status-dot"></span> IFES CAMPUS SERRA · SMARTIDEA</p>
+        <h1 id="hero-title">Pesquisa, extensão e<br class="hero-break"> produção científica do Ifes.<em>Análise visual e perguntas em linguagem natural.</em></h1>
+        <p>Conheça o Adito, o aplicativo desktop que reúne painéis, gráficos e consultas inteligentes sobre pesquisa, extensão, pesquisadores e produção científica do Ifes.</p>
+        <div class="actions">
+          <a class="button primary" href="#instalacao">Baixar e instalar</a>
+          <a class="button secondary" href="#escopo">O que consultar</a>
+        </div>
+      </div>
+      <div class="hero-visual" aria-hidden="true">
+        <div class="mini-app">
+          <div class="mini-head">
+            <img class="mini-brand" src="assets/adito-light.png" data-theme-brand alt="" width="22" height="22">
+            <span>Adito / consulta</span>
+          </div>
+          <div class="mini-question">Quantos projetos de extensão foram cadastrados por ano?</div>
+          <div class="mini-response">
+            <span class="mini-label">EXEMPLO ILUSTRATIVO</span>
+            <strong>Projetos de extensão por ano de cadastro</strong>
+            <div class="bars">
+              <i style="--h:48%"></i>
+              <i style="--h:78%"></i>
+              <i style="--h:57%"></i>
+              <i style="--h:91%"></i>
+              <i style="--h:66%"></i>
+            </div>
+            <div class="mini-axis"><span>Ano 1</span><span>Ano 2</span><span>Ano 3</span><span>Ano 4</span><span>Ano 5</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="visao-geral" class="section">
+      <p class="eyebrow">01 / ENTENDA A FERRAMENTA</p>
+      <h2>O que é o Adito?</h2>
+      <p class="intro">O Adito é um aplicativo desktop criado para facilitar a consulta, a análise e a apresentação de dados de pesquisa, extensão e produção científica do Ifes. Em vez de navegar por vários sistemas separados, você acompanha indicadores visuais prontos, explora tabelas e gráficos ou faz perguntas em linguagem natural com ajuda de inteligência artificial.</p>
+
+      <h3 class="subheading">O que você encontra no aplicativo</h3>
+      <div class="grid two">
+        <article class="card">
+          <h4>Início</h4>
+          <p>Panorama imediato das quatro bases acadêmicas com indicadores principais, gráficos evolutivos e filtros rápidos por pesquisa, extensão e período — pronto para uso assim que você abre o app.</p>
+        </article>
+        <article class="card">
+          <h4>Chat com IA</h4>
+          <p>Faça perguntas em linguagem natural sobre os dados acadêmicos e receba respostas acompanhadas de tabelas e gráficos, quando fizer sentido.</p>
+        </article>
+        <article class="card">
+          <h4>Meu painel</h4>
+          <p>Monte seu próprio painel personalizado: fixe gráficos, tabelas e indicadores vindos do Chat ou do Explorar dados e organize os cartões como preferir.</p>
+        </article>
+        <article class="card">
+          <h4>Explorar dados</h4>
+          <p>Navegue diretamente pelas tabelas da base, aplique filtros, monte seus próprios gráficos ou escreva consultas SQL — tudo localmente, sem usar a IA nem gastar créditos ou limite de uso.</p>
+        </article>
+        <article class="card">
+          <h4>Relatórios em PDF e planilhas</h4>
+          <p>Transforme respostas do chat em relatórios prontos para imprimir ou salvar em PDF, e exporte tabelas e gráficos em CSV ou Excel (.xlsx).</p>
+        </article>
+        <article class="card">
+          <h4>Configurações</h4>
+          <p>Escolha qual inteligência artificial deseja usar no chat (como Gemini, Mistral AI, OpenAI, OpenRouter ou modelos locais com Ollama), gerencie sua chave de API e acompanhe atualizações do app e da base de dados.</p>
+        </article>
+      </div>
+
+      <p class="callout">Este guia acompanha a versão oficial mais recente do Adito (<strong id="versao-callout">v1.0.0</strong>). Se você estiver usando uma versão anterior, clique no aviso de atualização na barra lateral do app ou baixe a versão atual na seção de Instalação.</p>
+    </section>
+
+    <section id="escopo" class="section">
+      <p class="eyebrow">02 / DADOS DISPONÍVEIS</p>
+      <h2>O que o Adito consegue responder?</h2>
+      <p class="intro">O Adito integra informações de quatro fontes acadêmicas: SRC, SigPesq, Plataforma Lattes e Diretório dos Grupos de Pesquisa do CNPq. Os resultados refletem a versão mais recente da base instalada no seu computador.</p>
+
+      <div class="grid two source-grid">
+        <article class="card">
+          <span class="tag">Fonte: SRC</span>
+          <h3>Ações</h3>
+          <p>Consulte ações cadastradas no SRC (extensão, ensino, pesquisa e desenvolvimento institucional), tipo de ação, campus, grande área, órgão de fomento e coordenador principal.</p>
+          <div class="example"><small>PERGUNTA EXEMPLO</small>Quantos projetos de extensão do campus Serra foram cadastrados por ano?</div>
+          <p class="card-meta">Cada linha representa uma ação cadastrada no SRC. O ano exibido é o de cadastro, não o período completo de execução.</p>
+        </article>
+
+        <article class="card">
+          <span class="tag">Fonte: SRC</span>
+          <h3>Público Atendido</h3>
+          <p>Conte participações em atividades, pessoas atendidas, carga horária total e emissão de certificados por período ou campus.</p>
+          <div class="example"><small>PERGUNTA EXEMPLO</small>Quantos registros de participação em atividades de extensão têm certificado emitido?</div>
+          <p class="card-meta">Cada linha representa uma inscrição em uma atividade. Uma mesma pessoa pode aparecer em várias linhas se participou de mais de uma atividade.</p>
+        </article>
+
+        <article class="card">
+          <span class="tag">Fonte: SRC</span>
+          <h3>Equipe de Execução</h3>
+          <p>Veja quem integra as equipes que executam as atividades (alunos, servidores e convidados), seus vínculos e papéis — como coordenadores, bolsistas, voluntários e colaboradores.</p>
+          <div class="example"><small>PERGUNTA EXEMPLO</small>Quantos estudantes atuaram como bolsistas ou voluntários nas equipes de extensão?</div>
+          <p class="card-meta">Cada linha representa a atuação de uma pessoa em uma atividade. Como uma ação pode ter várias atividades, uma mesma pessoa pode aparecer mais de uma vez.</p>
+        </article>
+
+        <article class="card">
+          <span class="tag">Fonte: SigPesq</span>
+          <h3>Projetos de Pesquisa</h3>
+          <p>Consulte projetos de pesquisa por ano de início, campus, área do conhecimento, natureza (básica ou aplicada), parecer da diretoria, grupos vinculados e parceiros demandantes.</p>
+          <div class="example"><small>PERGUNTA EXEMPLO</small>Quantos projetos de pesquisa começaram em cada ano e quais áreas mais se destacam?</div>
+          <p class="card-meta">Cada linha representa um projeto de pesquisa. Alguns projetos identificados a partir de orientações podem não ter ano de início registrado.</p>
+        </article>
+
+        <article class="card">
+          <span class="tag">Fonte: SigPesq</span>
+          <h3>Bolsas e Orientações</h3>
+          <p>Acompanhe orientações, planos de trabalho, orientadores, programas de fomento (PIBIC, PIBITI, PIVIC etc.), cancelamentos e estimativas de investimento em bolsas.</p>
+          <div class="example"><small>PERGUNTA EXEMPLO</small>Qual o investimento estimado em bolsas de pesquisa por agência financiadora?</div>
+          <p class="card-meta">Cada linha representa uma concessão de bolsa ou orientação voluntária vinculada a um plano de trabalho.</p>
+          <p class="card-warn-text">Atenção: valores em reais são estimativas calculadas a partir dos planos e não comprovam pagamentos efetivos.</p>
+        </article>
+
+        <article class="card">
+          <span class="tag">Fonte: Lattes</span>
+          <h3>Produção Científica</h3>
+          <p>Consulte obras e autorias registradas no Lattes: artigos em periódicos (publicados ou aceitos), trabalhos em eventos, livros, capítulos, patentes, softwares, trabalhos técnicos e produções artísticas.</p>
+          <div class="example"><small>PERGUNTA EXEMPLO</small>Quantos artigos de periódico publicados cada autor tem na base?</div>
+          <p class="card-meta">Cada linha representa a autoria de uma obra por um autor. Publicações com coautores aparecem em mais de uma linha, mas o Adito evita duplicá-las ao contar obras únicas.</p>
+        </article>
+
+        <article class="card">
+          <span class="tag">Fonte: Lattes</span>
+          <h3>Currículos de Pesquisadores</h3>
+          <p>Explore o perfil dos pesquisadores com currículo Lattes importado: titulação, bolsa de produtividade (PQ/DT), grandes áreas, áreas de atuação, linhas de pesquisa, idiomas e formações acadêmicas.</p>
+          <div class="example"><small>PERGUNTA EXEMPLO</small>Quantos pesquisadores doutores têm bolsa de produtividade PQ ou DT?</div>
+          <p class="card-meta">Cada linha representa um pesquisador com currículo Lattes importado na base.</p>
+        </article>
+
+        <article class="card">
+          <span class="tag">Fonte: CNPq DGP</span>
+          <h3>Grupos de Pesquisa</h3>
+          <p>Consulte grupos cadastrados no Diretório dos Grupos de Pesquisa do CNPq, situação do grupo, linhas de pesquisa, instituições parceiras e membros ativos ou egressos.</p>
+          <div class="example"><small>PERGUNTA EXEMPLO</small>Quais são as linhas de pesquisa e os líderes dos grupos certificados no CNPq?</div>
+          <p class="card-meta">Cada linha representa o vínculo de um membro (pesquisador, estudante ou técnico) com um grupo. Uma mesma pessoa pode participar de vários grupos.</p>
+        </article>
+      </div>
+
+      <article class="card cross">
+        <span class="tag">Cruzamentos entre fontes</span>
+        <h3>Combinando informações de sistemas diferentes</h3>
+        <p>A base conecta pessoas que aparecem em mais de um sistema — permitindo, por exemplo, cruzar coordenadores de extensão (SRC) com pesquisa (SigPesq), ou relacionar membros de grupos de pesquisa (CNPq) com sua produção científica (Lattes). Como o cruzamento parte dos cadastros originais, nomes homônimos ou diferenças de cobertura entre os sistemas podem exigir conferência na fonte oficial.</p>
+      </article>
+    </section>
+
+    <section id="limites" class="section">
+      <p class="eyebrow">03 / LIMITAÇÕES</p>
+      <h2>O que o Adito não consegue responder?</h2>
+      <p class="intro">Algumas perguntas dependem de informações que os sistemas de origem não disponibilizam ou que não entram na base integrada do Adito.</p>
+      <div class="table-wrap">
+        <table aria-label="Perguntas fora do escopo da base do Adito">
+          <thead>
+            <tr>
+              <th scope="col">Pergunta</th>
+              <th scope="col">Por que não é possível responder</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Qual foi o período completo de execução (início e fim) de um projeto de extensão?</th>
+              <td>O SRC traz o ano de cadastro da ação e as datas de cada atividade, mas não registra data de início e término de execução do projeto como um todo.</td>
+            </tr>
+            <tr>
+              <th scope="row">Qual é o resumo ou o conteúdo detalhado de um projeto ou ação?</th>
+              <td>A base guarda título, tipo, natureza, grande área e palavras-chave (em pesquisa), mas não inclui o texto completo de resumos ou propostas.</td>
+            </tr>
+            <tr>
+              <th scope="row">Quais bolsas foram efetivamente pagas e quanto foi desembolsado de fato?</th>
+              <td>O Adito calcula estimativas com base no valor mensal, na duração e nos cancelamentos, mas não tem acesso a folhas ou comprovantes financeiros de pagamento.</td>
+            </tr>
+            <tr>
+              <th scope="row">Qual foi o orçamento total recebido por um projeto de pesquisa ou extensão?</th>
+              <td>A base informa o órgão de fomento e valores estimados de bolsas de pesquisa, mas não reúne o valor global de recursos financeiros recebidos pelos projetos.</td>
+            </tr>
+            <tr>
+              <th scope="row">Qual é o cargo oficial ou a situação de RH de um servidor?</th>
+              <td>O Adito não integra o cadastro oficial de gestão de pessoas (RH) do Ifes.</td>
+            </tr>
+            <tr>
+              <th scope="row">Quais bancas, prêmios ou outros detalhes completos do Lattes um pesquisador possui?</th>
+              <td>O Adito responde sobre produção científica, titulação, bolsa de produtividade, áreas, linhas de pesquisa, idiomas e formações, mas nem todo o conteúdo do currículo Lattes sobe para a base.</td>
+            </tr>
+            <tr>
+              <th scope="row">Quais publicações resultaram oficialmente de um projeto específico?</th>
+              <td>O Adito consegue listar as produções dos pesquisadores e membros de um grupo, mas as fontes não trazem um vínculo formal confirmando qual projeto originou cada publicação.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="instalacao" class="section">
+      <p class="eyebrow">04 / COMECE A USAR</p>
+      <h2>Instalação do Adito</h2>
+      <p class="intro">Você não precisa instalar Python, Node.js ou ferramentas de programação. Escolha o arquivo do seu sistema operacional abaixo e siga os passos.</p>
+
+      <div class="step-card">
+        <div class="step-head">
+          <span class="num">1</span>
+          <h3>Baixe o instalador <span id="versao" class="versao-badge"></span></h3>
+        </div>
+        <p class="step-desc">Clique no botão do seu sistema para iniciar o download direto da versão oficial mais recente.</p>
+
+        <div class="dl-grid">
+          <div class="dl-card">
+            <h4>Windows (64 bits)</h4>
+            <p>Instalador padrão (<code>.exe</code>). Instala sem pedir senha de administrador e atualiza pelo próprio app.</p>
+            <a class="button primary" data-sufixo="_x64-setup.exe" href="https://github.com/SmartIdea-ifes-serra/Adito/releases/latest" target="_blank" rel="noopener noreferrer">Baixar para Windows (.exe)</a>
+            <div class="dl-alt">
+              Precisa do pacote corporativo/TI? <a data-sufixo="_x64_en-US.msi" href="https://github.com/SmartIdea-ifes-serra/Adito/releases/latest" target="_blank" rel="noopener noreferrer">Baixar .msi</a>
+            </div>
+          </div>
+
+          <div class="dl-card">
+            <h4>macOS (Apple Silicon)</h4>
+            <p>Para Macs com chip <strong>M1 ou mais novo</strong> (macOS 14+). Abra o arquivo <code>.dmg</code> e arraste para Aplicativos.</p>
+            <a class="button primary" data-sufixo="_aarch64.dmg" href="https://github.com/SmartIdea-ifes-serra/Adito/releases/latest" target="_blank" rel="noopener noreferrer">Baixar para macOS (.dmg)</a>
+            <div class="dl-alt">
+              Macs antigos com chip Intel não possuem instalador oficial nesta versão.
+            </div>
+          </div>
+
+          <div class="dl-card">
+            <h4>Linux (64 bits)</h4>
+            <p><strong>AppImage</strong> funciona em qualquer distribuição (Ubuntu, Debian, Fedora, Mint…) sem precisar de senha de admin.</p>
+            <a class="button primary" data-sufixo="_amd64.AppImage" href="https://github.com/SmartIdea-ifes-serra/Adito/releases/latest" target="_blank" rel="noopener noreferrer">Baixar AppImage (portátil)</a>
+            <div class="dl-alt">
+              Prefere instalar no menu do Ubuntu/Debian? <a data-sufixo="_amd64.deb" href="https://github.com/SmartIdea-ifes-serra/Adito/releases/latest" target="_blank" rel="noopener noreferrer">Baixar pacote .deb</a>
+            </div>
+          </div>
+        </div>
+
+        <p class="dl-footnote">Se preferir ver todos os arquivos, acesse a <a href="https://github.com/SmartIdea-ifes-serra/Adito/releases/latest" target="_blank" rel="noopener noreferrer">página de Releases no GitHub</a>. Arquivos <code>.sig</code>, <code>.app.tar.gz</code>, <code>latest.json</code> e <em>Source code</em> são usados internamente pelo sistema e não são instaladores.</p>
+      </div>
+
+      <div class="step-card">
+        <div class="step-head">
+          <span class="num">2</span>
+          <h3>Instale no seu computador</h3>
+        </div>
+
+        <div class="os-tabs" role="tablist" aria-label="Sistema operacional">
+          <button type="button" class="os-tab active" data-os="win" role="tab" aria-selected="true" aria-controls="panel-win" id="tab-win">Windows</button>
+          <button type="button" class="os-tab" data-os="mac" role="tab" aria-selected="false" aria-controls="panel-mac" id="tab-mac">macOS</button>
+          <button type="button" class="os-tab" data-os="lin" role="tab" aria-selected="false" aria-controls="panel-lin" id="tab-lin">Linux</button>
+        </div>
+
+        <div class="os-panel" data-panel="win" id="panel-win" role="tabpanel" aria-labelledby="tab-win">
+          <h4>Instalador recomendado (.exe) ou pacote corporativo (.msi)</h4>
+          <ol>
+            <li>Abra o arquivo baixado (ex.: <code>Adito_1.0.0_x64-setup.exe</code>).</li>
+            <li>Siga as telas do assistente até concluir.</li>
+            <li>Abra o <strong>Adito</strong> pelo Menu Iniciar.</li>
+          </ol>
+          <p><strong>Qual a diferença?</strong> O <code>.exe</code> instala apenas para o seu usuário (sem exigir senha de administrador). O <code>.msi</code> instala para todo o computador, pede senha de administrador na instalação e nas atualizações, e é voltado para ambientes gerenciados por equipes de TI.</p>
+        </div>
+
+        <div class="os-panel" data-panel="mac" id="panel-mac" role="tabpanel" aria-labelledby="tab-mac" hidden>
+          <h4>Mac com chip Apple Silicon (M1 ou mais novo)</h4>
+          <ol>
+            <li>Abra o arquivo <code>.dmg</code> baixado e arraste o ícone do <strong>Adito</strong> para a pasta <strong>Aplicativos</strong>.</li>
+            <li>Na primeira abertura, o macOS bloqueia o aplicativo porque ele ainda não possui assinatura da Apple. O aviso pode dizer que o app <em>"não pode ser verificado"</em> ou que <em>"está danificado"</em> — o arquivo não está corrompido.</li>
+            <li>Para liberar, abra o <strong>Terminal</strong> e execute:
+              <div class="example"><code>xattr -dr com.apple.quarantine /Applications/Adito.app</code></div>
+            </li>
+            <li>Se o aviso for apenas "não pode ser verificado", você também pode ir em <strong>Ajustes do Sistema → Privacidade e Segurança</strong> e clicar em <strong>Abrir Mesmo Assim</strong>.</li>
+          </ol>
+        </div>
+
+        <div class="os-panel" data-panel="lin" id="panel-lin" role="tabpanel" aria-labelledby="tab-lin" hidden>
+          <h4>Opção 1 · AppImage (funciona em Ubuntu, Debian, Fedora, Mint e outros)</h4>
+          <ol>
+            <li>Clique com o botão direito no arquivo <code>.AppImage</code> baixado e abra <strong>Propriedades</strong>.</li>
+            <li>Na aba de permissões, marque <strong>Permitir executar o arquivo como programa</strong>.</li>
+            <li>Dê dois cliques no arquivo para abrir o Adito.</li>
+          </ol>
+          <h4>Opção 2 · Pacote .deb (Ubuntu, Debian e derivados)</h4>
+          <p>Integra o Adito ao menu de aplicativos do sistema (exige senha de administrador na instalação e nas atualizações).</p>
+          <ol>
+            <li>Dê dois cliques no arquivo <code>.deb</code> para instalar pelo instalador do sistema, <strong>ou</strong> instale pelo terminal na pasta onde baixou o arquivo:
+              <div class="example"><code>sudo apt install ./Adito_1.0.0_amd64.deb</code></div>
+              Substitua o nome pelo arquivo realmente baixado, caso a versão seja outra.
+            </li>
+            <li>Depois de instalado, abra o <strong>Adito</strong> pelo menu de aplicativos.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-head">
+          <span class="num">3</span>
+          <h3>Abra o Adito e faça o primeiro acesso</h3>
+        </div>
+        <p class="step-desc">Ao abrir o aplicativo pela primeira vez, tenha em mãos a <strong>chave institucional dos dados</strong> fornecida pela equipe e conexão com a internet. O próprio app baixa e prepara a base automaticamente.</p>
+        <a class="step-link" href="#primeiro-acesso">Ir para o Primeiro acesso ↓</a>
+      </div>
+    </section>
+
+    <section id="primeiro-acesso" class="section">
+      <p class="eyebrow">05 / CONFIGURAÇÃO INICIAL</p>
+      <h2>Prepare seu primeiro acesso</h2>
+      <div class="grid two">
+        <article class="card">
+          <span class="big-num">01</span>
+          <h3>Baixe a base de dados</h3>
+          <p>Na tela inicial (<strong>Bem-vindo ao Adito</strong>), cole a <strong>chave institucional dos dados</strong> fornecida pela equipe e clique em <strong>Baixar os dados</strong>.</p>
+          <p>O app baixa, valida e prepara a base automaticamente. Sua chave fica protegida no cofre do sistema operacional.</p>
+        </article>
+
+        <article class="card">
+          <span class="big-num">02</span>
+          <h3>Explore sem precisar de IA</h3>
+          <p>Assim que os dados terminarem de baixar, você já pode usar a aba <strong>Início</strong> (painéis e gráficos prontos) e o <strong>Explorar dados</strong> (tabelas, filtros e gráficos) imediatamente — sem configurar nenhuma chave de IA.</p>
+        </article>
+
+        <article class="card card-wide">
+          <span class="big-num">03</span>
+          <h3>Escolha e configure sua IA (para usar o Chat)</h3>
+          <p>Para usar o <strong>Chat</strong>, abra <strong>Configurações → Provedor de IA</strong>, escolha o provedor que deseja usar, selecione o modelo, informe sua chave de API (quando necessária) e clique em <strong>Testar e salvar</strong>.</p>
+          <div class="provider-note">
+            <p><strong>Provedores validados pela equipe:</strong> <strong>Gemini</strong> (Google) e <strong>Mistral AI</strong>.</p>
+            <p><strong>Provedores experimentais</strong> <span class="tag-alpha">Alpha</span><strong>:</strong> OpenAI, OpenRouter, Z.AI (GLM), Together AI, Fireworks AI e Ollama (local, sem chave de API). <span class="alpha-warn">Esses provedores ainda não foram testados ponta a ponta pela equipe e podem apresentar instabilidades ou limitações.</span></p>
+          </div>
+          <div class="claude-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="16" x2="12" y2="12"/>
+              <line x1="12" y1="8" x2="12.01" y2="8"/>
+            </svg>
+            <p><strong>Por que o Claude (Anthropic) não é suportado diretamente?</strong> Hoje o Adito se conecta ao Gemini e a provedores compatíveis com o padrão de API da OpenAI. Como a API direta da Anthropic usa um formato diferente, chaves diretas do Claude não funcionam nesta versão. Caso você tenha conta e chave do <strong>OpenRouter</strong> (um serviço separado), é possível usar modelos Claude por lá.</p>
+          </div>
+        </article>
+      </div>
+
+      <div class="callout">
+        <strong>Importante:</strong> a <em>chave institucional dos dados</em> e a <em>chave de API da IA</em> são coisas diferentes. Não compartilhe suas chaves em mensagens ou capturas de tela. Provedores de IA externos podem ter limites de uso ou cobrança próprios.
+      </div>
+    </section>
+
+    <section id="consultas" class="section">
+      <p class="eyebrow">06 / PERGUNTAS NA PRÁTICA</p>
+      <h2>Faça perguntas melhores no Chat</h2>
+      <p class="intro">Quanto mais claro você for sobre o tema, o campus, o período e o que deseja contar (pessoas, projetos ou obras distintas), mais precisa será a resposta.</p>
+
+      <div class="callout tip-callout">
+        <strong>Dica para economizar créditos de IA:</strong> para perguntas mais diretas e panoramas gerais, confira primeiro os gráficos prontos da aba <strong>Início</strong> ou use o <strong>Explorar dados</strong>. Deixe o <strong>Chat</strong> para consultas mais específicas, filtros detalhados ou cruzamentos.
+      </div>
+
+      <div class="compare">
+        <div><span class="tag muted">PERGUNTA VAGA</span><p>Quantos projetos existem?</p></div>
+        <div><span class="tag">PERGUNTA MAIS PRECISA</span><p>Quantos projetos de extensão do campus Serra foram cadastrados em 2025?</p></div>
+      </div>
+
+      <h3 class="subheading">Experimente estas perguntas</h3>
+      <div class="filters" aria-label="Filtrar exemplos por tema">
+        <button class="filter active" type="button" data-filter="todos" aria-pressed="true">Todas</button>
+        <button class="filter" type="button" data-filter="extensao" aria-pressed="false">Extensão</button>
+        <button class="filter" type="button" data-filter="pesquisa" aria-pressed="false">Pesquisa</button>
+        <button class="filter" type="button" data-filter="lattes" aria-pressed="false">Lattes</button>
+        <button class="filter" type="button" data-filter="grupos" aria-pressed="false">Grupos</button>
+        <button class="filter" type="button" data-filter="cruzamentos" aria-pressed="false">Cruzamentos</button>
+      </div>
+
+      <div class="questions" id="question-list">
+        <div class="question" data-category="extensao">
+          <div><small>Extensão · Ações</small><p>Quantos projetos de extensão do campus Serra foram cadastrados em cada ano?</p></div>
+          <button type="button" class="copy">Copiar</button>
+        </div>
+        <div class="question" data-category="extensao">
+          <div><small>Extensão · Público Atendido</small><p>Quantos registros de participação em atividades de extensão têm certificado emitido?</p></div>
+          <button type="button" class="copy">Copiar</button>
+        </div>
+        <div class="question" data-category="extensao">
+          <div><small>Extensão · Equipe de Execução</small><p>Quantos estudantes atuaram como bolsistas ou voluntários nas equipes de execução de extensão?</p></div>
+          <button type="button" class="copy">Copiar</button>
+        </div>
+        <div class="question" data-category="pesquisa">
+          <div><small>Pesquisa · Projetos</small><p>Quantos projetos de pesquisa começaram em cada ano e quais grandes áreas mais se destacam?</p></div>
+          <button type="button" class="copy">Copiar</button>
+        </div>
+        <div class="question" data-category="pesquisa">
+          <div><small>Pesquisa · Bolsas</small><p>Qual o investimento estimado em bolsas de pesquisa por agência financiadora, separando bolsas canceladas?</p></div>
+          <button type="button" class="copy">Copiar</button>
+        </div>
+        <div class="question" data-category="pesquisa">
+          <div><small>Pesquisa · Orientações</small><p>Quais programas de fomento (PIBIC, PIBITI, PIVIC etc.) tiveram mais orientações registradas nos últimos anos?</p></div>
+          <button type="button" class="copy">Copiar</button>
+        </div>
+        <div class="question" data-category="lattes">
+          <div><small>Lattes · Produção</small><p>Quantos artigos de periódico publicados cada autor tem na base Lattes, excluindo artigos apenas aceitos?</p></div>
+          <button type="button" class="copy">Copiar</button>
+        </div>
+        <div class="question" data-category="lattes">
+          <div><small>Lattes · Currículos</small><p>Quantos pesquisadores com doutorado possuem bolsa de produtividade PQ ou DT?</p></div>
+          <button type="button" class="copy">Copiar</button>
+        </div>
+        <div class="question" data-category="lattes">
+          <div><small>Lattes · Produção</small><p>Quantas patentes e programas de computador foram registrados por ano pelos pesquisadores da base?</p></div>
+          <button type="button" class="copy">Copiar</button>
+        </div>
+        <div class="question" data-category="grupos">
+          <div><small>CNPq DGP · Grupos</small><p>Quais são os grupos de pesquisa certificados e quantos membros ativos cada um possui?</p></div>
+          <button type="button" class="copy">Copiar</button>
+        </div>
+        <div class="question" data-category="grupos">
+          <div><small>CNPq DGP · Grupos</small><p>Quais são as linhas de pesquisa e os líderes dos grupos cadastrados no CNPq?</p></div>
+          <button type="button" class="copy">Copiar</button>
+        </div>
+        <div class="question" data-category="grupos">
+          <div><small>CNPq DGP · Parcerias</small><p>Quais instituições parceiras aparecem vinculadas aos grupos de pesquisa certificados?</p></div>
+          <button type="button" class="copy">Copiar</button>
+        </div>
+        <div class="question" data-category="cruzamentos">
+          <div><small>Cruzamentos</small><p>Quais coordenadores de projetos de pesquisa também aparecem como coordenadores de extensão?</p></div>
+          <button type="button" class="copy">Copiar</button>
+        </div>
+        <div class="question" data-category="cruzamentos">
+          <div><small>Cruzamentos</small><p>Qual é a produção científica registrada no Lattes dos membros ativos de cada grupo de pesquisa?</p></div>
+          <button type="button" class="copy">Copiar</button>
+        </div>
+        <div class="question" data-category="cruzamentos">
+          <div><small>Cruzamentos</small><p>Quais coordenadores de projetos de pesquisa possuem bolsa de produtividade PQ ou DT no Lattes?</p></div>
+          <button type="button" class="copy">Copiar</button>
+        </div>
+      </div>
+      <p id="feedback" class="sr-only" role="status"></p>
+    </section>
+
+    <section id="ajuda" class="section">
+      <p class="eyebrow">07 / DÚVIDAS E SUPORTE</p>
+      <h2>Perguntas frequentes</h2>
+      <div class="faq">
+        <details>
+          <summary>O chat está desativado ou minha chave de API não é aceita.</summary>
+          <p>Confira em <strong>Configurações → Provedor de IA</strong> se o provedor escolhido está configurado e salvo. Se estiver usando um provedor em fase <em>Alpha</em>, experimente testar com Gemini ou Mistral AI. Para Ollama local, confirme se o serviço está em execução no seu computador.</p>
+        </details>
+        <details>
+          <summary>Como funcionam as atualizações do Adito?</summary>
+          <p>O app verifica automaticamente novas versões do programa e da base de dados e exibe o aviso <strong>Atualização disponível</strong> na barra lateral. Em instalações <code>.deb</code> (Linux) ou <code>.msi</code> (Windows), o sistema pede sua senha de administrador para concluir a atualização.</p>
+        </details>
+        <details>
+          <summary>Os dados não carregam ou o aplicativo não abre.</summary>
+          <p>Confira sua conexão com a internet e se a chave institucional foi digitada corretamente. Se o problema continuar, entre em contato informando a versão instalada, seu sistema operacional e a mensagem exibida (sem compartilhar chaves).</p>
+        </details>
+        <details>
+          <summary>Uma resposta do Chat parece diferente do esperado.</summary>
+          <p>Tente reformular especificando campus, período e o tipo de contagem desejado (por exemplo, projetos distintos vs. participações). Vale também conferir os dados diretamente na aba <strong>Explorar dados</strong>.</p>
+        </details>
+      </div>
+
+      <h2 class="support-heading">Suporte</h2>
+      <div class="source-links">
+        <div class="support-card">
+          <strong>Reportar problema no GitHub</strong>
+          <span>Para quem possui conta no GitHub.</span>
+          <a href="https://github.com/SmartIdea-ifes-serra/Adito/issues" target="_blank" rel="noopener noreferrer">Abrir Issue no GitHub ↗</a>
+        </div>
+        <div class="support-card">
+          <strong>Contato por e-mail</strong>
+          <span>Para enviar dúvidas ou problemas sem usar GitHub.</span>
+          <div class="email-row">
+            <code>smartideaifes@gmail.com</code>
+            <button type="button" class="copy" id="copy-email" data-copy-text="smartideaifes@gmail.com">Copiar e-mail</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span><strong>Adito</strong> · SmartIdea - Ifes Campus Serra</span>
+      <a href="#topo">Voltar ao início</a>
+    </footer>
+  </main>
 </div>
-<p class="callout">Os recursos e provedores descritos neste guia refletem a branch de desenvolvimento do Adito. Algumas funcionalidades podem não estar presentes em versões publicadas anteriormente; confira a release e o menu da versão instalada.</p>
-<h3 class="subheading">Como funciona uma consulta no chat?</h3><div class="flow"><div><b>01</b><strong>Você pergunta</strong><small>Em linguagem natural</small></div><span aria-hidden="true">→</span><div><b>02</b><strong>IA interpreta</strong><small>Interpreta sua pergunta</small></div><span aria-hidden="true">→</span><div><b>03</b><strong>Consulta validada</strong><small>SQLite, só leitura</small></div><span aria-hidden="true">→</span><div><b>04</b><strong>Resultado</strong><small>Texto, tabela ou gráfico</small></div></div></section>
-<section id="escopo" class="section">
-  <p class="eyebrow">02 / DADOS DISPONÍVEIS</p>
-  <h2>O que o Adito consegue responder?</h2>
-  <p class="intro">O chat consulta oito visões analíticas de pesquisa, extensão e produção científica. Os exemplos abaixo foram selecionados a partir do levantamento técnico. Os resultados dependem da versão da base instalada; este guia apresenta tipos de consulta, sem divulgar contagens ou valores internos da carga de referência.</p>
-  <div class="grid two source-grid">
-  <article class="card">
-    <span class="tag">SRC · Extensão</span>
-    <h3>Ações e projetos</h3>
-    <p>É possível consultar as ações e os projetos de extensão registrados no SRC, o campus e os coordenadores identificados. A carga mantém o primeiro coordenador identificado por ação.</p>
-    <div class="example"><small>PERGUNTA EXEMPLO</small>Quantos projetos de extensão estão registrados e quem os coordena?</div>
-    <details>
-      <summary>Detalhe da base</summary>
-      <p><code>vfact_extensao_acao_resolved</code></p>
-      <p>Uma linha por ação. Use tipo Projeto e natureza Extensão para contar os projetos. O ano exibido é o do cadastro. A distribuição por ano representa cadastros, e não o período completo de execução.</p>
-    </details>
-  </article>
-  <article class="card">
-    <span class="tag">SRC · Extensão</span>
-    <h3>Participações e certificados</h3>
-    <p>É possível contar registros de participação em atividades, verificar a emissão de certificados e consultar as datas de participação registradas.</p>
-    <div class="example"><small>PERGUNTA EXEMPLO</small>Quantos registros de participação têm certificado emitido?</div>
-    <details>
-      <summary>Detalhe da base</summary>
-      <p><code>vfact_extensao_participacao_resolved</code></p>
-      <p>Uma linha por participação em uma atividade. Uma pessoa pode aparecer em mais de uma linha. Esses registros descrevem o público atendido.</p>
-    </details>
-  </article>
-  <article class="card">
-    <span class="tag">SRC · Extensão</span>
-    <h3>Equipes de execução</h3>
-    <p>Consulte as pessoas que integram as equipes de execução das atividades de extensão, seus vínculos e papéis registrados.</p>
-    <div class="example"><small>PERGUNTA EXEMPLO</small>Quem integra a equipe de execução de cada atividade de extensão?</div>
-    <details>
-      <summary>Detalhe da base</summary>
-      <p><code>vfact_extensao_equipe_execucao_resolved</code></p>
-      <p>Uma linha por vínculo de integrante na equipe de execução. Permite consultar nome do membro, atividade, tipo de atividade, campus, vínculo e papel na equipe. O campus pode conter múltiplos valores.</p>
-    </details>
-  </article>
-  <article class="card">
-    <span class="tag">SigPesq · Pesquisa</span>
-    <h3>Projetos de pesquisa</h3>
-    <p>É possível contar os projetos de pesquisa e agrupá-los pelo ano de início, quando informado. Alguns projetos incluídos a partir de registros de orientação não têm ano de início conhecido.</p>
-    <div class="example"><small>PERGUNTA EXEMPLO</small>Quantos projetos de pesquisa começaram em cada ano?</div>
-    <details>
-      <summary>Detalhe da base</summary>
-      <p><code>vfact_projeto_pesquisa_resolved</code></p>
-      <p>Uma linha por projeto. A contagem por ano se refere ao início dos projetos com data preenchida.</p>
-    </details>
-  </article>
-  <article class="card">
-    <span class="tag">SigPesq · Pesquisa</span>
-    <h3>Orientações e bolsas</h3>
-    <p>É possível consultar orientações, planos de trabalho e orientadores, distinguir registros de bolsistas com e sem cancelamento e estimar o investimento em bolsas. Estimativas não comprovam pagamentos.</p>
-    <div class="example"><small>PERGUNTA EXEMPLO</small>Quais planos de trabalho têm registros de bolsistas?</div>
-    <details>
-      <summary>Detalhe da base</summary>
-      <p><code>vfact_orientacao_bolsa_resolved</code></p>
-      <p>Uma linha por orientação de plano. A consulta mostra o código do plano e o título do projeto. Títulos de projetos podem se repetir; para distinguir projetos nas tabelas de origem, considere seus identificadores internos.</p>
-    </details>
-  </article>
-  <article class="card">
-    <span class="tag">Lattes · Produção</span>
-    <h3>Artigos e outras obras</h3>
-    <p>É possível consultar obras e autorias registradas, incluindo artigos de periódico, distinguindo os artigos publicados daqueles aceitos para publicação.</p>
-    <div class="example"><small>PERGUNTA EXEMPLO</small>Quantos artigos de periódico publicados cada autor tem na base?</div>
-    <details>
-      <summary>Detalhe da base</summary>
-      <p><code>vfact_producao_cientifica_resolved</code></p>
-      <p>Uma linha por obra ligada a um autor. Conte obras pelo identificador para não repetir publicações com vários autores. Para montar um ranking, defina quais tipos entram, como artigos, trabalhos de evento, livros e capítulos. O total varia conforme as categorias de produção incluídas no recorte.</p>
-    </details>
-  </article>
-  <article class="card">
-    <span class="tag">Lattes · Pesquisadores</span>
-    <h3>Pesquisadores e currículos</h3>
-    <p>Consulte informações dos pesquisadores, incluindo titulação, bolsa de produtividade, grandes áreas, áreas de atuação, linhas de pesquisa, idiomas e formações acadêmicas.</p>
-    <div class="example"><small>PERGUNTA EXEMPLO</small>Qual é a formação acadêmica e quais são as áreas de atuação de cada pesquisador?</div>
-    <details>
-      <summary>Detalhe da base</summary>
-      <p><code>vfact_pesquisador_curriculo_resolved</code></p>
-      <p>Uma linha por pesquisador com currículo Lattes. As formações acadêmicas, áreas, linhas de pesquisa e idiomas podem conter múltiplos valores.</p>
-    </details>
-  </article>
-  <article class="card">
-    <span class="tag">CNPq DGP · Grupos</span>
-    <h3>Grupos e seus membros</h3>
-    <p>É possível consultar os grupos do Diretório dos Grupos de Pesquisa que possuem membros registrados, distinguindo vínculos ativos e egressos conforme a coleta. Também é possível consultar as linhas de pesquisa registradas para esses grupos. O cadastro geral pode incluir grupos sem membros na visão.</p>
-    <div class="example"><small>PERGUNTA EXEMPLO</small>Quais são as linhas de pesquisa dos grupos cadastrados no DGP?</div>
-    <details>
-      <summary>Detalhe da base</summary>
-      <p><code>vfact_grupo_pesquisa_membro_resolved</code></p>
-      <p>Uma linha por vínculo de membro com grupo. A consulta mostra nome, papel, situação, área do conhecimento e linhas de pesquisa registradas na coluna <code>linhas_pesquisa</code>. Uma pessoa pode ter vínculos em mais de um grupo.</p>
-    </details>
-  </article>
-  </div>
-  <article class="card cross">
-    <span class="tag">Cruzamentos entre fontes</span>
-    <h3>Onde os mesmos nomes aparecem?</h3>
-    <ul>
-      <li><strong>SRC e SigPesq.</strong> É possível identificar nomes de coordenadores em comum nas duas fontes.</li>
-      <li><strong>Projetos e Lattes.</strong> É possível identificar nomes de coordenadores de projetos que também aparecem entre os autores do Lattes.</li>
-      <li><strong>DGP e Lattes.</strong> É possível cruzar autores do Lattes com nomes de membros ativos e egressos de grupos do DGP, respeitando o recorte bibliográfico.</li>
-    </ul>
-    <p>Esses cruzamentos usam os nomes registrados. Nomes iguais podem pertencer a pessoas diferentes, e cada fonte tem sua própria cobertura.</p>
-  </article>
-</section>
-<section id="limites" class="section">
-  <p class="eyebrow">03 / LIMITAÇÕES</p>
-  <h2>O que o Adito não consegue responder?</h2>
-  <p class="intro">Algumas perguntas exigem dados que a base examinada não reúne ou que não estão contemplados nas oito visões analíticas disponíveis. Tanto o Chat quanto o Explorar dados acessam somente essas visões, sem acesso direto às tabelas internas do banco.</p>
-  <h3 id="dados-faltantes">Perguntas que exigem dados adicionais</h3>
-  <div class="table-wrap">
-    <table aria-labelledby="dados-faltantes">
-      <thead><tr><th scope="col">Pergunta</th><th scope="col">Por que a base não responde</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">Qual foi o período completo de execução de um projeto de extensão?</th><td>O SRC oferece o ano de cadastro do projeto e datas de participações em atividades. Faltam as datas de início e fim da execução do projeto como um todo.</td></tr>
-        <tr><th scope="row">Qual é o resumo ou o tema detalhado de uma ação de extensão?</th><td>A extração do SRC aceita resumo e áreas temáticas. A carga das ações guarda título, tipo e natureza e deixa de fora o resumo e as áreas temáticas.</td></tr>
-        <tr><th scope="row">Quem coorientou cada plano de pesquisa do SigPesq?</th><td>O SigPesq registra orientador e orientado. O nome de coorientador em algumas formações do Lattes pertence a outro tipo de registro.</td></tr>
-        <tr><th scope="row">Qual é o currículo Lattes completo de um pesquisador?</th><td>A carga seleciona partes do currículo, como produção, formação, atuação, projetos e bancas. O currículo integral fica indisponível.</td></tr>
-        <tr><th scope="row">Qual é o cargo funcional oficial de um pesquisador?</th><td>A base não tem cadastro oficial de RH. A carga Lattes registra atuação e enquadramento declarados e deixa de fora o campo de cargo ou função.</td></tr>
-        <tr><th scope="row">Quais bolsas foram pagas e quanto foi desembolsado?</th><td>O valor mensal, as datas e o cancelamento permitem calcular previsões e estimativas de investimento. Faltam transações ou comprovantes de pagamento.</td></tr>
-        <tr><th scope="row">Quais obras foram produzidas por cada projeto ou grupo?</th><td>É possível cruzar nomes de autores, coordenadores e integrantes. Falta um vínculo da obra com o projeto ou grupo para confirmar a origem da produção.</td></tr>
-      </tbody>
-    </table>
-  </div>
-</section>
-<section id="instalacao" class="section"><p class="eyebrow">04 / COMECE A USAR</p><h2>Instalação do Adito</h2><p class="intro">Baixe o instalador oficial do Adito pelo GitHub Releases. Na primeira abertura, o aplicativo solicita a chave institucional dos dados para baixar a base pela internet.</p>
-<article class="card install"><div><span class="tag">DOWNLOAD OFICIAL <span id="versao"></span></span><h3>Baixe o Adito</h3><p>Escolha o seu sistema. Os botões apontam sempre para o instalador da versão mais recente.</p></div><div class="downloads"><a class="button outline" data-sufixo="_x64-setup.exe" href="https://github.com/SmartIdea-ifes-serra/Adito/releases/latest" target="_blank" rel="noopener noreferrer">Windows</a><a class="button outline" data-sufixo="_aarch64.dmg" href="https://github.com/SmartIdea-ifes-serra/Adito/releases/latest" target="_blank" rel="noopener noreferrer">macOS (Apple Silicon)</a><a class="button outline" data-sufixo="_amd64.AppImage" href="https://github.com/SmartIdea-ifes-serra/Adito/releases/latest" target="_blank" rel="noopener noreferrer">Linux (AppImage)</a></div></article>
-<h3 class="subheading">Passo a passo</h3>
-<details class="step" open>
-  <summary><span class="num">1</span> Baixar o instalador</summary>
-  <div class="step-body">
-    <p>Na <a href="https://github.com/SmartIdea-ifes-serra/Adito/releases/latest" target="_blank" rel="noopener noreferrer">página de Releases</a>, localize a seção <strong>Assets</strong>. Escolha o instalador de 64 bits de acordo com seu sistema. Substitua <code>&lt;versão&gt;</code> pela versão presente no nome do arquivo.</p>
-    <div class="table-wrap"><table>
-      <thead><tr><th scope="col">Sistema</th><th scope="col">Nome do instalador</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">Windows (recomendado)</th><td><code>Adito_&lt;versão&gt;_x64-setup.exe</code></td></tr>
-        <tr><th scope="row">Windows (alternativo)</th><td><code>Adito_&lt;versão&gt;_x64_en-US.msi</code></td></tr>
-        <tr><th scope="row">macOS (Apple Silicon)</th><td><code>Adito_&lt;versão&gt;_aarch64.dmg</code></td></tr>
-        <tr><th scope="row">Linux (AppImage)</th><td><code>Adito_&lt;versão&gt;_amd64.AppImage</code></td></tr>
-        <tr><th scope="row">Ubuntu / Debian</th><td><code>Adito_&lt;versão&gt;_amd64.deb</code></td></tr>
-      </tbody>
-    </table></div>
-    <p><strong>Atenção:</strong> arquivos <code>.sig</code>, <code>latest.json</code> e os pacotes <em>Source code</em> não são instaladores.</p>
-  </div>
-</details>
-<details class="step">
-  <summary><span class="num">2</span> Instalar o aplicativo</summary>
-  <div class="step-body">
-    <h4>Windows</h4>
-    <p>Abra o instalador <code>-setup.exe</code> ou <code>.msi</code> baixado e siga as instruções até concluir.</p>
-    <h4>macOS</h4>
-    <p>Abra o <code>.dmg</code> e arraste o Adito para a pasta <strong>Aplicativos</strong>. Na primeira abertura o macOS bloqueia o app, porque ele ainda não é assinado pela Apple: o aviso pode dizer que o app "não pode ser verificado" ou que "está danificado", mas o download não veio corrompido. Para liberar, execute no Terminal:</p>
-    <div class="example"><code>xattr -dr com.apple.quarantine /Applications/Adito.app</code></div>
-    <p>Se o aviso for "não pode ser verificado", também dá para abrir <strong>Ajustes do Sistema → Privacidade e Segurança</strong> e clicar em <strong>Abrir Mesmo Assim</strong>.</p>
-    <h4>Linux</h4>
-    <h5>Instalação pela interface gráfica (.deb)</h5>
-    <p>No Ubuntu ou Debian, abra o pacote <code>.deb</code> com o instalador de aplicativos do sistema e selecione Instalar.</p>
-    <h5>Instalação pelo terminal (.deb)</h5>
-    <ol>
-      <li>Baixe o pacote <code>.deb</code> oficial.</li>
-      <li>Abra o terminal.</li>
-      <li>Acesse a pasta onde salvou o arquivo, por exemplo:
-        <div class="example"><code>cd ~/Downloads</code></div>
-      </li>
-      <li>Instale o pacote. Exemplo com o nome publicado na release 0.1.1:
-        <div class="example"><code>sudo apt install ./Adito_0.1.1_amd64.deb</code></div>
-        Substitua o nome pelo arquivo realmente baixado.
-      </li>
-      <li>Informe a senha de administrador e confirme, se solicitado.</li>
-      <li>Abra o Adito pelo menu de aplicativos.</li>
-    </ol>
-    <h5>AppImage</h5>
-    <p>Nas propriedades do arquivo <code>.AppImage</code>, permita a execução como programa e abra-o.</p>
-    <p>Use somente o instalador oficial indicado pela equipe.</p>
-  </div>
-</details>
-<details class="step">
-  <summary><span class="num">3</span> Abrir o Adito</summary>
-  <div class="step-body">
-    <p>Abra o aplicativo pelo menu do sistema ou pelo AppImage. Na primeira abertura, a tela de boas-vindas solicita a chave institucional para baixar os dados. Tenha conexão com a internet e a chave fornecida pela equipe.</p>
-    <p>Não é necessário baixar o banco manualmente, executar ETL, clonar o repositório ou instalar ferramentas de desenvolvimento.</p>
-    <a href="#primeiro-acesso">Ir para a configuração inicial</a>
-  </div>
-</details>
-</section>
-<section id="primeiro-acesso" class="section">
-  <p class="eyebrow">05 / CONFIGURAÇÃO INICIAL</p>
-  <h2>Prepare sua primeira consulta</h2>
-  <div class="grid two">
-    <article class="card"><span class="big-num">01</span><h3>Baixe os dados</h3>
-      <p>Na tela <strong>Bem-vindo ao Adito / Falta só baixar os dados</strong>, informe a chave dos dados fornecida pela instituição. Solicite-a à equipe responsável por um canal autorizado.</p>
-      <p>Com conexão à internet, clique em <strong>Baixar os dados</strong> e aguarde a conclusão. O app baixa, verifica e descriptografa a base automaticamente. A chave fica no cofre do sistema.</p>
-    </article>
-    <article class="card"><span class="big-num">02</span><h3>Configure a IA</h3>
-      <p>Depois de baixar os dados, abra <strong>Configurações</strong>. Escolha um provedor disponível na sua versão, selecione o modelo se houver essa opção e informe a chave de API quando necessária. Use <strong>Testar e salvar</strong>.</p>
-      <p>Na versão de desenvolvimento, são suportados Gemini, OpenAI, OpenRouter, Mistral AI, Z.AI (GLM), Together AI, Fireworks AI e Ollama (Local). Versões anteriores podem oferecer menos opções.</p>
-      <p>O <strong>Ollama</strong> funciona localmente sem chave de API, mas precisa estar instalado, em execução e com um modelo disponível.</p>
-    </article>
-    <article class="card"><span class="big-num">03</span><h3>Inicie o chat</h3>
-      <p>Abra o <strong>Chat</strong>, digite sua pergunta sobre os dados acadêmicos e envie. Confira a resposta e, quando disponíveis, os gráficos e tabelas. Você pode salvar resultados no Meu painel, montar relatórios em PDF e exportar dados em CSV ou Excel nas versões que oferecem esses recursos.</p>
-    </article>
-    <article class="card"><span class="big-num">04</span><h3>Explore sem usar IA</h3>
-      <p>Em <strong>Explorar dados</strong>, quando disponível na versão instalada, navegue pelas oito visões analíticas, aplique filtros e agrupamentos, sem consumir cota de IA.</p>
-    </article>
-  </div>
-  <div class="callout"><strong>Importante:</strong> a chave institucional dos dados e a chave de API da IA são diferentes. Informe cada uma apenas no campo apropriado do aplicativo. Não compartilhe chaves em mensagens ou capturas de tela. Provedores externos podem ter limites de uso e custos.</div>
-</section>
-<section id="consultas" class="section"><p class="eyebrow">06 / PERGUNTAS NA PRÁTICA</p><h2>Faça perguntas melhores</h2><p class="intro">Especifique o indicador, o assunto, o campus, o período e o tipo de resultado desejado. Confira se o resultado representa registros, pessoas ou obras distintas e se existem dados ausentes.</p><div class="compare"><div><span class="tag muted">PERGUNTA VAGA</span><p>Quantos projetos existem?</p></div><div><span class="tag">PERGUNTA MAIS PRECISA</span><p>Quantos projetos de extensão do campus Serra foram cadastrados em 2025?</p></div></div><p>Diga se você quer projetos de pesquisa ou de extensão. Para perguntas por ano, indique se você quer o ano de cadastro ou de início, conforme o dado disponível.</p><div class="catalog-head"><h3>Experimente estas perguntas</h3><label class="search-label" for="search">Buscar por tema</label><input id="search" type="search" placeholder="Ex.: bolsas, campus, artigos" autocomplete="off"></div><div class="filters" aria-label="Filtrar exemplos"><button class="filter active" type="button" data-filter="todos" aria-pressed="true">Todas</button><button class="filter" type="button" data-filter="extensao" aria-pressed="false">Extensão</button><button class="filter" type="button" data-filter="pesquisa" aria-pressed="false">Pesquisa</button><button class="filter" type="button" data-filter="lattes" aria-pressed="false">Lattes</button><button class="filter" type="button" data-filter="grupos" aria-pressed="false">Grupos</button><button class="filter" type="button" data-filter="cruzamentos" aria-pressed="false">Cruzamentos</button></div><div class="questions" id="question-list">
-  <div class="question" data-category="extensao">
-    <div><small>Extensão</small><p>Quantos projetos de extensão do campus Serra estão cadastrados no SRC?</p></div>
-    <button type="button" class="copy">Copiar</button>
-  </div>
-  <div class="question" data-category="extensao">
-    <div><small>Extensão</small><p>Quem coordena os projetos de extensão do campus Serra no SRC?</p></div>
-    <button type="button" class="copy">Copiar</button>
-  </div>
-  <div class="question" data-category="extensao">
-    <div><small>Extensão</small><p>Quantos registros de participação em atividades têm certificado emitido no SRC?</p></div>
-    <button type="button" class="copy">Copiar</button>
-  </div>
-  <div class="question" data-category="pesquisa">
-    <div><small>Pesquisa</small><p>Quantos projetos de pesquisa do SigPesq começaram em cada ano? Mostre também os projetos sem ano de início.</p></div>
-    <button type="button" class="copy">Copiar</button>
-  </div>
-  <div class="question" data-category="pesquisa">
-    <div><small>Pesquisa</small><p>Quais são os planos de trabalho com orientações na modalidade bolsista no SigPesq? Separe os registros cancelados dos que estão sem cancelamento.</p></div>
-    <button type="button" class="copy">Copiar</button>
-  </div>
-  <div class="question" data-category="lattes">
-    <div><small>Lattes</small><p>Quantos artigos de periódico publicados cada autor tem na base Lattes? Exclua os artigos aceitos para publicação.</p></div>
-    <button type="button" class="copy">Copiar</button>
-  </div>
-  <div class="question" data-category="lattes">
-    <div><small>Lattes</small><p>Quais são os dez autores com mais obras no recorte de artigos publicados, trabalhos em eventos, livros e capítulos do Lattes?</p></div>
-    <button type="button" class="copy">Copiar</button>
-  </div>
-  <div class="question" data-category="grupos">
-    <div><small>CNPq DGP</small><p>Quais grupos do CNPq DGP têm membros registrados na base?</p></div>
-    <button type="button" class="copy">Copiar</button>
-  </div>
-  <div class="question" data-category="grupos">
-    <div><small>CNPq DGP</small><p>Quem integra cada grupo do CNPq DGP? Mostre o nome, o papel e a situação de cada vínculo.</p></div>
-    <button type="button" class="copy">Copiar</button>
-  </div>
-  <div class="question" data-category="cruzamentos">
-    <div><small>Cruzamentos</small><p>Quais nomes aparecem como coordenadores tanto em projetos de extensão do SRC quanto em projetos de pesquisa do SigPesq?</p></div>
-    <button type="button" class="copy">Copiar</button>
-  </div>
-  <div class="question" data-category="cruzamentos">
-    <div><small>Cruzamentos</small><p>Quais nomes de coordenadores de projetos também aparecem entre os autores com produção no Lattes?</p></div>
-    <button type="button" class="copy">Copiar</button>
-  </div>
-</div><p id="empty" hidden>Nenhuma pergunta encontrada. Tente outro termo ou filtro.</p><p id="feedback" class="sr-only" role="status"></p></section>
 
-<section id="ajuda" class="section"><p class="eyebrow">07 / SUPORTE</p><h2>Precisa de ajuda?</h2><div class="faq"><details><summary>O chat está desativado ou a chave não é aceita.</summary><p>Confira em Configurações se o provedor e o modelo estão disponíveis na sua versão e se a configuração foi concluída. Para provedores externos, verifique a chave de API, a internet e os limites do serviço. Para Ollama local, confira se o serviço está em execução e se o modelo está disponível; não é necessária uma chave de API.</p></details><details><summary>Os dados não carregam.</summary><p>Confira a conexão à internet, a versão oficial e a chave institucional dos dados. Se o problema continuar, informe à equipe a versão instalada e a mensagem exibida, sem compartilhar sua chave.</p></details><details><summary>O app não abre ou a janela fica branca.</summary><p>Confira se o instalador corresponde ao seu sistema operacional e se a instalação foi concluída. Tente abrir o aplicativo novamente. Se o problema continuar, informe à equipe a versão instalada, seu sistema operacional e a mensagem de erro, se houver.</p></details><details><summary>Uma resposta parece errada ou não tem resultados.</summary><p>Reformule com campus, período e indicador explícitos. Verifique se o dado existe na base e se a unidade de contagem está correta. Compare com a fonte institucional e informe a equipe caso a divergência persista.</p></details></div>
-<h3 class="subheading">Links úteis</h3>
-
-<div class="source-links">
-    <a href="https://github.com/SmartIdea-ifes-serra/Adito#readme" target="_blank" rel="noopener noreferrer">
-        README do projeto
-    </a>
-
-    <a href="mailto:smartideaifes@gmail.com">
-        Reportar problema
-    </a>
-</div>
-</section>
-<footer><span><strong>Adito</strong> · SmartIdea / Ifes Campus Serra</span><a href="#inicio">Voltar ao início</a></footer>
-</main></div></body></html>
+<button type="button" class="back-to-top" id="back-to-top" aria-label="Voltar ao início da página" title="Voltar ao início" hidden>
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 19V5"/>
+    <polyline points="5 12 12 5 19 12"/>
+  </svg>
+</button>
+</body>
+</html>
