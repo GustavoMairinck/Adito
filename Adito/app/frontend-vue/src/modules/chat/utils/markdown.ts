@@ -14,11 +14,18 @@ function buildExternalLink(url: string, label?: string) {
   return `<a href="${safeUrl}" data-external-url="${safeUrl}" target="_blank" rel="noopener noreferrer">${finalLabel}</a>`
 }
 
+function formatIsoDatesInProse(text: string): string {
+  return text.replace(
+    /(?<![\d/-])(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?![\d/-])/g,
+    '$3/$2/$1',
+  )
+}
+
 function renderInlineMarkdown(value: string) {
-  const linkPlaceholders: string[] = []
-  const stashLink = (html: string) => {
-    const token = `\u0000LINK${linkPlaceholders.length}\u0000`
-    linkPlaceholders.push(html)
+  const placeholders: string[] = []
+  const stash = (html: string) => {
+    const token = `\u0000TOK${placeholders.length}\u0000`
+    placeholders.push(html)
     return token
   }
 
@@ -28,23 +35,28 @@ function renderInlineMarkdown(value: string) {
     (_match, rawLabel: string, url: string) => {
       const cleanLabel = rawLabel.trim()
       const label = /^lattes$/i.test(cleanLabel) ? 'Link do Lattes' : cleanLabel
-      return stashLink(buildExternalLink(url, label))
+      return stash(buildExternalLink(url, label))
     },
   )
 
   // 2. URLs puras http(s)://... -> clicáveis (Lattes vira "Link do Lattes")
   text = text.replace(
     /(https?:\/\/[^\s<>"')]+?)([.,;:!?)]*(?=\s|$))/gi,
-    (_match, url: string, trailing: string) => `${stashLink(buildExternalLink(url))}${trailing}`,
+    (_match, url: string, trailing: string) => `${stash(buildExternalLink(url))}${trailing}`,
   )
 
+  // 3. Código inline `...` protegido antes da conversão de datas ISO
+  text = text.replace(/`([^`]+)`/g, (_match, code: string) => stash(`<code>${escapeHtml(code)}</code>`))
+
+  // 4. Converte datas ISO (AAAA-MM-DD) no texto corrido para DD/MM/AAAA
+  text = formatIsoDatesInProse(text)
+
   let html = escapeHtml(text)
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
 
-  for (let i = 0; i < linkPlaceholders.length; i += 1) {
-    html = html.replace(`\u0000LINK${i}\u0000`, linkPlaceholders[i])
+  for (let i = 0; i < placeholders.length; i += 1) {
+    html = html.replace(`\u0000TOK${i}\u0000`, placeholders[i])
   }
 
   return html

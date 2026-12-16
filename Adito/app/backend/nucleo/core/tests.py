@@ -3250,7 +3250,8 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
         prompt_lower = tool.ANSWER_SYSTEM_PROMPT.lower()
         self.assertIn("com moderação", prompt_lower)
         self.assertIn("proibido listar registros um por um", prompt_lower)
-        self.assertIn("ficha completa de um currículo", prompt_lower)
+        self.assertIn("ficha detalhada de um único registro", prompt_lower)
+        self.assertIn("dd/mm/aaaa", prompt_lower)
 
         # Separação de homônimos (prompt) vs notas técnicas da base (callout UI seletivo)
         prompt_cavs, ui_cavs = tool.split_caveats_for_prompt_and_ui(

@@ -58,4 +58,13 @@ describe('modules/chat/utils/markdown', () => {
     const unsafe = renderMarkdown('[clique](javascript:alert(1))')
     expect(unsafe).not.toContain('<a ')
   })
+
+  it('converte datas ISO (AAAA-MM-DD) no texto corrido para DD/MM/AAAA sem alterar URLs nem código inline', () => {
+    const html = renderMarkdown(
+      'Atualização em **2026-09-08**. Código `2026-09-08` e link https://ifes.edu.br/2026-09-08/doc.',
+    )
+    expect(html).toContain('Atualização em <strong>08/09/2026</strong>.')
+    expect(html).toContain('<code>2026-09-08</code>')
+    expect(html).toContain('href="https://ifes.edu.br/2026-09-08/doc"')
+  })
 })

@@ -156,7 +156,7 @@ describe('modules/chat/components/ChatMessageBubble', () => {
     wrapper.unmount()
   })
 
-  it('mostra só tabela para 1 linha com 2–3 colunas, e abre em Tabela com toggle Ficha para 1 linha com 4+ colunas não-currículo', async () => {
+  it('mostra só tabela para 1 linha com 2–3 colunas, e abre em Ficha por padrão (com toggle Tabela) para qualquer 1 linha com 4+ colunas', async () => {
     // 1 linha × 2 colunas -> sem toggle de Ficha
     const twoCols = mountBubble({
       id: 'm-1x2',
@@ -170,7 +170,7 @@ describe('modules/chat/components/ChatMessageBubble', () => {
     expect(twoCols.find('[data-testid="single-record-view-card"]').exists()).toBe(false)
     twoCols.unmount()
 
-    // 1 linha × 4+ colunas (bolsa, não currículo) -> abre em Tabela por padrão, mas permite alternar para Ficha
+    // 1 linha × 4+ colunas (bolsa, não currículo) -> abre em Ficha por padrão, com toggle para Tabela
     const bolsa = mountBubble({
       id: 'm-bolsa',
       type: 'ai',
@@ -186,13 +186,13 @@ describe('modules/chat/components/ChatMessageBubble', () => {
         },
       ],
     })
-    expect(bolsa.find('table').exists()).toBe(true)
-    expect(bolsa.find('[data-testid="chat-single-record-card"]').exists()).toBe(false)
-    expect(bolsa.find('[data-testid="single-record-view-card"]').exists()).toBe(true)
-
-    await bolsa.get('[data-testid="single-record-view-card"]').trigger('click')
     expect(bolsa.find('[data-testid="chat-single-record-card"]').exists()).toBe(true)
     expect(bolsa.find('table').exists()).toBe(false)
+    expect(bolsa.find('[data-testid="single-record-view-table"]').exists()).toBe(true)
+
+    await bolsa.get('[data-testid="single-record-view-table"]').trigger('click')
+    expect(bolsa.find('[data-testid="chat-single-record-card"]').exists()).toBe(false)
+    expect(bolsa.find('table').exists()).toBe(true)
     bolsa.unmount()
   })
 

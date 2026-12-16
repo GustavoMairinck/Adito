@@ -57,8 +57,6 @@ const hasRenderableTable = computed(() => {
 
 const tableRowCount = computed(() => props.message.table?.length || 0)
 
-const CURRICULO_COLUMN_RE = /^(formacoes_academicas|areas_atuacao|linhas_pesquisa|idiomas|data_atualizacao_cv|link_lattes|bolsa_produtividade|categoria_bolsa_produtividade)$/i
-
 const isSingleRecord = computed(() => {
   return (
     hasRenderableTable.value
@@ -68,19 +66,12 @@ const isSingleRecord = computed(() => {
   )
 })
 
-const isCurriculoSingleRecord = computed(() => {
-  if (!isSingleRecord.value || !props.message.table?.[0]) return false
-  const sqlLower = (props.message.sql || '').toLowerCase()
-  if (sqlLower.includes('vfact_pesquisador_curriculo_resolved')) return true
-  return Object.keys(props.message.table[0]).some((key) => CURRICULO_COLUMN_RE.test(key))
-})
-
-const singleRecordView = ref<'card' | 'table'>(isCurriculoSingleRecord.value ? 'card' : 'table')
+const singleRecordView = ref<'card' | 'table'>('card')
 
 watch(
-  () => [props.message.id, isCurriculoSingleRecord.value] as const,
-  ([, isCv]) => {
-    singleRecordView.value = isCv ? 'card' : 'table'
+  () => props.message.id,
+  () => {
+    singleRecordView.value = 'card'
   },
 )
 
