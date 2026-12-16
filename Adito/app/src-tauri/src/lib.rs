@@ -1338,9 +1338,9 @@ fn detectar_navegador_padrao_linux() -> (Option<String>, Option<&'static str>) {
 #[tauri::command]
 fn abrir_url_externa(url: String) -> Result<Option<String>, String> {
     let trimmed = url.trim();
-    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://"))
-        || trimmed.chars().any(|c| c.is_control() || c.is_whitespace())
-    {
+    let is_http = trimmed.get(..8).is_some_and(|p| p.eq_ignore_ascii_case("https://"))
+        || trimmed.get(..7).is_some_and(|p| p.eq_ignore_ascii_case("http://"));
+    if !is_http || trimmed.chars().any(|c| c.is_control() || c.is_whitespace()) {
         return Err("URL inválida: apenas links http:// ou https:// são permitidos.".into());
     }
 

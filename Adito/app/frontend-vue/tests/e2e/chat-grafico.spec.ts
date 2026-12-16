@@ -128,10 +128,10 @@ test.describe('Chat — tipos de gráfico', () => {
     await typeButton(page, 'Pizza').click()
     const legend = page.locator('.apexcharts-legend')
     await expect(legend).toContainText('Outros')
-    await expect(page.getByText(/Clique na fatia ou na palavra/)).toBeVisible()
+    await expect(page.getByRole('button', { name: /Mostrar todas \(12\)/ })).toBeVisible()
 
     await legend.locator('.apexcharts-legend-series', { hasText: 'Outros' }).click()
-    await expect(page.getByRole('button', { name: /Reagrupar 'Outros'/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Agrupar menores em "Outros"/ })).toBeVisible()
     await expect(legend).toContainText('Área 08')
     await expect(legend).not.toContainText('Outros')
     expect(getErrors()).toEqual([])
