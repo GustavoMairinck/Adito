@@ -185,16 +185,22 @@ function toggleColumn(name: string) {
     : [...shownColumns.value, name]
 }
 
+// Crescente, decrescente e de volta à ordem padrão (a de quando a tabela abre, sem seta).
 function changeSort(column: string) {
-  direction.value = sort.value === column && direction.value === 'asc' ? 'desc' : 'asc'
+  if (sort.value === column && direction.value === 'desc') {
+    sort.value = ''
+    direction.value = 'asc'
+    return
+  }
+  direction.value = sort.value === column ? 'desc' : 'asc'
   sort.value = column
 }
 
 watch(selectedId, () => { if (ready.value) void fetchCatalog() }, { flush: 'sync' })
-watch(currentTable, table => {
+watch(currentTable, () => {
   result.value = null
   search.value = ''
-  sort.value = table?.columns[0]?.name ?? ''
+  sort.value = ''
   direction.value = 'asc'
   shownColumns.value = tableColumns.value.map(column => column.name)
   page.value = 1

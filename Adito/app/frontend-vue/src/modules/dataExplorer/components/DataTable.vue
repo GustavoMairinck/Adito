@@ -64,7 +64,7 @@ const formatValue = (value: DataValue) => {
                 'group flex w-full items-center gap-1.5 whitespace-nowrap px-4 py-3 transition-colors hover:bg-[var(--conv-hover)] hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--brand-primary)]/40',
                 sort === column.name ? 'text-[var(--brand-primary)] dark:text-[#68d388]' : '',
               ]"
-              :title="`Ordenar por ${column.label ?? column.name}`"
+              :title="`Ordenar por ${column.label ?? column.name}: um clique crescente, dois decrescente, três volta à ordem padrão`"
               @click="$emit('sort', column.name)"
             >
               {{ column.label ?? column.name }}
