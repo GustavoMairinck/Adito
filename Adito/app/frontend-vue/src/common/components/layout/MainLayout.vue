@@ -86,7 +86,12 @@ function toggleSidebar() {
         lockMainScroll ? 'overflow-hidden' : 'overflow-y-auto',
       ]"
     >
-      <RouterView />
+      <!-- O Explorar dados fica na memória enquanto o app está aberto: abas SQL, resultados e o gráfico montado voltam como estavam (#184). -->
+      <RouterView v-slot="{ Component }">
+        <KeepAlive include="ExplorarDadosView">
+          <component :is="Component" />
+        </KeepAlive>
+      </RouterView>
     </main>
 
     <div

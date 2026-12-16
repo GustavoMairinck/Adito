@@ -11,6 +11,9 @@ import SqlConsole from '../components/SqlConsole.vue'
 import type { DataRelation, ExplorerResult } from '../types'
 import { columnLabel, viewLabel } from '../utils/friendlyNames'
 
+// Nome usado pelo KeepAlive do MainLayout.
+defineOptions({ name: 'ExplorarDadosView' })
+
 const { contextos, selectedId, loadContextos, select } = useContextos()
 const ready = ref(false)
 const catalog = ref<DataRelation[]>([])

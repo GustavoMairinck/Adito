@@ -29,6 +29,18 @@ test.describe('Explorar dados', () => {
     await expect(page.locator('#explorer-table')).toContainText('Projetos de Pesquisa')
     await expect(consulta.getByText('1 – 25 de 33')).toBeVisible()
 
+    // Ordenar: crescente, decrescente e de volta à ordem padrão (sem seta).
+    const titulo = consulta.getByRole('columnheader', { name: 'titulo_projeto' })
+    const primeira = consulta.getByRole('row').nth(1).getByRole('cell').first()
+    await titulo.getByRole('button').click()
+    await expect(titulo).toHaveAttribute('aria-sort', 'ascending')
+    await expect(primeira).toHaveText('Projeto 02')
+    await titulo.getByRole('button').click()
+    await expect(titulo).toHaveAttribute('aria-sort', 'descending')
+    await titulo.getByRole('button').click()
+    await expect(titulo).not.toHaveAttribute('aria-sort', /.+/)
+    await expect(primeira).toHaveText('Robótica educacional 100%')
+
     await consulta.getByRole('button', { name: 'Próxima página' }).click()
     await expect(consulta.getByText('26 – 33 de 33')).toBeVisible()
 
@@ -147,6 +159,12 @@ test.describe('Explorar dados', () => {
 
     await editor.fill('SELECT grande_area, COUNT(*) AS total FROM vfact_projeto_pesquisa_resolved GROUP BY grande_area')
     await page.getByRole('button', { name: /Executar/ }).click()
+    await expect(page.getByText(/\d+ linhas/)).toBeVisible()
+    // Trocar de tela e voltar mantém a aba, o SQL e o resultado (memória enquanto o app está aberto).
+    await page.getByRole('link', { name: 'Chat' }).click()
+    await page.getByRole('link', { name: 'Explorar dados' }).click()
+    await expect(page.getByRole('tab', { name: 'Consulta 1' })).toHaveAttribute('aria-selected', 'true')
+    await expect(editor).toHaveValue(/GROUP BY grande_area/)
     await expect(page.getByText(/\d+ linhas/)).toBeVisible()
     await page.getByRole('button', { name: /Gráfico/ }).click()
     await page.getByRole('button', { name: 'Fixar no Dashboard' }).click()
