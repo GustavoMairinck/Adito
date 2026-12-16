@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 from rpc.errors import ApiError
-from rpc.inicio_portal import buscar, catalogo, detalhe, portal_resumo
+from rpc.inicio_portal import catalogo, detalhe
 from rpc.registry import load_handlers
 
 
@@ -182,35 +182,10 @@ class TestInicioPortalSynthetic(unittest.TestCase):
 
     def test_registry_contem_rpcs_do_portal(self) -> None:
         methods = load_handlers()
-        for name in ("inicio.portal_resumo", "inicio.buscar", "inicio.catalogo", "inicio.detalhe"):
+        for name in ("inicio.catalogo", "inicio.detalhe"):
             self.assertIn(name, methods)
-
-    def test_portal_resumo_respeita_serra_sigilo_dedup_e_teto(self) -> None:
-        res = portal_resumo({})
-        self.assertEqual(res["campus"], "Serra")
-        self.assertEqual(res["ano_limite"], 2026)
-        c = res["contadores"]
-        self.assertEqual(c["pesquisadores"], 1)
-        self.assertEqual(c["estudantes"], 1)
-        self.assertEqual(c["grupos"], 1)
-        self.assertEqual(c["projetos"], 1)  # exclui sigiloso, 2027 e Vitória
-        self.assertEqual(c["bolsas"], 1)    # exclui 2027
-        self.assertEqual(c["producoes"], 1)  # deduplicada por id_producao
-        self.assertEqual(c["areas"], 1)
-        self.assertEqual(c["extensao"], 1)   # exclui Centro-Serrano
-
-    def test_buscar_sem_acento_e_agrupado(self) -> None:
-        res = buscar({"q": "joao", "limit": 5})
-        self.assertGreater(res["total"], 0)
-        keys = [g["key"] for g in res["grupos"]]
-        self.assertIn("pesquisadores", keys)
-        self.assertIn("projetos", keys)
-        self.assertIn("extensao", keys)
-        # Projeto sigiloso nunca pode aparecer na busca
-        res_sigilo = buscar({"q": "Secreto"})
-        self.assertEqual(res_sigilo["total"], 0)
-        # Consulta vazia
-        self.assertEqual(buscar({"q": "   "})["grupos"], [])
+        for dead in ("inicio.portal_resumo", "inicio.buscar"):
+            self.assertNotIn(dead, methods)
 
     def test_catalogos_todos_os_oito_tipos(self) -> None:
         for tipo in ("pesquisadores", "estudantes", "grupos", "projetos", "bolsas", "producoes", "areas", "extensao"):
@@ -318,14 +293,6 @@ class TestInicioPortalRealDb(unittest.TestCase):
         old = os.environ.get("ADITO_DADOS_DB")
         os.environ["ADITO_DADOS_DB"] = str(real_db)
         try:
-            resumo = portal_resumo({})
-            c = resumo["contadores"]
-            for k in ("pesquisadores", "estudantes", "grupos", "projetos", "bolsas", "producoes", "areas", "extensao"):
-                self.assertGreater(c[k], 0, f"Contador real zerado para {k}")
-
-            busca = buscar({"q": "serra", "limit": 3})
-            self.assertIsInstance(busca["grupos"], list)
-
             # Abre 1 detalhe real de cada catálogo
             mapa = [
                 ("pesquisadores", "pesquisador"),

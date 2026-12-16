@@ -405,64 +405,6 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
             ],
           }
         }
-        case 'inicio.portal_resumo':
-          return {
-            campus: 'Serra',
-            ano_limite: 2026,
-            contadores: {
-              pesquisadores: 62,
-              estudantes: 438,
-              grupos: 16,
-              projetos: 202,
-              bolsas: 653,
-              producoes: 3143,
-              areas: 9,
-              extensao: 207,
-            },
-          }
-        case 'inicio.buscar': {
-          const q = String(params.q || '').trim()
-          if (!q) return { query: '', total: 0, grupos: [] }
-          if (q.toLowerCase().includes('nadaexiste')) {
-            return { query: q, total: 0, grupos: [] }
-          }
-          return {
-            query: q,
-            total: 2,
-            grupos: [
-              {
-                key: 'pesquisadores',
-                label: 'Pesquisadores',
-                route: '/inicio/pesquisadores',
-                total: 1,
-                items: [
-                  {
-                    id: '10',
-                    titulo: 'João Silva',
-                    subtitulo: 'Doutorado',
-                    meta: 'Bolsista PQ 2',
-                    route: '/inicio/pesquisadores/10',
-                  },
-                ],
-              },
-              {
-                key: 'projetos',
-                label: 'Projetos de Pesquisa',
-                route: '/inicio/projetos',
-                total: 1,
-                items: [
-                  {
-                    id: '100',
-                    titulo: 'Visão Computacional Aplicada',
-                    subtitulo: 'João Silva',
-                    meta: '2024 · Pesquisa Aplicada',
-                    route: '/inicio/projetos/100',
-                  },
-                ],
-              },
-            ],
-          }
-        }
         case 'inicio.catalogo': {
           const tipo = String(params.tipo || 'pesquisadores')
           if (tipo === 'pesquisadores') {
@@ -479,7 +421,7 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
                   nome: 'João Silva',
                   titulacao: 'Doutorado',
                   bolsista_pq: true,
-                  categoria_pq: '2',
+                  categoria_pq: 'PQ',
                   lattes_url: 'http://lattes.cnpq.br/1234567890123456',
                   grandes_areas: ['Ciências Exatas e da Terra'],
                   qtd_projetos: 4,
@@ -584,7 +526,7 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
               tem_lattes: true,
               titulacao: 'Doutorado',
               bolsista_pq: true,
-              categoria_pq: '2',
+              categoria_pq: 'PQ',
               lattes_url: 'http://lattes.cnpq.br/1234567890123456',
               data_atualizacao_cv: '2025-01-10',
               grandes_areas: ['Ciências Exatas e da Terra'],

@@ -13,6 +13,7 @@ import {
   Home,
   Info,
   Layers,
+  RefreshCw,
   Tag,
   Users,
 } from 'lucide-vue-next'
@@ -91,6 +92,17 @@ function fmtMoney(val: unknown): string {
             Indicadores de <strong>Pesquisa</strong> e <strong>Extensão</strong> do <strong>IFES Campus Serra</strong>.
           </p>
         </div>
+
+        <button
+          type="button"
+          data-testid="inicio-atualizar-btn"
+          :disabled="loading"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-3 py-2 text-xs font-medium text-text-secondary shadow-xs transition-colors hover:bg-surface-elevated hover:text-text-primary disabled:opacity-50"
+          @click="load"
+        >
+          <RefreshCw :class="['h-3.5 w-3.5', { 'animate-spin': loading }]" />
+          Atualizar
+        </button>
       </header>
 
       <InicioPortalNav
@@ -155,7 +167,7 @@ function fmtMoney(val: unknown): string {
                 <span>{{ parentInfo.label }}</span>
                 <span v-if="d.sigla" class="rounded bg-surface-elevated px-1.5 py-0.5 text-text-secondary">{{ d.sigla }}</span>
                 <span v-if="d.bolsista_pq" class="rounded-full bg-accent/12 px-2 py-0.5 text-accent">
-                  Bolsista PQ {{ d.categoria_pq || '' }}
+                  Bolsista {{ d.categoria_pq || 'PQ' }}
                 </span>
               </div>
               <h1 class="text-2xl font-bold tracking-tight text-text-primary">
@@ -468,7 +480,7 @@ function fmtMoney(val: unknown): string {
                 <div>
                   <RouterLink v-if="m.route" :to="m.route" class="font-medium text-accent hover:underline">{{ m.nome }}</RouterLink>
                   <span v-else class="font-medium text-text-primary">{{ m.nome }}</span>
-                  <span v-if="m.lider" class="ml-2 rounded-full bg-accent/12 px-2 py-0.5 text-[11px] font-semibold text-accent">Líder</span>
+                  <span v-if="m.lider" class="ml-2 rounded-full bg-accent/12 px-2 py-0.5 text-xs font-semibold text-accent">Líder</span>
                 </div>
                 <span class="text-xs text-text-secondary">{{ m.papel || 'Membro' }} · {{ m.ativo ? 'Ativo' : 'Egresso' }}</span>
               </li>
@@ -574,7 +586,7 @@ function fmtMoney(val: unknown): string {
                 Mensal estimado: <strong>{{ fmtMoney(d.valor_bolsa_mensal_estimado) }}</strong> ·
                 Investimento total estimado: <strong>{{ fmtMoney(d.investimento_total_estimado) }}</strong>
               </p>
-              <p class="text-[11px] text-text-secondary">
+              <p class="text-xs text-text-secondary">
                 Valores calculados como estimativa a partir de duração e tabela de fomento registradas na base local.
               </p>
             </div>
@@ -764,7 +776,11 @@ function fmtMoney(val: unknown): string {
           <section v-if="d.coordenador?.nome" class="rounded-2xl border border-border-subtle bg-surface p-5 text-sm">
             <p class="text-xs font-semibold uppercase tracking-wider text-text-secondary">Coordenação</p>
             <p class="mt-1">
-              <RouterLink v-if="d.coordenador.id" :to="`/inicio/pesquisadores/${d.coordenador.id}`" class="font-semibold text-accent hover:underline">
+              <RouterLink
+                v-if="d.coordenador.route || d.coordenador.id"
+                :to="d.coordenador.route || `/inicio/pesquisadores/${d.coordenador.id}`"
+                class="font-semibold text-accent hover:underline"
+              >
                 {{ d.coordenador.nome }}
               </RouterLink>
               <span v-else class="font-semibold">{{ d.coordenador.nome }}</span>

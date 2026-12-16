@@ -114,7 +114,7 @@ function isSubTabActive(tab: NavTab): boolean {
         :data-testid="tab.testId"
         :aria-current="activePrimary === tab.key ? 'page' : undefined"
         :class="[
-          'rounded-md px-3 py-1.5 text-[13px] transition-all duration-150',
+          'rounded-md px-3 py-1.5 text-xs transition-colors duration-150 sm:text-sm',
           activePrimary === tab.key
             ? 'bg-accent font-semibold text-white shadow-xs'
             : 'font-medium text-text-secondary hover:bg-accent-light/70 hover:text-text-primary',
@@ -138,7 +138,7 @@ function isSubTabActive(tab: NavTab): boolean {
         :data-testid="sub.testId"
         :aria-current="isSubTabActive(sub) ? 'page' : undefined"
         :class="[
-          'inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 sm:text-[13px]',
+          'inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 sm:text-sm',
           isSubTabActive(sub)
             ? 'border-accent font-semibold text-accent'
             : 'border-transparent text-text-secondary hover:border-border-standard hover:text-text-primary',

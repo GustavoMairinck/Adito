@@ -1,13 +1,10 @@
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 import { call } from '@/common/api/core'
-import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
 import type {
-  PortalBuscaData,
   PortalCatalogKey,
   PortalCatalogoResponse,
   PortalDetailKey,
   PortalDetalheBase,
-  PortalResumoData,
 } from '../types'
 
 function isAbortError(err: unknown, signal?: AbortSignal): boolean {
@@ -20,74 +17,6 @@ function isAbortError(err: unknown, signal?: AbortSignal): boolean {
     e.code === 'ERR_CANCELED' ||
     e.message === 'canceled'
   )
-}
-
-export function useInicioPortalResumo() {
-  const resumo = ref<PortalResumoData | null>(null)
-  const loading = ref(false)
-  const error = ref<string | null>(null)
-  let ctrl: AbortController | null = null
-
-  async function fetchResumo() {
-    ctrl?.abort()
-    ctrl = new AbortController()
-    const signal = ctrl.signal
-    loading.value = true
-    error.value = null
-    try {
-      resumo.value = await call<PortalResumoData>('inicio.portal_resumo', {}, { signal })
-    } catch (err) {
-      if (!isAbortError(err, signal)) {
-        error.value = err instanceof Error ? err.message : 'Não foi possível carregar o resumo do portal.'
-      }
-    } finally {
-      if (!signal.aborted) loading.value = false
-    }
-  }
-
-  const { dadosReloadSeq } = useAtualizacoes()
-  watch(dadosReloadSeq, (seq) => {
-    if (seq > 0) void fetchResumo()
-  })
-
-  onBeforeUnmount(() => ctrl?.abort())
-
-  return { resumo, loading, error, fetchResumo }
-}
-
-export function useInicioBuscaGlobal() {
-  const resultado = ref<PortalBuscaData | null>(null)
-  const loading = ref(false)
-  const error = ref<string | null>(null)
-  let ctrl: AbortController | null = null
-
-  async function buscar(q: string, limit = 5) {
-    const term = q.trim()
-    ctrl?.abort()
-    if (!term) {
-      resultado.value = null
-      error.value = null
-      loading.value = false
-      return
-    }
-    ctrl = new AbortController()
-    const signal = ctrl.signal
-    loading.value = true
-    error.value = null
-    try {
-      resultado.value = await call<PortalBuscaData>('inicio.buscar', { q: term, limit }, { signal })
-    } catch (err) {
-      if (!isAbortError(err, signal)) {
-        error.value = err instanceof Error ? err.message : 'Erro ao executar a busca.'
-      }
-    } finally {
-      if (!signal.aborted) loading.value = false
-    }
-  }
-
-  onBeforeUnmount(() => ctrl?.abort())
-
-  return { resultado, loading, error, buscar }
 }
 
 export interface CatalogoQueryParams {

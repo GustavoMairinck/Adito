@@ -157,34 +157,6 @@ export type PortalDetailKey =
   | 'extensionista'
   | 'tema_extensao'
 
-export interface PortalResumoData {
-  campus: string
-  ano_limite: number
-  contadores: Record<string, number>
-}
-
-export interface PortalBuscaItem {
-  id: string
-  titulo: string
-  subtitulo: string
-  meta: string
-  route: string
-}
-
-export interface PortalBuscaGrupo {
-  key: PortalCatalogKey
-  label: string
-  route: string
-  total: number
-  items: PortalBuscaItem[]
-}
-
-export interface PortalBuscaData {
-  query: string
-  total: number
-  grupos: PortalBuscaGrupo[]
-}
-
 export interface PortalCatalogoKpi {
   key: string
   title: string

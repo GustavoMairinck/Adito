@@ -9,7 +9,7 @@
 **Status:** Concluída (UX evoluída em `US-INICIO-10`)
 **Behavior Change Esperado:** YES
 
-> **Nota de evolução:** Os RPCs backend (`inicio.portal_resumo` e `inicio.buscar`) e o composable `useInicioPortal.ts` foram entregues nesta entrega. Durante o refinamento visual com o usuário (`US-INICIO-10`), a abertura padrão de `/inicio` permaneceu no Painel (`Visão Geral`) com navegação em 2 níveis (`InicioPortalNav.vue`) e busca compacta posicionada no cabeçalho de cada diretório em `InicioCatalogoView.vue` (substituindo `InicioHomeView.vue` e `InicioGlobalSearch.vue`).
+> **Nota de evolução:** Durante o refinamento visual com o usuário (`US-INICIO-10`), a abertura padrão de `/inicio` permaneceu no Painel (`Visão Geral`) com navegação em 2 níveis (`InicioPortalNav.vue`) e busca compacta posicionada no cabeçalho de cada diretório em `InicioCatalogoView.vue` (substituindo `InicioHomeView.vue`, `InicioGlobalSearch.vue` e os RPCs `inicio.portal_resumo`/`inicio.buscar`, removidos para evitar código morto). O composable `useInicioPortal.ts` concentra `inicio.catalogo` e `inicio.detalhe`.
 
 ---
 

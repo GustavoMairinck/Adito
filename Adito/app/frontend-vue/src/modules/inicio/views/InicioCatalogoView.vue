@@ -53,6 +53,7 @@ const filtro2 = ref('')
 const filtro3 = ref('')
 
 let searchTimer: ReturnType<typeof setTimeout> | null = null
+let skipNextSearchWatch = false
 
 interface CatalogMeta {
   title: string
@@ -234,6 +235,7 @@ function load() {
 
 function resetAll() {
   if (searchTimer) clearTimeout(searchTimer)
+  if (search.value !== '') skipNextSearchWatch = true
   search.value = ''
   page.value = 1
   ano.value = null
@@ -260,7 +262,9 @@ watch(
   () => props.tipo,
   () => {
     if (searchTimer) clearTimeout(searchTimer)
-    search.value = typeof route.query.q === 'string' ? route.query.q : ''
+    const nextSearch = typeof route.query.q === 'string' ? route.query.q : ''
+    if (search.value !== nextSearch) skipNextSearchWatch = true
+    search.value = nextSearch
     page.value = 1
     ano.value = null
     grandeArea.value = ''
@@ -272,6 +276,10 @@ watch(
 )
 
 watch(search, () => {
+  if (skipNextSearchWatch) {
+    skipNextSearchWatch = false
+    return
+  }
   if (searchTimer) clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {
     page.value = 1
@@ -711,37 +719,37 @@ function asStrList(val: unknown): string[] {
                   </span>
                   <span
                     v-if="tipo === 'pesquisadores' && item.bolsista_pq"
-                    class="rounded-full bg-accent/12 px-2 py-0.5 text-[11px] font-semibold text-accent"
+                    class="rounded-full bg-accent/12 px-2 py-0.5 text-xs font-semibold text-accent"
                   >
-                    PQ {{ asStr(item.categoria_pq) }}
+                    {{ asStr(item.categoria_pq) || 'PQ' }}
                   </span>
                   <span
                     v-if="tipo === 'grupos' && item.sigla"
-                    class="rounded bg-surface-elevated px-1.5 py-0.5 text-[11px] font-semibold text-text-secondary"
+                    class="rounded bg-surface-elevated px-1.5 py-0.5 text-xs font-semibold text-text-secondary"
                   >
                     {{ asStr(item.sigla) }}
                   </span>
                   <span
                     v-if="tipo === 'bolsas' && item.programa"
-                    class="rounded-full bg-accent/12 px-2 py-0.5 text-[11px] font-semibold text-accent"
+                    class="rounded-full bg-accent/12 px-2 py-0.5 text-xs font-semibold text-accent"
                   >
                     {{ asStr(item.programa) }}
                   </span>
                   <span
                     v-if="tipo === 'ext_fomento' && item.orgao_fomento"
-                    class="rounded-full bg-accent/12 px-2 py-0.5 text-[11px] font-semibold text-accent"
+                    class="rounded-full bg-accent/12 px-2 py-0.5 text-xs font-semibold text-accent"
                   >
                     {{ asStr(item.orgao_fomento) }}
                   </span>
                   <span
                     v-if="tipo === 'ext_pendencias' && item.relatorio_pendente"
-                    class="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300"
+                    class="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300"
                   >
                     Relatório pendente
                   </span>
                   <span
                     v-if="tipo === 'ext_pendencias' && item.sem_participacao"
-                    class="rounded-full bg-surface-elevated px-2 py-0.5 text-[11px] font-medium text-text-secondary"
+                    class="rounded-full bg-surface-elevated px-2 py-0.5 text-xs font-medium text-text-secondary"
                   >
                     Sem participação
                   </span>

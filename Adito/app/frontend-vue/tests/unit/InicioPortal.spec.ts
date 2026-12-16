@@ -148,4 +148,50 @@ describe('Portal Início — Navegação em 2 Níveis, Catálogos e Detalhes', (
       'Registro não encontrado no Campus Serra',
     )
   })
+
+  it('exibe badge de bolsa de produtividade sem duplicar prefixo PQ (PQ / DT)', async () => {
+    callMock.mockResolvedValueOnce({
+      tipo: 'pesquisadores',
+      total: 2,
+      page: 1,
+      page_size: 20,
+      total_pages: 1,
+      filtros_disponiveis: { titulacoes: ['Doutorado'], grandes_areas: [] },
+      kpis: [],
+      graficos: [],
+      items: [
+        { id: '10', nome: 'Pesq PQ', titulacao: 'Doutorado', bolsista_pq: true, categoria_pq: 'PQ', grandes_areas: [] },
+        { id: '11', nome: 'Pesq DT', titulacao: 'Doutorado', bolsista_pq: true, categoria_pq: 'DT', grandes_areas: [] },
+      ],
+    })
+    const router = makeRouter('/inicio/pesquisadores')
+    await router.isReady()
+
+    const cat = mount(InicioCatalogoView, {
+      props: { tipo: 'pesquisadores' },
+      global: { plugins: [router] },
+    })
+    await flushPromises()
+
+    expect(cat.get('[data-testid="catalogo-item-10"]').text()).not.toContain('PQ PQ')
+    expect(cat.get('[data-testid="catalogo-item-11"]').text()).not.toContain('PQ DT')
+    expect(cat.get('[data-testid="catalogo-item-11"]').text()).toContain('DT')
+
+    callMock.mockResolvedValueOnce({
+      tipo: 'pesquisador',
+      id: '11',
+      nome: 'Pesq DT',
+      bolsista_pq: true,
+      categoria_pq: 'DT',
+      resumo: { projetos: 0, orientacoes: 0, grupos: 0, producoes: 0, extensao: 0 },
+    })
+    const det = mount(InicioDetalheView, {
+      props: { tipo: 'pesquisador', id: '11' },
+      global: { plugins: [router] },
+    })
+    await flushPromises()
+
+    expect(det.get('[data-testid="detalhe-cabecalho"]').text()).toContain('Bolsista DT')
+    expect(det.get('[data-testid="detalhe-cabecalho"]').text()).not.toContain('Bolsista PQ DT')
+  })
 })
