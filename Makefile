@@ -160,9 +160,9 @@ etl-sigpesq: check-setup check-etl-env-sigpesq ## Extrai projetos e grupos do Si
 etl-cnpq: check-setup ## Extrai dados de espelho de grupos no CNPq/DGP
 	@cd "$(ETL_DIR)" && "$(ETL_CLI)" cnpq --unidade Serra
 
-etl-lattes: check-setup ## Extrai currículos Lattes da lista de pesquisadores (gera entradas/lattes.csv se ausente)
-	@if [ ! -f "$(ETL_DIR)/entradas/lattes.csv" ]; then \
-		"$(ETL_PYTHON)" "$(SCRIPTS_DIR)/gerar_lista_lattes.py" --saida "$(ETL_DIR)/entradas/lattes.csv"; \
+etl-lattes: check-setup ## Extrai currículos Lattes da lista de pesquisadores (gera entradas/lattes.list se ausente)
+	@if [ ! -f "$(ETL_DIR)/entradas/lattes.list" ]; then \
+		"$(ETL_PYTHON)" "$(SCRIPTS_DIR)/gerar_lista_lattes.py" --saida "$(ETL_DIR)/entradas/lattes.list"; \
 	fi
 	@cd "$(ETL_DIR)" && "$(ETL_CLI)" lattes
 

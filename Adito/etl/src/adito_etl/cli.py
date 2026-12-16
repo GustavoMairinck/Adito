@@ -5,7 +5,7 @@
     adito-etl sigpesq
     adito-etl sigpesq-converter --de PASTA_COM_XLSX
     adito-etl cnpq [--unidade Serra] [--max N] [--refazer]
-    adito-etl lattes [--lista entradas/lattes.csv] [--max N] [--workers N]
+    adito-etl lattes [--lista entradas/lattes.list] [--max N] [--workers N]
     adito-etl lattes-converter --de PASTA_COM_JSON_DO_SCRIPTLATTES
     adito-etl cruzar
     adito-etl verificar-pii
@@ -66,8 +66,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--max", type=int, default=None, help="Limite de grupos (teste)")
     p.add_argument("--refazer", action="store_true", help="Baixa de novo grupos já gravados")
 
-    p = sub.add_parser("lattes", help="Currículos Lattes da lista entradas/lattes.csv (US-ETL-05)")
-    p.add_argument("--lista", type=Path, default=None, help="CSV nome,lattes_id (padrão: entradas/lattes.csv)")
+    p = sub.add_parser("lattes", help="Currículos Lattes da lista entradas/lattes.list (US-ETL-05)")
+    p.add_argument("--lista", type=Path, default=None, help="Lista .list (lattes_id,nome) ou .csv (nome,lattes_id); padrão: entradas/lattes.list")
     p.add_argument("--max", type=int, default=None, help="Limite de currículos (teste)")
     p.add_argument("--workers", type=int, default=3, help="Downloads em paralelo")
 

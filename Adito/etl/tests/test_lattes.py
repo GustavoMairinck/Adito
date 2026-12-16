@@ -340,12 +340,65 @@ def test_leitor_lattes(base, tmp_path):
 
 
 def test_ler_lista(tmp_path):
+    """Mantém retrocompatibilidade com CSV `nome,lattes_id`."""
     csv = tmp_path / "lattes.csv"
     csv.write_text("nome,lattes_id\nAna,1234567890123456\nBia,123\nAna,1234567890123456\n,1111111111111111\n",
                    encoding="utf-8")
     validos, invalidos = ler_lista(csv)
     assert validos == [("Ana", "1234567890123456")]
     assert len(invalidos) == 2
+
+
+def test_ler_lista_formato_list_com_html_comentarios_e_deduplicacao(tmp_path):
+    """Lê formato nativo `.list` (`lattes_id,nome` sem cabeçalho), normaliza HTML e deduplica."""
+    from adito_etl.fontes.lattes.download import lista_padrao
+
+    assert lista_padrao().name == "lattes.list"
+    lista = tmp_path / "lattes.list"
+    lista.write_text(
+        '# "Lista exportada do Horizon (com aspa não fechada no comentário)\n'
+        "\n"
+        "0691840402264190,Abrahao Alexandre Alden Elesbon\n"
+        "6602170181573151,Larissa Itami O&#039;Hara Salim\n"
+        "0691840402264190,Duplicado Com Mesmo ID\n"
+        "123,ID Curto\n"
+        "1111111111111111,\n"
+        "LinhaSemVirgula\n",
+        encoding="utf-8",
+    )
+    validos, invalidos = ler_lista(lista)
+    assert validos == [
+        ("Abrahao Alexandre Alden Elesbon", "0691840402264190"),
+        ("Larissa Itami O'Hara Salim", "6602170181573151"),
+    ]
+    assert len(invalidos) == 3
+
+
+def test_ler_lista_csv_com_colunas_extras_cabecalho_invertido_e_virgula_no_nome(tmp_path):
+    """Suporta CSV com colunas extras, cabeçalho `lattes_id,nome` e nome contendo vírgula entre aspas."""
+    csv_extra = tmp_path / "extra.csv"
+    csv_extra.write_text(
+        'nome,lattes_id,campus\n'
+        '"Silva, Ana",1234567890123456,Serra\n'
+        'Bruno Lima,6543210987654321,Vitória\n',
+        encoding="utf-8",
+    )
+    validos, invalidos = ler_lista(csv_extra)
+    assert validos == [
+        ("Silva, Ana", "1234567890123456"),
+        ("Bruno Lima", "6543210987654321"),
+    ]
+    assert invalidos == []
+
+    csv_inv = tmp_path / "invertido.csv"
+    csv_inv.write_text(
+        "lattes_id,nome\n"
+        "1234567890123456,Ana Souza\n",
+        encoding="utf-8",
+    )
+    validos_inv, invalidos_inv = ler_lista(csv_inv)
+    assert validos_inv == [("Ana Souza", "1234567890123456")]
+    assert invalidos_inv == []
 
 
 def test_agencia_da_orientacao():
@@ -363,11 +416,11 @@ def test_agencia_da_orientacao():
 
 
 def test_extracao_api_completa_mapeamento_pii_e_leitor(base, tmp_path):
-    csv_path = tmp_path / "lattes.csv"
-    csv_path.write_text(f"nome,lattes_id\nAna Souza,{ID}\n", encoding="utf-8")
+    lista_path = tmp_path / "lattes.list"
+    lista_path.write_text(f"{ID},Ana Souza\n", encoding="utf-8")
 
     transport = _mock_transport({ID: _api_fixture(ID, "Ana Souza")})
-    exe = extrair_lattes(csv_path, workers=1, transport=transport, dormir=lambda _: None, log=lambda _: None)
+    exe = extrair_lattes(lista_path, workers=1, transport=transport, dormir=lambda _: None, log=lambda _: None)
 
     assert exe.contagens["curriculos"] == 1
     assert exe.contagens["orientacoes_com_financiador"] == 1
