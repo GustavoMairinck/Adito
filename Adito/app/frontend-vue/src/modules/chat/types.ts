@@ -17,6 +17,9 @@ export interface ChartSeries {
 export interface ChatChart {
   categories: string[]
   series: ChartSeries[]
+  xAxisLabel?: string
+  isTemporal?: boolean
+  excludedTemporalNote?: string
 }
 
 export type FieldFormat = 'text' | 'integer' | 'decimal' | 'currency' | 'date' | 'percent'
@@ -113,6 +116,7 @@ export interface ChatMessage {
   explanation?: string | null
   suggestions?: ChatSuggestion[]
   related_attributes?: RelatedAttribute[]
+  caveats?: string[]
   question_temp?: string
   showSQL?: boolean
   // Histórico guarda só o SQL: as linhas são recarregadas do dados.db ao abrir a conversa.

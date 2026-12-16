@@ -16,8 +16,10 @@ vi.mock('vue3-apexcharts', () => ({
       series: { type: Array, required: true },
     },
     setup(props) {
-      capturedOptions.push(props.options)
-      return () => null
+      return () => {
+        capturedOptions.push(props.options)
+        return null
+      }
     },
   }),
 }))
@@ -128,5 +130,110 @@ describe('modules/chat/components/ChatResultChart', () => {
     wPrint.unmount()
 
     resetFontScale()
+  })
+
+  it('em séries temporais com limite (rowLimit), mantém os períodos mais recentes em ordem cronológica sem agrupar em Outros', () => {
+    capturedOptions.length = 0
+    const chart = {
+      categories: ['2020', '2021', '2022', '2023', '2024', '2025', '2026'],
+      series: [{ name: 'total', data: [1, 100, 110, 120, 130, 140, 150] }],
+      isTemporal: true,
+    }
+
+    const wrapper = mount(ChatResultChart, {
+      props: { chart, type: 'line', rowLimit: 5 },
+    })
+    const opts = capturedOptions.at(-1)
+    expect(opts.xaxis.categories).toEqual(['2022', '2023', '2024', '2025', '2026'])
+    wrapper.unmount()
+
+    const withNote = mount(ChatResultChart, {
+      props: {
+        chart: {
+          ...chart,
+          excludedTemporalNote: 'Registros sem ano informado foram mantidos apenas na tabela abaixo.',
+        },
+        type: 'line',
+      },
+    })
+    expect(withNote.get('[data-testid="chart-excluded-temporal-note"]').text()).toContain('sem ano informado')
+    withNote.unmount()
+  })
+
+  it('mantém gráficos limpos sem títulos extras nos eixos, preservando rótulos em 1 linha e nome da métrica no tooltip', () => {
+    capturedOptions.length = 0
+
+    const singleChart = {
+      categories: ['Karin Satie Komati', 'Pablo Rodrigues Muniz'],
+      series: [{ name: 'Quantidade de produções', data: [405, 261] }],
+      xAxisLabel: 'Pesquisador',
+    }
+
+    const vertical = mount(ChatResultChart, { props: { chart: singleChart, type: 'bar' } })
+    const optsVertical = capturedOptions.at(-1)
+    expect(vertical.find('[data-testid="chart-yaxis-title"]').exists()).toBe(false)
+    expect(vertical.find('[data-testid="chart-xaxis-title"]').exists()).toBe(false)
+    expect(optsVertical.xaxis.title).toBeUndefined()
+    expect(optsVertical.yaxis.title).toBeUndefined()
+    expect(optsVertical.xaxis.labels.rotate).toBe(0)
+    expect(optsVertical.xaxis.labels.trim).toBe(true)
+
+    const htmlSingle = optsVertical.tooltip.custom({
+      series: [[405, 261]],
+      dataPointIndex: 0,
+      w: { globals: { labels: singleChart.categories, seriesNames: ['Quantidade de produções'] } },
+    })
+    expect(htmlSingle).toContain('Quantidade de produções')
+    expect(htmlSingle).toContain('405')
+    vertical.unmount()
+  })
+
+  it('agrupa menores em "Outros" por padrão apenas em pizza com >= 7 categorias e >= 2 fatias pequenas, com botão compacto para expandir/reagrupar', async () => {
+    capturedOptions.length = 0
+
+    const manyWithSmall = {
+      categories: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'],
+      series: [{ name: 'Total', data: [200, 150, 100, 80, 50, 4, 3, 2] }],
+    }
+
+    // Em barras, nunca exibe botão nem agrupa em "Outros"
+    const bar = mount(ChatResultChart, { props: { chart: manyWithSmall, type: 'bar', rowLimit: 5 } })
+    expect(bar.find('[data-testid="chart-toggle-others"]').exists()).toBe(false)
+    expect(capturedOptions.at(-1).xaxis.categories).toEqual(['A', 'B', 'C', 'D', 'E'])
+    bar.unmount()
+
+    // Em pizza com >= 7 categorias e >= 2 fatias pequenas (rowLimit='all', como no Chat): abre agrupado por padrão com % na legenda
+    const pieMany = mount(ChatResultChart, { props: { chart: manyWithSmall, type: 'pie', rowLimit: 'all' } })
+    const initialPieOpts = capturedOptions.at(-1)
+    expect(initialPieOpts.labels).toEqual(['A', 'B', 'C', 'D', 'E', 'Outros'])
+    expect(initialPieOpts.legend.formatter('A', { seriesIndex: 0 })).toBe('A (34%)')
+    const toggleBtn = pieMany.get('[data-testid="chart-toggle-others"]')
+    expect(toggleBtn.text()).toContain('Mostrar todas (8)')
+    expect(toggleBtn.classes()).toContain('text-xs')
+
+    await toggleBtn.trigger('click')
+    expect(capturedOptions.at(-1).labels).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'])
+    expect(toggleBtn.text()).toContain('Agrupar menores em "Outros"')
+
+    await toggleBtn.trigger('click')
+    expect(capturedOptions.at(-1).labels).toEqual(['A', 'B', 'C', 'D', 'E', 'Outros'])
+    pieMany.unmount()
+
+    // Em pizza com poucas categorias (6) ou apenas 1 fatia pequena, NÃO exibe o botão
+    const fewCats = {
+      categories: ['A', 'B', 'C', 'D', 'E', 'F'],
+      series: [{ name: 'Total', data: [200, 150, 100, 80, 3, 2] }],
+    }
+    const pieFew = mount(ChatResultChart, { props: { chart: fewCats, type: 'pie', rowLimit: 5 } })
+    expect(pieFew.find('[data-testid="chart-toggle-others"]').exists()).toBe(false)
+    pieFew.unmount()
+
+    const singleSmall = {
+      categories: ['A', 'B', 'C', 'D', 'E', 'F', 'G'],
+      series: [{ name: 'Total', data: [200, 150, 100, 80, 50, 40, 2] }],
+    }
+    const pieOneSmall = mount(ChatResultChart, { props: { chart: singleSmall, type: 'pie', rowLimit: 5 } })
+    expect(pieOneSmall.find('[data-testid="chart-toggle-others"]').exists()).toBe(false)
+    pieOneSmall.unmount()
   })
 })
