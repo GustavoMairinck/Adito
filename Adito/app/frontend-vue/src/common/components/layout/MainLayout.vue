@@ -13,7 +13,7 @@ const mainRef = ref<HTMLElement | null>(null)
 const route = useRoute()
 
 /** Rotas que gerenciam a própria rolagem interna (ex.: Chat) não devem rolar o `<main>`. */
-const lockMainScroll = computed(() => route.path === '/chat')
+const lockMainScroll = computed(() => ['/chat', '/explorar'].includes(route.path))
 
 function resetMainScroll() {
   if (mainRef.value) {

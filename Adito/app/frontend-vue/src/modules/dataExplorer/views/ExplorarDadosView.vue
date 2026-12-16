@@ -219,8 +219,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="min-h-full bg-primary p-4 md:p-8">
-    <div class="mx-auto max-w-[1600px] space-y-6">
+  <!-- A página não rola: só o conteúdo da aba (ver `lockMainScroll` no MainLayout). -->
+  <div class="flex h-full flex-col bg-primary p-4 md:p-8">
+    <div class="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col gap-6">
       <header class="flex flex-wrap items-end justify-between gap-5">
         <div>
           <h1 class="text-3xl font-semibold text-primary">
@@ -385,6 +386,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
+        <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div
           v-for="tab in sqlTabs"
           v-show="activeTab === tab.id"
@@ -571,6 +573,7 @@ onBeforeUnmount(() => {
           <RouterLink to="/configuracoes?aba=contextos" class="btn-primary mt-5 inline-block">
             Abrir Configurações
           </RouterLink>
+        </div>
         </div>
       </template>
     </div>
