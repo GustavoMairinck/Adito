@@ -164,6 +164,13 @@ const menuItems = [
 
 const visibleMenuItems = computed(() => menuItems)
 
+function isMenuItemActive(path: string): boolean {
+  if (path === '/inicio') {
+    return route.path === '/inicio' || route.path.startsWith('/inicio/')
+  }
+  return route.path === path
+}
+
 const normalizedQuery = computed(() => searchQuery.value.trim().toLowerCase())
 
 interface SearchMatch {
@@ -427,7 +434,7 @@ function toggleTheme() {
         :key="item.path"
         :class="[
           'group relative mb-1 flex items-center gap-3 rounded-lg border px-3 py-2.5 transition-all duration-150',
-          route.path === item.path
+          isMenuItemActive(item.path)
             ? 'border-white/[0.14] bg-white/[0.12] text-white dark:border-[rgba(54,146,81,0.3)] dark:bg-[rgba(43,122,66,0.25)]'
             : 'border-transparent text-white/80 hover:bg-white/[0.07] hover:text-white',
           isEffectivelyCollapsed ? 'justify-center px-0' : '',
@@ -437,14 +444,14 @@ function toggleTheme() {
         @click="closeSidebar"
       >
         <span
-          v-if="route.path === item.path"
+          v-if="isMenuItemActive(item.path)"
           class="h-4 w-[3px] shrink-0 rounded-full bg-white/90 dark:bg-[#68d388]"
         />
         <component
           :is="item.icon"
           :class="[
             'h-[18px] w-[18px] shrink-0 transition-colors duration-150',
-            route.path === item.path
+            isMenuItemActive(item.path)
               ? 'text-white dark:text-[#68d388]'
               : 'text-white/80 group-hover:text-white',
           ]"
@@ -453,7 +460,7 @@ function toggleTheme() {
           v-if="!isEffectivelyCollapsed"
           :class="[
             'flex-1 text-[15px] tracking-[0.005em]',
-            route.path === item.path
+            isMenuItemActive(item.path)
               ? 'font-semibold text-white'
               : 'font-medium text-white/85 group-hover:text-white',
           ]"

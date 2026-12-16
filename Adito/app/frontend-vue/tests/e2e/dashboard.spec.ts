@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { installTauriMock, trackPageErrors } from './helpers/tauriMock'
 
 test.describe('Dashboard legado → redirecionamento para Início', () => {
-  test('redireciona /#/dashboard para /#/inicio e renderiza KPIs sem erros JS', async ({ page }) => {
+  test('redireciona /#/dashboard para /#/inicio e renderiza KPIs do Painel sem erros JS', async ({ page }) => {
     const getErrors = trackPageErrors(page)
     await installTauriMock(page)
     await page.goto('/#/dashboard')
@@ -15,10 +15,10 @@ test.describe('Dashboard legado → redirecionamento para Início', () => {
     expect(getErrors()).toEqual([])
   })
 
-  test('aplica filtro de ano, recalcula KPIs e limpa filtros corretamente', async ({ page }) => {
+  test('aplica filtro de ano no Painel, recalcula KPIs e limpa filtros corretamente', async ({ page }) => {
     const getErrors = trackPageErrors(page)
     await installTauriMock(page)
-    await page.goto('/#/dashboard')
+    await page.goto('/#/inicio')
 
     await expect(page.getByTestId('kpi-vg-projetos')).toHaveText('236')
     await page.locator('#inicio-filtro-ano').click()

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Filter, MapPin, RotateCcw } from 'lucide-vue-next'
+import { Filter, RotateCcw } from 'lucide-vue-next'
 import AppSelect, { type AppSelectOption, type AppSelectValue } from '@/common/components/AppSelect.vue'
 import type { InicioFiltersState, InicioFiltrosDisponiveis, InicioTabKey } from '../types'
 import { formatDomainLabel } from '../utils/chartOptions'
@@ -62,23 +62,11 @@ function onAnoChange(val: AppSelectValue) {
 <template>
   <section
     aria-label="Filtros do painel Início"
-    class="rounded-xl border border-border-subtle bg-surface p-4 shadow-premium"
+    class="flex flex-wrap items-center gap-2.5"
   >
-    <div class="flex flex-wrap items-center gap-3">
-      <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-text-secondary">
-        <Filter class="h-3.5 w-3.5 text-accent" />
-        <span>Filtros</span>
-      </div>
+    <Filter class="h-3.5 w-3.5 shrink-0 text-text-secondary" aria-hidden="true" />
 
-      <div
-        data-testid="inicio-escopo-campus"
-        class="inline-flex items-center gap-1.5 rounded-lg border border-accent/25 bg-accent-light px-3 py-1.5 text-xs font-semibold text-accent"
-      >
-        <MapPin class="h-3.5 w-3.5 shrink-0" />
-        <span>Campus Serra</span>
-      </div>
-
-      <div class="min-w-[150px] flex-1 sm:flex-none">
+    <div class="min-w-[150px] flex-1 sm:flex-none">
         <AppSelect
           id="inicio-filtro-ano"
           aria-label="Filtrar por ano"
@@ -172,6 +160,5 @@ function onAnoChange(val: AppSelectValue) {
         <RotateCcw class="h-3.5 w-3.5" />
         Limpar filtros
       </button>
-    </div>
   </section>
 </template>

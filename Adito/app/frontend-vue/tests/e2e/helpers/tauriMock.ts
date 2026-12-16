@@ -405,6 +405,212 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
             ],
           }
         }
+        case 'inicio.portal_resumo':
+          return {
+            campus: 'Serra',
+            ano_limite: 2026,
+            contadores: {
+              pesquisadores: 62,
+              estudantes: 438,
+              grupos: 16,
+              projetos: 202,
+              bolsas: 653,
+              producoes: 3143,
+              areas: 9,
+              extensao: 207,
+            },
+          }
+        case 'inicio.buscar': {
+          const q = String(params.q || '').trim()
+          if (!q) return { query: '', total: 0, grupos: [] }
+          if (q.toLowerCase().includes('nadaexiste')) {
+            return { query: q, total: 0, grupos: [] }
+          }
+          return {
+            query: q,
+            total: 2,
+            grupos: [
+              {
+                key: 'pesquisadores',
+                label: 'Pesquisadores',
+                route: '/inicio/pesquisadores',
+                total: 1,
+                items: [
+                  {
+                    id: '10',
+                    titulo: 'João Silva',
+                    subtitulo: 'Doutorado',
+                    meta: 'Bolsista PQ 2',
+                    route: '/inicio/pesquisadores/10',
+                  },
+                ],
+              },
+              {
+                key: 'projetos',
+                label: 'Projetos de Pesquisa',
+                route: '/inicio/projetos',
+                total: 1,
+                items: [
+                  {
+                    id: '100',
+                    titulo: 'Visão Computacional Aplicada',
+                    subtitulo: 'João Silva',
+                    meta: '2024 · Pesquisa Aplicada',
+                    route: '/inicio/projetos/100',
+                  },
+                ],
+              },
+            ],
+          }
+        }
+        case 'inicio.catalogo': {
+          const tipo = String(params.tipo || 'pesquisadores')
+          if (tipo === 'pesquisadores') {
+            return {
+              tipo: 'pesquisadores',
+              total: 1,
+              page: 1,
+              page_size: 20,
+              total_pages: 1,
+              filtros_disponiveis: { titulacoes: ['Doutorado'], grandes_areas: ['Ciências Exatas e da Terra'] },
+              items: [
+                {
+                  id: '10',
+                  nome: 'João Silva',
+                  titulacao: 'Doutorado',
+                  bolsista_pq: true,
+                  categoria_pq: '2',
+                  lattes_url: 'http://lattes.cnpq.br/1234567890123456',
+                  grandes_areas: ['Ciências Exatas e da Terra'],
+                  qtd_projetos: 4,
+                  qtd_orientacoes: 8,
+                  qtd_producoes: 25,
+                  qtd_grupos: 1,
+                },
+              ],
+              kpis: [
+                { key: 'cat-pesq-total', title: 'Pesquisadores', value: 62, subtitle: 'Currículos Lattes no campus', format: 'int' },
+                { key: 'cat-pesq-doutores', title: 'Doutores', value: 48, subtitle: 'Titulação de doutorado', format: 'int' },
+                { key: 'cat-pesq-pq', title: 'Bolsistas PQ', value: 8, subtitle: 'Produtividade em pesquisa', format: 'int' },
+                { key: 'cat-pesq-areas', title: 'Grandes áreas', value: 7, subtitle: 'Áreas de atuação cobertas', format: 'int' },
+              ],
+              graficos: [
+                {
+                  id: 'pesquisadores-titulacao',
+                  title: 'Pesquisadores por titulação',
+                  subtitle: 'Currículos Lattes no Campus Serra',
+                  default_type: 'horizontal_bar',
+                  categories: ['Doutorado', 'Mestrado'],
+                  series: [{ name: 'Pesquisadores', data: [48, 14] }],
+                },
+                {
+                  id: 'pesquisadores-area',
+                  title: 'Pesquisadores por grande área',
+                  subtitle: 'Campus Serra',
+                  default_type: 'horizontal_bar',
+                  categories: ['Ciências Exatas e da Terra', 'Engenharias'],
+                  series: [{ name: 'Pesquisadores', data: [28, 20] }],
+                },
+              ],
+            }
+          }
+          return {
+            tipo,
+            total: 1,
+            page: 1,
+            page_size: 20,
+            total_pages: 1,
+            filtros_disponiveis: {},
+            kpis: [
+              { key: `${tipo}-k1`, title: 'Total', value: 42, subtitle: 'Campus Serra', format: 'int' },
+              { key: `${tipo}-k2`, title: 'Indicador 2', value: 18, subtitle: 'Campus Serra', format: 'int' },
+              { key: `${tipo}-k3`, title: 'Indicador 3', value: 12, subtitle: 'Campus Serra', format: 'int' },
+              { key: `${tipo}-k4`, title: 'Taxa', value: 75, subtitle: 'Campus Serra', format: 'percent' },
+            ],
+            graficos: [
+              {
+                id: `${tipo}-g1`,
+                title: 'Distribuição principal',
+                subtitle: 'Campus Serra',
+                default_type: 'bar',
+                categories: ['2024'],
+                series: [{ name: 'Total', data: [12] }],
+              },
+              {
+                id: `${tipo}-g2`,
+                title: 'Distribuição por categoria',
+                subtitle: 'Campus Serra',
+                default_type: 'horizontal_bar',
+                categories: ['Categoria A'],
+                series: [{ name: 'Total', data: [12] }],
+              },
+            ],
+            items: [
+              {
+                id: '100',
+                slug: 'ciencias-exatas-e-da-terra',
+                nome: 'João Silva',
+                titulo: 'Registro Exemplo Campus Serra',
+                ano_inicio: 2024,
+                ano_cadastro: 2024,
+                coordenador_nome: 'João Silva',
+                orgao_fomento: 'PAEX-IFES',
+                relatorio_pendente: true,
+                sem_participacao: false,
+                publico_atendido: 120,
+                certificados: 90,
+                qtd_acoes: 4,
+                papeis: ['Coordenador(a)'],
+                vinculos: ['Servidor'],
+                pesquisadores: 12,
+                grupos: 4,
+                projetos: 30,
+                bolsas: 50,
+                acoes: 18,
+                publico: 400,
+                equipe: 22,
+              },
+            ],
+          }
+        }
+        case 'inicio.detalhe': {
+          const tipo = String(params.tipo || 'pesquisador')
+          const id = String(params.id || '10')
+          if (tipo === 'pesquisador') {
+            return {
+              tipo: 'pesquisador',
+              id,
+              nome: 'João Silva',
+              tem_lattes: true,
+              titulacao: 'Doutorado',
+              bolsista_pq: true,
+              categoria_pq: '2',
+              lattes_url: 'http://lattes.cnpq.br/1234567890123456',
+              data_atualizacao_cv: '2025-01-10',
+              grandes_areas: ['Ciências Exatas e da Terra'],
+              areas_atuacao: ['Ciência da Computação'],
+              linhas_pesquisa: ['Inteligência Artificial'],
+              idiomas: ['Português', 'Inglês'],
+              formacoes: ['Doutorado em Computação'],
+              resumo: { projetos: 1, orientacoes: 1, grupos: 1, producoes: 1, extensao: 1 },
+              projetos: [{ id: '100', titulo: 'Visão Computacional Aplicada', ano_inicio: 2024, natureza: 'Pesquisa Aplicada' }],
+              orientacoes: [{ id: '200', ano: 2024, programa: 'PIBIC', titulo_plano: 'Classificação de Imagens', estudante_id: '20', estudante_nome: 'Ana Estudante' }],
+              grupos: [{ id: '40', nome: 'LEDS', situacao: 'CERTIFICADO', papel: 'Líder', lider: true, ativo: true }],
+              producoes: [{ id: '300', titulo: 'Redes Neurais na Indústria', ano: 2024, tipo_macro: 'Artigo em Periódico', veiculo: 'RBIA' }],
+              total_producoes: 1,
+              coautores: [{ id: null, nome: 'Carlos Externo', qtd_obras: 3 }],
+              extensao: [{ id: '500', titulo: 'Oficina de Extensão em IA', ano: 2024, papel: 'Coordenador(a)', tipo: 'Curso' }],
+            }
+          }
+          return {
+            tipo,
+            id,
+            titulo: 'Registro Exemplo Campus Serra',
+            nome: 'Registro Exemplo Campus Serra',
+            kpis: { publico_distinto: 120, participacoes: 180, certificados: 110, carga_horaria: 400 },
+            equipe: [],
+          }
+        }
         case 'inicio.extensao': {
           return {
             kpis: {

@@ -1,28 +1,35 @@
 <script setup lang="ts">
 import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import {
-  AlertCircle,
-  FlaskConical,
-  Handshake,
-  Home,
-  Info,
-  LayoutGrid,
-  RefreshCw,
-} from 'lucide-vue-next'
+import { AlertCircle, Home, Info, RefreshCw } from 'lucide-vue-next'
 import { useAuth } from '@/modules/auth/composables/useAuth'
 import InicioExtensaoTab from '../components/InicioExtensaoTab.vue'
 import InicioFiltersBar from '../components/InicioFiltersBar.vue'
 import InicioPesquisaTab from '../components/InicioPesquisaTab.vue'
+import InicioPortalNav from '../components/InicioPortalNav.vue'
 import InicioVisaoGeralTab from '../components/InicioVisaoGeralTab.vue'
 import { parseInicioTab, useInicioData } from '../composables/useInicioData'
 import type { InicioFiltersState, InicioTabKey } from '../types'
+
+const props = withDefaults(
+  defineProps<{
+    initialTab?: InicioTabKey
+  }>(),
+  {
+    initialTab: undefined,
+  },
+)
 
 const route = useRoute()
 const router = useRouter()
 const { user } = useAuth()
 
 const llmConfigured = computed(() => Boolean(user.value?.llm_configured))
+
+function resolveTab(): InicioTabKey {
+  if (props.initialTab) return props.initialTab
+  return parseInicioTab(route?.query?.aba)
+}
 
 const {
   activeTab,
@@ -37,41 +44,27 @@ const {
   init,
   fetchActiveTab,
   resetFilters,
-} = useInicioData(parseInicioTab(route?.query?.aba))
-
-const tabs: Array<{ key: InicioTabKey; label: string; subtitle: string; icon: typeof LayoutGrid }> = [
-  { key: 'visao-geral', label: 'Visão Geral', subtitle: 'Panorama das 4 bases', icon: LayoutGrid },
-  { key: 'pesquisa', label: 'Pesquisa e Produção', subtitle: 'Projetos · Bolsas · Produção · Grupos', icon: FlaskConical },
-  { key: 'extensao', label: 'Extensão e Comunidade', subtitle: 'Ações · Público · Equipe · Fomento', icon: Handshake },
-]
+} = useInicioData(resolveTab())
 
 onMounted(() => {
+  // Retrocompatibilidade para links ?aba=pesquisa ou ?aba=extensao em /inicio
+  if (route?.path === '/inicio' && (route?.query?.aba === 'pesquisa' || route?.query?.aba === 'extensao')) {
+    const dest = route.query.aba === 'pesquisa' ? '/inicio/pesquisa' : '/inicio/extensao'
+    void router.replace({ path: dest })
+  }
   void init()
 })
 
 watch(
-  () => route.query?.aba,
-  (aba) => {
-    const parsed = parseInicioTab(aba)
-    if (parsed !== activeTab.value) {
-      activeTab.value = parsed
+  () => [props.initialTab, route?.query?.aba],
+  () => {
+    const next = resolveTab()
+    if (next !== activeTab.value) {
+      activeTab.value = next
       void fetchActiveTab()
     }
   },
 )
-
-function selectTab(tab: InicioTabKey) {
-  if (activeTab.value === tab) return
-  activeTab.value = tab
-  const nextQuery = { ...(route.query || {}) }
-  if (tab === 'visao-geral') {
-    delete nextQuery.aba
-  } else {
-    nextQuery.aba = tab
-  }
-  void router.replace({ path: '/inicio', query: nextQuery })
-  void fetchActiveTab()
-}
 
 function handleFilterPatch(patch: Partial<InicioFiltersState>) {
   Object.assign(filters, patch)
@@ -99,7 +92,7 @@ const activeAvisos = computed<string[]>(() => {
 <template>
   <div class="min-h-screen bg-primary p-4 text-text-primary md:p-8">
     <div class="mx-auto max-w-6xl space-y-6">
-      <!-- Cabeçalho -->
+      <!-- Cabeçalho fixo -->
       <header class="flex flex-wrap items-start justify-between gap-4">
         <div class="space-y-1.5">
           <h1 class="flex items-center gap-3 text-3xl font-bold tracking-[-0.03em] text-text-primary">
@@ -107,7 +100,8 @@ const activeAvisos = computed<string[]>(() => {
             Início
           </h1>
           <p class="max-w-3xl text-sm text-text-secondary">
-            Indicadores de <strong>Pesquisa</strong> e <strong>Extensão</strong> do <strong>IFES Campus Serra</strong>.
+            Indicadores de <strong>Pesquisa</strong> e <strong>Extensão</strong> do
+            <strong data-testid="inicio-escopo-campus">IFES Campus Serra</strong>.
           </p>
         </div>
 
@@ -123,31 +117,8 @@ const activeAvisos = computed<string[]>(() => {
         </button>
       </header>
 
-      <!-- Navegação de sub-abas -->
-      <div
-        role="tablist"
-        aria-label="Seções do painel Início"
-        class="flex w-fit max-w-full flex-wrap items-center gap-1.5 rounded-xl border border-border-standard/70 bg-surface p-1.5 shadow-sm"
-      >
-        <button
-          v-for="tab in tabs"
-          :key="tab.key"
-          type="button"
-          role="tab"
-          :aria-selected="activeTab === tab.key"
-          :data-testid="`inicio-subtab-${tab.key}`"
-          :class="[
-            'flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm transition-all duration-150',
-            activeTab === tab.key
-              ? 'bg-accent font-semibold text-white shadow-sm'
-              : 'font-medium text-text-secondary hover:bg-accent-light/70 hover:text-text-primary',
-          ]"
-          @click="selectTab(tab.key)"
-        >
-          <component :is="tab.icon" class="h-4 w-4" stroke-width="2" />
-          <span>{{ tab.label }}</span>
-        </button>
-      </div>
+      <!-- Navegação em 2 níveis -->
+      <InicioPortalNav />
 
       <!-- Barra de filtros -->
       <InicioFiltersBar
@@ -180,7 +151,7 @@ const activeAvisos = computed<string[]>(() => {
         </button>
       </div>
 
-      <!-- Conteúdo das sub-abas -->
+      <!-- Conteúdo das 3 frentes -->
       <InicioVisaoGeralTab
         v-if="activeTab === 'visao-geral'"
         :data="visaoGeral"
