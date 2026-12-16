@@ -1305,6 +1305,91 @@ fn setup_core(app: &tauri::App) -> Result<Arc<Core>, Box<dyn std::error::Error>>
     Ok(core)
 }
 
+#[cfg(target_os = "linux")]
+fn detectar_navegador_padrao_linux() -> (Option<String>, Option<&'static str>) {
+    let Ok(out) = Command::new("xdg-settings").args(["get", "default-web-browser"]).output() else {
+        return (None, None);
+    };
+    if !out.status.success() {
+        return (None, None);
+    }
+    let raw = String::from_utf8_lossy(&out.stdout).trim().to_lowercase();
+    let known: &[(&str, &str, &str)] = &[
+        ("chrome", "Google Chrome", "Chrome"),
+        ("chromium", "Chromium", "Chromium"),
+        ("firefox", "Firefox", "Firefox"),
+        ("brave", "Brave", "Brave"),
+        ("edge", "Microsoft Edge", "Edge"),
+        ("opera", "Opera", "Opera"),
+        ("vivaldi", "Vivaldi", "Vivaldi"),
+        ("zen", "Zen Browser", "Zen"),
+        ("epiphany", "GNOME Web", "Web"),
+    ];
+    for (needle, friendly, wm_hint) in known {
+        if raw.contains(needle) {
+            return (Some((*friendly).to_string()), Some(*wm_hint));
+        }
+    }
+    (None, None)
+}
+
+/// Abre uma URL HTTP(S) no navegador padrão do sistema operacional (WebKitGTK bloqueia `target="_blank"`).
+/// Retorna o nome amigável do navegador padrão quando detectável.
+#[tauri::command]
+fn abrir_url_externa(url: String) -> Result<Option<String>, String> {
+    let trimmed = url.trim();
+    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://"))
+        || trimmed.chars().any(|c| c.is_control() || c.is_whitespace())
+    {
+        return Err("URL inválida: apenas links http:// ou https:// são permitidos.".into());
+    }
+
+    #[cfg(target_os = "linux")]
+    let (browser_name, wm_hint) = detectar_navegador_padrao_linux();
+    #[cfg(not(target_os = "linux"))]
+    let browser_name: Option<String> = None;
+
+    #[cfg(target_os = "linux")]
+    let mut cmd = {
+        let mut c = Command::new("xdg-open");
+        c.arg(trimmed);
+        c
+    };
+
+    #[cfg(target_os = "macos")]
+    let mut cmd = {
+        let mut c = Command::new("open");
+        c.arg(trimmed);
+        c
+    };
+
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        let mut c = Command::new("rundll32");
+        c.args(["url.dll,FileProtocolHandler", trimmed]);
+        c
+    };
+
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("Não foi possível abrir o link no navegador: {e}"))?;
+
+    // Best-effort no X11 para trazer o navegador já aberto à frente (em Wayland o compositor controla o foco).
+    #[cfg(target_os = "linux")]
+    if let Some(hint) = wm_hint {
+        let _ = Command::new("wmctrl")
+            .args(["-a", hint])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+    }
+
+    Ok(browser_name)
+}
+
 pub fn run() {
     migrate_legacy_data();
     let builder = tauri::Builder::default();
@@ -1338,7 +1423,8 @@ pub fn run() {
             dados_status,
             dados_verificar,
             dados_instalar,
-            exportar_arquivo
+            exportar_arquivo,
+            abrir_url_externa
         ])
         .build(tauri::generate_context!())
         .expect("erro ao iniciar o Adito")
