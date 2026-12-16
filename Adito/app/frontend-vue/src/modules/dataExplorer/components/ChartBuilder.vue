@@ -72,6 +72,7 @@ const expanded = ref<string[]>([])
 const menuFor = ref('')
 const dragged = ref<Field | null>(null)
 const dropTarget = ref<Area | ''>('')
+const pressedField = ref<Field | null>(null)
 const highlighted = ref<Area | ''>('')
 const chosenKind = ref<Kind | ''>('')
 const limit = ref(12)
@@ -490,7 +491,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
   <div class="grid grid-cols-1 items-start gap-5 @3xl:grid-cols-[minmax(0,1fr)_300px] @6xl:grid-cols-[260px_minmax(0,1fr)_320px]">
     <aside class="rounded-xl border border-border-subtle bg-surface p-3 shadow-card @3xl:col-start-2 @3xl:row-start-1 @6xl:sticky @6xl:top-4 @6xl:col-start-1" aria-label="Tabelas e colunas">
       <p class="eyebrow mb-1 px-1.5">Tabelas e colunas</p>
-      <p class="mb-2 px-1.5 text-[11px] text-text-muted">Clique numa coluna ou arraste para os passos à direita. As colunas apagadas não cruzam com o que você mede.</p>
+      <p class="mb-2 px-1.5 text-xs text-text-muted">Clique numa coluna ou arraste para os passos à direita. As colunas apagadas não cruzam com o que você mede.</p>
       <ul class="max-h-[40vh] space-y-0.5 overflow-y-auto overscroll-contain pr-1 @6xl:max-h-[70vh]" role="tree" aria-label="Tabelas">
         <li v-for="folder in folders" :key="folder.name" role="treeitem" :aria-expanded="expanded.includes(folder.name)">
           <button
@@ -502,13 +503,13 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
             <component :is="expanded.includes(folder.name) ? FolderOpen : Folder" :size="15" class="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
             <span class="min-w-0">
               {{ folder.label }}
-              <span v-if="folderLink(folder.name)" class="mt-0.5 flex items-center gap-1 text-[11px] font-normal text-accent">
+              <span v-if="folderLink(folder.name)" class="mt-0.5 flex items-center gap-1 text-xs font-normal text-accent">
                 <Link2 :size="11" aria-hidden="true" />{{ folderLink(folder.name) }}
               </span>
             </span>
           </button>
           <div v-if="expanded.includes(folder.name)" class="ml-4 border-l border-border-subtle pl-1.5">
-            <p class="px-1.5 pb-1 text-[11px] text-text-muted">Cada linha é {{ folder.row }}.</p>
+            <p class="px-1.5 pb-1 text-xs text-text-muted">Cada linha é {{ folder.row }}.</p>
             <ul role="group">
               <li v-for="field in folder.fields" :key="fieldKey(field)" role="none">
                 <button
@@ -516,22 +517,24 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
                   draggable="true"
                   :aria-expanded="field.count ? undefined : menuFor === fieldKey(field)"
                   :class="[
-                    'flex w-full cursor-grab items-start gap-1.5 rounded-md px-1.5 py-1 text-left text-[13px] transition-colors hover:bg-[var(--conv-hover)] active:cursor-grabbing',
+                    'flex w-full cursor-grab items-start gap-1.5 rounded-md px-1.5 py-1 text-left text-xs transition-colors hover:bg-[var(--conv-hover)] active:cursor-grabbing',
                     field.count ? 'font-medium text-text-primary' : 'text-text-secondary',
                     values.length && !field.count && !canAdd(field, 'x') && !canAdd(field, 'filters') ? 'opacity-40' : ''
                   ]"
                   :title="fieldTitle(field)"
-                  @click="onPick(field)"
+                  @mousedown="pressedField = field"
+                  @mouseup="pressedField = null"
+                  @click="pressedField = null; onPick(field)"
                   @mouseenter="hoverSamples(field)"
                   @mouseleave="hoverSamples(null)"
-                  @dragstart="dragged = field"
-                  @dragend="dragged = null; dropTarget = ''"
+                  @dragstart="dragged = pressedField ?? field; pressedField = null"
+                  @dragend="dragged = null; pressedField = null; dropTarget = ''"
                 >
                   <component :is="field.count ? Sigma : field.time ? Calendar : field.numeric ? Hash : Type" :size="13" class="mt-0.5 shrink-0 text-text-muted" aria-hidden="true" />
                   <span class="min-w-0 break-words">{{ field.label }}</span>
                 </button>
                 <div v-if="menuFor === fieldKey(field)" class="my-1 ml-5 grid gap-0.5 rounded-lg border border-border-subtle bg-surface-elevated p-1" role="group" :aria-label="`Usar ${field.label} em`">
-                  <p v-if="exampleText(field)" class="px-2 pb-1 pt-0.5 text-[11px] text-text-muted">Exemplos: {{ exampleText(field) }}</p>
+                  <p v-if="exampleText(field)" class="px-2 pb-1 pt-0.5 text-xs text-text-muted">Exemplos: {{ exampleText(field) }}</p>
                   <button
                     v-for="step in STEPS"
                     :key="step.id"
@@ -580,7 +583,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
               :model-value="kind"
               :options="kindOptions"
               size="sm"
-              class="w-56"
+              class="w-full max-w-[14rem]"
               @update:model-value="chosenKind = $event as Kind"
             />
             <template v-if="x && kind !== 'card'">
@@ -660,12 +663,12 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
               {{ sqlCopied ? 'Copiado' : 'Copiar SQL' }}
             </button>
           </div>
-          <pre class="max-h-48 overflow-auto overscroll-contain whitespace-pre-wrap break-words rounded-lg bg-surface-elevated p-3 font-mono text-[11px] text-text-secondary">{{ result.sql }}</pre>
+          <pre class="max-h-48 overflow-auto overscroll-contain whitespace-pre-wrap break-words rounded-lg bg-surface-elevated p-3 font-mono text-xs text-text-secondary">{{ result.sql }}</pre>
         </div>
       </div>
     </section>
 
-    <aside class="space-y-3 rounded-xl border border-border-subtle bg-surface p-4 shadow-card @3xl:col-start-2 @3xl:row-start-2 @6xl:sticky @6xl:top-4 @6xl:col-start-3 @6xl:row-start-1" aria-label="Montagem do gráfico">
+    <aside class="space-y-2.5 rounded-xl border border-border-subtle bg-surface p-3.5 shadow-card @3xl:col-start-2 @3xl:row-start-2 @6xl:sticky @6xl:top-4 @6xl:col-start-3 @6xl:row-start-1" aria-label="Montagem do gráfico">
       <div class="flex items-center justify-between gap-2">
         <p class="eyebrow">Montagem do gráfico</p>
         <button
@@ -695,17 +698,17 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
         @drop.prevent="onDrop(step.id)"
       >
         <p class="flex items-center gap-2 text-sm font-semibold text-text-primary">
-          <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--brand-primary)] text-[11px] text-white">{{ index + 1 }}</span>
+          <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--brand-primary)] text-xs text-white">{{ index + 1 }}</span>
           {{ step.label }}
         </p>
-        <p class="mb-2 mt-0.5 pl-7 text-[11px] text-text-muted">{{ step.hint }}</p>
+        <p class="mb-2 mt-0.5 pl-7 text-xs text-text-muted">{{ step.hint }}</p>
 
         <div v-if="step.id === 'values'" class="space-y-1.5">
           <div v-for="(value, position) in values.slice(0, 1)" :key="position" :class="[chipClass, 'flex-col']">
             <div class="flex w-full items-start gap-2">
               <span class="min-w-0 flex-1 break-words">
                 {{ value.label }}
-                <span class="block text-[11px] text-text-muted">{{ folderLabel(value.view) }}</span>
+                <span class="block text-xs text-text-muted">{{ folderLabel(value.view) }}</span>
               </span>
               <button type="button" :class="removeClass" :aria-label="`Remover ${valueLabel(value)}`" @click="removeValue(position)"><X :size="13" aria-hidden="true" /></button>
             </div>
@@ -734,7 +737,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
 
         <template v-else-if="step.id === 'x'">
           <div v-if="x" :class="chipClass">
-            <span class="min-w-0 flex-1 break-words">{{ x.label }}<span class="block text-[11px] text-text-muted">{{ folderLabel(x.view) }}</span></span>
+            <span class="min-w-0 flex-1 break-words">{{ x.label }}<span class="block text-xs text-text-muted">{{ folderLabel(x.view) }}</span></span>
             <button type="button" :class="removeClass" :aria-label="`Remover ${x.label}`" @click="x = null; legend = null"><X :size="13" aria-hidden="true" /></button>
           </div>
           <ExplorerSelect v-else-if="values.length" id="builder-pick-x" model-value="" :options="optionsFor('x')" placeholder="Escolha a coluna" size="sm" @update:model-value="addFromSelect($event, 'x')" />
@@ -745,7 +748,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
             <div class="flex w-full items-start gap-2">
               <span class="min-w-0 flex-1 break-words">
                 {{ value.label }}
-                <span class="block text-[11px] text-text-muted">{{ folderLabel(value.view) }}</span>
+                <span class="block text-xs text-text-muted">{{ folderLabel(value.view) }}</span>
               </span>
               <button type="button" :class="removeClass" :aria-label="`Remover ${valueLabel(value)}`" @click="removeValue(position + 1)"><X :size="13" aria-hidden="true" /></button>
             </div>
@@ -760,11 +763,11 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
             />
           </div>
           <div v-if="legend" :class="chipClass">
-            <span class="min-w-0 flex-1 break-words">{{ legend.label }}<span class="block text-[11px] text-text-muted">{{ folderLabel(legend.view) }}</span></span>
+            <span class="min-w-0 flex-1 break-words">{{ legend.label }}<span class="block text-xs text-text-muted">{{ folderLabel(legend.view) }}</span></span>
             <button type="button" :class="removeClass" :aria-label="`Remover ${legend.label}`" @click="legend = null"><X :size="13" aria-hidden="true" /></button>
           </div>
           <template v-else-if="x">
-            <p class="text-[11px] text-text-muted">Outra medida (pode ser de outra tabela):</p>
+            <p class="text-xs text-text-muted">Outra medida (pode ser de outra tabela):</p>
             <div class="flex flex-wrap gap-1.5">
               <button
                 v-for="folder in folders.filter(item => canAdd(item.fields[0], 'values'))"
@@ -777,12 +780,12 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
               </button>
             </div>
             <template v-if="values.length === 1">
-              <p class="text-[11px] text-text-muted">Ou uma coluna:</p>
+              <p class="text-xs text-text-muted">Ou uma coluna:</p>
               <ExplorerSelect id="builder-pick-legend" model-value="" :options="optionsFor('legend')" placeholder="Escolha a coluna" size="sm" @update:model-value="addFromSelect($event, 'legend')" />
             </template>
           </template>
           <template v-if="compareField && samplesOf(compareField).length">
-            <p class="pt-1 text-[11px] text-text-muted">Só estes valores de {{ compareField.label.toLowerCase() }} (nenhum marcado = todos):</p>
+            <p class="pt-1 text-xs text-text-muted">Só estes valores de {{ compareField.label.toLowerCase() }} (nenhum marcado = todos):</p>
             <div class="max-h-36 space-y-0.5 overflow-y-auto overscroll-contain">
               <label v-for="item in samplesOf(compareField).map(sample => String(sample.value))" :key="item" class="flex cursor-pointer items-start gap-2 rounded px-1 py-0.5 text-xs text-text-secondary hover:bg-surface">
                 <input type="checkbox" class="mt-0.5 accent-[var(--brand-primary)]" :checked="!!onlyFilter(compareField)?.values.includes(item)" @change="toggleOnly(compareField, item)" />
@@ -807,7 +810,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
         <div v-else class="space-y-2">
           <div v-for="(filter, position) in filters" :key="position" class="space-y-1.5 rounded-lg border border-border-subtle bg-surface-elevated p-2">
             <div class="flex items-start gap-2 text-sm text-text-primary">
-              <span class="min-w-0 flex-1 break-words">{{ filter.label }}<span class="block text-[11px] text-text-muted">{{ folderLabel(filter.view) }}{{ filter.own ? ' · padrão, só nesta tabela' : '' }}</span></span>
+              <span class="min-w-0 flex-1 break-words">{{ filter.label }}<span class="block text-xs text-text-muted">{{ folderLabel(filter.view) }}{{ filter.own ? ' · padrão, só nesta tabela' : '' }}</span></span>
               <button type="button" :class="removeClass" :aria-label="`Remover filtro de ${filter.label}`" @click="filters.splice(position, 1)"><X :size="13" aria-hidden="true" /></button>
             </div>
             <ExplorerSelect :id="`builder-op-${position}`" :model-value="filter.op" :options="opOptions" size="sm" @update:model-value="filter.op = $event as Op; unown(filter)" />

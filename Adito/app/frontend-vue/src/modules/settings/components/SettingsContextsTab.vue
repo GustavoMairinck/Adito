@@ -399,12 +399,12 @@ defineExpose({
 
     <!-- Carregar e indexar contextos -->
     <div class="premium-card overflow-hidden">
-      <div class="flex flex-col gap-6 p-6 md:flex-row md:items-center md:justify-between md:p-8">
-        <div class="flex items-center gap-5">
+      <div class="flex flex-col gap-6 p-6 xl:flex-row xl:items-center xl:justify-between md:p-8">
+        <div class="flex min-w-0 items-center gap-5">
           <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-accent/20 bg-accent/10">
             <Database class="h-7 w-7 text-accent" stroke-width="1.5" />
           </div>
-          <div class="space-y-1">
+          <div class="min-w-0 space-y-1">
             <h2 class="text-lg font-semibold text-text-primary">Carregar e indexar contextos</h2>
             <p class="max-w-xl text-sm leading-relaxed text-text-secondary">
               Lê os contextos do app e da sua pasta de dados, confere se as tabelas existem no dados.db e

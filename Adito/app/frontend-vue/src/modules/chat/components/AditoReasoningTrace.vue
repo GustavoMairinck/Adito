@@ -120,7 +120,7 @@ async function copyCode(stepId: string, code: string) {
           </span>
           <span
             v-if="!isLoading && (durationText || timeText)"
-            class="text-[11px] text-text-muted tabular-nums"
+            class="text-xs text-text-muted tabular-nums"
           >
             <template v-if="durationText">{{ durationText }}</template>
             <template v-if="durationText && timeText"> · </template>
@@ -194,7 +194,7 @@ async function copyCode(stepId: string, code: string) {
                   <li
                     v-for="(detail, detailIdx) in step.details"
                     :key="`${step.id}-detail-${detailIdx}`"
-                    class="text-[11px] leading-relaxed text-text-muted break-words [overflow-wrap:anywhere]"
+                    class="text-xs leading-relaxed text-text-muted break-words [overflow-wrap:anywhere]"
                   >
                     {{ detail }}
                   </li>
@@ -205,12 +205,12 @@ async function copyCode(stepId: string, code: string) {
                   class="mt-2 min-w-0 max-w-full overflow-hidden rounded-lg border border-border-subtle bg-surface-elevated/70"
                 >
                   <div class="flex items-center justify-between border-b border-border-subtle/70 px-2.5 py-1">
-                    <span class="font-mono text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                    <span class="font-mono text-xs font-semibold uppercase tracking-wider text-text-muted">
                       {{ step.language || 'sql' }}
                     </span>
                     <button
                       type="button"
-                      class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
+                      class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-semibold text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
                       :title="copiedStepId === step.id ? 'SQL copiado' : 'Copiar SQL'"
                       @click.stop="copyCode(step.id, step.code)"
                     >
@@ -219,7 +219,7 @@ async function copyCode(stepId: string, code: string) {
                       <span>{{ copiedStepId === step.id ? 'Copiado' : 'Copiar' }}</span>
                     </button>
                   </div>
-                  <pre class="max-w-full overflow-x-auto p-2.5 font-mono text-[11px] leading-relaxed text-text-primary whitespace-pre">{{ step.code }}</pre>
+                  <pre class="max-w-full overflow-x-auto p-2.5 font-mono text-xs leading-relaxed text-text-primary whitespace-pre">{{ step.code }}</pre>
                 </div>
               </div>
             </li>

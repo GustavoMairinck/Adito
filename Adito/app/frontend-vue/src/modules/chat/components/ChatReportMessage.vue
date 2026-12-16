@@ -171,7 +171,7 @@ onBeforeUnmount(() => {
 
       <article class="rounded-2xl border border-border-subtle bg-surface shadow-premium overflow-hidden" :aria-label="`Relatório: ${report.title}`">
         <header class="border-b border-border-subtle bg-surface-elevated/50 px-5 py-4 dark:border-white/[0.06]">
-          <span class="inline-flex items-center gap-1.5 rounded-full bg-accent/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-accent">
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-accent">
             <FileText class="h-3.5 w-3.5" />
             Relatório
           </span>
@@ -182,7 +182,7 @@ onBeforeUnmount(() => {
             <template v-if="dataVersion"> · Dados de {{ dataVersion }}</template>
             · {{ report.sections.length }} {{ report.sections.length === 1 ? 'seção' : 'seções' }}
           </p>
-          <p class="mt-1 text-[11px] text-text-muted">Números calculados diretamente dos dados atuais, sem uso de IA.</p>
+          <p class="mt-1 text-xs text-text-muted">Números calculados diretamente dos dados atuais, sem uso de IA.</p>
         </header>
 
         <section
@@ -220,7 +220,7 @@ onBeforeUnmount(() => {
             v-else-if="view.kind === 'scalar'"
             class="mt-4 inline-flex flex-col rounded-xl border border-border-subtle bg-surface-elevated/50 px-5 py-3"
           >
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-text-muted">{{ view.label }}</span>
+            <span class="text-xs font-semibold uppercase tracking-wider text-text-muted">{{ view.label }}</span>
             <span class="text-3xl font-semibold text-primary dark:text-slate-100">{{ view.value }}</span>
           </div>
 
@@ -232,7 +232,7 @@ onBeforeUnmount(() => {
               :row-limit="10"
             />
             <ChatResultTable :rows="view.rows" :field-formats="section.fieldFormats" />
-            <p class="mt-2 px-1 text-[11px] font-medium text-text-muted">
+            <p class="mt-2 px-1 text-xs font-medium text-text-muted">
               Mostrando {{ view.rows.length }} de {{ view.total }} registros
             </p>
           </template>

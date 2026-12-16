@@ -146,59 +146,64 @@ const starterCategories = [
   {
     key: 'pesquisa',
     label: 'Pesquisa',
-    subtitle: 'Projetos & SigPesq',
+    subtitle: 'Projetos e Orientações',
     questions: [
       'Quantos projetos de pesquisa estão cadastrados por área de conhecimento?',
-      'Quais pesquisadores coordenam mais projetos de pesquisa ativos?',
-      'Qual a distribuição de projetos de pesquisa por campus e natureza?'
+      'Quais pesquisadores coordenam mais projetos de pesquisa aprovados?',
+      'Quantas orientações de pesquisa existem por modalidade (bolsistas e voluntários) e por agência financiadora?'
     ]
   },
   {
     key: 'extensao',
     label: 'Extensão',
-    subtitle: 'Ações & SRC',
+    subtitle: 'Ações, Equipes e Público Atendido',
     questions: [
-      'Quantas ações e atividades de extensão foram registradas por área?',
-      'Qual o total de participantes certificados nas atividades de extensão?',
-      'Quais ações de extensão possuem maior carga horária acumulada?'
+      'Quantas ações de extensão foram registradas por tipo de ação e órgão de fomento?',
+      'Quantos extensionistas e bolsistas distintos atuam nas equipes de execução das ações de extensão?',
+      'Qual o total de público atendido certificado e a carga horária acumulada nas ações de extensão?'
     ]
   },
   {
     key: 'grupos',
-    label: 'Grupos CNPq',
-    subtitle: 'Diretório & Linhas',
+    label: 'Grupos de Pesquisa',
+    subtitle: 'Grupos e Membros',
     questions: [
       'Quais grupos de pesquisa estão certificados no diretório do CNPq?',
-      'Quantas linhas de pesquisa e membros ativos existem por grupo?',
-      'Qual a evolução de criação dos grupos de pesquisa por ano?'
+      'Quais grupos de pesquisa certificados possuem mais membros ativos?',
+      'Qual a evolução de criação dos grupos de pesquisa por ano e área de conhecimento?'
     ]
   },
   {
     key: 'producao',
-    label: 'Produção Lattes',
-    subtitle: 'Artigos, Livros & Patentes',
+    label: 'Produção Científica',
+    subtitle: 'Artigos, Eventos e Patentes',
     questions: [
-      'Qual a evolução anual de artigos publicados e trabalhos em eventos?',
-      'Quantos livros, capítulos e patentes foram registrados pelos pesquisadores?',
-      'Quais grandes áreas concentram o maior volume de produção científica?'
+      'Qual a evolução anual de artigos em periódicos e trabalhos completos em congressos?',
+      'Quantos livros, capítulos, patentes e softwares foram registrados pelos pesquisadores?',
+      'Quais são os 10 veículos de publicação com maior número de artigos em periódicos?'
     ]
   },
   {
     key: 'pesquisadores',
     label: 'Pesquisadores',
-    subtitle: 'Docentes & Orientações',
+    subtitle: 'Currículos, Titulação e Bolsas',
     questions: [
-      'Qual a distribuição de pesquisadores por titulação acadêmica?',
-      'Quantas orientações concluídas e em andamento constam nos currículos?',
-      'Quais pesquisadores possuem bolsa de produtividade ou mais orientações?'
+      'Qual a distribuição dos pesquisadores com currículo Lattes por titulação acadêmica?',
+      'Quantos pesquisadores com currículo Lattes possuem bolsa de produtividade do CNPq (PQ ou DT) por categoria?',
+      'Quais pesquisadores possuem o currículo Lattes atualizado mais recentemente?'
     ]
   }
 ]
 
 const scrollToBottom = async () => {
   await nextTick()
+  const container = document.querySelector<HTMLElement>('[data-testid="chat-scroll-container"]')
+  if (container) {
+    container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' })
+    return
+  }
   const anchor = document.getElementById('chat-bottom-anchor')
-  anchor?.scrollIntoView({ behavior: 'smooth' })
+  anchor?.scrollIntoView({ behavior: 'smooth', block: 'end' })
 }
 
 // Só rola com mensagem nova ou texto chegando no fim; abrir SQL ou trocar gráfico lá em cima não rola.

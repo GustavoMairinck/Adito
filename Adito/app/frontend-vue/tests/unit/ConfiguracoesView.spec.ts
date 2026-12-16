@@ -80,6 +80,7 @@ vi.mock('@/common/composables/useAtualizacoes', async () => {
 
 import ConfiguracoesView from '@/modules/settings/views/ConfiguracoesView.vue'
 import { _resetAtualizacoes, AUTO_UPDATE_STORAGE_KEY } from '@/common/composables/useAtualizacoes'
+import { FONT_SCALE_STORAGE_KEY } from '@/common/composables/useFontScale'
 
 function makeStatus(overrides: Partial<LlmConfigStatus> = {}): LlmConfigStatus {
   return {
@@ -229,12 +230,12 @@ describe('ConfiguracoesView.vue', () => {
     document.body.innerHTML = ''
   })
 
-  it('exibe as 4 abas unificadas sem Base de conhecimento e abre Provedor de IA por padrão', async () => {
+  it('exibe as 5 abas unificadas sem Base de conhecimento e abre Provedor de IA por padrão', async () => {
     const wrapper = trackMount(mount(ConfiguracoesView))
     await flushPromises()
 
     const tabLabels = wrapper.findAll('[role="tab"]').map((t) => t.text().trim())
-    expect(tabLabels).toEqual(['Provedor de IA', 'Contextos de dados', 'Auditoria SQL', 'Sistema'])
+    expect(tabLabels).toEqual(['Provedor de IA', 'Contextos de dados', 'Auditoria SQL', 'Aparência', 'Sistema'])
     expect(wrapper.text()).not.toContain('Base de conhecimento')
     expect(wrapper.text()).not.toContain('Wipe & Retrain')
 
@@ -628,6 +629,62 @@ describe('ConfiguracoesView.vue', () => {
     expect(wrapper.text()).toContain('Não configurada')
   })
 
+  it('permite alterar e persistir os 5 níveis de tamanho da fonte via régua e botões A-/A+ na aba Aparência', async () => {
+    localStorage.removeItem(FONT_SCALE_STORAGE_KEY)
+    delete document.documentElement.dataset.fontScale
+
+    const wrapper = trackMount(mount(ConfiguracoesView))
+    await flushPromises()
+    await clickTab(wrapper, 'Aparência')
+
+    expect(wrapper.text()).toContain('Tamanho da fonte')
+    expect(wrapper.get('[data-testid="font-scale-preview"]').text()).toContain('Pré-visualização ao vivo')
+    expect(wrapper.get('[data-testid="font-scale-current-label"]').text()).toBe('Médio')
+    expect(wrapper.find('[data-testid="font-scale-reset"]').exists()).toBe(false)
+
+    const muitoPequenoBtn = wrapper.get('[data-testid="font-scale-muito-pequeno"]')
+    const pequenoBtn = wrapper.get('[data-testid="font-scale-pequeno"]')
+    const padraoBtn = wrapper.get('[data-testid="font-scale-padrao"]')
+    const grandeBtn = wrapper.get('[data-testid="font-scale-grande"]')
+    const muitoGrandeBtn = wrapper.get('[data-testid="font-scale-muito-grande"]')
+    const decBtn = wrapper.get<HTMLButtonElement>('[data-testid="font-scale-decrease"]')
+    const incBtn = wrapper.get<HTMLButtonElement>('[data-testid="font-scale-increase"]')
+
+    expect(padraoBtn.attributes('aria-checked')).toBe('true')
+    expect(decBtn.element.disabled).toBe(false)
+    expect(incBtn.element.disabled).toBe(false)
+
+    // Diminui até Pequeno (tamanho original) e Muito pequeno via A-
+    await decBtn.trigger('click')
+    expect(pequenoBtn.attributes('aria-checked')).toBe('true')
+    expect(document.documentElement.dataset.fontScale).toBe('pequeno')
+    expect(localStorage.getItem(FONT_SCALE_STORAGE_KEY)).toBe('pequeno')
+    expect(wrapper.find('[data-testid="font-scale-reset"]').exists()).toBe(true)
+
+    await decBtn.trigger('click')
+    expect(muitoPequenoBtn.attributes('aria-checked')).toBe('true')
+    expect(decBtn.element.disabled).toBe(true)
+    expect(document.documentElement.dataset.fontScale).toBe('muito-pequeno')
+
+    // Seleciona Grande e avança até Muito grande via A+
+    await grandeBtn.trigger('click')
+    expect(grandeBtn.attributes('aria-checked')).toBe('true')
+    expect(document.documentElement.dataset.fontScale).toBe('grande')
+
+    await incBtn.trigger('click')
+    expect(muitoGrandeBtn.attributes('aria-checked')).toBe('true')
+    expect(incBtn.element.disabled).toBe(true)
+    expect(document.documentElement.dataset.fontScale).toBe('muito-grande')
+    expect(localStorage.getItem(FONT_SCALE_STORAGE_KEY)).toBe('muito-grande')
+
+    // Restaura para o padrão
+    await wrapper.get('[data-testid="font-scale-reset"]').trigger('click')
+    expect(padraoBtn.attributes('aria-checked')).toBe('true')
+    expect(document.documentElement.dataset.fontScale).toBe('padrao')
+    expect(localStorage.getItem(FONT_SCALE_STORAGE_KEY)).toBe('padrao')
+    expect(wrapper.find('[data-testid="font-scale-reset"]').exists()).toBe(false)
+  })
+
   it('exibe avisos de busca semântica desligada e modelo local indisponível no card IA em Operação', async () => {
     getVersionMock.mockRejectedValueOnce(new Error('fora do Tauri'))
     callMock.mockImplementation((method: string) => {
@@ -687,34 +744,37 @@ describe('ConfiguracoesView.vue', () => {
     expect((syncBtn!.element as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('exibe tags Beta (Gemini e Mistral AI no topo) e Alpha com aviso ao selecionar provedor Alpha', async () => {
+  it('mantém Gemini e Mistral AI no topo sem tag Beta e exibe Alpha com aviso ao selecionar provedor Alpha', async () => {
     const wrapper = trackMount(mount(ConfiguracoesView))
     await flushPromises()
 
-    // Gemini (padrão) é Beta e não exibe aviso Alpha
-    expect(wrapper.get('[data-testid="provider-maturity-selected-gemini"]').text()).toBe('Beta')
+    // Gemini (padrão) não exibe tag Beta nem aviso Alpha
+    expect(wrapper.find('[data-testid="provider-maturity-selected-gemini"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="provider-alpha-aviso"]').exists()).toBe(false)
 
-    // Abre dropdown: Gemini e Mistral AI aparecem no topo como Beta; OpenAI e demais como Alpha
+    // Abre dropdown: Gemini e Mistral AI aparecem no topo sem tag Beta; OpenAI e demais como Alpha
     await wrapper.get('#llm-provider').trigger('click')
     const options = wrapper.findAll('[role="option"]')
     expect(options[0].text()).toContain('Gemini')
     expect(options[1].text()).toContain('Mistral AI')
-    expect(wrapper.get('[data-testid="provider-maturity-gemini"]').text()).toBe('Beta')
-    expect(wrapper.get('[data-testid="provider-maturity-mistral"]').text()).toBe('Beta')
+    expect(wrapper.find('[data-testid="provider-maturity-gemini"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="provider-maturity-mistral"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="provider-maturity-openai"]').text()).toBe('Alpha')
     expect(wrapper.get('[data-testid="provider-maturity-ollama"]').text()).toBe('Alpha')
 
-    // Seleciona Mistral AI (Beta): sem aviso Alpha
+    // Seleciona Mistral AI: sem tag Beta e sem aviso Alpha
     await options[1].trigger('mousedown')
     await flushPromises()
-    expect(wrapper.get('[data-testid="provider-maturity-selected-mistral"]').text()).toBe('Beta')
+    expect(wrapper.find('[data-testid="provider-maturity-selected-mistral"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="provider-alpha-aviso"]').exists()).toBe(false)
 
-    // Seleciona OpenAI (Alpha): exibe badge Alpha e aviso discreto
+    // Seleciona OpenAI (Alpha): exibe badge Alpha e aviso discreto sem mencionar (Beta)
     await selectProviderOption(wrapper, 'OpenAI')
     await flushPromises()
     expect(wrapper.get('[data-testid="provider-maturity-selected-openai"]').text()).toBe('Alpha')
-    expect(wrapper.get('[data-testid="provider-alpha-aviso"]').text()).toContain('Provedor em fase Alpha')
+    const avisoText = wrapper.get('[data-testid="provider-alpha-aviso"]').text()
+    expect(avisoText).toContain('Provedor em fase Alpha')
+    expect(avisoText).toContain('Gemini')
+    expect(avisoText).not.toContain('(Beta)')
   })
 })

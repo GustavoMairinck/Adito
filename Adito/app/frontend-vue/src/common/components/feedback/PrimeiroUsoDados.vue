@@ -98,7 +98,7 @@ async function baixar() {
             <span
               data-testid="chave-counter"
               :class="[
-                'text-[11px] font-medium tabular-nums',
+                'text-xs font-medium tabular-nums',
                 isValidHexKey
                   ? 'text-emerald-700 dark:text-emerald-300'
                   : 'text-text-muted',
