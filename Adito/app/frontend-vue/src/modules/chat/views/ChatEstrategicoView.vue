@@ -540,18 +540,18 @@ const handleExport = async ({ message, format }: { message: ChatMessage; format:
 
     <transition
       enter-active-class="transition duration-300 ease-out"
-      enter-from-class="opacity-0 translate-y-2"
+      enter-from-class="opacity-0 -translate-y-2"
       enter-to-class="opacity-100 translate-y-0"
       leave-active-class="transition duration-200 ease-in"
       leave-from-class="opacity-100 translate-y-0"
-      leave-to-class="opacity-0 translate-y-2"
+      leave-to-class="opacity-0 -translate-y-2"
     >
       <div
         v-if="toast"
         role="status"
         data-testid="chat-toast"
         :class="[
-          'fixed right-4 bottom-4 z-[70] max-w-sm rounded-2xl px-4 py-3 shadow-2xl border flex items-start gap-3',
+          'fixed top-4 left-1/2 -translate-x-1/2 z-[70] max-w-md rounded-2xl px-4 py-3 shadow-2xl border flex items-start gap-3',
           toast.type === 'success'
             ? 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-500/10 dark:border-emerald-500/20 dark:text-emerald-300'
             : 'bg-red-50 border-red-200 text-red-800 dark:bg-red-500/10 dark:border-red-500/20 dark:text-red-300'

@@ -12,7 +12,10 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
+  Info,
   Lightbulb,
+  Maximize2,
+  Minimize2,
   PieChart,
   Pin,
   Square,
@@ -25,8 +28,11 @@ import type { ExportFormat } from '@/common/utils/exportData'
 import { renderMarkdown } from '@/modules/chat/utils/markdown'
 import { CHAT_CHART_TYPES, canUsePie, initialChartType, type ChatChartType } from '@/modules/chat/utils/chartType'
 import { formatFieldValue } from '@/modules/chat/utils/format'
-import ChatResultChart from '@/modules/chat/components/ChatResultChart.vue'
+import { columnLabel } from '@/common/utils/friendlyNames'
+import { openExternalUrl } from '@/common/utils/externalUrl'
+import ChatResultChart, { canGroupPieOthers } from '@/modules/chat/components/ChatResultChart.vue'
 import ChatResultTable from '@/modules/chat/components/ChatResultTable.vue'
+import ChatSingleRecordCard from '@/modules/chat/components/ChatSingleRecordCard.vue'
 
 const props = defineProps<{
   message: ChatMessage
@@ -41,8 +47,42 @@ const emit = defineEmits<{
 }>()
 
 const hasRenderableTable = computed(() => {
-  return !!(props.message.table && props.message.table.length > 0 && Object.values(props.message.table[0])[0] !== 'null')
+  const rows = props.message.table
+  if (!Array.isArray(rows) || rows.length === 0) return false
+  if (rows.length === 1 && Object.values(rows[0]).every((v) => v === 'null' || v === null || v === undefined)) {
+    return false
+  }
+  return Object.keys(rows[0] || {}).length > 0
 })
+
+const tableRowCount = computed(() => props.message.table?.length || 0)
+
+const CURRICULO_COLUMN_RE = /^(formacoes_academicas|areas_atuacao|linhas_pesquisa|idiomas|data_atualizacao_cv|link_lattes|bolsa_produtividade|categoria_bolsa_produtividade)$/i
+
+const isSingleRecord = computed(() => {
+  return (
+    hasRenderableTable.value
+    && !props.message.isScalarResult
+    && tableRowCount.value === 1
+    && Object.keys(props.message.table?.[0] || {}).length >= 4
+  )
+})
+
+const isCurriculoSingleRecord = computed(() => {
+  if (!isSingleRecord.value || !props.message.table?.[0]) return false
+  const sqlLower = (props.message.sql || '').toLowerCase()
+  if (sqlLower.includes('vfact_pesquisador_curriculo_resolved')) return true
+  return Object.keys(props.message.table[0]).some((key) => CURRICULO_COLUMN_RE.test(key))
+})
+
+const singleRecordView = ref<'card' | 'table'>(isCurriculoSingleRecord.value ? 'card' : 'table')
+
+watch(
+  () => [props.message.id, isCurriculoSingleRecord.value] as const,
+  ([, isCv]) => {
+    singleRecordView.value = isCv ? 'card' : 'table'
+  },
+)
 
 const hasTrace = computed(() => Boolean(props.message.trace?.steps?.length))
 
@@ -159,7 +199,25 @@ function handleExportKeydown(event: KeyboardEvent) {
   exportButtonRef.value?.focus()
 }
 const rowLimit = ref<number | 'all'>(10)
-const rowLimitOptions: Array<number | 'all'> = [5, 10, 15, 'all']
+const pieGroupOthers = ref(true)
+watch(
+  () => props.message.id,
+  () => {
+    pieGroupOthers.value = true
+  },
+)
+const chartItemCount = computed(() => props.message.chart?.categories.length || tableRowCount.value)
+const canTogglePieOthers = computed(() => chartType.value === 'pie' && canGroupPieOthers(props.message.chart))
+const rowLimitOptions = computed<Array<number | 'all'>>(() => {
+  const total = chartItemCount.value
+  const numeric = [5, 10, 15].filter((n) => n < total)
+  return [...numeric, 'all']
+})
+const activeRowLimit = computed<number | 'all'>(() => {
+  const current = rowLimit.value
+  if (current === 'all') return 'all'
+  return current < chartItemCount.value ? current : 'all'
+})
 const isCopied = ref(false)
 const isSqlCopied = ref(false)
 
@@ -180,16 +238,23 @@ const copyToClipboard = async () => {
     content += `\n\nResultado: ${formatTableValue(key, value)}`
   }
 
-  // Adicionar dados da tabela se houver
+  // Adicionar dados da tabela se houver (com cabeçalhos amigáveis e teto para não poluir a área de transferência)
   if (hasRenderableTable.value && !props.message.isScalarResult && props.message.table?.length) {
     const table = props.message.table
-    const headers = Object.keys(table[0])
+    const keys = Object.keys(table[0])
+    const headers = keys.map((key) => columnLabel(key))
+    const maxCopiedRows = 25
+    const slice = table.slice(0, maxCopiedRows)
     const headerRow = `| ${headers.join(' | ')} |`
     const divider = `| ${headers.map(() => '---').join(' | ')} |`
-    const rows = table
-      .map(r => `| ${Object.entries(r).map(([key, value]) => formatTableValue(key, value)).join(' | ')} |`)
+    const rows = slice
+      .map((r) => `| ${keys.map((key) => formatTableValue(key, r[key])).join(' | ')} |`)
       .join('\n')
-    content += `\n\nDados:\n${headerRow}\n${divider}\n${rows}`
+    const truncatedNotice =
+      table.length > maxCopiedRows
+        ? `\n\n_... e mais ${table.length - maxCopiedRows} registros (use Exportar CSV/Excel para a tabela completa)._`
+        : ''
+    content += `\n\nDados:\n${headerRow}\n${divider}\n${rows}${truncatedNotice}`
   }
 
   try {
@@ -243,15 +308,18 @@ const formatTableValue = (key: string | number, value: unknown) =>
 
 const renderedText = computed(() => renderMarkdown(props.message.text || ''))
 
-const tableRowCount = computed(() => props.message.table?.length || 0)
+const handleMarkdownClick = (event: MouseEvent) => {
+  const target = event.target as HTMLElement | null
+  const link = target?.closest<HTMLAnchorElement>('a[data-external-url]')
+  const url = link?.dataset.externalUrl
+  if (!url) return
+  event.preventDefault()
+  void openExternalUrl(url, link)
+}
 
-const displayedRowLimit = computed(() => {
-  return rowLimit.value === 'all' ? tableRowCount.value : rowLimit.value
-})
-
-const displayedRows = computed(() => {
-  return (props.message.table || []).slice(0, displayedRowLimit.value)
-})
+const caveats = computed(() =>
+  (props.message.caveats || []).filter((item) => typeof item === 'string' && item.trim().length > 0),
+)
 
 const chartTypeIcons = {
   bar: BarChart2,
@@ -310,23 +378,7 @@ onBeforeUnmount(() => {
         :is-loading="message.isLoading"
         :has-final-content="hasFinalResponseContent"
         :timestamp="message.timestamp"
-      >
-        <template #actions>
-          <button
-            v-if="message.text && !message.isLoading"
-            type="button"
-            @click="copyToClipboard"
-            class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all hover:bg-surface-elevated text-primary dark:text-slate-300 hover:text-accent dark:hover:text-white border border-transparent hover:border-border-subtle"
-            :title="isCopied ? 'Copiado!' : 'Copiar resposta completa'"
-          >
-            <transition mode="out-in">
-              <Check v-if="isCopied" class="w-3.5 h-3.5 text-emerald-500" />
-              <Copy v-else class="w-3.5 h-3.5" />
-            </transition>
-            <span class="hidden sm:inline">{{ isCopied ? 'Copiado' : 'Copiar' }}</span>
-          </button>
-        </template>
-      </AditoReasoningTrace>
+      />
 
       <div v-else-if="message.type === 'ai'" class="flex items-center justify-between gap-2 mb-3 pr-1">
         <div class="flex items-center gap-2">
@@ -339,21 +391,6 @@ onBeforeUnmount(() => {
           </div>
           <span class="font-semibold tracking-[-0.03em] text-primary dark:text-white">Adito</span>
         </div>
-
-        <!-- Botão Copiar para AI -->
-        <button
-          v-if="message.text && !message.isLoading"
-          type="button"
-          @click="copyToClipboard"
-          class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all hover:bg-surface-elevated text-primary dark:text-slate-300 hover:text-accent dark:hover:text-white border border-transparent hover:border-border-subtle"
-          :title="isCopied ? 'Copiado!' : 'Copiar resposta completa'"
-        >
-          <transition mode="out-in">
-            <Check v-if="isCopied" class="w-3.5 h-3.5 text-emerald-500" />
-            <Copy v-else class="w-3.5 h-3.5" />
-          </transition>
-          <span class="hidden sm:inline">{{ isCopied ? 'Copiado' : 'Copiar' }}</span>
-        </button>
       </div>
 
       <div
@@ -433,6 +470,7 @@ onBeforeUnmount(() => {
               v-if="message.text"
               class="chat-markdown min-w-0 max-w-full text-text-primary"
               v-html="renderedText"
+              @click="handleMarkdownClick"
             />
 
             <div v-if="message.isLoading && !hasTrace" :class="['chat-loading-container', message.text ? 'mt-4' : '']" aria-live="polite">
@@ -481,30 +519,42 @@ onBeforeUnmount(() => {
         </div>
 
         <div
-          v-if="hasRenderableTable && !message.isScalarResult && tableRowCount > 5"
-          class="mt-4 flex flex-wrap items-center gap-2 text-xs text-text-secondary"
-        >
-          <span class="font-medium">Mostrar:</span>
-          <button
-            v-for="option in rowLimitOptions"
-            :key="String(option)"
-            type="button"
-            :class="[
-              'rounded-full border px-3 py-1 font-semibold transition-colors cursor-pointer',
-              rowLimit === option
-                ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white'
-                : 'border-border-subtle bg-surface-elevated hover:border-accent/50'
-            ]"
-            @click="rowLimit = option"
-          >
-            {{ option === 'all' ? `Todas (${tableRowCount})` : option }}
-          </button>
-        </div>
-
-        <div
           v-if="message.chart?.series?.length && hasRenderableTable && tableRowCount > 1"
-          class="mt-4 flex justify-end px-1"
+          class="mt-4 flex flex-wrap items-center justify-between gap-2 px-1"
         >
+          <div
+            v-if="chartItemCount > 5 && chartType !== 'pie'"
+            class="flex flex-wrap items-center gap-1.5 text-xs text-text-secondary"
+          >
+            <span class="font-medium">Exibir</span>
+            <button
+              v-for="option in rowLimitOptions"
+              :key="String(option)"
+              type="button"
+              :class="[
+                'rounded-full border px-2.5 py-0.5 font-semibold transition-colors cursor-pointer',
+                activeRowLimit === option
+                  ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white'
+                  : 'border-border-subtle bg-surface-elevated hover:border-accent/50'
+              ]"
+              @click="rowLimit = option"
+            >
+              {{ option === 'all' ? `Todos (${chartItemCount})` : option }}
+            </button>
+          </div>
+          <button
+            v-else-if="canTogglePieOthers"
+            type="button"
+            data-testid="chart-toggle-others"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated/70 px-2.5 py-1 text-xs font-medium text-text-secondary transition-colors hover:border-[var(--brand-primary)]/40 hover:text-[var(--brand-primary)] cursor-pointer dark:border-white/10 dark:hover:text-[#68d388]"
+            @click="pieGroupOthers = !pieGroupOthers"
+          >
+            <Maximize2 v-if="pieGroupOthers" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <Minimize2 v-else class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{{ pieGroupOthers ? `Mostrar todas (${chartItemCount})` : 'Agrupar menores em "Outros"' }}</span>
+          </button>
+          <div v-else />
+
           <div
             class="flex items-center gap-1 rounded-lg border border-border-subtle bg-surface-elevated/45 p-1 dark:border-white/[0.06] dark:bg-white/5"
             role="group"
@@ -537,18 +587,91 @@ onBeforeUnmount(() => {
           v-if="message.chart?.series?.length && hasRenderableTable && tableRowCount > 1"
           :chart="message.chart"
           :type="chartType"
-          :row-limit="rowLimit"
+          :row-limit="chartType === 'pie' ? 'all' : activeRowLimit"
+          :group-others="pieGroupOthers"
+          hide-others-toggle
+          @update:group-others="pieGroupOthers = $event"
         />
 
+        <div
+          v-if="isSingleRecord && message.table?.[0]"
+          class="mt-4"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs text-text-muted">
+              1 registro detalhado
+            </span>
+            <div
+              class="inline-flex items-center rounded-lg border border-border-subtle bg-surface-elevated/50 p-0.5 text-xs dark:border-white/[0.08]"
+              role="group"
+              aria-label="Modo de visualização do registro"
+            >
+              <button
+                type="button"
+                data-testid="single-record-view-card"
+                :aria-pressed="singleRecordView === 'card'"
+                :class="[
+                  'rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer',
+                  singleRecordView === 'card'
+                    ? 'bg-[var(--brand-primary)] text-white'
+                    : 'text-text-secondary hover:text-text-primary',
+                ]"
+                @click="singleRecordView = 'card'"
+              >
+                Ficha
+              </button>
+              <button
+                type="button"
+                data-testid="single-record-view-table"
+                :aria-pressed="singleRecordView === 'table'"
+                :class="[
+                  'rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer',
+                  singleRecordView === 'table'
+                    ? 'bg-[var(--brand-primary)] text-white'
+                    : 'text-text-secondary hover:text-text-primary',
+                ]"
+                @click="singleRecordView = 'table'"
+              >
+                Tabela
+              </button>
+            </div>
+          </div>
+
+          <ChatSingleRecordCard
+            v-if="singleRecordView === 'card'"
+            :row="message.table[0]"
+            :field-formats="message.fieldFormats"
+          />
+          <ChatResultTable
+            v-else
+            :rows="message.table"
+            :field-formats="message.fieldFormats"
+          />
+        </div>
+
         <ChatResultTable
-          v-if="hasRenderableTable && !message.isScalarResult"
-          :rows="displayedRows"
+          v-else-if="hasRenderableTable && !message.isScalarResult && message.table"
+          :rows="message.table"
           :field-formats="message.fieldFormats"
+          :enable-search="tableRowCount > 10"
+          show-counter
         />
-        <div v-if="hasRenderableTable && !message.isScalarResult && tableRowCount > 1" class="mt-2 flex items-center justify-between px-1">
-          <p class="text-xs text-text-muted font-medium">
-            Mostrando {{ displayedRows.length }} de {{ tableRowCount }} registros
-          </p>
+
+        <div
+          v-if="caveats.length && !message.isFallback"
+          data-testid="chat-caveats-callout"
+          class="mt-3 flex items-start gap-2 rounded-lg border border-border-subtle bg-surface-elevated/45 px-3.5 py-2.5 text-xs leading-relaxed text-text-secondary dark:border-white/[0.06]"
+        >
+          <Info class="mt-0.5 h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
+          <div class="min-w-0 space-y-1">
+            <span :class="['font-semibold text-text-primary', caveats.length === 1 ? 'mr-1.5' : '']">
+              {{ caveats.length === 1 ? 'Nota da base:' : 'Notas da base:' }}
+            </span>
+            <p v-if="caveats.length === 1" class="inline">{{ caveats[0] }}</p>
+            <ul v-else class="list-disc space-y-0.5 pl-4">
+              <li v-for="(note, idx) in caveats" :key="idx">{{ note }}</li>
+            </ul>
+          </div>
         </div>
 
         <div v-if="message.sql || canExportTable" class="mt-4 flex flex-wrap gap-2">
@@ -637,8 +760,8 @@ onBeforeUnmount(() => {
               {{ isSqlCopied ? 'Copiado' : 'Copiar' }}
             </button>
           </div>
-          <div class="p-4 overflow-x-auto max-w-full">
-            <pre class="text-sm text-accent font-mono whitespace-pre">{{ message.sql }}</pre>
+          <div class="p-4 max-w-full">
+            <pre class="text-sm text-accent font-mono whitespace-pre-wrap break-words leading-relaxed">{{ message.sql }}</pre>
           </div>
         </div>
 
@@ -694,17 +817,38 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- Ações para mensagem do usuário -->
+      <!-- Ações para mensagem da IA (abaixo da resposta) -->
+      <div
+        v-if="message.type === 'ai' && message.text && !message.isLoading"
+        class="flex justify-start mt-1.5 pl-1"
+      >
+        <button
+          type="button"
+          data-testid="chat-copy-ai-btn"
+          @click="copyToClipboard"
+          class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all hover:bg-surface-elevated text-primary dark:text-slate-300 hover:text-accent dark:hover:text-white border border-transparent hover:border-border-subtle cursor-pointer"
+          :title="isCopied ? 'Copiado!' : 'Copiar resposta completa'"
+        >
+          <transition mode="out-in">
+            <Check v-if="isCopied" class="w-3.5 h-3.5 text-emerald-500" />
+            <Copy v-else class="w-3.5 h-3.5" />
+          </transition>
+          <span>{{ isCopied ? 'Copiado' : 'Copiar' }}</span>
+        </button>
+      </div>
+
+      <!-- Ações para mensagem do usuário (mesma tipografia do botão de copiar resposta) -->
       <div v-if="message.type === 'user'" class="flex justify-end mt-1.5 pr-1">
         <button
           type="button"
+          data-testid="chat-copy-user-btn"
           @click="copyToClipboard"
-          class="flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-bold uppercase tracking-wider transition-all text-primary dark:text-slate-400 hover:text-accent dark:hover:text-white hover:bg-surface-elevated/50"
+          class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all hover:bg-surface-elevated text-primary dark:text-slate-300 hover:text-accent dark:hover:text-white border border-transparent hover:border-border-subtle cursor-pointer"
           :title="isCopied ? 'Copiado!' : 'Copiar pergunta'"
         >
           <transition mode="out-in">
-            <Check v-if="isCopied" class="w-3 h-3 text-emerald-500" />
-            <Copy v-else class="w-3 h-3" />
+            <Check v-if="isCopied" class="w-3.5 h-3.5 text-emerald-500" />
+            <Copy v-else class="w-3.5 h-3.5" />
           </transition>
           <span>{{ isCopied ? 'Copiado' : 'Copiar' }}</span>
         </button>
@@ -768,12 +912,22 @@ onBeforeUnmount(() => {
 }
 
 .chat-markdown :deep(strong) {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-primary);
 }
 
 .chat-markdown :deep(em) {
   font-style: italic;
+}
+
+.chat-markdown :deep(a) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.chat-markdown :deep(a:hover) {
+  opacity: 0.85;
 }
 
 .chat-markdown :deep(code) {

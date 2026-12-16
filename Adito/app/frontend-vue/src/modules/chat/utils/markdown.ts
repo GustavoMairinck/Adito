@@ -7,11 +7,47 @@ function escapeHtml(value: string) {
     .replace(/'/g, '&#039;')
 }
 
+function buildExternalLink(url: string, label?: string) {
+  const safeUrl = escapeHtml(url)
+  const isLattes = /lattes\.cnpq\.br/i.test(url)
+  const finalLabel = label ? escapeHtml(label) : (isLattes ? 'Link do Lattes' : safeUrl)
+  return `<a href="${safeUrl}" data-external-url="${safeUrl}" target="_blank" rel="noopener noreferrer">${finalLabel}</a>`
+}
+
 function renderInlineMarkdown(value: string) {
-  return escapeHtml(value)
+  const linkPlaceholders: string[] = []
+  const stashLink = (html: string) => {
+    const token = `\u0000LINK${linkPlaceholders.length}\u0000`
+    linkPlaceholders.push(html)
+    return token
+  }
+
+  // 1. Links Markdown [rótulo](http(s)://...) -> preserva rótulo amigável (normalizando "Lattes" -> "Link do Lattes")
+  let text = value.replace(
+    /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gi,
+    (_match, rawLabel: string, url: string) => {
+      const cleanLabel = rawLabel.trim()
+      const label = /^lattes$/i.test(cleanLabel) ? 'Link do Lattes' : cleanLabel
+      return stashLink(buildExternalLink(url, label))
+    },
+  )
+
+  // 2. URLs puras http(s)://... -> clicáveis (Lattes vira "Link do Lattes")
+  text = text.replace(
+    /(https?:\/\/[^\s<>"')]+?)([.,;:!?)]*(?=\s|$))/gi,
+    (_match, url: string, trailing: string) => `${stashLink(buildExternalLink(url))}${trailing}`,
+  )
+
+  let html = escapeHtml(text)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+
+  for (let i = 0; i < linkPlaceholders.length; i += 1) {
+    html = html.replace(`\u0000LINK${i}\u0000`, linkPlaceholders[i])
+  }
+
+  return html
 }
 
 export function renderMarkdown(value: string) {

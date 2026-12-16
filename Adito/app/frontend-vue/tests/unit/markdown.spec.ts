@@ -39,4 +39,23 @@ describe('modules/chat/utils/markdown', () => {
       '<ul><li>SRC</li><li>SigPesq</li></ul><ol><li>Primeiro</li><li>Segundo</li></ol><p>Parágrafo final</p>',
     )
   })
+
+  it('renderiza links Markdown e URLs puras clicáveis (Lattes como Link do Lattes) e bloqueia esquemas inseguros', () => {
+    const html = renderMarkdown(
+      'Currículo ([Lattes](http://lattes.cnpq.br/7036261180355869)). Outro: http://lattes.cnpq.br/9860697624155451 e https://ifes.edu.br/pesquisa.',
+    )
+    expect(html).not.toContain('[Lattes]')
+    expect(html).toContain(
+      '<a href="http://lattes.cnpq.br/7036261180355869" data-external-url="http://lattes.cnpq.br/7036261180355869" target="_blank" rel="noopener noreferrer">Link do Lattes</a>)',
+    )
+    expect(html).toContain(
+      '<a href="http://lattes.cnpq.br/9860697624155451" data-external-url="http://lattes.cnpq.br/9860697624155451" target="_blank" rel="noopener noreferrer">Link do Lattes</a>',
+    )
+    expect(html).toContain(
+      '<a href="https://ifes.edu.br/pesquisa" data-external-url="https://ifes.edu.br/pesquisa" target="_blank" rel="noopener noreferrer">https://ifes.edu.br/pesquisa</a>.',
+    )
+
+    const unsafe = renderMarkdown('[clique](javascript:alert(1))')
+    expect(unsafe).not.toContain('<a ')
+  })
 })
