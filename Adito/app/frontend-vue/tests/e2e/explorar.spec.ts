@@ -30,7 +30,7 @@ test.describe('Explorar dados', () => {
     await expect(consulta.getByText('1 – 25 de 33')).toBeVisible()
 
     // Ordenar: crescente, decrescente e de volta à ordem padrão (sem seta).
-    const titulo = consulta.getByRole('columnheader', { name: 'titulo_projeto' })
+    const titulo = consulta.getByRole('columnheader', { name: /Título projeto/ })
     const primeira = consulta.getByRole('row').nth(1).getByRole('cell').first()
     await titulo.getByRole('button').click()
     await expect(titulo).toHaveAttribute('aria-sort', 'ascending')
