@@ -3206,7 +3206,7 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
             "SELECT * FROM vfact_projeto_pesquisa_resolved UNION ALL SELECT * FROM vfact_extensao_acao_resolved",
             [],
         )
-        self.assertTrue(any("inferidos" in c for c in caveats_vig))
+        self.assertTrue(any("cadastro completo no sigpesq" in c.lower() for c in caveats_vig))
         self.assertTrue(any("data de término" in c for c in caveats_vig))
 
         caveats_lattes = tool.detect_caveats(
@@ -3241,6 +3241,148 @@ class ModularRulesAndContextSelectorTests(AppDbTestCase):
         self.assertNotIn("Observações técnicas da base", prompts_vistos[0])
         self.assertIn("Observações técnicas da base", prompts_vistos[1])
         self.assertIn("coorientadores", prompts_vistos[1])
+
+    def test_perfis_de_resposta_negrito_moderado_e_caveats_separados_no_rpc(self) -> None:
+        from types import SimpleNamespace
+        from agents.bi_agent import tool
+        from rpc.chat import build_final_result
+
+        prompt_lower = tool.ANSWER_SYSTEM_PROMPT.lower()
+        self.assertIn("com moderação", prompt_lower)
+        self.assertIn("proibido listar registros um por um", prompt_lower)
+        self.assertIn("ficha completa de um currículo", prompt_lower)
+
+        # Separação de homônimos (prompt) vs notas técnicas da base (callout UI seletivo)
+        prompt_cavs, ui_cavs = tool.split_caveats_for_prompt_and_ui(
+            [
+                "Foram encontradas 2 pessoas distintas (homônimos) compatíveis com 'Paulo': Paulo A, Paulo B.",
+                "A base não possui cadastro de RH/cargo.",
+            ],
+            question="Quantos professores orientam bolsas?",
+            sql="SELECT COUNT(DISTINCT id_pessoa_orientador) FROM vfact_orientacao_bolsa_resolved",
+        )
+        self.assertEqual(len(prompt_cavs), 1)
+        self.assertIn("homônimos", prompt_cavs[0])
+        self.assertEqual(len(ui_cavs), 1)
+        self.assertIn("RH/cargo", ui_cavs[0])
+
+        # Avisos rotineiros (campus no Lattes sem GROUP BY campus, Lattes em pergunta de doutorado, sem ano em GROUP BY ano) não poluem a UI
+        _, ui_rotina = tool.split_caveats_for_prompt_and_ui(
+            [
+                "Uma parcela expressiva (cerca de um terço) dos registros do Lattes não possui campus informado diretamente no currículo e fica fora de filtros específicos por campus.",
+                "A base de Currículos de Pesquisadores cobre apenas o subconjunto de pesquisadores com currículo Lattes importado na base.",
+                "Na base de produção científica existem obras sem ano informado (nulas), que ficam fora de filtros ou agrupamentos por ano.",
+            ],
+            question="Quais pesquisadores com doutorado no campus Serra?",
+            sql="SELECT ano, COUNT(*) FROM vfact_producao_cientifica_resolved WHERE campus LIKE 'Serra' GROUP BY ano",
+        )
+        self.assertEqual(ui_rotina, [])
+
+        # Mas quando o usuário compara por campus no Lattes, o aviso de campus aparece
+        _, ui_por_campus = tool.split_caveats_for_prompt_and_ui(
+            [
+                "Uma parcela expressiva (cerca de um terço) dos registros do Lattes não possui campus informado diretamente no currículo e fica fora de filtros específicos por campus.",
+            ],
+            question="Produções científicas por campus?",
+            sql="SELECT campus, COUNT(*) FROM vfact_producao_cientifica_resolved GROUP BY campus",
+        )
+        self.assertEqual(len(ui_por_campus), 1)
+
+        # Homônimo presente vs ausente no resultado (ex.: Paulo Sérgio em currículos)
+        cavs_hom_parcial = tool.detect_caveats(
+            "Me mostre o currículo de Paulo Sérgio",
+            "SELECT nome_pesquisador FROM vfact_pesquisador_curriculo_resolved WHERE id_pessoa_pesquisador IN (7672, 7673)",
+            [{"pesquisador": "Paulo Sergio dos Santos Junior", "titulacao": "Doutorado"}],
+            pessoas_reais=[{
+                "termo": "Paulo Sérgio",
+                "status": "homonimos",
+                "candidatos": [
+                    {"id_pessoa": 7672, "nome_canonico": "Paulo Sergio dos Santos Junior"},
+                    {"id_pessoa": 7673, "nome_canonico": "Paulo Sergio Pereira"},
+                ],
+            }],
+        )
+        self.assertTrue(
+            any("Paulo Sergio Pereira não possui registro" in c for c in cavs_hom_parcial),
+            cavs_hom_parcial,
+        )
+
+        # Projeto sem cadastro completo dispara Nota da base em linguagem acessível (e total geral / projeto completo não disparam)
+        cavs_inf = tool.detect_caveats(
+            "Me mostre os detalhes do projeto Air Writing",
+            "SELECT titulo_projeto, origem_registro FROM vfact_projeto_pesquisa_resolved WHERE titulo_projeto LIKE '%Air Writing%'",
+            [{"titulo_projeto": "Air Writing", "origem_registro": "INFERIDO_DE_ORIENTACAO"}],
+        )
+        self.assertTrue(any("não possui cadastro completo no sigpesq" in c.lower() for c in cavs_inf), cavs_inf)
+        self.assertFalse(any("inferid" in c.lower() for c in cavs_inf), cavs_inf)
+
+        cavs_coord = tool.detect_caveats(
+            "Projetos de pesquisa por coordenador",
+            "SELECT coordenador_nome, COUNT(*) AS total FROM vfact_projeto_pesquisa_resolved GROUP BY coordenador_nome",
+            [{"coordenador_nome": "Não Informado", "total": 142}, {"coordenador_nome": "Karin", "total": 18}],
+        )
+        self.assertTrue(any("parte dos projetos de pesquisa não possui cadastro completo" in c.lower() for c in cavs_coord), cavs_coord)
+
+        cavs_ano_proj = tool.detect_caveats(
+            "Quantos projetos de pesquisa por ano?",
+            "SELECT ano_inicio, COUNT(*) AS total FROM vfact_projeto_pesquisa_resolved GROUP BY ano_inicio",
+            [{"ano_inicio": 2023, "total": 40}, {"ano_inicio": 2024, "total": 55}],
+        )
+        self.assertTrue(any("parte dos projetos de pesquisa não possui cadastro completo" in c.lower() for c in cavs_ano_proj), cavs_ano_proj)
+
+        cavs_total = tool.detect_caveats(
+            "Quantos projetos de pesquisa existem no Campus Serra?",
+            "SELECT COUNT(*) AS total FROM vfact_projeto_pesquisa_resolved WHERE campus LIKE '%Serra%'",
+            [{"total": 310}],
+        )
+        self.assertFalse(any("cadastro completo" in c.lower() for c in cavs_total), cavs_total)
+
+        cavs_comp = tool.detect_caveats(
+            "Me mostre os detalhes do projeto X",
+            "SELECT titulo_projeto, origem_registro FROM vfact_projeto_pesquisa_resolved WHERE titulo_projeto LIKE '%X%'",
+            [{"titulo_projeto": "Projeto X", "origem_registro": "CADASTRO_COMPLETO_SIGPESQ"}],
+        )
+        self.assertFalse(any("cadastro completo" in c.lower() for c in cavs_comp), cavs_comp)
+
+        # Perfis de resultado: ficha única (1×N) e listagem longa (>10 linhas com amostra limitada + contagens)
+        prompts_vistos: list[str] = []
+
+        class _FakeLLM:
+            def invoke(self, messages, config=None):
+                prompts_vistos.append(messages[1].content)
+                return SimpleNamespace(text="Resumo limpo.")
+
+        curriculo = [{
+            "pesquisador": "Moisés Omena",
+            "titulacao": "Doutorado",
+            "campus": "Serra",
+            "formacoes_academicas": "DOUTORADO: Computação",
+        }]
+        registro_simples = [{"campus": "Serra", "total_projetos": 120}]
+        lista_longa = [
+            {"titulo": f"Projeto {i}", "natureza": "Pesquisa Aplicada" if i % 2 == 0 else "Inovação"}
+            for i in range(40)
+        ]
+        with patch("agents.bi_agent.tool.get_chat_llm", return_value=_FakeLLM()):
+            tool.answer_from_rows("currículo de Moisés", curriculo, 20, sql="SELECT * FROM vfact_pesquisador_curriculo_resolved")
+            tool.answer_from_rows("qual campus tem mais?", registro_simples, 20)
+            tool.answer_from_rows("liste os projetos", lista_longa, 20)
+
+        self.assertIn("Ficha de currículo", prompts_vistos[0])
+        self.assertIn("Registro único (1 linha)", prompts_vistos[1])
+        self.assertIn("Listagem longa (40 registros)", prompts_vistos[2])
+        self.assertIn("Total de linhas no resultado: 40 (enviadas: 8)", prompts_vistos[2])
+        self.assertIn("Contagens exatas sobre todas as linhas", prompts_vistos[2])
+
+        # Contrato RPC: build_final_result propaga caveats estruturados
+        res = build_final_result({
+            "final_response": "Foram encontrados 40 projetos.",
+            "sql_used": "SELECT titulo FROM vfact_projeto_pesquisa_resolved",
+            "graph": lista_longa,
+            "type": "analysis",
+            "caveats": ui_cavs,
+        })
+        self.assertEqual(res["caveats"], ui_cavs)
 
     def test_bloco_valores_formata_multivalor_com_like(self) -> None:
         from agents.bi_agent.nodes.value_resolver import bloco_valores
