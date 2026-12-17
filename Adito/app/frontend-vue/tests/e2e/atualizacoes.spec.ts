@@ -10,33 +10,40 @@ test.describe('Distribuição: primeiro uso e atualizações', () => {
     await expect(page.getByTestId('primeiro-uso-dados')).toHaveCount(0)
   })
 
-  test('dados novos: aviso discreto no canto, abre o painel e atualiza', async ({ page }) => {
+  test('dados novos: aviso abre automaticamente ao iniciar o app e atualiza', async ({ page }) => {
     const errors = trackPageErrors(page)
     await installTauriMock(page, { dadosNovos: true })
     await page.goto('/#/chat')
 
-    const aviso = page.getByRole('button', { name: 'Atualização disponível' })
-    await expect(aviso).toBeVisible()
-    // Não bloqueia o uso: o chat continua acessível.
-    await expect(page.getByLabel('Pergunta sobre pesquisa e extensão')).toBeEnabled()
-
-    await aviso.click()
     const painel = page.getByRole('dialog', { name: 'Atualizações do Adito' })
+    await expect(painel).toBeVisible()
     await expect(painel.getByText('Dados novos')).toBeVisible()
     await expect(painel.getByText(/2026-11-22/)).toBeVisible()
 
     await painel.getByRole('button', { name: 'Baixar agora' }).click()
     await expect(page.getByTestId('atualizacao-disponivel')).toHaveCount(0)
+    await expect(page.getByLabel('Pergunta sobre pesquisa e extensão')).toBeEnabled()
     expect(errors()).toEqual([])
   })
 
-  test('"Depois" fecha o painel e mantém o aviso', async ({ page }) => {
+  test('"Depois" fecha o painel aberto na inicialização, mantém o aviso e não reabre sozinho ao navegar', async ({ page }) => {
     await installTauriMock(page, { dadosNovos: true })
     await page.goto('/#/chat')
-    await page.getByRole('button', { name: 'Atualização disponível' }).click()
-    await page.getByRole('button', { name: 'Depois' }).click()
-    await expect(page.getByRole('dialog', { name: 'Atualizações do Adito' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Atualização disponível' })).toBeVisible()
+    const painel = page.getByRole('dialog', { name: 'Atualizações do Adito' })
+    await expect(painel).toBeVisible()
+
+    await painel.getByRole('button', { name: 'Depois' }).click()
+    await expect(painel).toHaveCount(0)
+    const aviso = page.getByRole('button', { name: 'Atualização disponível' })
+    await expect(aviso).toBeVisible()
+
+    // Trocar de tela não reabre o modal automaticamente
+    await page.goto('/#/dashboard')
+    await expect(painel).toHaveCount(0)
+
+    // Clicar no botão da barra lateral continua reabrindo o painel manualmente
+    await aviso.click()
+    await expect(painel).toBeVisible()
   })
 
   test('primeiro uso pede a chave, recusa a errada e aceita a certa', async ({ page }) => {
@@ -61,6 +68,12 @@ test.describe('Distribuição: primeiro uso e atualizações', () => {
     await installTauriMock(page, { appNovaVersao: '0.2.0' })
     await page.goto('/#/configuracoes?aba=sistema')
 
+    // Em modo manual o aviso abre na inicialização; fecha para continuar na tela de Configurações
+    const painelInicial = page.getByRole('dialog', { name: 'Atualizações do Adito' })
+    await expect(painelInicial).toBeVisible()
+    await painelInicial.getByRole('button', { name: 'Depois' }).click()
+    await expect(painelInicial).toHaveCount(0)
+
     const toggle = page.getByRole('switch', { name: 'Atualização automática (app e dados)' })
     await expect(toggle).toBeVisible()
     await expect(toggle).not.toBeChecked()
@@ -71,8 +84,16 @@ test.describe('Distribuição: primeiro uso e atualizações', () => {
 
     const banner = page.getByTestId('banner-reinicio-atualizacao')
     await expect(banner).toBeVisible()
+    await expect(banner).toHaveAttribute('role', 'dialog')
     await expect(banner).toContainText('Nova versão v0.2.0 pronta')
     await expect(banner).toContainText(/reiniciando em \d+s/)
+
+    // Aviso de reinício centralizado na viewport para garantir visibilidade antes de reiniciar
+    const box = await banner.boundingBox()
+    const viewport = page.viewportSize()!
+    expect(box).not.toBeNull()
+    expect(Math.abs((box!.x + box!.width / 2) - viewport.width / 2)).toBeLessThan(40)
+    expect(Math.abs((box!.y + box!.height / 2) - viewport.height / 2)).toBeLessThan(40)
 
     await banner.getByRole('button', { name: 'Adiar' }).click()
     await expect(banner).toHaveCount(0)
@@ -112,10 +133,11 @@ test.describe('Distribuição: primeiro uso e atualizações', () => {
     await installTauriMock(page, { dadosNovos: true })
     await page.goto('/#/inicio/painel')
 
+    const painel = page.getByRole('dialog', { name: 'Atualizações do Adito' })
+    await expect(painel).toBeVisible()
     await expect(page.getByText('236')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Atualização disponível' }).click()
-    await page.getByRole('button', { name: 'Baixar agora' }).click()
+    await painel.getByRole('button', { name: 'Baixar agora' }).click()
 
     await expect(page.getByTestId('toast-dados-atualizados')).toContainText('Dados atualizados para a versão 2026-11-22')
     await expect(page.getByText('310')).toBeVisible()

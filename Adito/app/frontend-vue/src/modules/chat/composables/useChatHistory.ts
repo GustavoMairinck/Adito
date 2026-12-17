@@ -108,10 +108,21 @@ function clearLegacyChatStorage() {
 // mantendo rascunhos e streams em segundo plano intactos.
 const conversations = ref<Conversation[]>([]);
 const currentConvId = ref<string | null>(null);
+const drafts = ref<Record<string, string>>({});
+const focusInputSeq = ref(0);
+const pendingInputFocus = ref(false);
 let hasInitialized = false;
 // Conversa local vazia aberta explicitamente (ex.: botão "Nova conversa" ou "Perguntar no Chat" / ?novo=1):
 // não deve ser descartada caso um syncFromBackend() em voo resolva antes da 1ª mensagem.
 let requestedEmptyLocalId: string | null = null;
+
+function isEmptyLocalConversation(conversation: Conversation): boolean {
+  return (
+    conversation.id.startsWith("local-") &&
+    conversation.messages.length <= 1 &&
+    !isChatConversationLoading(conversation.id)
+  );
+}
 
 function resetToEmptyConversation() {
   const initial = createConversation();
@@ -125,6 +136,9 @@ export function resetChatHistoryForTests() {
   requestedEmptyLocalId = null;
   conversations.value = [];
   currentConvId.value = null;
+  drafts.value = {};
+  focusInputSeq.value = 0;
+  pendingInputFocus.value = false;
 }
 
 export function useChatHistory() {
@@ -220,11 +234,14 @@ export function useChatHistory() {
       const data = await call("chat.conversations.list");
       if (!Array.isArray(data)) return;
 
-      // Preserva conversas com stream ativo, locais já interagidas, local vazia aberta explicitamente ou com aviso efêmero de interrupção.
+      // Preserva conversas com stream ativo, locais já interagidas, com rascunho digitado, local vazia aberta explicitamente ou com aviso efêmero de interrupção.
       const preserved = conversations.value.filter(
         (c) =>
           isChatConversationLoading(c.id)
-          || (c.id.startsWith("local-") && (c.messages.length > 1 || c.id === requestedEmptyLocalId))
+          || (
+            c.id.startsWith("local-")
+            && (c.messages.length > 1 || c.id === requestedEmptyLocalId || Boolean(drafts.value[c.id]?.trim()))
+          )
           || c.messages.some((m) => m.interrupted),
       );
 
@@ -263,20 +280,47 @@ export function useChatHistory() {
     resetToEmptyConversation();
   }
 
+  const getDraft = (convId: string | null | undefined): string => {
+    if (!convId) return "";
+    return drafts.value[convId] ?? "";
+  };
+
+  const setDraft = (convId: string | null | undefined, value: string) => {
+    if (!convId) return;
+    if (!value) {
+      if (convId in drafts.value) {
+        const { [convId]: _removed, ...rest } = drafts.value;
+        drafts.value = rest;
+      }
+      return;
+    }
+    if (drafts.value[convId] === value) return;
+    drafts.value = { ...drafts.value, [convId]: value };
+  };
+
+  const consumeInputFocus = () => {
+    pendingInputFocus.value = false;
+  };
+
   const handleNewConversation = () => {
+    const existingEmpty = conversations.value.find(isEmptyLocalConversation);
+    if (existingEmpty) {
+      requestedEmptyLocalId = existingEmpty.id;
+      currentConvId.value = existingEmpty.id;
+      pendingInputFocus.value = true;
+      focusInputSeq.value += 1;
+      return;
+    }
     const newConversation = createConversation();
     requestedEmptyLocalId = newConversation.id;
     conversations.value = [newConversation, ...conversations.value];
     currentConvId.value = newConversation.id;
+    pendingInputFocus.value = true;
+    focusInputSeq.value += 1;
   };
 
-  /** Garante foco em uma conversa local limpa, protegendo-a contra sobrescrita por syncFromBackend() em voo. */
+  /** Garante foco em uma conversa local limpa, reutilizando uma vazia já aberta e protegendo-a contra syncFromBackend() em voo. */
   const ensureFreshConversation = () => {
-    const current = conversations.value.find((c) => c.id === currentConvId.value);
-    if (current && current.id.startsWith("local-") && current.messages.length <= 1) {
-      requestedEmptyLocalId = current.id;
-      return;
-    }
     handleNewConversation();
   };
 
@@ -284,6 +328,7 @@ export function useChatHistory() {
     // Cancela qualquer stream em andamento dessa conversa antes de removê-la.
     cancelChatStream(id);
     if (requestedEmptyLocalId === id) requestedEmptyLocalId = null;
+    setDraft(id, "");
     if (!id.startsWith("local-")) {
       await call("chat.conversations.delete", { id });
     }
@@ -366,6 +411,11 @@ export function useChatHistory() {
   const replaceConversationId = (oldId: string, newId: string) => {
     if (!oldId || !newId || oldId === newId) return;
     if (requestedEmptyLocalId === oldId) requestedEmptyLocalId = null;
+    if (oldId in drafts.value) {
+      const oldDraft = drafts.value[oldId];
+      const { [oldId]: _removed, ...rest } = drafts.value;
+      drafts.value = newId in rest ? rest : { ...rest, [newId]: oldDraft };
+    }
     // Remove eventual cópia já vinda de syncFromBackend() com id === newId para evitar chaves duplicadas.
     conversations.value = conversations.value
       .filter((conversation) => conversation.id !== newId)
@@ -415,6 +465,12 @@ export function useChatHistory() {
   return {
     conversations,
     currentConvId,
+    drafts,
+    focusInputSeq,
+    pendingInputFocus,
+    consumeInputFocus,
+    getDraft,
+    setDraft,
     createReport,
     reloadReports,
     setCurrentConvId,

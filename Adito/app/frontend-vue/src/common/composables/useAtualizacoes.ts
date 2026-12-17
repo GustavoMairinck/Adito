@@ -71,6 +71,7 @@ const versaoAdiada = ref<string | null>(null)
 const dadosReloadSeq = ref(0)
 const ultimaVersaoDadosAtualizada = ref<string | null>(null)
 const toastDadosAtualizados = ref<string | null>(null)
+const avisoInicialExibido = ref(false)
 let verificacao: Promise<void> | null = null
 let verificacaoEmCurso: Promise<void> | null = null
 let ultimaVerificacaoEm = 0
@@ -495,6 +496,8 @@ export function useAtualizacoes() {
     dadosReloadSeq,
     ultimaVersaoDadosAtualizada,
     toastDadosAtualizados,
+    avisoInicialExibido,
+    marcarAvisoInicialExibido: () => (avisoInicialExibido.value = true),
     verificar,
     verificarNovamente,
     iniciarMonitoramento,
@@ -532,6 +535,7 @@ export function _resetAtualizacoes(opcoes?: { preservarPreferencia?: boolean }) 
   dadosReloadSeq.value = 0
   ultimaVersaoDadosAtualizada.value = null
   toastDadosAtualizados.value = null
+  avisoInicialExibido.value = false
   verificacao = null
   verificacaoEmCurso = null
   ultimaVerificacaoEm = 0

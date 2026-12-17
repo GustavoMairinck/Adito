@@ -133,18 +133,112 @@ describe('modules/chat/composables/useChatHistory', () => {
     await history.syncFromBackend()
     const initialId = history.currentConvId.value!
 
+    // Só cria uma nova conversa local depois que a atual deixa de estar vazia
+    history.updateConversationById(initialId, (conv) => ({
+      ...conv,
+      messages: [
+        ...conv.messages,
+        { id: 'u-init', type: 'user', text: 'Primeira pergunta', timestamp: new Date().toISOString() },
+      ],
+    }))
+
     await new Promise((r) => setTimeout(r, 5))
     history.handleNewConversation()
     expect(history.conversations.value).toHaveLength(2)
 
     const newLocalId = history.currentConvId.value!
     expect(newLocalId).not.toBe(initialId)
+    history.setDraft(newLocalId, 'rascunho pendente')
     history.replaceConversationId(newLocalId, 'conv-remota')
     expect(history.currentConvId.value).toBe('conv-remota')
+    expect(history.getDraft('conv-remota')).toBe('rascunho pendente')
+    expect(history.getDraft(newLocalId)).toBe('')
 
     await history.handleDeleteConversation('conv-remota')
     expect(callMock).toHaveBeenCalledWith('chat.conversations.delete', { id: 'conv-remota' })
     expect(history.currentConvId.value).toBe(initialId)
+    expect(history.getDraft('conv-remota')).toBe('')
+  })
+
+  it('impede duplicação de conversa vazia ao acionar handleNewConversation repetidas vezes ou vindo de outro chat', async () => {
+    callMock.mockResolvedValueOnce([
+      {
+        id: 'conv-remota-1',
+        title: 'Conversa salva',
+        contexto: 'ctx-1',
+        created_at: '2026-11-18T10:00:00Z',
+        messages: [
+          { id: 'u1', role: 'user', content: 'Pergunta salva', created_at: '2026-11-18T10:00:01Z' },
+        ],
+      },
+    ])
+    const history = useChatHistory()
+    await history.syncFromBackend()
+    expect(history.conversations.value).toHaveLength(1)
+
+    const seqBefore = history.focusInputSeq.value
+    history.handleNewConversation()
+    const emptyId = history.currentConvId.value!
+    expect(emptyId.startsWith('local-')).toBe(true)
+    expect(history.conversations.value).toHaveLength(2)
+    expect(history.focusInputSeq.value).toBe(seqBefore + 1)
+
+    // Clicar em "Nova conversa" novamente reutiliza a mesma conversa vazia e sinaliza foco
+    history.handleNewConversation()
+    expect(history.currentConvId.value).toBe(emptyId)
+    expect(history.conversations.value).toHaveLength(2)
+    expect(history.focusInputSeq.value).toBe(seqBefore + 2)
+
+    // Mesmo após trocar para outro chat, "Nova conversa" reutiliza a vazia já existente
+    history.setCurrentConvId('conv-remota-1')
+    expect(history.currentConvId.value).toBe('conv-remota-1')
+    history.handleNewConversation()
+    expect(history.currentConvId.value).toBe(emptyId)
+    expect(history.conversations.value).toHaveLength(2)
+    expect(history.focusInputSeq.value).toBe(seqBefore + 3)
+  })
+
+  it('isola rascunhos por conversa e preserva conversa local com rascunho em syncFromBackend', async () => {
+    callMock.mockResolvedValueOnce([
+      {
+        id: 'conv-remota-1',
+        title: 'Conversa A',
+        contexto: 'ctx-1',
+        created_at: '2026-11-18T10:00:00Z',
+        messages: [
+          { id: 'u1', role: 'user', content: 'Oi', created_at: '2026-11-18T10:00:01Z' },
+        ],
+      },
+    ])
+    const history = useChatHistory()
+    await history.syncFromBackend()
+
+    history.handleNewConversation()
+    const emptyId = history.currentConvId.value!
+    history.setDraft(emptyId, 'Pergunta em andamento na nova conversa')
+
+    history.setCurrentConvId('conv-remota-1')
+    expect(history.getDraft(history.currentConvId.value)).toBe('')
+    history.setDraft('conv-remota-1', 'Rascunho só da conversa remota')
+
+    expect(history.getDraft(emptyId)).toBe('Pergunta em andamento na nova conversa')
+    expect(history.getDraft('conv-remota-1')).toBe('Rascunho só da conversa remota')
+
+    // Novo sync mantém a conversa local com rascunho digitado
+    callMock.mockResolvedValueOnce([
+      {
+        id: 'conv-remota-1',
+        title: 'Conversa A',
+        contexto: 'ctx-1',
+        created_at: '2026-11-18T10:00:00Z',
+        messages: [
+          { id: 'u1', role: 'user', content: 'Oi', created_at: '2026-11-18T10:00:01Z' },
+        ],
+      },
+    ])
+    await history.syncFromBackend()
+    expect(history.conversations.value.some((c) => c.id === emptyId)).toBe(true)
+    expect(history.getDraft(emptyId)).toBe('Pergunta em andamento na nova conversa')
   })
 
   it('updateConversationById atualiza conversa em segundo plano sem mudar o foco e excluir cancela stream ativo', async () => {
@@ -152,6 +246,14 @@ describe('modules/chat/composables/useChatHistory', () => {
     const history = useChatHistory()
     await history.syncFromBackend()
     const convA = history.currentConvId.value!
+
+    history.updateConversationById(convA, (conv) => ({
+      ...conv,
+      messages: [
+        ...conv.messages,
+        { id: 'u-a', type: 'user', text: 'Pergunta em A', timestamp: new Date().toISOString() },
+      ],
+    }))
 
     history.handleNewConversation()
     const convB = history.currentConvId.value!
@@ -345,12 +447,12 @@ describe('modules/chat/composables/useChatHistory', () => {
     expect(history.currentConversation.value.messages).toHaveLength(1)
     expect(history.conversations.value.map((c) => c.id)).toEqual([freshLocalId, 'conv-remota-antiga'])
 
-    // Ao selecionar a conversa antiga e chamar ensureFreshConversation() de novo, cria uma nova local limpa
+    // Ao selecionar a conversa antiga e chamar ensureFreshConversation() de novo, reutiliza a local limpa existente
     history.setCurrentConvId('conv-remota-antiga')
     expect(history.currentConvId.value).toBe('conv-remota-antiga')
     history.ensureFreshConversation()
-    expect(history.currentConvId.value?.startsWith('local-')).toBe(true)
-    expect(history.currentConvId.value).not.toBe(freshLocalId)
+    expect(history.currentConvId.value).toBe(freshLocalId)
+    expect(history.conversations.value).toHaveLength(2)
     expect(history.currentConversation.value.messages).toHaveLength(1)
   })
 })

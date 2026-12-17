@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowRight, Database, Download, Loader2, X } from 'lucide-vue-next'
 import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
 
 /**
- * Aviso discreto no rodapé da barra lateral: não abre sozinho nem bloqueia o uso.
- * Ao clicar, abre o diálogo centralizado na tela com as atualizações disponíveis.
+ * Aviso no rodapé da barra lateral com diálogo centralizado de atualizações disponíveis.
+ * Quando há atualização disponível na inicialização (em modo manual ou quando os dados exigem nova chave),
+ * abre automaticamente uma vez na sessão; após fechar com "Deixar para depois", continua acessível na barra lateral.
  */
 const props = defineProps<{ collapsed?: boolean }>()
 
@@ -13,12 +14,16 @@ const {
   app,
   dadosNovos,
   temAtualizacao,
+  precisaPrimeiraCarga,
+  autoAtualizar,
+  avisoInicialExibido,
   instalandoApp,
   baixandoAppEmSegundoPlano,
   appProntoParaReinicio,
   instalandoDados,
   progressoApp,
   erro,
+  marcarAvisoInicialExibido,
   instalarApp,
   instalarDados,
   limparErro,
@@ -28,11 +33,24 @@ const aberto = ref(false)
 const chave = ref('')
 const ocupado = computed(() => instalandoApp.value || instalandoDados.value)
 
+watch(
+  [temAtualizacao, autoAtualizar, precisaPrimeiraCarga, app, dadosNovos],
+  ([disponivel, auto, primeiroUso, appDisponivel, dados]) => {
+    if (!disponivel || primeiroUso || avisoInicialExibido.value) return
+    // No modo automático, atualizações do app ou dados sem troca de chave ocorrem silenciosamente em segundo plano.
+    if (auto && (Boolean(appDisponivel) || !dados?.precisa_chave)) return
+    marcarAvisoInicialExibido()
+    aberto.value = true
+  },
+  { immediate: true },
+)
+
 function tamanhoMb(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`
 }
 
 function alternar() {
+  marcarAvisoInicialExibido()
   aberto.value = !aberto.value
   if (!aberto.value) limparErro()
 }
