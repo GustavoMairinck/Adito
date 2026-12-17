@@ -13,9 +13,9 @@ test.describe('Meu painel — Pinning e gestão de widgets', () => {
     await input.press('Enter')
 
     await expect(page.getByText(/existem 236 projetos de pesquisa ativos no Campus Serra/i)).toBeVisible()
-    await page.getByRole('button', { name: /Fixar no Dashboard/i }).last().click()
+    await page.getByRole('button', { name: /Fixar no Meu Painel/i }).last().click()
 
-    await expect(page.getByRole('heading', { name: 'Fixar no Dashboard' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Fixar no Meu Painel' })).toBeVisible()
     const titleInput = page.getByPlaceholder('Ex: Evolução de Pagamentos')
     await titleInput.fill('Projetos por Grande Área (E2E)')
     await page.getByRole('button', { name: /Salvar no Painel/i }).click()

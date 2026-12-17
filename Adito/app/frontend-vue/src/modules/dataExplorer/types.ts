@@ -3,6 +3,8 @@ export type DataValue = string | number | boolean | null
 export interface DataColumn {
   name: string
   type: string
+  /** Nome da tela; sem ele, o cabeçalho mostra `name`. */
+  label?: string
 }
 
 export interface DataRelation {

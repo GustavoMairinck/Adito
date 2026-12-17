@@ -13,7 +13,7 @@ const mainRef = ref<HTMLElement | null>(null)
 const route = useRoute()
 
 /** Rotas que gerenciam a própria rolagem interna (ex.: Chat) não devem rolar o `<main>`. */
-const lockMainScroll = computed(() => route.path === '/chat')
+const lockMainScroll = computed(() => ['/chat', '/explorar'].includes(route.path))
 
 function resetMainScroll() {
   if (mainRef.value) {
@@ -103,7 +103,12 @@ function toggleSidebar() {
         lockMainScroll ? 'overflow-hidden' : 'overflow-y-auto',
       ]"
     >
-      <RouterView />
+      <!-- O Explorar dados fica na memória enquanto o app está aberto: abas SQL, resultados e o gráfico montado voltam como estavam (#184). -->
+      <RouterView v-slot="{ Component }">
+        <KeepAlive include="ExplorarDadosView">
+          <component :is="Component" />
+        </KeepAlive>
+      </RouterView>
     </main>
 
     <div
