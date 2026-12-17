@@ -103,6 +103,7 @@ def build_final_result(final_state: dict) -> dict:
         "related_attributes": final_state.get("related_attributes"),
         "rewrite": final_state.get("rewrite"),
         "field_formats": final_state.get("field_formats") or {},
+        "caveats": final_state.get("caveats") or [],
     }
 
 
@@ -162,6 +163,7 @@ def persist_assistant_response(
         "error": result.get("error"),
         "rewrite": _json_safe(result.get("rewrite") or {}),
         "field_formats": _json_safe(result.get("field_formats") or {}),
+        "caveats": _json_safe(result.get("caveats") or []),
         "trace": trace,
         # Tipo de gráfico escolhido pelo agente de painéis; reabrir a conversa mantém a escolha.
         "chart_type": result.get("chart_type") if is_chat_chart_type(result.get("chart_type")) else None,
@@ -208,6 +210,7 @@ def persist_assistant_response(
         "related_attributes": metadata["related_attributes"],
         "rewrite": metadata["rewrite"],
         "field_formats": metadata["field_formats"],
+        "caveats": metadata["caveats"],
         "trace": trace,
         "chart_type": metadata["chart_type"],
         "chart_source": metadata["chart_source"],

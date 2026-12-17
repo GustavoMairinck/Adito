@@ -71,6 +71,7 @@ export function mapBackendMessage(message: any): ChatMessage {
     suggestions: metadata.suggestions,
     related_attributes: metadata.related_attributes,
     fieldFormats: metadata.field_formats,
+    caveats: Array.isArray(metadata.caveats) ? metadata.caveats.filter((c: unknown): c is string => typeof c === 'string' && c.trim().length > 0) : [],
     trace: normalizeTrace(metadata.trace),
     suggestedChartType: isChatChartType(metadata.chart_type) ? metadata.chart_type : undefined,
   };

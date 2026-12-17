@@ -39,3 +39,4 @@ class MultiAgentState(TypedDict):
     suggestions: Annotated[Optional[List[str]], prefer_new]
     related_attributes: Annotated[Optional[List[Any]], prefer_new]
     field_formats: Annotated[Optional[dict], prefer_new]
+    caveats: Annotated[Optional[List[str]], prefer_new]

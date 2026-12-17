@@ -169,8 +169,8 @@ test.describe('Chat estratégico', () => {
     await input.fill('Listar projetos por área')
     await input.press('Enter')
 
-    // Padrão na tabela mostra 10 de 15 registros
-    await expect(page.getByText('Mostrando 10 de 15 registros')).toBeVisible()
+    // Tabela exibe todos os 15 registros com rolagem
+    await expect(page.getByText('15 registros', { exact: true })).toBeVisible()
 
     // Exportar CSV (.csv) — garante que o menu fica 100% visível dentro da viewport
     const exportBtn = page.getByTestId('chat-export-btn').last()

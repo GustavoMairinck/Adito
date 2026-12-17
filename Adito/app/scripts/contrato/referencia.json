@@ -2003,6 +2003,7 @@
      "field_formats": {
       "total": "currency"
      },
+     "caveats": [],
      "trace": {
       "steps": [
        {
@@ -2166,6 +2167,7 @@
      "field_formats": {
       "total": "currency"
      },
+     "caveats": [],
      "trace": {
       "steps": [
        {
@@ -2335,6 +2337,7 @@
      "field_formats": {
       "total": "currency"
      },
+     "caveats": [],
      "trace": {
       "steps": [
        {
@@ -2473,6 +2476,7 @@
        "field_formats": {
         "total": "currency"
        },
+       "caveats": [],
        "trace": {
         "steps": [
          {
@@ -2554,6 +2558,7 @@
        "field_formats": {
         "total": "currency"
        },
+       "caveats": [],
        "trace": {
         "steps": [
          {
@@ -2623,6 +2628,7 @@
        "field_formats": {
         "total": "currency"
        },
+       "caveats": [],
        "trace": {
         "steps": [
          {
@@ -2923,6 +2929,7 @@
        "field_formats": {
         "total": "currency"
        },
+       "caveats": [],
        "trace": {
         "steps": [
          {
