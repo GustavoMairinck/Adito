@@ -1680,7 +1680,7 @@ const getChartPixelHeight = (item: any): number => {
                   type="text"
                   maxlength="120"
                   aria-label="Novo título do card"
-                  class="min-w-0 flex-1 rounded-md border border-[var(--brand-primary)] bg-surface px-2 py-1 text-sm font-semibold text-text-primary outline-none"
+                  class="widget-title-input min-w-0 flex-1 rounded-md border border-[var(--border-standard)] bg-surface px-2 py-1 text-sm font-semibold text-text-primary outline-none"
                   @keydown.enter.prevent="saveEditingTitle(item.widget)"
                   @keydown.escape.prevent="cancelEditingTitle"
                   @blur="saveEditingTitle(item.widget)"
@@ -2012,6 +2012,12 @@ const getChartPixelHeight = (item: any): number => {
 </template>
 
 <style scoped>
+.widget-title-input:focus,
+.widget-title-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 .dashboard-metric {
   container-type: inline-size;
 }
