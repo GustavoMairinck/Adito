@@ -105,9 +105,9 @@ test.describe('Explorar dados', () => {
     await page.getByRole('option', { name: 'Matriz' }).click()
     await expect(grafico.getByRole('columnheader', { name: '2023' })).toBeVisible()
 
-    await grafico.getByRole('button', { name: 'Fixar no Dashboard' }).click()
+    await grafico.getByRole('button', { name: 'Fixar no Meu Painel' }).click()
     await page.getByRole('button', { name: 'Salvar no Painel' }).click()
-    await expect(grafico.getByRole('button', { name: 'Fixado no Dashboard' })).toBeVisible()
+    await expect(grafico.getByRole('button', { name: 'Fixado no Meu Painel' })).toBeVisible()
 
     // Voltar para a tabela mantém a tabela como estava.
     await page.getByRole('button', { name: 'Tabela', exact: true }).click()
@@ -138,9 +138,9 @@ test.describe('Explorar dados', () => {
     await page.getByRole('button', { name: /Executar/ }).click()
     await expect(page.getByText(/\d+ linhas/)).toBeVisible()
     await page.getByRole('button', { name: /Gráfico/ }).click()
-    await page.getByRole('button', { name: 'Fixar no Dashboard' }).click()
+    await page.getByRole('button', { name: 'Fixar no Meu Painel' }).click()
     await page.getByRole('button', { name: 'Salvar no Painel' }).click()
-    await expect(page.getByRole('button', { name: 'Fixado no Dashboard' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Fixado no Meu Painel' })).toBeVisible()
 
     // Fechar a aba volta para a tabela.
     await page.getByRole('button', { name: 'Fechar Consulta 1' }).click()

@@ -412,7 +412,7 @@ function toggleTheme() {
             type="text"
             aria-label="Filtrar conversas"
             placeholder="Buscar nas conversas..."
-            class="w-full rounded-lg border border-white/15 bg-white/[0.08] py-2 pl-9 pr-8 text-sm text-white placeholder:text-white/50 focus:border-white/35 focus:bg-white/[0.12] focus:outline-none"
+            class="sidebar-search-input w-full rounded-lg border border-white/15 bg-white/[0.08] py-2 pl-9 pr-8 text-sm text-white placeholder:text-white/50 focus:border-white/35 focus:bg-white/[0.12] focus:outline-none focus-visible:outline-none"
           />
           <button
             v-if="searchQuery"
@@ -731,5 +731,11 @@ function toggleTheme() {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.sidebar-search-input:focus,
+.sidebar-search-input:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 </style>

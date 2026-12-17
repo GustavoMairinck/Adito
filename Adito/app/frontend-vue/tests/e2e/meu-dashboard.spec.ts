@@ -13,9 +13,9 @@ test.describe('Meu painel — Pinning e gestão de widgets', () => {
     await input.press('Enter')
 
     await expect(page.getByText(/existem 236 projetos de pesquisa ativos no Campus Serra/i)).toBeVisible()
-    await page.getByRole('button', { name: /Fixar no Dashboard/i }).last().click()
+    await page.getByRole('button', { name: /Fixar no Meu Painel/i }).last().click()
 
-    await expect(page.getByRole('heading', { name: 'Fixar no Dashboard' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Fixar no Meu Painel' })).toBeVisible()
     const titleInput = page.getByPlaceholder('Ex: Evolução de Pagamentos')
     await titleInput.fill('Projetos por Grande Área (E2E)')
     await page.getByRole('button', { name: /Salvar no Painel/i }).click()
@@ -33,6 +33,76 @@ test.describe('Meu painel — Pinning e gestão de widgets', () => {
       await confirmBtn.click()
     }
     await expect(page.getByText('Projetos por Grande Área (E2E)', { exact: true })).toBeHidden()
+
+    expect(getErrors()).toEqual([])
+  })
+
+  test('revisa botões do Meu Painel, auto layout, renomear, ordenação de tabela, Explorar Dados e escala de fonte', async ({ page }) => {
+    const getErrors = trackPageErrors(page)
+    await page.setViewportSize({ width: 1366, height: 860 })
+    await installTauriMock(page)
+    await page.goto('/#/meu-dashboard')
+
+    await expect(page.getByText('Bolsas por Ano', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Atualizar dados' }).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Auto layout' })).toBeVisible()
+
+    // Padrões de layout ficam recolhidos por padrão e abrem na ordem definida ao clicar
+    await expect(page.getByTestId('layout-presets-bar')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Padrões de layout' }).click()
+    const presetsBar = page.getByTestId('layout-presets-bar')
+    await expect(presetsBar).toBeVisible()
+    const presetLabels = await presetsBar.locator('button').allTextContents()
+    expect(presetLabels.map((t) => t.trim())).toEqual([
+      'Indicadores à esquerda',
+      'Indicadores à direita',
+      'Indicadores no topo',
+      'Gráficos no topo',
+      'Tabelas no topo',
+    ])
+    await expect(page.getByRole('button', { name: 'Indicadores à esquerda' })).toBeDisabled()
+
+    // Renomear título do card inline
+    await page.getByRole('button', { name: 'Renomear card' }).first().click()
+    const renameInput = page.getByLabel('Novo título do card')
+    await renameInput.fill('Bolsas Renomeado')
+    await renameInput.press('Enter')
+    await expect(page.getByText('Bolsas Renomeado', { exact: true })).toBeVisible()
+
+    // Ordenação clicável na tabela do card
+    const firstColBtn = page.locator('table thead th button').first()
+    await firstColBtn.click()
+    await expect(page.getByRole('button', { name: 'Redefinir ordenação' })).toBeVisible()
+
+    // Troca o tipo de visualização pelo dropdown no rodapé (Tabela → Barras horizontais)
+    const typeSelect = page.getByRole('combobox', { name: 'Tipo de visualização' }).first()
+    await expect(typeSelect).toBeVisible()
+    await typeSelect.click()
+    await page.getByRole('option', { name: 'Barras horizontais' }).click()
+    await expect(page.locator('.apexcharts-bar-series').first()).toBeVisible()
+
+    // Expande o card pelo botão de expandir e restaura sem erros
+    await page.getByRole('button', { name: 'Expandir card' }).first().click()
+    await expect(page.getByRole('button', { name: 'Restaurar tamanho do card' }).first()).toBeVisible()
+
+    // Testa mudança de escala de fonte para "muito-grande" (155%) garantindo zero overflow horizontal
+    await page.evaluate(() => {
+      document.documentElement.dataset.fontScale = 'muito-grande'
+    })
+    await page.waitForTimeout(200)
+    const docOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect(docOverflow).toBeLessThanOrEqual(1)
+
+    // Valida que a busca na sidebar não exibe contorno verde externo ao focar
+    await page.getByRole('button', { name: 'Buscar conversas' }).click()
+    const searchInput = page.getByLabel('Filtrar conversas')
+    await searchInput.focus()
+    const outlineStyle = await searchInput.evaluate((el) => getComputedStyle(el).outlineStyle)
+    expect(outlineStyle).toBe('none')
+
+    // Botão Explorar leva a consulta do card direto para o Explorar Dados
+    await page.getByRole('button', { name: 'Abrir no Explorar Dados' }).first().click()
+    await expect(page).toHaveURL(/#\/explorar/)
 
     expect(getErrors()).toEqual([])
   })

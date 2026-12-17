@@ -146,7 +146,7 @@ test.describe('Chat — tipos de gráfico', () => {
     await expect(page.locator('.apexcharts-area-series')).toBeVisible()
 
     // Sem o usuário escolher nada, o widget nasce com o tipo sugerido.
-    await page.getByRole('button', { name: /Fixar no Dashboard/i }).last().click()
+    await page.getByRole('button', { name: /Fixar no Meu Painel/i }).last().click()
     await page.getByRole('button', { name: /Salvar no Painel/i }).click()
     await expect(page.getByText('Fixado com sucesso')).toBeVisible()
     const created = await page.evaluate(() => {
@@ -200,7 +200,7 @@ test.describe('Chat — tipos de gráfico', () => {
     await typeButton(page, 'Pizza').click()
     await expect(page.locator('.apexcharts-pie-series').first()).toBeVisible()
 
-    await page.getByRole('button', { name: /Fixar no Dashboard/i }).last().click()
+    await page.getByRole('button', { name: /Fixar no Meu Painel/i }).last().click()
     await page.getByPlaceholder('Ex: Evolução de Pagamentos').fill('Projetos por área em pizza (E2E)')
     await page.getByRole('button', { name: /Salvar no Painel/i }).click()
     await expect(page.getByText('Fixado com sucesso')).toBeVisible()

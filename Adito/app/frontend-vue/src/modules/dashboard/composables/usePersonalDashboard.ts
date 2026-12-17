@@ -5,6 +5,7 @@ export interface Widget {
   id: string
   title: string
   question_original: string
+  sql_validated?: string
   chart_type: 'bar' | 'line' | 'table' | 'metric_card' | 'horizontal_bar' | 'area' | 'pie'
   size: 'small' | 'medium' | 'large' | 'full' | string
   sort_order: 'none' | 'asc' | 'desc'

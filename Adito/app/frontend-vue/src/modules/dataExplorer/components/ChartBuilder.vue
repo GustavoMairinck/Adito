@@ -596,7 +596,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
             <button type="button" class="btn-secondary flex items-center gap-1.5 text-xs" :disabled="pinned || !result.rows.length" @click="openPin">
               <Check v-if="pinned" :size="14" aria-hidden="true" />
               <Pin v-else :size="14" aria-hidden="true" />
-              {{ pinned ? 'Fixado no Dashboard' : 'Fixar no Dashboard' }}
+              {{ pinned ? 'Fixado no Meu Painel' : 'Fixar no Meu Painel' }}
             </button>
           </div>
         </div>

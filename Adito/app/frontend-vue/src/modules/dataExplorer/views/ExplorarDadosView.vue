@@ -28,7 +28,7 @@ const mode = ref<'table' | 'chart'>('table')
 const shownColumns = ref<string[]>([])
 const result = ref<ExplorerResult | null>(null)
 // Abas como num navegador: a da tabela é fixa; as de SQL abrem e fecham.
-const sqlTabs = ref<Array<{ id: string; label: string }>>([])
+const sqlTabs = ref<Array<{ id: string; label: string; initialSql?: string; autoRun?: boolean }>>([])
 const activeTab = ref('table')
 const editingTab = ref('')
 const editingName = ref('')
@@ -67,12 +67,13 @@ function errorMessage(error: unknown, fallback: string): string {
   return fallback
 }
 
-function addSqlTab() {
+function addSqlTab(options?: { label?: string; initialSql?: string; autoRun?: boolean }) {
   // Menor número livre: fechar a Consulta 1 e abrir outra traz a Consulta 1 de volta.
   let number = 1
   while (sqlTabs.value.some(tab => tab.id === `sql-${number}`)) number++
   const id = `sql-${number}`
-  sqlTabs.value = [...sqlTabs.value, { id, label: `Consulta ${number}` }]
+  const label = options?.label?.trim().slice(0, 40) || `Consulta ${number}`
+  sqlTabs.value = [...sqlTabs.value, { id, label, initialSql: options?.initialSql, autoRun: options?.autoRun }]
   activeTab.value = id
 }
 
@@ -201,7 +202,19 @@ watch([tableName, search, sort, direction, page, pageSize], (now, before) => {
   scheduleRows(now[1] !== before[1] ? 250 : 0)
 }, { flush: 'post' })
 
-onMounted(initialize)
+onMounted(async () => {
+  await initialize()
+  if (disposed) return
+  const initialSql = typeof window !== 'undefined' ? window.history.state?.initialSql : null
+  const initialTitle = typeof window !== 'undefined' ? window.history.state?.initialTitle : null
+  if (typeof initialSql === 'string' && initialSql.trim()) {
+    addSqlTab({
+      label: typeof initialTitle === 'string' ? initialTitle : undefined,
+      initialSql: initialSql.trim(),
+      autoRun: true,
+    })
+  }
+})
 onBeforeUnmount(() => {
   disposed = true
   clearTimeout(timer)
@@ -350,7 +363,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="mb-1 ml-1 flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-text-secondary transition-colors hover:bg-[var(--conv-hover)] hover:text-text-primary"
-            @click="addSqlTab"
+            @click="addSqlTab()"
           >
             <Plus :size="14" aria-hidden="true" />
             Nova consulta SQL
@@ -387,6 +400,8 @@ onBeforeUnmount(() => {
             :id="tab.id"
             :contexto-id="selectedId"
             :tables="catalog.filter(table => table.available).map(table => table.name)"
+            :initial-sql="tab.initialSql"
+            :auto-run="tab.autoRun"
           />
         </div>
 

@@ -291,6 +291,13 @@ const baseChartOptions = computed<ApexOptions>(() => {
         }
       },
       labels: categories,
+      plotOptions: {
+        pie: {
+          dataLabels: {
+            minAngleToShowLabel: 5
+          }
+        }
+      },
       dataLabels: {
         enabled: true,
         formatter: (value: number) => `${fmt(Number(value), 1)}%`,
