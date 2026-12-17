@@ -18,6 +18,7 @@ import {
   Users,
 } from 'lucide-vue-next'
 import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
+import { openExternalUrl } from '@/common/utils/externalUrl'
 import InicioPortalNav from '../components/InicioPortalNav.vue'
 import { useInicioDetalhe } from '../composables/useInicioPortal'
 import type { PortalDetailKey } from '../types'
@@ -183,6 +184,7 @@ function fmtMoney(val: unknown): string {
                 rel="noopener noreferrer"
                 data-testid="detalhe-link-lattes"
                 class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white hover:opacity-90"
+                @click.prevent="openExternalUrl(d.lattes_url, $event.currentTarget as HTMLElement)"
               >
                 Currículo Lattes
                 <ExternalLink class="h-3.5 w-3.5" />
@@ -193,6 +195,7 @@ function fmtMoney(val: unknown): string {
                 target="_blank"
                 rel="noopener noreferrer"
                 class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white hover:opacity-90"
+                @click.prevent="openExternalUrl(d.url_cnpq, $event.currentTarget as HTMLElement)"
               >
                 Espelho CNPq
                 <ExternalLink class="h-3.5 w-3.5" />
@@ -204,6 +207,7 @@ function fmtMoney(val: unknown): string {
                 rel="noopener noreferrer"
                 data-testid="detalhe-link-doi"
                 class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white hover:opacity-90"
+                @click.prevent="openExternalUrl(d.doi_url, $event.currentTarget as HTMLElement)"
               >
                 Abrir DOI
                 <ExternalLink class="h-3.5 w-3.5" />
@@ -214,6 +218,7 @@ function fmtMoney(val: unknown): string {
                 target="_blank"
                 rel="noopener noreferrer"
                 class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white hover:opacity-90"
+                @click.prevent="openExternalUrl(d.url_detalhe, $event.currentTarget as HTMLElement)"
               >
                 Página oficial da ação
                 <ExternalLink class="h-3.5 w-3.5" />
@@ -612,6 +617,7 @@ function fmtMoney(val: unknown): string {
                   target="_blank"
                   rel="noopener noreferrer"
                   class="inline-flex items-center gap-1 text-xs text-accent hover:underline"
+                  @click.prevent="openExternalUrl(a.lattes_url, $event.currentTarget as HTMLElement)"
                 >
                   Lattes <ExternalLink class="h-3 w-3" />
                 </a>

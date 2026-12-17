@@ -7,10 +7,15 @@ import InicioCatalogoView from '@/modules/inicio/views/InicioCatalogoView.vue'
 import InicioDetalheView from '@/modules/inicio/views/InicioDetalheView.vue'
 
 const callMock = vi.fn()
+const openExternalUrlMock = vi.fn()
 const dadosReloadSeqMock = ref(0)
 
 vi.mock('@/common/api/core', () => ({
   call: (...args: unknown[]) => callMock(...args),
+}))
+
+vi.mock('@/common/utils/externalUrl', () => ({
+  openExternalUrl: (...args: unknown[]) => openExternalUrlMock(...args),
 }))
 
 vi.mock('@/common/composables/useAtualizacoes', () => ({
@@ -41,6 +46,7 @@ function makeRouter(initialPath = '/inicio') {
 describe('Portal Início — Navegação em 2 Níveis, Catálogos e Detalhes', () => {
   beforeEach(() => {
     callMock.mockReset()
+    openExternalUrlMock.mockReset()
     dadosReloadSeqMock.value = 0
   })
 
@@ -193,5 +199,30 @@ describe('Portal Início — Navegação em 2 Níveis, Catálogos e Detalhes', (
 
     expect(det.get('[data-testid="detalhe-cabecalho"]').text()).toContain('Bolsista DT')
     expect(det.get('[data-testid="detalhe-cabecalho"]').text()).not.toContain('Bolsista PQ DT')
+  })
+
+  it('abre links externos da ficha via openExternalUrl para compatibilidade com Tauri/Linux', async () => {
+    callMock.mockResolvedValueOnce({
+      tipo: 'pesquisador',
+      id: '10',
+      nome: 'João Silva',
+      lattes_url: 'http://lattes.cnpq.br/1234567890123456',
+      resumo: { projetos: 0, orientacoes: 0, grupos: 0, producoes: 0, extensao: 0 },
+    })
+    const router = makeRouter('/inicio/pesquisadores/10')
+    await router.isReady()
+
+    const wrapper = mount(InicioDetalheView, {
+      props: { tipo: 'pesquisador', id: '10' },
+      global: { plugins: [router] },
+    })
+    await flushPromises()
+
+    const link = wrapper.get('[data-testid="detalhe-link-lattes"]')
+    await link.trigger('click')
+    expect(openExternalUrlMock).toHaveBeenCalledWith(
+      'http://lattes.cnpq.br/1234567890123456',
+      link.element,
+    )
   })
 })
