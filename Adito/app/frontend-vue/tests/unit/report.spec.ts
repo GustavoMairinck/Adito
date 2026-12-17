@@ -95,7 +95,7 @@ describe('modules/chat/utils/report', () => {
     }
     const md = reportToMarkdown(report, '2026-11-01')
     expect(md).toContain('# Panorama')
-    expect(md).toContain('Versão dos dados: 2026-11-01')
+    expect(md).toContain('Versão dos dados: 01/11/2026')
     expect(md).toContain('## 1. Por área')
     expect(md).toContain('| grande area | total |')
     expect(md).toContain('| Engenharias | 1.200 |')
@@ -103,12 +103,13 @@ describe('modules/chat/utils/report', () => {
   })
 
   it('reportFileName segue "Relatório - título - data" sem caracteres inválidos', () => {
-    expect(reportFileName('Bolsas: 2024/2025', '2026-11-25T14:30:00')).toBe('Relatório - Bolsas 2024 2025 - 2026-11-25')
+    expect(reportFileName('Bolsas: 2024/2025', '2026-11-25T14:30:00')).toBe('Relatório - Bolsas 2024 2025 - 25-11-2026')
   })
 
   it('colunas de tempo não ganham separador de milhar', () => {
     expect(formatFieldValue({ ano: 'integer' }, 'ano', 2024)).toBe('2024')
     expect(formatFieldValue({}, 'ano', 2024)).toBe('2024')
+    expect(formatFieldValue({}, 'Ano início', 2025)).toBe('2025')
     expect(formatFieldValue({ total: 'integer' }, 'total', 2024)).toBe('2.024')
   })
 })

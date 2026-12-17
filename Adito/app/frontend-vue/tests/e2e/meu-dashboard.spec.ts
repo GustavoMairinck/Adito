@@ -111,4 +111,34 @@ test.describe('Meu painel — Pinning e gestão de widgets', () => {
 
     expect(getErrors()).toEqual([])
   })
+
+  test('gera relatório do Meu Painel escolhendo cards, título e exibindo pré-visualização com Exportar PDF', async ({ page }) => {
+    const getErrors = trackPageErrors(page)
+    await installTauriMock(page)
+    await page.goto('/#/meu-dashboard')
+
+    await expect(page.getByText('Bolsas por Ano', { exact: true })).toBeVisible()
+    const reportBtn = page.getByRole('button', { name: 'Gerar relatório' })
+    await expect(reportBtn).toBeEnabled()
+    await reportBtn.click()
+
+    const form = page.getByTestId('report-form')
+    await expect(form).toBeVisible()
+    await form.getByLabel('Título do relatório').fill('Relatório Executivo do Painel')
+    await form.getByRole('button', { name: 'Gerar relatório' }).click()
+
+    const reportPreview = page.getByTestId('report-message')
+    await expect(reportPreview).toBeVisible()
+    await expect(reportPreview.getByText('Relatório Executivo do Painel')).toBeVisible()
+    await expect(reportPreview.getByRole('button', { name: 'Copiar' })).toBeVisible()
+    await expect(reportPreview.getByRole('button', { name: 'Exportar PDF' })).toBeVisible()
+
+    // Volta para editar seleção e fecha o modal sem erros
+    await page.getByRole('button', { name: 'Editar seleção' }).click()
+    await expect(page.getByTestId('report-form')).toBeVisible()
+    await page.getByRole('button', { name: 'Fechar relatório' }).click()
+    await expect(page.getByRole('dialog', { name: 'Gerar relatório do Meu Painel' })).toHaveCount(0)
+
+    expect(getErrors()).toEqual([])
+  })
 })

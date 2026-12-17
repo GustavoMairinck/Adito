@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { ArrowDown, ArrowUp, FileText, Loader2, Sparkles } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { ArrowDown, ArrowUp, Check, FileText, GripVertical, Loader2, Sparkles } from 'lucide-vue-next'
 import { REPORT_MAX_SECTIONS } from '@/modules/chat/utils/report'
 
 export interface ReportOption {
@@ -63,6 +63,91 @@ const move = (index: number, delta: number) => {
   items.value = next
 }
 
+// Reordenação por arraste livre com Pointer Events: card flutuante elevado + slot tracejado verde (sem fantasma do navegador).
+const listRef = ref<HTMLOListElement | null>(null)
+const draggingId = ref<string | null>(null)
+const floatingStyle = ref<{ top: string; left: string; width: string } | null>(null)
+let dragCleanup: (() => void) | null = null
+
+const draggingItem = computed(() =>
+  draggingId.value ? items.value.find(item => item.id === draggingId.value) ?? null : null
+)
+
+const stopPointerDrag = () => {
+  dragCleanup?.()
+  dragCleanup = null
+  draggingId.value = null
+  floatingStyle.value = null
+}
+
+const startPointerDrag = (event: PointerEvent, id: string) => {
+  if (event.button !== 0) return
+  stopPointerDrag()
+
+  const rowEl = (event.currentTarget as HTMLElement | null)?.closest('li')
+  if (!rowEl) return
+  const rect = rowEl.getBoundingClientRect()
+  const offsetY = event.clientY - rect.top
+
+  draggingId.value = id
+  floatingStyle.value = {
+    top: `${rect.top}px`,
+    left: `${rect.left}px`,
+    width: `${rect.width}px`,
+  }
+  document.body.style.userSelect = 'none'
+  document.body.style.cursor = 'grabbing'
+
+  const onPointerMove = (moveEvent: PointerEvent) => {
+    if (!draggingId.value) return
+    floatingStyle.value = {
+      top: `${moveEvent.clientY - offsetY}px`,
+      left: `${rect.left}px`,
+      width: `${rect.width}px`,
+    }
+
+    const listEl = listRef.value
+    if (!listEl) return
+    const rows = Array.from(listEl.querySelectorAll<HTMLLIElement>('li[data-section-id]'))
+    for (const candidate of rows) {
+      const targetId = candidate.dataset.sectionId
+      if (!targetId || targetId === draggingId.value) continue
+      const bounds = candidate.getBoundingClientRect()
+      if (moveEvent.clientY >= bounds.top && moveEvent.clientY <= bounds.bottom) {
+        const fromIndex = items.value.findIndex(item => item.id === draggingId.value)
+        const toIndex = items.value.findIndex(item => item.id === targetId)
+        if (fromIndex !== -1 && toIndex !== -1 && fromIndex !== toIndex) {
+          const next = [...items.value]
+          const [moved] = next.splice(fromIndex, 1)
+          next.splice(toIndex, 0, moved)
+          items.value = next
+        }
+        break
+      }
+    }
+  }
+
+  const onPointerUp = () => {
+    stopPointerDrag()
+  }
+
+  dragCleanup = () => {
+    window.removeEventListener('pointermove', onPointerMove)
+    window.removeEventListener('pointerup', onPointerUp)
+    window.removeEventListener('pointercancel', onPointerUp)
+    document.body.style.userSelect = ''
+    document.body.style.cursor = ''
+  }
+
+  window.addEventListener('pointermove', onPointerMove)
+  window.addEventListener('pointerup', onPointerUp)
+  window.addEventListener('pointercancel', onPointerUp)
+}
+
+onBeforeUnmount(() => {
+  stopPointerDrag()
+})
+
 const generate = () => {
   if (blockedReason.value || props.saving) return
   emit('generate', {
@@ -94,31 +179,76 @@ const generate = () => {
     >
 
     <div class="mt-4 flex items-center justify-between text-xs text-text-secondary">
-      <span>Marque as respostas que viram seções e ajuste a ordem e os títulos.</span>
+      <span>Marque as opções que viram seções e ajuste a ordem e os títulos.</span>
       <span class="font-semibold" aria-live="polite">{{ checkedCount }} de {{ items.length }}</span>
     </div>
 
-    <ol class="mt-2 space-y-2">
+    <ol ref="listRef" class="mt-2 space-y-2">
       <li
         v-for="(item, index) in items"
         :key="item.id"
-        class="flex items-start gap-2 rounded-xl border border-border-subtle bg-surface-elevated/40 p-2.5 dark:border-white/[0.06]"
+        :data-section-id="item.id"
+        :class="[
+          'group relative flex items-center gap-2.5 rounded-xl border p-2.5 transition-all',
+          draggingId === item.id
+            ? 'border-2 border-dashed border-[var(--brand-primary)] bg-[var(--accent-light)]/50 dark:border-[#68d388] dark:bg-[#2B7A42]/15'
+            : 'border-border-subtle bg-surface-elevated/40 hover:border-border-standard dark:border-white/[0.06]'
+        ]"
       >
-        <input
-          :id="`report-section-${item.id}`"
-          v-model="item.checked"
-          type="checkbox"
-          class="mt-2.5 h-4 w-4 shrink-0 accent-[var(--brand-primary)]"
-          :aria-label="`Incluir a seção: ${item.question}`"
+        <div
+          v-if="draggingId === item.id"
+          class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs font-semibold text-[var(--brand-primary)] dark:text-[#68d388]"
         >
-        <div class="min-w-0 flex-1">
+          Soltar nesta posição
+        </div>
+
+        <span
+          :class="[
+            'flex shrink-0 cursor-grab items-center justify-center rounded-md p-1 text-text-muted/60 transition-colors hover:bg-surface hover:text-text-primary active:cursor-grabbing',
+            draggingId === item.id ? 'invisible' : ''
+          ]"
+          title="Arraste para reordenar"
+          aria-hidden="true"
+          @pointerdown.prevent="startPointerDrag($event, item.id)"
+        >
+          <GripVertical class="h-4 w-4" />
+        </span>
+
+        <label
+          :for="`report-section-${item.id}`"
+          :class="[
+            'relative flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center',
+            draggingId === item.id ? 'invisible' : ''
+          ]"
+          :title="item.checked ? 'Desmarcar seção' : 'Incluir seção'"
+        >
+          <input
+            :id="`report-section-${item.id}`"
+            v-model="item.checked"
+            type="checkbox"
+            class="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+            :aria-label="`Incluir a seção: ${item.question}`"
+          >
+          <span
+            :class="[
+              'pointer-events-none flex h-5 w-5 items-center justify-center rounded-md border-2 transition-all duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--brand-primary)]/35',
+              item.checked
+                ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white shadow-xs dark:border-[#4ade80] dark:bg-[#2B7A42]'
+                : 'border-border-standard bg-surface text-transparent peer-hover:border-[var(--brand-primary)]/60'
+            ]"
+          >
+            <Check class="h-3.5 w-3.5 stroke-[2.75]" aria-hidden="true" />
+          </span>
+        </label>
+
+        <div :class="['min-w-0 flex-1', draggingId === item.id ? 'invisible' : '']">
           <input
             v-model="item.title"
             maxlength="300"
             :disabled="!item.checked"
             :aria-label="`Título da seção ${index + 1}`"
             :class="[
-              'w-full rounded-md border bg-surface px-2.5 py-1.5 text-sm text-primary outline-none focus:border-accent focus:ring-1 focus:ring-accent disabled:opacity-50',
+              'w-full rounded-lg border bg-surface px-2.5 py-1.5 text-sm text-primary outline-none transition-colors focus:border-accent focus:ring-1 focus:ring-accent disabled:opacity-50',
               item.checked && !item.title.trim() ? 'border-error' : 'border-border-subtle'
             ]"
           >
@@ -126,21 +256,24 @@ const generate = () => {
             Pergunta: {{ item.question }}
           </p>
         </div>
-        <div class="flex shrink-0 flex-col gap-1">
+
+        <div :class="['flex shrink-0 items-center gap-1', draggingId === item.id ? 'invisible' : '']">
           <button
             type="button"
-            class="rounded-md border border-border-subtle p-1 text-text-secondary hover:bg-surface hover:text-primary disabled:opacity-30"
+            class="cursor-pointer rounded-md border border-border-subtle bg-surface p-1.5 text-text-secondary transition-colors hover:border-[var(--brand-primary)]/45 hover:bg-[var(--accent-light)] hover:text-[var(--brand-primary)] disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-[#2B7A42]/25 dark:hover:text-[#68d388]"
             :disabled="index === 0"
             :aria-label="`Subir a seção ${index + 1}`"
+            title="Subir seção"
             @click="move(index, -1)"
           >
             <ArrowUp class="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
-            class="rounded-md border border-border-subtle p-1 text-text-secondary hover:bg-surface hover:text-primary disabled:opacity-30"
+            class="cursor-pointer rounded-md border border-border-subtle bg-surface p-1.5 text-text-secondary transition-colors hover:border-[var(--brand-primary)]/45 hover:bg-[var(--accent-light)] hover:text-[var(--brand-primary)] disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-[#2B7A42]/25 dark:hover:text-[#68d388]"
             :disabled="index === items.length - 1"
             :aria-label="`Descer a seção ${index + 1}`"
+            title="Descer seção"
             @click="move(index, 1)"
           >
             <ArrowDown class="h-3.5 w-3.5" />
@@ -149,20 +282,55 @@ const generate = () => {
       </li>
     </ol>
 
+    <!-- Card elevado acompanhando o cursor durante o arraste -->
+    <Teleport to="body">
+      <div
+        v-if="draggingItem && floatingStyle"
+        :style="floatingStyle"
+        class="pointer-events-none fixed z-[140] flex scale-[1.015] items-center gap-2.5 rounded-xl border-2 border-[var(--brand-primary)] bg-surface p-2.5 shadow-2xl dark:border-[#68d388]"
+        aria-hidden="true"
+      >
+        <span class="flex shrink-0 items-center justify-center rounded-md p-1 text-[var(--brand-primary)] dark:text-[#68d388]">
+          <GripVertical class="h-4 w-4" />
+        </span>
+        <span
+          :class="[
+            'flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2',
+            draggingItem.checked
+              ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white dark:border-[#4ade80] dark:bg-[#2B7A42]'
+              : 'border-border-standard bg-surface text-transparent'
+          ]"
+        >
+          <Check class="h-3.5 w-3.5 stroke-[2.75]" />
+        </span>
+        <div class="min-w-0 flex-1 truncate rounded-lg border border-[var(--brand-primary)]/35 bg-surface px-2.5 py-1.5 text-sm font-medium text-primary">
+          {{ draggingItem.title || draggingItem.question }}
+        </div>
+        <div class="flex shrink-0 items-center gap-1 opacity-60">
+          <span class="rounded-md border border-border-subtle bg-surface p-1.5 text-text-secondary">
+            <ArrowUp class="h-3.5 w-3.5" />
+          </span>
+          <span class="rounded-md border border-border-subtle bg-surface p-1.5 text-text-secondary">
+            <ArrowDown class="h-3.5 w-3.5" />
+          </span>
+        </div>
+      </div>
+    </Teleport>
+
     <p v-if="blockedReason" class="mt-3 text-xs text-text-muted">{{ blockedReason }}</p>
     <p v-if="error" role="alert" class="mt-3 text-xs text-error">{{ error }}</p>
 
     <div class="mt-4 flex items-center justify-between gap-3">
       <button
         type="button"
-        class="rounded-lg px-3 py-2 text-sm font-medium text-text-secondary hover:bg-surface-elevated hover:text-primary"
+        class="btn-secondary cursor-pointer px-4 py-2 text-sm font-medium"
         @click="emit('cancel')"
       >
         Cancelar
       </button>
       <button
         type="button"
-        class="flex items-center gap-2 rounded-lg bg-[var(--brand-primary)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-dark)] disabled:cursor-not-allowed disabled:opacity-50"
+        class="flex cursor-pointer items-center gap-2 rounded-lg bg-[var(--brand-primary)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-dark)] disabled:cursor-not-allowed disabled:opacity-50"
         :disabled="!!blockedReason || saving"
         @click="generate"
       >

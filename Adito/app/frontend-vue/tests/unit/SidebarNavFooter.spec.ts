@@ -124,7 +124,7 @@ describe('SidebarNav — rodapé e funcionalidades vinculadas', () => {
     const dialog = document.body.querySelector('[role="dialog"][aria-label="Atualizações do Adito"]')
     expect(dialog).not.toBeNull()
     expect(dialog?.textContent).toContain('Dados novos')
-    expect(dialog?.textContent).toContain('2026-11-26')
+    expect(dialog?.textContent).toContain('26/11/2026')
 
     const bubbleEscSpy = vi.fn()
     window.addEventListener('keydown', bubbleEscSpy)

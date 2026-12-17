@@ -18,7 +18,7 @@ test.describe('Distribuição: primeiro uso e atualizações', () => {
     const painel = page.getByRole('dialog', { name: 'Atualizações do Adito' })
     await expect(painel).toBeVisible()
     await expect(painel.getByText('Dados novos')).toBeVisible()
-    await expect(painel.getByText(/2026-11-22/)).toBeVisible()
+    await expect(painel.getByText(/22\/11\/2026/)).toBeVisible()
 
     await painel.getByRole('button', { name: 'Baixar agora' }).click()
     await expect(page.getByTestId('atualizacao-disponivel')).toHaveCount(0)
@@ -139,7 +139,7 @@ test.describe('Distribuição: primeiro uso e atualizações', () => {
 
     await painel.getByRole('button', { name: 'Baixar agora' }).click()
 
-    await expect(page.getByTestId('toast-dados-atualizados')).toContainText('Dados atualizados para a versão 2026-11-22')
+    await expect(page.getByTestId('toast-dados-atualizados')).toContainText('Dados atualizados para a versão 22/11/2026')
     await expect(page.getByText('310')).toBeVisible()
     expect(errors()).toEqual([])
   })
@@ -149,7 +149,7 @@ test.describe('Distribuição: primeiro uso e atualizações', () => {
     await installTauriMock(page, { dadosNovos: true, autoUpdateEnabled: true })
     await page.goto('/#/inicio/painel')
 
-    await expect(page.getByTestId('toast-dados-atualizados')).toContainText('Dados atualizados para a versão 2026-11-22')
+    await expect(page.getByTestId('toast-dados-atualizados')).toContainText('Dados atualizados para a versão 22/11/2026')
     await expect(page.getByText('310')).toBeVisible()
     await expect(page.getByTestId('atualizacao-disponivel')).toHaveCount(0)
     expect(errors()).toEqual([])

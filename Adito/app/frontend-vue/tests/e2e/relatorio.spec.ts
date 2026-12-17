@@ -146,7 +146,7 @@ test.describe('Relatório a partir das respostas do chat', () => {
     await report.getByRole('button', { name: 'Exportar PDF' }).click()
     await expect.poll(() => page.evaluate(() => (window as any).__printed)).toBe(1)
 
-    expect(await page.evaluate(() => document.title)).toMatch(/^Relatório - Panorama de projetos de pesquisa - \d{4}-\d{2}-\d{2}$/)
+    expect(await page.evaluate(() => document.title)).toMatch(/^Relatório - Panorama de projetos de pesquisa - \d{2}-\d{2}-\d{4}$/)
     expect(await page.evaluate(() => document.documentElement.classList.contains('adito-printing'))).toBe(true)
 
     const root = page.locator('.report-print-root')

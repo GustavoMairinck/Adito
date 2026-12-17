@@ -4,6 +4,9 @@ import ChatResultChart from '@/modules/chat/components/ChatResultChart.vue'
 import ChatResultTable from '@/modules/chat/components/ChatResultTable.vue'
 import type { ChatReport } from '@/modules/chat/types'
 import { SECTION_EMPTY_TEXT, formatDateTime, type SectionView } from '@/modules/chat/utils/report'
+import { columnLabel } from '@/common/utils/friendlyNames'
+import { formatFieldValue } from '@/modules/chat/utils/format'
+import { formatBaseVersion } from '@/modules/chat/utils/historyGroups'
 
 /**
  * Página de impressão do relatório (FR12–FR18). Fica fora da tela até a impressão; ao imprimir,
@@ -25,9 +28,22 @@ const shortId = computed(() => props.messageId.replace(/-/g, '').slice(0, 12).to
 
 const baseLabel = computed(() => {
   const nome = props.report.contextoNome || 'base do Adito'
-  return props.dataVersion ? `${nome}, versão ${props.dataVersion}` : nome
+  const versionLabel = formatBaseVersion(props.dataVersion) || props.dataVersion
+  return versionLabel ? `${nome}, versão ${versionLabel}` : nome
 })
 const sourceText = computed(() => `Fonte: Adito, ${baseLabel.value}.`)
+
+const isSingleRecordWide = (rows: Array<Record<string, any>>) =>
+  rows.length === 1 && Object.keys(rows[0] || {}).length >= 4
+
+const singleRecordFields = (row: Record<string, any>, fieldFormats: Record<string, any>) =>
+  Object.entries(row).map(([key, value]) => ({
+    key,
+    label: columnLabel(key),
+    value: value === null || value === undefined || String(value).trim() === ''
+      ? '—'
+      : formatFieldValue(fieldFormats, key, value),
+  }))
 
 /** Numeração própria de tabelas, figuras e quadros, como em documento formal. */
 const entries = computed(() => {
@@ -119,7 +135,20 @@ const entries = computed(() => {
                 <template v-else-if="entry.view.kind === 'data'">
                   <div class="rp-float">
                     <p class="rp-caption">Tabela {{ entry.table }} – {{ entry.section.title }}</p>
-                    <ChatResultTable :rows="entry.view.rows" :field-formats="entry.section.fieldFormats" print />
+                    <table v-if="isSingleRecordWide(entry.view.rows)" class="rp-quadro rp-record">
+                      <thead><tr><th style="width: 30%">Campo</th><th>Valor</th></tr></thead>
+                      <tbody>
+                        <tr
+                          v-for="field in singleRecordFields(entry.view.rows[0], entry.section.fieldFormats)"
+                          :key="field.key"
+                          class="report-print-tr"
+                        >
+                          <td class="rp-record-label">{{ field.label }}</td>
+                          <td class="rp-record-value">{{ field.value }}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                    <ChatResultTable v-else :rows="entry.view.rows" :field-formats="entry.section.fieldFormats" print />
                     <p class="rp-source">{{ sourceText }}</p>
                     <p v-if="entry.view.total > entry.view.rows.length" class="rp-source rp-table-note">
                       Nota: mostrando {{ entry.view.rows.length }} de {{ entry.view.total }} registros.
@@ -196,7 +225,8 @@ const entries = computed(() => {
   html.adito-printing .report-print-root {
     position: static;
     left: auto;
-    width: auto;
+    width: 100%;
+    max-width: 100%;
   }
 }
 
@@ -206,10 +236,11 @@ const entries = computed(() => {
   font-family: Arial, 'Liberation Sans', Helvetica, sans-serif;
 }
 
-/* Marca pequena do Adito no topo de toda página (thead se repete no Chromium e no WebKit). */
-.report-print-root .rp-layout { width: 100%; border-collapse: collapse; }
+/* Marca pequena do Adito no topo de toda página (thead se repete no Chromium e no WebKit).
+   table-layout: fixed impede que uma tabela interna larga estique todas as páginas além da largura A4. */
+.report-print-root .rp-layout { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .report-print-root .rp-layout > thead > tr > td,
-.report-print-root .rp-layout > tbody > tr > td { padding: 0; }
+.report-print-root .rp-layout > tbody > tr > td { padding: 0; max-width: 100%; }
 .report-print-root .rp-header { display: flex; align-items: center; gap: 1.5mm; margin-bottom: 6mm; }
 .report-print-root .rp-header-logo { width: 4.5mm; height: auto; }
 .report-print-root .rp-header-name { font-size: 9pt; font-weight: 700; color: #1f5f3a; }
@@ -247,11 +278,13 @@ const entries = computed(() => {
 .report-print-root .rp-caption { margin: 0 0 1.5mm; font-size: 10pt; line-height: 1.2; text-align: center; }
 .report-print-root .rp-source { margin: 1.5mm 0 0; font-size: 10pt; line-height: 1.2; }
 .report-print-root .rp-table-note { margin-top: 0.5mm; color: #444444; }
+.report-print-root .rp-figure { width: 100%; max-width: 100%; overflow: hidden; }
+.report-print-root .rp-figure svg { max-width: 100% !important; }
 .report-print-root .rp-figure figcaption { font-style: normal; color: #000000; }
 
 /* Tabelas no padrão IBGE: traço grosso em cima e embaixo, sem linhas verticais */
 .report-print-root .report-print-table table,
-.report-print-root .rp-quadro { width: 100%; border-collapse: collapse; font-size: 10pt; line-height: 1.3; }
+.report-print-root .rp-quadro { width: 100%; max-width: 100%; border-collapse: collapse; font-size: 10pt; line-height: 1.3; }
 .report-print-root .report-print-table thead { display: table-header-group; }
 .report-print-root .report-print-th,
 .report-print-root .rp-quadro th {
@@ -264,12 +297,15 @@ const entries = computed(() => {
   padding: 1.4mm 2mm;
   border-top: 0.5mm solid #000000;
   border-bottom: 0.3mm solid #000000;
+  overflow-wrap: anywhere;
 }
 .report-print-root .report-print-th::first-letter,
 .report-print-root .rp-quadro-label::first-letter { text-transform: uppercase; }
 .report-print-root .report-print-tr { break-inside: avoid; page-break-inside: avoid; background: transparent; }
 .report-print-root .report-print-td,
-.report-print-root .rp-quadro td { padding: 1mm 2mm; border-bottom: none; color: #000000; }
+.report-print-root .rp-quadro td { padding: 1mm 2mm; border-bottom: none; color: #000000; overflow-wrap: anywhere; vertical-align: top; }
+.report-print-root .rp-record-label { font-weight: 700; width: 30%; }
+.report-print-root .rp-record-value { overflow-wrap: anywhere; }
 .report-print-root .report-print-table tbody tr:last-child td,
 .report-print-root .rp-quadro tbody tr:last-child td { border-bottom: 0.5mm solid #000000; }
 .report-print-root .rp-num { text-align: right !important; }
@@ -286,6 +322,7 @@ const entries = computed(() => {
   margin: 0;
   padding: 2mm 3mm;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   word-break: break-word;
   background: #f4f4f4;
   font-family: 'DejaVu Sans Mono', Consolas, ui-monospace, monospace;
