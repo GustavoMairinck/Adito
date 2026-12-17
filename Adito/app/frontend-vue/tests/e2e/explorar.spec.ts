@@ -81,9 +81,9 @@ test.describe('Explorar dados', () => {
     const frase = grafico.getByLabel('O que o gráfico mostra')
 
     // Exemplo pronto monta o gráfico e a frase explica o que ele mostra.
-    await grafico.getByRole('button', { name: 'Projetos por campus e natureza' }).click()
-    await expect(frase).toHaveText('Quantidade de projetos por campus, comparando por natureza do projeto, só onde Parecer diretoria é APROVADO')
-    await expect(grafico.getByText('2 grupos')).toBeVisible()
+    await grafico.getByRole('button', { name: 'Projetos por grande área e natureza' }).click()
+    await expect(frase).toHaveText('Quantidade de projetos por grande área, comparando por natureza do projeto, só onde Parecer diretoria é APROVADO')
+    await expect(grafico.getByText('4 grupos')).toBeVisible()
     // O filtro padrão das rules aparece no passo 4 e vale só para a tabela dele.
     await expect(page.getByRole('group', { name: 'Filtros (opcional)' }).getByText(/padrão, só nesta tabela/)).toBeVisible()
     await expect(grafico.getByText('SQL desta consulta')).toBeVisible()
@@ -98,10 +98,10 @@ test.describe('Explorar dados', () => {
     await page.getByRole('button', { name: 'Remover Quantidade de projetos' }).click()
     // Sem a medida da tabela, o filtro padrão dela sai junto (senão a frase mostraria um filtro que não vale).
     await expect(page.getByRole('group', { name: 'Filtros (opcional)' }).getByText(/padrão, só nesta tabela/)).toHaveCount(0)
-    await expect(page.getByRole('group', { name: 'Eixo X' }).locator('span', { hasText: /^Campus/ })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Eixo X' }).locator('span', { hasText: /^Grande área/ })).toBeVisible()
     await page.getByRole('button', { name: 'Limpar tudo' }).click()
-    await expect(page.getByRole('group', { name: 'Eixo X' }).locator('span', { hasText: /^Campus/ })).toHaveCount(0)
-    await expect(grafico.getByRole('button', { name: 'Projetos por campus e natureza' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Eixo X' }).locator('span', { hasText: /^Grande área/ })).toHaveCount(0)
+    await expect(grafico.getByRole('button', { name: 'Projetos por grande área e natureza' })).toBeVisible()
 
     // Passo 1 por botão; passo 2 pelo menu da coluna na pasta (a primeira pasta começa aberta).
     await page.getByRole('group', { name: 'Eixo Y' }).getByRole('button', { name: '+ projetos' }).click()

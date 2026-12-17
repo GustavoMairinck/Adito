@@ -84,12 +84,17 @@ const STEPS: Array<{ id: Area; label: string; hint: string }> = [
 ]
 const P = 'vfact_projeto_pesquisa_resolved'
 const B = 'vfact_orientacao_bolsa_resolved'
+// Sem campus: o foco é o Serra, e comparar com os outros campi distorce (a diferença de registros é enorme).
+// Os quatro primeiros vêm das perguntas de contexts/pesquisa-extensao-ifes/examples.json.
+const A = 'vfact_extensao_acao_resolved'
+const EQ = 'vfact_extensao_equipe_execucao_resolved'
 const EXAMPLES: Example[] = [
-  { title: 'Projetos por campus e natureza', values: [{ view: P }], x: [P, 'campus'], legend: [P, 'natureza_projeto'] },
   { title: 'Projetos e bolsas por ano', values: [{ view: P }, { view: B }], x: [P, 'ano_inicio'] },
+  { title: 'Ações de extensão por tipo de ação', values: [{ view: A }], x: [A, 'tipo_acao'] },
+  { title: 'Equipe de execução por vínculo e papel', values: [{ view: EQ }], x: [EQ, 'vinculo'], legend: [EQ, 'papel_membro'] },
   { title: 'Produções por titulação do pesquisador', values: [{ view: 'vfact_producao_cientifica_resolved' }], x: ['vfact_pesquisador_curriculo_resolved', 'titulacao'] },
-  { title: 'Pesquisa e extensão por campus', values: [{ view: P }, { view: 'vfact_extensao_acao_resolved' }], x: [P, 'campus'] },
-  { title: 'Valor da bolsa por programa (mediana)', values: [{ view: B, column: 'valor_bolsa_mensal', agg: 'median' }], x: [B, 'programa_fomento'] }
+  { title: 'Projetos por grande área e natureza', values: [{ view: P }], x: [P, 'grande_area'], legend: [P, 'natureza_projeto'] },
+  { title: 'Pesquisa e extensão por grande área', values: [{ view: P }, { view: A }], x: [P, 'grande_area'] }
 ]
 const NUMERIC_TYPE = /INT|REAL|NUM|DEC|FLOAT|DOUBLE/i
 const NUMERIC_NAME = /^(qtd|valor|duracao|investimento|carga|tempo)_/
@@ -777,11 +782,11 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
             v-for="example in examples"
             :key="example.title"
             type="button"
-            class="flex items-center gap-2 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-2.5 text-left text-sm text-text-primary transition-colors hover:border-[var(--brand-primary)]/50"
+            class="flex h-full items-center justify-center gap-2 rounded-lg border border-border-subtle bg-surface-elevated px-3 py-2.5 text-center text-sm text-text-primary transition-colors hover:border-[var(--brand-primary)]/50"
             @click="applyExample(example)"
           >
             <Sparkles :size="15" class="shrink-0 text-accent" aria-hidden="true" />
-            {{ example.title }}
+            <span class="max-w-[26ch] text-balance">{{ example.title }}</span>
           </button>
         </div>
       </div>

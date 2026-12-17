@@ -13,8 +13,8 @@ const P = 'vfact_projeto_pesquisa_resolved'
 const A = 'vfact_extensao_acao_resolved'
 const column = (name: string) => ({ name, type: 'TEXT', description: '' })
 const tables = [
-  { name: P, label: 'Projetos', kind: 'fact', available: true, columns: [column('id_projeto'), column('campus'), column('parecer_diretoria')] },
-  { name: A, label: 'Ações', kind: 'fact', available: true, columns: [column('id_acao'), column('campus')] },
+  { name: P, label: 'Projetos', kind: 'fact', available: true, columns: [column('id_projeto'), column('grande_area'), column('parecer_diretoria')] },
+  { name: A, label: 'Ações', kind: 'fact', available: true, columns: [column('id_acao'), column('grande_area')] },
 ]
 
 describe('ChartBuilder', () => {
@@ -24,7 +24,7 @@ describe('ChartBuilder', () => {
       ? { values: [{ value: 'APROVADO', count: 2 }, { value: 'RECUSADO', count: 1 }] }
       : { columns: [], rows: [], truncated: false, sql: '' }))
     const wrapper = mount(ChartBuilder, { props: { contextoId: 'c1', tables, links: [] } })
-    await wrapper.findAll('button').find(button => button.text() === 'Pesquisa e extensão por campus')!.trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'Pesquisa e extensão por grande área')!.trigger('click')
     await flushPromises()
     // O filtro padrão chega fechado: abre pelo nome.
     await wrapper.find('[aria-label="Abrir filtro de Parecer diretoria"]').trigger('click')
@@ -46,7 +46,7 @@ describe('ChartBuilder', () => {
       { ...tables[1], columns: [...tables[1].columns, column('data_cadastro')] },
     ]
     const wrapper = mount(ChartBuilder, { props: { contextoId: 'c1', tables: dated, links: [] } })
-    await wrapper.findAll('button').find(button => button.text() === 'Pesquisa e extensão por campus')!.trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'Pesquisa e extensão por grande área')!.trigger('click')
     await flushPromises()
     await wrapper.findAll('button').find(button => button.text() === '+ Período')!.trigger('click')
     await wrapper.findAll('button').find(button => button.text() === 'Últimos 5 anos')!.trigger('click')
