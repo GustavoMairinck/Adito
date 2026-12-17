@@ -1241,7 +1241,7 @@ const getChartPixelHeight = (item: any): number => {
       </div>
       <h3 class="text-lg font-semibold text-text-primary">Nenhum Card Fixado</h3>
       <p class="mt-1.5 text-sm text-text-secondary">
-        Pergunte algo no Chat Estrategico e clique em "Fixar no Dashboard".
+        Pergunte algo no Chat Estrategico e clique em "Fixar no Meu Painel".
       </p>
     </div>
 

@@ -681,7 +681,7 @@ onBeforeUnmount(() => {
             @click="pinMessage"
           >
             <Pin class="w-4 h-4" />
-            Fixar no Dashboard
+            Fixar no Meu Painel
           </button>
 
           <div v-if="canExportTable" ref="exportMenuRef" class="relative">

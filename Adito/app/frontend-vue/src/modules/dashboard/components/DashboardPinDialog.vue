@@ -49,7 +49,7 @@ const emit = defineEmits<{
             <Pin class="h-7 w-7" />
           </div>
           <h3 class="text-2xl font-semibold text-primary tracking-tight">
-            Fixar no Dashboard
+            Fixar no Meu Painel
           </h3>
           <p class="mt-2.5 text-base leading-relaxed text-text-secondary">
             Dê um nome estratégico para esta análise. Ela ficará fixada e sempre atualizada no seu painel principal.
