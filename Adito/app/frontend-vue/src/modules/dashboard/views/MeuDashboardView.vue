@@ -1502,12 +1502,12 @@ const getChartPixelHeight = (item: any): number => {
     <!-- Header Section -->
     <div class="mb-6 border-b border-border-subtle pb-6 dark:border-white/5 space-y-4">
       <div class="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-start">
-        <div>
+        <div class="min-w-0 flex-1">
           <h1 class="text-3xl font-semibold tracking-[-0.04em] text-primary dark:text-white md:text-4xl">
             Meu painel
           </h1>
-          <p class="mt-2 max-w-2xl text-sm font-medium leading-relaxed text-text-secondary dark:text-gray-400 md:text-base">
-            Acompanhe as análises de pesquisa e extensão salvas no <span class="text-accent font-semibold">chat</span>. Arraste ou redimensione qualquer card pelas bordas — as posições são salvas automaticamente.
+          <p class="mt-2 text-sm font-medium leading-relaxed text-text-secondary dark:text-gray-400 md:text-base">
+            Acompanhe suas análises salvas de pesquisa e extensão. Arraste ou redimensione qualquer card pelas bordas — as posições são salvas automaticamente.
           </p>
         </div>
 
@@ -1620,7 +1620,7 @@ const getChartPixelHeight = (item: any): number => {
       </div>
       <h3 class="text-lg font-semibold text-text-primary">Nenhum card fixado</h3>
       <p class="mt-1.5 text-sm text-text-secondary">
-        Pergunte algo no Chat Estratégico e clique em "Fixar no Meu Painel".
+        Crie uma análise no Chat Estratégico ou no Explorar Dados e clique em "Fixar no Meu Painel".
       </p>
     </div>
 
