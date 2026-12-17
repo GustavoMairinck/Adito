@@ -1393,9 +1393,9 @@ def _kpis_catalogo(
             conn,
             f"""
             SELECT
-                COUNT(*) AS total,
-                SUM(CASE WHEN LOWER(COALESCE(modalidade, '')) LIKE '%bols%' THEN 1 ELSE 0 END) AS bolsistas,
-                SUM(CASE WHEN LOWER(COALESCE(modalidade, '')) LIKE '%volunt%' THEN 1 ELSE 0 END) AS voluntarios,
+                COUNT(DISTINCT id_orientacao) AS total,
+                COUNT(DISTINCT CASE WHEN modalidade = 'BOLSISTA' THEN id_pessoa_orientado END) AS bolsistas,
+                COUNT(DISTINCT CASE WHEN modalidade = 'VOLUNTARIO' THEN id_pessoa_orientado END) AS voluntarios,
                 COALESCE(SUM(COALESCE(investimento_total_estimado, 0)), 0) AS fomento
             FROM vfact_orientacao_bolsa_resolved{w}
             """,
@@ -1403,8 +1403,8 @@ def _kpis_catalogo(
         )
         return [
             _kpi_obj("cat-bol-total", "Orientações e bolsas", int(r.get("total") or 0), "No recorte selecionado"),
-            _kpi_obj("cat-bol-bols", "Bolsistas", int(r.get("bolsistas") or 0), "Orientações com bolsa"),
-            _kpi_obj("cat-bol-vol", "Voluntários", int(r.get("voluntarios") or 0), "Orientações voluntárias"),
+            _kpi_obj("cat-bol-bols", "Bolsistas", int(r.get("bolsistas") or 0), "Pessoas distintas com bolsa"),
+            _kpi_obj("cat-bol-vol", "Voluntários", int(r.get("voluntarios") or 0), "Pessoas distintas voluntárias"),
             _kpi_obj("cat-bol-fomento", "Fomento estimado", round(float(r.get("fomento") or 0), 2), "Estimativa calculada", fmt="currency"),
         ]
 

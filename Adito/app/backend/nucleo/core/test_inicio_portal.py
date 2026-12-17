@@ -206,6 +206,27 @@ class TestInicioPortalSynthetic(unittest.TestCase):
         self.assertEqual(res_q["total"], 0)
         self.assertEqual(len(res_q["graficos"][0]["categories"]), 1)
 
+        # Bolsistas e Voluntários em Orientações devem contar pessoas distintas (igual ao Resumo)
+        conn = sqlite3.connect(os.environ["ADITO_DADOS_DB"])
+        conn.execute(
+            """
+            INSERT INTO vfact_orientacao_bolsa_resolved (
+                id_orientacao, campus, ano, programa_fomento, modalidade, agencia_financiadora,
+                id_pessoa_orientado, nome_orientado, investimento_total_estimado
+            ) VALUES (
+                202, 'Serra', 2025, 'PIBITI', 'BOLSISTA', 'FAPES',
+                20, 'Ana Estudante', 8400.0
+            )
+            """
+        )
+        conn.commit()
+        conn.close()
+        bol_cat = catalogo({"tipo": "bolsas", "page": 1, "page_size": 10})
+        kpis_by_key = {k["key"]: k["value"] for k in bol_cat["kpis"]}
+        self.assertEqual(kpis_by_key["cat-bol-total"], 2)  # 2 orientações
+        self.assertEqual(kpis_by_key["cat-bol-bols"], 1)   # 1 bolsista distinta (Ana)
+        self.assertEqual(kpis_by_key["cat-bol-vol"], 0)
+
         with self.assertRaises(ApiError) as ctx:
             catalogo({"tipo": "inexistente"})
         self.assertEqual(ctx.exception.status, 400)
