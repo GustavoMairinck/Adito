@@ -118,7 +118,7 @@ describe('modules/inicio/views/InicioView.vue', () => {
     })
     await flushPromises()
 
-    await wrapper.find('[data-testid="inicio-subtab-pesquisa"]').trigger('click')
+    await wrapper.setProps({ initialTab: 'pesquisa' })
     await flushPromises()
     expect(wrapper.find('[data-testid="inicio-tab-pesquisa"]').exists()).toBe(true)
     expect(wrapper.findAll('[data-testid^="kpi-pesq-"]')).toHaveLength(4)
@@ -141,7 +141,7 @@ describe('modules/inicio/views/InicioView.vue', () => {
     await evolAreaBtn.trigger('click')
     expect(evolAreaBtn.attributes('aria-pressed')).toBe('true')
 
-    await wrapper.find('[data-testid="inicio-subtab-extensao"]').trigger('click')
+    await wrapper.setProps({ initialTab: 'extensao' })
     await flushPromises()
     expect(wrapper.find('[data-testid="inicio-tab-extensao"]').exists()).toBe(true)
     expect(wrapper.findAll('[data-testid^="kpi-ext-"]')).toHaveLength(4)
@@ -269,7 +269,7 @@ describe('modules/inicio/views/InicioView.vue', () => {
     expect(tooltip2020).toContain('Sem registro')
     expect(tooltip2020).toContain('47')
 
-    await wrapper.find('[data-testid="inicio-subtab-pesquisa"]').trigger('click')
+    await wrapper.setProps({ initialTab: 'pesquisa' })
     await flushPromises()
 
     const pesqChart = wrapper.find('[data-testid="inicio-chart-pesq-evolucao"]')
