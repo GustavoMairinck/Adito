@@ -85,4 +85,22 @@ describe('modules/chat/components/ChatInputArea', () => {
     expect(textarea.classes()).toContain('focus-visible:outline-none')
     expect(wrapper.html()).toContain('max-w-6xl')
   })
+
+  it('mantém barra de digitação mais próxima da base e expõe focus() no textarea', () => {
+    const wrapper = mount(ChatInputArea, {
+      props: { modelValue: '', loading: false },
+      attachTo: document.body,
+    })
+
+    const container = wrapper.get('[data-testid="chat-input-area"]')
+    const classes = container.classes().join(' ')
+    expect(classes).toContain('pb-3')
+    expect(classes).toContain('sm:pb-4')
+    expect(classes).not.toContain('pb-8')
+    expect(classes).not.toContain('sm:pb-12')
+
+    ;(wrapper.vm as unknown as { focus: () => void }).focus()
+    expect(document.activeElement).toBe(wrapper.get('textarea').element)
+    wrapper.unmount()
+  })
 })

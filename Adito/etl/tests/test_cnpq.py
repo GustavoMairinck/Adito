@@ -3,7 +3,7 @@ import pytest
 from adito_etl.comum import gravar_json
 from adito_etl.cruzamento.leitores import ler_cnpq
 from adito_etl.fontes.cnpq.grupos import (
-    SemBrutoSigPesq, filtrar_grupo, grupos_do_sigpesq, id_do_espelho)
+    SemBrutoSigPesq, extrair_cnpq, filtrar_grupo, grupos_do_sigpesq, id_do_espelho)
 
 ID = "1234123412341234"
 
@@ -23,13 +23,54 @@ def test_id_do_espelho(url, esperado):
 def test_grupos_do_sigpesq(base):
     gravar_json(base / "brutos" / "sigpesq" / "grupos" / "relatorio.json", {"linhas": [
         {"Nome": "LEDS", "Unidade": "Serra", "Column1": f"http://dgp.cnpq.br/dgp/espelhogrupo/{ID}"},
+        {"Nome": "Campus Prefixo", "Unidade": "Campus Serra", "Column1": "http://dgp.cnpq.br/dgp/espelhogrupo/2222222222222222"},
+        {"Nome": "Agrária CS", "Unidade": "Centro-Serrano", "Column1": "http://dgp.cnpq.br/dgp/espelhogrupo/8888888888888888"},
         {"Nome": "Outro", "Unidade": "Vitória", "Column1": "http://dgp.cnpq.br/dgp/espelhogrupo/9999999999999999"},
         {"Nome": "Sem URL", "Unidade": "Serra", "Column1": None},
     ]})
     validos, invalidos = grupos_do_sigpesq("serra")
-    assert [g["id"] for g in validos] == [ID]
+    assert [g["id"] for g in validos] == [ID, "2222222222222222"]
     assert [g["nome"] for g in invalidos] == ["Sem URL"]
-    assert len(grupos_do_sigpesq()[0]) == 2
+    # Garante que 'Serra' não captura 'Centro-Serrano' e aceita acento normalizado
+    assert [g["id"] for g in grupos_do_sigpesq("Centro-Serrano")[0]] == ["8888888888888888"]
+    assert [g["id"] for g in grupos_do_sigpesq("Vitoria")[0]] == ["9999999999999999"]
+    # Prefixo isolado sem nome de campus não desliga o filtro
+    assert grupos_do_sigpesq("Campus")[0] == []
+    assert grupos_do_sigpesq("Ifes - Campus")[0] == []
+    assert len(grupos_do_sigpesq()[0]) == 4
+
+
+def test_extrair_cnpq_remove_cache_antigo_de_outra_unidade(base):
+    gravar_json(base / "brutos" / "sigpesq" / "grupos" / "relatorio.json", {"linhas": [
+        {"Nome": "LEDS", "Unidade": "Serra", "Column1": f"http://dgp.cnpq.br/dgp/espelhogrupo/{ID}"},
+        {"Nome": "Agrária CS", "Unidade": "Centro-Serrano", "Column1": "http://dgp.cnpq.br/dgp/espelhogrupo/8888888888888888"},
+    ]})
+    arq_serra = base / "brutos" / "cnpq" / f"grupo_{ID}.json"
+    arq_cs = base / "brutos" / "cnpq" / "grupo_8888888888888888.json"
+    gravar_json(arq_serra, {"id_espelho": ID, "nome_grupo": "LEDS"})
+    gravar_json(arq_cs, {"id_espelho": "8888888888888888", "nome_grupo": "Agrária CS"})
+
+    exe = extrair_cnpq(unidade="Serra", pausa_s=0, log=lambda _: None)
+
+    assert arq_serra.exists()
+    assert not arq_cs.exists()
+    assert exe.contagens["grupos_ja_gravados"] == 1
+    assert exe.contagens["grupos_removidos_fora_unidade"] == 1
+
+
+def test_extrair_cnpq_preserva_cache_quando_unidade_nao_casa_nenhum_grupo(base):
+    gravar_json(base / "brutos" / "sigpesq" / "grupos" / "relatorio.json", {"linhas": [
+        {"Nome": "LEDS", "Unidade": "Serra", "Column1": f"http://dgp.cnpq.br/dgp/espelhogrupo/{ID}"},
+    ]})
+    arq_serra = base / "brutos" / "cnpq" / f"grupo_{ID}.json"
+    gravar_json(arq_serra, {"id_espelho": ID, "nome_grupo": "LEDS"})
+
+    exe = extrair_cnpq(unidade="Serro", pausa_s=0, log=lambda _: None)
+
+    assert arq_serra.exists()
+    assert exe.contagens["grupos_listados"] == 0
+    assert "grupos_removidos_fora_unidade" not in exe.contagens
+    assert any("cache preservado" in a for a in exe.avisos)
 
 
 def test_sem_bruto_do_sigpesq_explica(base):

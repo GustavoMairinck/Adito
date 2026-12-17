@@ -61,3 +61,5 @@ O PO pediu que os gráficos do Explorar funcionem como no Power BI. O modo Gráf
 - Nas rules, "projetos de pesquisa" também soma as ações de extensão de natureza Pesquisa do tipo Projeto; o construtor conta só o SigPesq.
 
 > Nota de 2026-12-10: a pedido do Gustavo, os passos passaram a usar os nomes do Power BI: Eixo Y (o que medir), Eixo X, Legenda (opcional) e Filtros (opcional).
+
+> Nota de 2026-12-16: a pedido do Gustavo, o passo 3 voltou a se chamar "Comparar com (opcional)" e a frase diz "comparando por". Os filtros do passo 4 passaram a mudar com o tipo da coluna: data e ano com período (este ano, ano passado, últimos N dias/meses/anos, anos escolhidos, de mês a mês, entre datas, e "começou" ou "estava ativo" quando a tabela tem data de fim), número com maior/menor que, Sim/Não em três botões, categoria com "não é nenhum destes", "não contém" e "não está vazio", e colunas multivalor com "inclui algum destes" (cada valor separado nas caixinhas). Atalhos "+ Período" (cada tabela medida na sua data) e o campo de categoria mais usado de cada tabela. Cada filtro fica fechado numa linha com o resumo e abre ao clicar no nome.

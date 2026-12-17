@@ -1,14 +1,18 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { AlertCircle, BarChart2, Check, ChevronLeft, ChevronRight, Code2, Database, Loader2, Pencil, Plus, RefreshCw, Search, Table2, X } from 'lucide-vue-next'
+import { computed, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { AlertCircle, BarChart2, Check, Eye, ChevronLeft, ChevronRight, Code2, Database, Loader2, Pencil, Plus, RefreshCw, Search, Table2, X } from 'lucide-vue-next'
 import { CoreError, call } from '@/common/api/core'
+import { isIdKey } from '@/common/utils/chartKeys'
 import { useContextos } from '@/common/composables/useContextos'
 import ChartBuilder from '../components/ChartBuilder.vue'
 import DataTable from '../components/DataTable.vue'
 import ExplorerSelect from '../components/ExplorerSelect.vue'
 import SqlConsole from '../components/SqlConsole.vue'
 import type { DataRelation, ExplorerResult } from '../types'
-import { viewLabel } from '../utils/friendlyNames'
+import { columnLabel, viewLabel } from '../utils/friendlyNames'
+
+// Nome usado pelo KeepAlive do MainLayout.
+defineOptions({ name: 'ExplorarDadosView' })
 
 const { contextos, selectedId, loadContextos, select } = useContextos()
 const ready = ref(false)
@@ -24,12 +28,12 @@ const sort = ref('')
 const direction = ref<'asc' | 'desc'>('asc')
 const page = ref(1)
 const pageSize = ref('25')
-const mode = ref<'table' | 'chart'>('table')
+const mode = ref<'table' | 'chart' | 'sql'>('table')
 const shownColumns = ref<string[]>([])
 const result = ref<ExplorerResult | null>(null)
-// Abas como num navegador: a da tabela é fixa; as de SQL abrem e fecham.
+// Abas como num navegador, dentro da tela Consulta SQL: abrem e fecham.
 const sqlTabs = ref<Array<{ id: string; label: string; initialSql?: string; autoRun?: boolean }>>([])
-const activeTab = ref('table')
+const activeTab = ref('')
 const editingTab = ref('')
 const editingName = ref('')
 const vFocus = { mounted: (el: HTMLInputElement) => { el.focus(); el.select() } }
@@ -43,7 +47,14 @@ let pageSyncedFromServer = false
 const kindLabels = { fact: 'Fato', dimension: 'Dimensão', entity: 'Entidade' }
 const tableLabel = (table: DataRelation) => viewLabel(table.name, table.label)
 const currentTable = computed(() => catalog.value.find(table => table.name === tableName.value))
-const visibleColumns = computed(() => currentTable.value?.columns.filter(column => shownColumns.value.includes(column.name)) ?? [])
+// IDs internos não aparecem na Tabela; uma tabela só de IDs mostra tudo.
+const tableColumns = computed(() => {
+  const columns = currentTable.value?.columns ?? []
+  return columns.some(column => !isIdKey(column.name)) ? columns.filter(column => !isIdKey(column.name)) : columns
+})
+const visibleColumns = computed(() => tableColumns.value
+  .filter(column => shownColumns.value.includes(column.name))
+  .map(column => ({ ...column, label: columnLabel(column.name) })))
 const pages = computed(() => Math.max(1, Math.ceil((result.value?.total ?? 0) / Number(pageSize.value))))
 const firstRecord = computed(() => result.value?.total ? (result.value.page - 1) * result.value.page_size + 1 : 0)
 const lastRecord = computed(() => firstRecord.value + (result.value?.rows.length ?? 0) - (firstRecord.value ? 1 : 0))
@@ -51,15 +62,13 @@ const contextOptions = computed(() => contextos.value.map(context => ({ value: c
 const tableOptions = computed(() => catalog.value.map(table => ({
   value: table.name,
   label: tableLabel(table),
-  description: table.available ? `${kindLabels[table.kind]} · ${table.columns.length} colunas` : 'Indisponível',
+  description: table.available ? `${kindLabels[table.kind]} · ${table.columns.filter(column => !isIdKey(column.name)).length || table.columns.length} colunas` : 'Indisponível',
   disabled: !table.available
 })))
 const pageSizeOptions = ['25', '50', '100'].map(value => ({ value, label: value }))
 const tabClass = (active: boolean) => [
-  'group flex shrink-0 items-center gap-2 rounded-t-lg border border-b-0 px-3.5 py-2 text-sm transition-colors',
-  active
-    ? 'relative -mb-px border-border-subtle bg-surface font-medium text-text-primary'
-    : 'border-transparent text-text-secondary hover:bg-[var(--conv-hover)] hover:text-text-primary'
+  'group flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors',
+  active ? 'bg-surface font-medium text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary'
 ]
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -72,9 +81,35 @@ function addSqlTab(options?: { label?: string; initialSql?: string; autoRun?: bo
   let number = 1
   while (sqlTabs.value.some(tab => tab.id === `sql-${number}`)) number++
   const id = `sql-${number}`
-  const label = options?.label?.trim().slice(0, 40) || `Consulta ${number}`
-  sqlTabs.value = [...sqlTabs.value, { id, label, initialSql: options?.initialSql, autoRun: options?.autoRun }]
+  sqlTabs.value = [
+    ...sqlTabs.value,
+    {
+      id,
+      label: options?.label?.trim() || `Consulta ${number}`,
+      initialSql: options?.initialSql,
+      autoRun: options?.autoRun
+    }
+  ]
+  mode.value = 'sql'
   activeTab.value = id
+}
+
+function consumeIncomingSql() {
+  const state = window.history.state as { initialSql?: unknown; initialTitle?: unknown } | null
+  const initialSql = typeof state?.initialSql === 'string' ? state.initialSql.trim() : ''
+  if (!initialSql) return
+  const initialTitle = typeof state?.initialTitle === 'string' && state.initialTitle.trim()
+    ? state.initialTitle.trim().slice(0, 40)
+    : undefined
+  addSqlTab({ label: initialTitle, initialSql, autoRun: true })
+  const { initialSql: _s, initialTitle: _t, ...rest } = state ?? {}
+  window.history.replaceState(rest, '')
+}
+
+// A tela Consulta SQL nunca abre vazia: sem aba, já abre a primeira.
+function openSql() {
+  mode.value = 'sql'
+  if (!sqlTabs.value.length) addSqlTab()
 }
 
 function startRename(tab: { id: string; label: string }) {
@@ -92,7 +127,9 @@ function saveRename() {
 function closeSqlTab(id: string) {
   const index = sqlTabs.value.findIndex(tab => tab.id === id)
   sqlTabs.value = sqlTabs.value.filter(tab => tab.id !== id)
-  if (activeTab.value === id) activeTab.value = sqlTabs.value[Math.max(0, index - 1)]?.id ?? 'table'
+  if (activeTab.value === id) activeTab.value = sqlTabs.value[Math.max(0, index - 1)]?.id ?? ''
+  // Fechar a última consulta volta para a tabela.
+  if (!sqlTabs.value.length) mode.value = 'table'
 }
 
 async function fetchCatalog() {
@@ -100,6 +137,8 @@ async function fetchCatalog() {
   rowsController?.abort()
   const controller = new AbortController()
   catalogController = controller
+  // Recarregar não troca a tabela escolhida; só cai na primeira se ela sumiu.
+  const previous = tableName.value
   catalog.value = []
   tableName.value = ''
   catalogError.value = ''
@@ -112,7 +151,7 @@ async function fetchCatalog() {
     if (controller.signal.aborted) return
     catalog.value = data.tables
     links.value = data.links ?? []
-    tableName.value = data.tables.find(table => table.available)?.name ?? ''
+    tableName.value = (data.tables.find(table => table.available && table.name === previous) ?? data.tables.find(table => table.available))?.name ?? ''
   } catch (error) {
     if (!controller.signal.aborted) catalogError.value = errorMessage(error, 'Não foi possível carregar as tabelas. Verifique o núcleo local do Adito.')
   } finally {
@@ -178,18 +217,24 @@ function toggleColumn(name: string) {
     : [...shownColumns.value, name]
 }
 
+// Crescente, decrescente e de volta à ordem padrão (a de quando a tabela abre, sem seta).
 function changeSort(column: string) {
-  direction.value = sort.value === column && direction.value === 'asc' ? 'desc' : 'asc'
+  if (sort.value === column && direction.value === 'desc') {
+    sort.value = ''
+    direction.value = 'asc'
+    return
+  }
+  direction.value = sort.value === column ? 'desc' : 'asc'
   sort.value = column
 }
 
 watch(selectedId, () => { if (ready.value) void fetchCatalog() }, { flush: 'sync' })
-watch(currentTable, table => {
+watch(currentTable, () => {
   result.value = null
   search.value = ''
-  sort.value = table?.columns[0]?.name ?? ''
+  sort.value = ''
   direction.value = 'asc'
-  shownColumns.value = table?.columns.map(column => column.name) ?? []
+  shownColumns.value = tableColumns.value.map(column => column.name)
   page.value = 1
 })
 watch([search, sort, direction, pageSize], () => { page.value = 1 })
@@ -204,16 +249,10 @@ watch([tableName, search, sort, direction, page, pageSize], (now, before) => {
 
 onMounted(async () => {
   await initialize()
-  if (disposed) return
-  const initialSql = typeof window !== 'undefined' ? window.history.state?.initialSql : null
-  const initialTitle = typeof window !== 'undefined' ? window.history.state?.initialTitle : null
-  if (typeof initialSql === 'string' && initialSql.trim()) {
-    addSqlTab({
-      label: typeof initialTitle === 'string' ? initialTitle : undefined,
-      initialSql: initialSql.trim(),
-      autoRun: true,
-    })
-  }
+  consumeIncomingSql()
+})
+onActivated(() => {
+  if (ready.value) consumeIncomingSql()
 })
 onBeforeUnmount(() => {
   disposed = true
@@ -224,8 +263,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="min-h-full bg-primary p-4 md:p-8">
-    <div class="mx-auto max-w-[1600px] space-y-6">
+  <!-- A página não rola: só o conteúdo da aba (ver `lockMainScroll` no MainLayout). -->
+  <div class="flex h-full flex-col bg-primary p-4 md:p-8">
+    <div class="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col gap-6">
       <header class="flex flex-wrap items-end justify-between gap-5">
         <div>
           <h1 class="text-3xl font-semibold text-primary">
@@ -247,7 +287,7 @@ onBeforeUnmount(() => {
               @update:model-value="select($event || null)"
             />
           </div>
-          <div v-if="catalog.length && (mode === 'table' || activeTab !== 'table')" class="min-w-0 flex-1 sm:w-72">
+          <div v-if="catalog.length && mode !== 'chart'" class="min-w-0 flex-1 sm:w-72">
             <label id="explorer-table-label" class="eyebrow mb-1.5 block px-0.5">Tabela</label>
             <ExplorerSelect
               id="explorer-table"
@@ -260,7 +300,7 @@ onBeforeUnmount(() => {
           <button
             class="btn-secondary flex h-[42px] w-[42px] shrink-0 items-center justify-center p-0 disabled:opacity-50"
             aria-label="Recarregar tabelas"
-            title="Recarregar tabelas"
+            title="Recarregar tabelas e registros da base (continua na tabela escolhida)"
             :disabled="catalogLoading"
             @click="initialize"
           >
@@ -300,97 +340,81 @@ onBeforeUnmount(() => {
       </div>
 
       <template v-else>
-        <div class="flex items-end gap-1 overflow-x-auto border-b border-border-subtle">
-          <div class="flex items-end gap-1" role="tablist" aria-label="Abas de consulta">
-          <button
-            id="tab-table"
-            type="button"
-            role="tab"
-            aria-controls="panel-table"
-            :aria-selected="activeTab === 'table'"
-            :class="tabClass(activeTab === 'table')"
-            @click="activeTab = 'table'"
-          >
-            <component :is="mode === 'chart' ? BarChart2 : Table2" :size="15" aria-hidden="true" />
-            {{ mode === 'chart' ? 'Gráfico' : currentTable ? tableLabel(currentTable) : 'Tabela' }}
-          </button>
-          <div v-for="tab in sqlTabs" :key="tab.id" role="presentation" :class="tabClass(activeTab === tab.id)">
-            <input
-              v-if="editingTab === tab.id"
-              v-model="editingName"
-              v-focus
-              maxlength="40"
-              :aria-label="`Nome de ${tab.label}`"
-              class="w-36 rounded border border-[var(--brand-primary)] bg-surface px-1.5 py-0.5 text-sm text-text-primary focus:outline-none"
-              @keydown.enter.prevent="saveRename"
-              @keydown.esc.prevent="editingTab = ''"
-              @blur="saveRename"
-            />
-            <button
-              v-else
-              :id="`tab-${tab.id}`"
-              type="button"
-              role="tab"
-              :aria-controls="`panel-${tab.id}`"
-              :aria-selected="activeTab === tab.id"
-              class="flex items-center gap-2"
-              title="Clique duas vezes para renomear"
-              @click="activeTab = tab.id"
-              @dblclick="startRename(tab)"
-            >
-              <Code2 :size="15" aria-hidden="true" />
-              {{ tab.label }}
-            </button>
-            <button
-              v-if="editingTab !== tab.id"
-              type="button"
-              class="rounded p-0.5 text-text-muted opacity-0 transition hover:bg-surface-elevated hover:text-text-primary focus-visible:opacity-100 group-hover:opacity-100"
-              :aria-label="`Renomear ${tab.label}`"
-              @click="startRename(tab)"
-            >
-              <Pencil :size="12" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              class="rounded p-0.5 text-text-muted opacity-60 transition hover:bg-surface-elevated hover:text-text-primary group-hover:opacity-100"
-              :aria-label="`Fechar ${tab.label}`"
-              @click="closeSqlTab(tab.id)"
-            >
-              <X :size="13" aria-hidden="true" />
-            </button>
-          </div>
-          </div>
-          <button
-            type="button"
-            class="mb-1 ml-1 flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-text-secondary transition-colors hover:bg-[var(--conv-hover)] hover:text-text-primary"
-            @click="addSqlTab()"
-          >
-            <Plus :size="14" aria-hidden="true" />
-            Nova consulta SQL
-          </button>
-          <div v-if="activeTab === 'table'" class="mb-1 ml-auto flex shrink-0 gap-1 rounded-lg bg-surface-elevated p-1" role="group" aria-label="Visualização dos dados">
-            <button
-              :aria-pressed="mode === 'table'"
-              :class="['flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors', mode === 'table' ? 'bg-surface text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary']"
-              @click="mode = 'table'"
-            >
+        <!-- Tabela, Gráfico e Consulta SQL numa barra só; as abas de consulta ficam dentro da tela Consulta SQL. -->
+        <div class="flex">
+          <div class="flex shrink-0 gap-1 rounded-lg bg-surface-elevated p-1" role="group" aria-label="Visualização dos dados">
+            <button :aria-pressed="mode === 'table'" :class="['flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors', mode === 'table' ? 'bg-surface text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary']" @click="mode = 'table'">
               <Table2 :size="15" aria-hidden="true" />
               Tabela
             </button>
-            <button
-              :aria-pressed="mode === 'chart'"
-              :class="['flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors', mode === 'chart' ? 'bg-surface text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary']"
-              @click="mode = 'chart'"
-            >
+            <button :aria-pressed="mode === 'chart'" :class="['flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors', mode === 'chart' ? 'bg-surface text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary']" @click="mode = 'chart'">
               <BarChart2 :size="15" aria-hidden="true" />
               Gráfico
+            </button>
+            <button :aria-pressed="mode === 'sql'" :class="['flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors', mode === 'sql' ? 'bg-surface text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary']" title="Escreva sua própria consulta SQL" @click="openSql">
+              <Code2 :size="15" aria-hidden="true" />
+              Consulta SQL
             </button>
           </div>
         </div>
 
+        <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div v-show="mode === 'sql'" class="mb-3 flex flex-wrap items-center gap-2">
+          <div class="flex min-w-0 max-w-full gap-1 overflow-x-auto rounded-lg bg-surface-elevated p-1" role="tablist" aria-label="Abas de consulta">
+            <div v-for="tab in sqlTabs" :key="tab.id" role="presentation" :class="tabClass(activeTab === tab.id)">
+              <input
+                v-if="editingTab === tab.id"
+                v-model="editingName"
+                v-focus
+                maxlength="40"
+                :aria-label="`Nome de ${tab.label}`"
+                class="w-36 rounded border border-[var(--brand-primary)] bg-surface px-1.5 py-0.5 text-sm text-text-primary focus:outline-none"
+                @keydown.enter.prevent="saveRename"
+                @keydown.esc.prevent="editingTab = ''"
+                @blur="saveRename"
+              />
+              <button
+                v-else
+                :id="`tab-${tab.id}`"
+                type="button"
+                role="tab"
+                :aria-controls="`panel-${tab.id}`"
+                :aria-selected="activeTab === tab.id"
+                class="flex items-center gap-2"
+                title="Clique duas vezes para renomear"
+                @click="activeTab = tab.id"
+                @dblclick="startRename(tab)"
+              >
+                <Code2 :size="15" aria-hidden="true" />
+                {{ tab.label }}
+              </button>
+              <button
+                v-if="editingTab !== tab.id"
+                type="button"
+                class="rounded p-0.5 text-text-muted opacity-0 transition hover:bg-surface-elevated hover:text-text-primary focus-visible:opacity-100 group-hover:opacity-100"
+                :aria-label="`Renomear ${tab.label}`"
+                @click="startRename(tab)"
+              >
+                <Pencil :size="12" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="rounded p-0.5 text-text-muted opacity-60 transition hover:bg-surface-elevated hover:text-text-primary group-hover:opacity-100"
+                :aria-label="`Fechar ${tab.label}`"
+                @click="closeSqlTab(tab.id)"
+              >
+                <X :size="13" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+          <button type="button" class="btn-secondary flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs" @click="addSqlTab()">
+            <Plus :size="14" aria-hidden="true" />
+            Nova consulta
+          </button>
+        </div>
         <div
           v-for="tab in sqlTabs"
-          v-show="activeTab === tab.id"
+          v-show="mode === 'sql' && activeTab === tab.id"
           :id="`panel-${tab.id}`"
           :key="tab.id"
           role="tabpanel"
@@ -407,10 +431,7 @@ onBeforeUnmount(() => {
 
         <div
           v-if="currentTable"
-          v-show="activeTab === 'table'"
-          id="panel-table"
-          role="tabpanel"
-          aria-labelledby="tab-table"
+          v-show="mode !== 'sql'"
         >
           <ChartBuilder
             v-show="mode === 'chart'"
@@ -435,24 +456,31 @@ onBeforeUnmount(() => {
                 </div>
                 <p class="mt-1.5 px-0.5 text-xs text-text-muted">Procura o termo em todas as colunas.</p>
               </div>
+              <!-- min-w-0: o fieldset cresce até o nome de coluna mais longo e vaza da lateral. -->
               <fieldset class="min-w-0">
                 <legend class="mb-2 block w-full px-0.5">
                   <span class="eyebrow flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                     <span>Colunas visíveis</span>
-                    <span class="shrink-0 font-normal normal-case tracking-normal tabular-nums">{{ shownColumns.length }}/{{ currentTable.columns.length }}</span>
+                    <span class="shrink-0 font-normal normal-case tracking-normal tabular-nums">{{ shownColumns.length }}/{{ tableColumns.length }}</span>
                   </span>
                 </legend>
                 <!-- A lista rola: sem este atalho, as marcadas lá embaixo passam despercebidas. -->
                 <button
                   type="button"
-                  class="mb-1 rounded-md px-2 py-1 text-xs text-text-secondary transition-colors hover:bg-[var(--conv-hover)] hover:text-text-primary"
-                  @click="shownColumns = shownColumns.length ? [] : currentTable.columns.map(column => column.name)"
+                  :class="[
+                    'mb-2 flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors',
+                    shownColumns.length
+                      ? 'text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300'
+                      : 'text-accent hover:bg-[var(--brand-primary)]/10'
+                  ]"
+                  @click="shownColumns = shownColumns.length ? [] : tableColumns.map(column => column.name)"
                 >
+                  <component :is="shownColumns.length ? X : Eye" :size="13" aria-hidden="true" />
                   {{ shownColumns.length ? 'Desmarcar todas' : 'Marcar todas' }}
                 </button>
-                <div class="max-h-[50vh] space-y-0.5 overflow-y-auto pr-1">
+                <div class="max-h-[50vh] space-y-0.5 overflow-y-auto overscroll-contain pr-1">
                   <label
-                    v-for="column in currentTable.columns"
+                    v-for="column in tableColumns"
                     :key="column.name"
                     class="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-[var(--conv-hover)]"
                   >
@@ -468,7 +496,7 @@ onBeforeUnmount(() => {
                     >
                       <Check v-if="shownColumns.includes(column.name)" :size="13" :stroke-width="3" class="text-white" />
                     </span>
-                    <span :class="['truncate', shownColumns.includes(column.name) ? 'text-text-primary' : 'text-text-muted']" :title="column.name">{{ column.name }}</span>
+                    <span :class="['truncate', shownColumns.includes(column.name) ? 'text-text-primary' : 'text-text-muted']" :title="`Nome no SQL: ${column.name}`">{{ columnLabel(column.name) }}</span>
                   </label>
                 </div>
               </fieldset>
@@ -553,10 +581,7 @@ onBeforeUnmount(() => {
         </div>
         <div
           v-else
-          v-show="activeTab === 'table'"
-          id="panel-table"
-          role="tabpanel"
-          aria-labelledby="tab-table"
+          v-show="mode !== 'sql'"
           class="rounded-xl border border-border-subtle bg-surface p-8"
         >
           <Database :size="32" class="mb-4 text-accent" aria-hidden="true" />
@@ -569,6 +594,7 @@ onBeforeUnmount(() => {
           <RouterLink to="/configuracoes?aba=contextos" class="btn-primary mt-5 inline-block">
             Abrir Configurações
           </RouterLink>
+        </div>
         </div>
       </template>
     </div>

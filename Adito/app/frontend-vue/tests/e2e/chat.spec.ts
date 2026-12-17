@@ -320,4 +320,49 @@ test.describe('Chat estratégico', () => {
 
     expect(getErrors()).toEqual([])
   })
+
+  test('reutiliza conversa vazia sem duplicar, isola rascunho por chat e mantém barra próxima da base', async ({ page }) => {
+    const getErrors = trackPageErrors(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await installTauriMock(page)
+    await page.goto('/#/chat')
+
+    const input = page.getByLabel('Pergunta sobre pesquisa e extensão')
+    const newChatBtn = page.getByRole('button', { name: 'Novo chat' })
+    const existingConv = page.locator('.conv-item', { hasText: 'Panorama de Projetos' }).first()
+    await expect(existingConv).toBeVisible()
+
+    // Clica várias vezes em "Novo chat": cria apenas uma "Nova Conversa" e foca o campo
+    await newChatBtn.click()
+    await newChatBtn.click()
+    await expect(page.locator('.conv-item', { hasText: 'Nova Conversa' })).toHaveCount(1)
+    await expect(input).toBeFocused()
+
+    // Digita rascunho na nova conversa e troca para a conversa existente: rascunho não vaza
+    await input.fill('Rascunho exclusivo da nova conversa')
+    await existingConv.click()
+    await expect(input).toHaveValue('')
+
+    // Digita rascunho próprio na conversa existente
+    await input.fill('Rascunho da conversa existente')
+
+    // Clicar em "Novo chat" reutiliza a conversa vazia existente com o rascunho dela preservado
+    await newChatBtn.click()
+    await expect(page.locator('.conv-item', { hasText: 'Nova Conversa' })).toHaveCount(1)
+    await expect(input).toHaveValue('Rascunho exclusivo da nova conversa')
+    await expect(input).toBeFocused()
+
+    // Voltar para a conversa existente restaura o rascunho dela
+    await existingConv.click()
+    await expect(input).toHaveValue('Rascunho da conversa existente')
+
+    // Barra de digitação posicionada próxima da base da janela (com folga compacta para o aviso de IA)
+    const promptBox = await page.getByTestId('chat-prompt-box').boundingBox()
+    expect(promptBox).not.toBeNull()
+    const distanceToBottom = 800 - (promptBox!.y + promptBox!.height)
+    expect(distanceToBottom).toBeLessThan(60)
+    expect(distanceToBottom).toBeGreaterThan(20)
+
+    expect(getErrors()).toEqual([])
+  })
 })

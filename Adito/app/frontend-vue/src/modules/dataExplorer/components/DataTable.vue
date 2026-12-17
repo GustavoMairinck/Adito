@@ -39,7 +39,8 @@ const formatValue = (value: DataValue) => {
       Altere a busca para consultar outros registros.
     </p>
   </div>
-  <div v-else class="max-h-[65vh] overflow-auto">
+  <!-- Altura que cabe na janela com o cabeçalho e a paginação: a página não rola junto; overscroll-contain impede que a rolagem passe para fora no fim. -->
+  <div v-else class="max-h-[max(16rem,calc(100vh-29rem))] overflow-auto overscroll-contain xl:max-h-[max(16rem,calc(100vh-26rem))]">
     <table class="w-full min-w-max border-separate border-spacing-0 text-sm">
       <caption class="sr-only">
         Registros da tabela selecionada.
@@ -63,15 +64,15 @@ const formatValue = (value: DataValue) => {
                 'group flex w-full items-center gap-1.5 whitespace-nowrap px-4 py-3 transition-colors hover:bg-[var(--conv-hover)] hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--brand-primary)]/40',
                 sort === column.name ? 'text-[var(--brand-primary)] dark:text-[#68d388]' : '',
               ]"
-              :title="`Ordenar por ${column.name}`"
+              :title="`Ordenar por ${column.label ?? column.name}: um clique crescente, dois decrescente, três volta à ordem padrão`"
               @click="$emit('sort', column.name)"
             >
-              {{ column.name }}
+              {{ column.label ?? column.name }}
               <ArrowUp v-if="sort === column.name && direction === 'asc'" :size="13" aria-hidden="true" />
               <ArrowDown v-else-if="sort === column.name" :size="13" aria-hidden="true" />
               <ArrowUp v-else :size="13" class="opacity-0 transition-opacity group-hover:opacity-50" aria-hidden="true" />
             </button>
-            <span v-else class="block whitespace-nowrap px-4 py-3">{{ column.name }}</span>
+            <span v-else class="block whitespace-nowrap px-4 py-3">{{ column.label ?? column.name }}</span>
           </th>
         </tr>
       </thead>

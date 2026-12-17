@@ -32,7 +32,7 @@ vi.mock('@/modules/auth/composables/useAuth', () => ({
 }))
 
 vi.mock('@/modules/chat/composables/useChatApi', () => ({
-  useChatApi: () => ({ activeConversationIds: ref([]) }),
+  useChatApi: () => ({ activeConversationIds: ref([]), isLoading: ref(false) }),
 }))
 
 vi.mock('@/modules/chat/composables/useChatHistory', () => ({
@@ -99,7 +99,7 @@ describe('SidebarNav — rodapé e funcionalidades vinculadas', () => {
     wrapper.unmount()
   })
 
-  it('exibe Atualização disponível quando há atualização, abre o painel e fecha com Escape', async () => {
+  it('abre o painel de Atualização disponível automaticamente na inicialização, fecha com Escape e reabre pelo botão', async () => {
     apiMock.dadosStatus.mockResolvedValue({
       instalado: true,
       versao: '2026-11-01',
@@ -120,9 +120,7 @@ describe('SidebarNav — rodapé e funcionalidades vinculadas', () => {
     const updateBtn = wrapper.get('[data-testid="atualizacao-disponivel"] button')
     expect(updateBtn.text()).toContain('Atualização disponível')
 
-    await updateBtn.trigger('click')
-    await flushPromises()
-
+    // Já abre automaticamente ao detectar atualização na inicialização
     const dialog = document.body.querySelector('[role="dialog"][aria-label="Atualizações do Adito"]')
     expect(dialog).not.toBeNull()
     expect(dialog?.textContent).toContain('Dados novos')
@@ -140,7 +138,18 @@ describe('SidebarNav — rodapé e funcionalidades vinculadas', () => {
       window.removeEventListener('keydown', bubbleEscSpy)
     }
 
+    // Reabre manualmente ao clicar no botão da barra lateral
+    await updateBtn.trigger('click')
+    await flushPromises()
+    expect(document.body.querySelector('[role="dialog"][aria-label="Atualizações do Adito"]')).not.toBeNull()
+
     wrapper.unmount()
+
+    // Remontar na mesma sessão não reabre automaticamente depois de já ter sido exibido
+    const remounted = mount(SidebarNav, { attachTo: document.body })
+    await flushPromises()
+    expect(document.body.querySelector('[role="dialog"][aria-label="Atualizações do Adito"]')).toBeNull()
+    remounted.unmount()
   })
 
   it('mantém ações independentes sem bloqueio cruzado quando há atualização do app e dos dados simultaneamente', async () => {
@@ -165,10 +174,8 @@ describe('SidebarNav — rodapé e funcionalidades vinculadas', () => {
     const wrapper = mount(SidebarNav, { attachTo: document.body })
     await flushPromises()
 
-    await wrapper.get('[data-testid="atualizacao-disponivel"] button').trigger('click')
-    await flushPromises()
-
     const dialog = document.body.querySelector('[role="dialog"][aria-label="Atualizações do Adito"]')!
+    expect(dialog).not.toBeNull()
     const buttons = Array.from(dialog.querySelectorAll('button'))
     const appBtn = buttons.find((b) => b.textContent?.includes('Atualizar o app'))
     const dataBtn = buttons.find((b) => b.textContent?.includes('Atualizar os dados'))
@@ -178,6 +185,34 @@ describe('SidebarNav — rodapé e funcionalidades vinculadas', () => {
     expect(appBtn!.disabled).toBe(false)
     expect(dataBtn!.disabled).toBe(true)
 
+    wrapper.unmount()
+  })
+
+  it('não abre o modal manual automaticamente quando a atualização automática está ativa', async () => {
+    apiMock.dadosStatus.mockResolvedValue({
+      instalado: true,
+      versao: '2026-11-01',
+      desenvolvimento: false,
+      chave_configurada: true,
+    })
+    apiMock.dadosVerificar.mockResolvedValue({
+      versao: '2026-11-26',
+      tamanho: 4_500_000,
+      atualizacao: true,
+      precisa_chave: false,
+    })
+    apiMock.appVerificar.mockResolvedValue({
+      version: '0.2.0',
+      downloadAndInstall: vi.fn(),
+    })
+
+    const atualizacoes = useAtualizacoes()
+    atualizacoes.setAutoAtualizar(true)
+    await atualizacoes.verificar()
+
+    const wrapper = mount(SidebarNav, { attachTo: document.body })
+    await flushPromises()
+    expect(document.body.querySelector('[role="dialog"][aria-label="Atualizações do Adito"]')).toBeNull()
     wrapper.unmount()
   })
 

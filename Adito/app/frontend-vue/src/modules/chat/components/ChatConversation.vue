@@ -84,7 +84,7 @@ function select(key: string) {
 
     <div
       data-testid="chat-scroll-container"
-      class="flex-1 min-w-0 overflow-y-auto overflow-x-hidden px-3 py-4 min-h-[300px] bg-transparent sm:px-5 md:px-6 md:py-6 scroll-fade-mask"
+      class="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-3 py-4 bg-transparent sm:px-5 md:px-6 md:py-6 scroll-fade-mask"
     >
       <div
         v-if="showWelcome"
