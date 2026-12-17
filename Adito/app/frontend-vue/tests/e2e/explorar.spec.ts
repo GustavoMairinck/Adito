@@ -165,7 +165,7 @@ test.describe('Explorar dados', () => {
     await expect(page.getByRole('tab', { name: 'Consulta 1' })).toHaveAttribute('aria-selected', 'true')
     await expect(editor).toHaveValue(/GROUP BY grande_area/)
     await expect(page.getByText(/\d+ linhas/)).toBeVisible()
-    await page.getByRole('button', { name: /Gráfico/ }).click()
+    await page.getByRole('tabpanel', { name: 'Consulta 1' }).getByRole('button', { name: /Gráfico/ }).click()
     await page.getByRole('button', { name: 'Fixar no Dashboard' }).click()
     await page.getByRole('button', { name: 'Salvar no Painel' }).click()
     await expect(page.getByRole('button', { name: 'Fixado no Dashboard' })).toBeVisible()
@@ -181,12 +181,13 @@ test.describe('Explorar dados', () => {
     await page.getByLabel('Nome de Consulta 1').fill('Bolsas por ano')
     await page.getByLabel('Nome de Consulta 1').press('Enter')
     await expect(page.getByRole('tab', { name: 'Bolsas por ano' })).toBeVisible()
-    await page.getByRole('button', { name: 'Consulta SQL', exact: true }).click()
+    await page.getByRole('button', { name: 'Nova consulta' }).click()
     await expect(page.getByRole('tab', { name: 'Consulta 2' })).toBeVisible()
-    // Abas ligadas aos painéis e botão de nova consulta fora da lista de abas.
+    // Abas ligadas aos painéis, dentro da tela Consulta SQL, e botão de nova consulta fora da lista de abas.
     await expect(page.getByRole('tab', { name: 'Consulta 2' })).toHaveAttribute('aria-controls', 'panel-sql-2')
     await expect(page.getByRole('tabpanel', { name: 'Consulta 2' })).toBeVisible()
-    await expect(page.getByRole('tablist').getByRole('button', { name: 'Consulta SQL', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('tablist').getByRole('button', { name: 'Nova consulta' })).toHaveCount(0)
+    await expect(page.getByRole('group', { name: 'Visualização dos dados' }).getByRole('button', { name: 'Consulta SQL' })).toHaveAttribute('aria-pressed', 'true')
 
     expect(getErrors()).toEqual([])
   })
