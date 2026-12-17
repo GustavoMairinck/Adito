@@ -28,6 +28,11 @@ const { toast, showToast } = useToast()
 
 const {
   currentConvId,
+  focusInputSeq,
+  pendingInputFocus,
+  consumeInputFocus,
+  getDraft,
+  setDraft,
   ensureFreshConversation,
   updateConversationById,
   replaceConversationId,
@@ -72,7 +77,19 @@ const {
   closePin
 } = useChatPin(showToast)
 
-const input = ref('')
+const chatInputRef = ref<InstanceType<typeof ChatInputArea> | null>(null)
+const input = computed({
+  get: () => getDraft(currentConvId.value),
+  set: (value: string) => setDraft(currentConvId.value, value),
+})
+
+const focusChatInputIfPending = () => {
+  if (!pendingInputFocus.value) return
+  consumeInputFocus()
+  void nextTick(() => chatInputRef.value?.focus())
+}
+
+watch(focusInputSeq, focusChatInputIfPending)
 
 // ── Relatório (EPIC-14): modelo fixo a partir das respostas da conversa, sem LLM ──
 const reportFormOpen = ref(false)
@@ -234,6 +251,7 @@ let isViewMounted = false
 onMounted(() => {
   isViewMounted = true
   window.addEventListener('keydown', handleGlobalKeydown)
+  focusChatInputIfPending()
   checkHealth().then((status) => {
     healthOnline.value = status
   })
@@ -273,8 +291,8 @@ onBeforeUnmount(() => {
 })
 
 const sendQuestion = async (questionText?: string) => {
-  const userInput = (questionText ?? input.value).trim()
   const activeConversationId = currentConvId.value
+  const userInput = (questionText ?? getDraft(activeConversationId)).trim()
   if (!userInput || !activeConversationId || isConversationLoading(activeConversationId)) return
   if (!llmConfigured.value) {
     const provLabel = user.value?.llm_provider_label || 'Gemini'
@@ -282,7 +300,7 @@ const sendQuestion = async (questionText?: string) => {
     return
   }
 
-  input.value = ''
+  setDraft(activeConversationId, '')
 
   let targetConvId = activeConversationId
 
@@ -627,6 +645,7 @@ const handleExport = async ({ message, format }: { message: ChatMessage; format:
           :conversation-contexto-id="currentConversation?.contextoId"
         />
         <ChatInputArea
+          ref="chatInputRef"
           v-model="input"
           :loading="isCurrentConvLoading"
           :disable-escape="pinModalOpen"

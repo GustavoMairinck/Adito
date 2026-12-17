@@ -93,8 +93,16 @@ const toggleRecording = () => {
 const adjustHeight = () => {
   if (!textareaRef.value) return
   textareaRef.value.style.height = 'auto'
-  textareaRef.value.style.height = Math.min(textareaRef.value.scrollHeight, 200) + 'px'
+  if (textareaRef.value.scrollHeight > 0) {
+    textareaRef.value.style.height = Math.min(textareaRef.value.scrollHeight, 200) + 'px'
+  }
 }
+
+const focus = () => {
+  textareaRef.value?.focus()
+}
+
+defineExpose({ focus })
 
 const handleInput = (event: Event) => {
   emit('update:modelValue', (event.target as HTMLTextAreaElement).value)
@@ -121,7 +129,7 @@ const handleKeydown = (event: KeyboardEvent) => {
 </script>
 
 <template>
-  <div class="px-3 pt-3 pb-8 sm:px-5 sm:pb-12 md:px-6 bg-transparent">
+  <div data-testid="chat-input-area" class="px-3 pt-2 pb-3 sm:px-5 sm:pb-4 md:px-6 bg-transparent">
     <div class="mx-auto flex w-full min-w-0 max-w-6xl flex-col">
       <div
         data-testid="chat-prompt-box"
@@ -208,7 +216,7 @@ const handleKeydown = (event: KeyboardEvent) => {
           </button>
         </div>
       </div>
-      <p id="chat-ai-notice" class="mt-2.5 text-center text-xs text-text-muted">
+      <p id="chat-ai-notice" class="mt-1.5 text-center text-xs text-text-muted">
         O Adito utiliza IA e pode cometer erros
       </p>
     </div>
