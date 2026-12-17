@@ -84,8 +84,8 @@ const gridResizeOption = {
 
 const widgetSortOptions: AppSelectOption[] = [
   { value: 'none', label: 'Original' },
-  { value: 'desc', label: 'Maior → menor' },
-  { value: 'asc', label: 'Menor → maior' },
+  { value: 'desc', label: 'Decrescente' },
+  { value: 'asc', label: 'Crescente' },
 ]
 
 function widgetSizeOptions(size?: string): AppSelectOption[] {
