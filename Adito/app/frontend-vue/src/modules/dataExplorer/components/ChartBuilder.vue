@@ -842,7 +842,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
         <button
           v-if="values.length || x || filters.length"
           type="button"
-          class="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-text-secondary transition-colors hover:bg-[var(--conv-hover)] hover:text-text-primary"
+          class="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-red-600 transition-colors hover:bg-red-500/10 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
           title="Recomeçar o gráfico: tira Eixo Y, Eixo X, Legenda e Filtros e volta aos exemplos"
           @click="clearAll"
         >

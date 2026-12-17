@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { AlertCircle, BarChart2, Check, Eye, EyeOff, ChevronLeft, ChevronRight, Code2, Database, Loader2, Pencil, RefreshCw, Search, Table2, X } from 'lucide-vue-next'
+import { AlertCircle, BarChart2, Check, Eye, ChevronLeft, ChevronRight, Code2, Database, Loader2, Pencil, RefreshCw, Search, Table2, X } from 'lucide-vue-next'
 import { CoreError, call } from '@/common/api/core'
 import { isIdKey } from '@/common/utils/chartKeys'
 import { useContextos } from '@/common/composables/useContextos'
@@ -453,14 +453,14 @@ onBeforeUnmount(() => {
                 <button
                   type="button"
                   :class="[
-                    'mb-2 flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors',
+                    'mb-2 flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors',
                     shownColumns.length
-                      ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/20'
-                      : 'border-[var(--brand-primary)] text-accent hover:bg-[var(--brand-primary)]/10'
+                      ? 'text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300'
+                      : 'text-accent hover:bg-[var(--brand-primary)]/10'
                   ]"
                   @click="shownColumns = shownColumns.length ? [] : tableColumns.map(column => column.name)"
                 >
-                  <component :is="shownColumns.length ? EyeOff : Eye" :size="14" aria-hidden="true" />
+                  <component :is="shownColumns.length ? X : Eye" :size="13" aria-hidden="true" />
                   {{ shownColumns.length ? 'Desmarcar todas' : 'Marcar todas' }}
                 </button>
                 <div class="max-h-[50vh] space-y-0.5 overflow-y-auto overscroll-contain pr-1">
