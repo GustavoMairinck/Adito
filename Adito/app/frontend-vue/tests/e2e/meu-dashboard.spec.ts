@@ -47,20 +47,21 @@ test.describe('Meu painel — Pinning e gestão de widgets', () => {
     await expect(page.getByRole('button', { name: 'Atualizar dados' }).first()).toBeVisible()
     await expect(page.getByRole('button', { name: 'Auto layout' })).toBeVisible()
 
-    // Padrões de layout ficam recolhidos por padrão e abrem na ordem definida ao clicar
-    await expect(page.getByTestId('layout-presets-bar')).toHaveCount(0)
-    await page.getByRole('button', { name: 'Padrões de layout' }).click()
-    const presetsBar = page.getByTestId('layout-presets-bar')
-    await expect(presetsBar).toBeVisible()
-    const presetLabels = await presetsBar.locator('button').allTextContents()
-    expect(presetLabels.map((t) => t.trim())).toEqual([
+    // Padrões de layout em dropdown único na ordem definida, desabilitando opções sem indicador
+    const presetsSelect = page.getByRole('combobox', { name: 'Padrões de layout' })
+    await expect(presetsSelect).toBeVisible()
+    await presetsSelect.click()
+    const presetOptions = page.getByRole('option')
+    await expect(presetOptions).toHaveText([
       'Indicadores à esquerda',
       'Indicadores à direita',
       'Indicadores no topo',
       'Gráficos no topo',
       'Tabelas no topo',
     ])
-    await expect(page.getByRole('button', { name: 'Indicadores à esquerda' })).toBeDisabled()
+    await expect(page.getByRole('option', { name: 'Indicadores à esquerda' })).toHaveAttribute('aria-disabled', 'true')
+    await expect(page.getByRole('option', { name: 'Indicadores no topo' })).toHaveAttribute('aria-disabled', 'true')
+    await page.keyboard.press('Escape')
 
     // Renomear título do card inline
     await page.getByRole('button', { name: 'Renomear card' }).first().click()

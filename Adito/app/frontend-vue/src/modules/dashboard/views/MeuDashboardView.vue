@@ -7,24 +7,18 @@ import {
   BarChart2,
   Check,
   CheckCircle2,
-  ChevronDown,
   Code2,
   Compass,
   Copy,
   GripVertical,
   Info,
-  LayoutGrid,
   Loader2,
   Maximize2,
   MessageSquare,
   Minimize2,
-  PanelLeft,
-  PanelRight,
-  PanelTop,
   Pencil,
   RefreshCw,
   Sparkles,
-  Table,
   Trash2,
   X
 } from 'lucide-vue-next'
@@ -387,7 +381,57 @@ const loadDash = async () => {
 // --- Layout State (arraste e redimensionamento sempre ativos com salvamento automático) ---
 
 const layout = ref<any[]>([])
-const showPresetsBar = ref(false)
+const selectedLayoutPreset = ref<string | null>(null)
+
+const layoutPresetOptions = computed<AppSelectOption[]>(() => [
+  {
+    value: 'metrics_left',
+    label: 'Indicadores à esquerda',
+    disabled: !hasIndicatorWidgets.value,
+    title: hasIndicatorWidgets.value
+      ? 'Posiciona indicadores à esquerda e gráficos à direita'
+      : 'Indisponível: este painel não possui indicadores numéricos',
+  },
+  {
+    value: 'metrics_right',
+    label: 'Indicadores à direita',
+    disabled: !hasIndicatorWidgets.value,
+    title: hasIndicatorWidgets.value
+      ? 'Posiciona gráficos à esquerda e indicadores à direita'
+      : 'Indisponível: este painel não possui indicadores numéricos',
+  },
+  {
+    value: 'metrics_top',
+    label: 'Indicadores no topo',
+    disabled: !hasIndicatorWidgets.value,
+    title: hasIndicatorWidgets.value
+      ? 'Move os indicadores numéricos para o topo do painel'
+      : 'Indisponível: este painel não possui indicadores numéricos',
+  },
+  {
+    value: 'charts_top',
+    label: 'Gráficos no topo',
+    disabled: !hasChartWidgets.value,
+    title: hasChartWidgets.value
+      ? 'Coloca os gráficos em destaque no topo do painel'
+      : 'Indisponível: este painel não possui gráficos',
+  },
+  {
+    value: 'tables_top',
+    label: 'Tabelas no topo',
+    disabled: !hasTableWidgets.value,
+    title: hasTableWidgets.value
+      ? 'Coloca as tabelas de dados no topo do painel'
+      : 'Indisponível: este painel não possui tabelas',
+  },
+])
+
+const handleSelectLayoutPreset = (value: string | number | null) => {
+  if (!value) return
+  const preset = String(value)
+  selectedLayoutPreset.value = preset
+  void applyLayoutPreset(preset)
+}
 const resizeStartWidths = new Map<string, number>()
 let autoSaveTimer: ReturnType<typeof setTimeout> | null = null
 let isInternalLayoutSync = false
@@ -437,6 +481,7 @@ const persistCurrentLayout = async (silent = true) => {
 }
 
 const scheduleAutoSaveLayout = () => {
+  selectedLayoutPreset.value = null
   if (autoSaveTimer !== null) clearTimeout(autoSaveTimer)
   autoSaveTimer = setTimeout(() => {
     autoSaveTimer = null
@@ -694,6 +739,7 @@ const saveEditingTitle = async (widget: Widget) => {
 
 const applyAutoLayout = async () => {
   if (widgets.value.length === 0) return
+  selectedLayoutPreset.value = null
 
   const metrics = widgets.value.filter((w: Widget) => w.chart_type === 'metric_card')
   const charts = widgets.value.filter((w: Widget) => ['bar', 'line', 'horizontal_bar', 'area', 'pie'].includes(w.chart_type))
@@ -1774,86 +1820,29 @@ const getChartPixelHeight = (item: any): number => {
         </button>
       </div>
 
-      <!-- Organização do painel (Auto layout + Padrões na ordem definida) -->
-      <div v-if="widgets.length > 0" class="space-y-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--brand-primary)]/40 bg-[var(--accent-light)] px-3 text-xs font-semibold text-[var(--brand-primary)] transition-colors hover:bg-[var(--brand-primary)] hover:text-white dark:border-[#68d388]/40 dark:bg-[#2B7A42]/20 dark:text-[#68d388] dark:hover:bg-[#2B7A42] dark:hover:text-white"
-            title="Organiza indicadores, gráficos e tabelas automaticamente da forma mais equilibrada"
-            @click="applyAutoLayout"
-          >
-            <Sparkles class="h-3.5 w-3.5 shrink-0" />
-            <span>Auto layout</span>
-          </button>
-
-          <button
-            type="button"
-            :aria-expanded="showPresetsBar"
-            class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border-standard bg-surface px-3 text-xs font-medium text-text-primary transition-colors hover:bg-surface-elevated"
-            @click="showPresetsBar = !showPresetsBar"
-          >
-            <LayoutGrid class="h-3.5 w-3.5 shrink-0 text-text-muted" />
-            <span>Padrões de layout</span>
-            <ChevronDown :class="['h-3.5 w-3.5 text-text-muted transition-transform', showPresetsBar ? 'rotate-180' : '']" />
-          </button>
-        </div>
-
-        <div
-          v-if="showPresetsBar"
-          data-testid="layout-presets-bar"
-          class="flex flex-wrap items-center gap-2 rounded-xl border border-border-subtle bg-surface/80 px-3.5 py-2.5 dark:border-white/10"
+      <!-- Organização do painel (Auto layout + dropdown de Padrões de layout) -->
+      <div v-if="widgets.length > 0" class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--brand-primary)]/40 bg-[var(--accent-light)] px-3 text-xs font-semibold text-[var(--brand-primary)] transition-colors hover:bg-[var(--brand-primary)] hover:text-white dark:border-[#68d388]/40 dark:bg-[#2B7A42]/20 dark:text-[#68d388] dark:hover:bg-[#2B7A42] dark:hover:text-white"
+          title="Organiza indicadores, gráficos e tabelas automaticamente da forma mais equilibrada"
+          @click="applyAutoLayout"
         >
-          <button
-            type="button"
-            :disabled="!hasIndicatorWidgets"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5 text-xs font-medium text-text-primary shadow-xs transition-all hover:border-[var(--brand-primary)]/50 hover:bg-surface-elevated hover:text-[var(--brand-primary)] disabled:cursor-not-allowed disabled:opacity-45 dark:hover:text-[#68d388]"
-            :title="hasIndicatorWidgets ? 'Posiciona indicadores à esquerda e gráficos à direita' : 'Indisponível: este painel não possui indicadores numéricos'"
-            @click="applyLayoutPreset('metrics_left')"
-          >
-            <PanelLeft class="h-3.5 w-3.5 shrink-0" />
-            <span>Indicadores à esquerda</span>
-          </button>
-          <button
-            type="button"
-            :disabled="!hasIndicatorWidgets"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5 text-xs font-medium text-text-primary shadow-xs transition-all hover:border-[var(--brand-primary)]/50 hover:bg-surface-elevated hover:text-[var(--brand-primary)] disabled:cursor-not-allowed disabled:opacity-45 dark:hover:text-[#68d388]"
-            :title="hasIndicatorWidgets ? 'Posiciona gráficos à esquerda e indicadores à direita' : 'Indisponível: este painel não possui indicadores numéricos'"
-            @click="applyLayoutPreset('metrics_right')"
-          >
-            <PanelRight class="h-3.5 w-3.5 shrink-0" />
-            <span>Indicadores à direita</span>
-          </button>
-          <button
-            type="button"
-            :disabled="!hasIndicatorWidgets"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5 text-xs font-medium text-text-primary shadow-xs transition-all hover:border-[var(--brand-primary)]/50 hover:bg-surface-elevated hover:text-[var(--brand-primary)] disabled:cursor-not-allowed disabled:opacity-45 dark:hover:text-[#68d388]"
-            :title="hasIndicatorWidgets ? 'Move os indicadores numéricos para o topo do painel' : 'Indisponível: este painel não possui indicadores numéricos'"
-            @click="applyLayoutPreset('metrics_top')"
-          >
-            <PanelTop class="h-3.5 w-3.5 shrink-0" />
-            <span>Indicadores no topo</span>
-          </button>
-          <button
-            type="button"
-            :disabled="!hasChartWidgets"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5 text-xs font-medium text-text-primary shadow-xs transition-all hover:border-[var(--brand-primary)]/50 hover:bg-surface-elevated hover:text-[var(--brand-primary)] disabled:cursor-not-allowed disabled:opacity-45 dark:hover:text-[#68d388]"
-            :title="hasChartWidgets ? 'Coloca os gráficos em destaque no topo do painel' : 'Indisponível: este painel não possui gráficos'"
-            @click="applyLayoutPreset('charts_top')"
-          >
-            <BarChart2 class="h-3.5 w-3.5 shrink-0" />
-            <span>Gráficos no topo</span>
-          </button>
-          <button
-            type="button"
-            :disabled="!hasTableWidgets"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5 text-xs font-medium text-text-primary shadow-xs transition-all hover:border-[var(--brand-primary)]/50 hover:bg-surface-elevated hover:text-[var(--brand-primary)] disabled:cursor-not-allowed disabled:opacity-45 dark:hover:text-[#68d388]"
-            :title="hasTableWidgets ? 'Coloca as tabelas de dados no topo do painel' : 'Indisponível: este painel não possui tabelas'"
-            @click="applyLayoutPreset('tables_top')"
-          >
-            <Table class="h-3.5 w-3.5 shrink-0" />
-            <span>Tabelas no topo</span>
-          </button>
+          <Sparkles class="h-3.5 w-3.5 shrink-0" />
+          <span>Auto layout</span>
+        </button>
+
+        <div class="w-56">
+          <AppSelect
+            size="compact"
+            aria-label="Padrões de layout"
+            title="Aplicar um padrão de organização ao painel"
+            placeholder="Padrões de layout"
+            :model-value="selectedLayoutPreset"
+            :options="layoutPresetOptions"
+            trigger-class="h-9"
+            @update:model-value="handleSelectLayoutPreset"
+          />
         </div>
       </div>
     </div>
