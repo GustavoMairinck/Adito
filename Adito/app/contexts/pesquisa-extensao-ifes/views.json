@@ -176,5 +176,5 @@
       ]
     }
   ],
-  "llm_row_limit": 50
+  "llm_row_limit": 20
 }

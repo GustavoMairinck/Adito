@@ -1,7 +1,8 @@
 import { computed, shallowRef } from 'vue'
 import { call, stream } from '@/common/api/core'
 import type { ChatMessage, TraceStreamEvent, TraceStreamEventName } from '@/modules/chat/types'
-import { chartKeys } from '@/common/utils/chartKeys'
+import { chartKeys, isTimeKey } from '@/common/utils/chartKeys'
+import { columnLabel } from '@/common/utils/friendlyNames'
 import { normalizeTrace } from '@/modules/chat/utils/trace'
 import { isChatChartType } from '@/modules/chat/utils/chartType'
 
@@ -16,8 +17,12 @@ function parseNumeric(value: unknown) {
   return Number.isFinite(parsed) ? parsed : null
 }
 
-function normalizeLabel(value: string) {
-  return value.replace(/_/g, ' ').replace(/\b\w/g, char => char.toUpperCase())
+const URL_KEY_RE = /^(link|url)(_|$)|_(link|url)$/i
+const HTTP_VALUE_RE = /^https?:\/\//i
+
+function isUrlDimension(key: string, rows: Array<Record<string, any>>): boolean {
+  if (URL_KEY_RE.test(key)) return true
+  return rows.some(row => typeof row[key] === 'string' && HTTP_VALUE_RE.test(row[key].trim()))
 }
 
 function buildCategory(row: Record<string, any>, dimensionKeys: string[], fallback: string) {
@@ -26,6 +31,99 @@ function buildCategory(row: Record<string, any>, dimensionKeys: string[], fallba
     .filter(value => value !== null && value !== undefined && String(value).trim() !== '')
 
   return values.length ? values.map(String).join(' · ') : fallback
+}
+
+/**
+ * Seleciona apenas as dimensões necessárias para identificar cada categoria no gráfico:
+ * - exclui colunas de URL (ex.: link_lattes);
+ * - ignora dimensões constantes quando há outra coluna que varia;
+ * - usa só a 1ª dimensão se ela já identifica todas as linhas sem repetição;
+ * - acrescenta no máximo 1 dimensão extra quando houver repetição (ex.: Campus · Ano ou homônimos).
+ */
+function selectCategoryKeys(rows: Array<Record<string, any>>, dimensionKeys: string[]): string[] {
+  if (dimensionKeys.length <= 1) return dimensionKeys
+
+  const nonUrl = dimensionKeys.filter(key => !isUrlDimension(key, rows))
+  const candidates = nonUrl.length > 0 ? nonUrl : [dimensionKeys[0]]
+  if (candidates.length <= 1) return candidates
+
+  const varying = rows.length > 1
+    ? candidates.filter(key => {
+        const distinct = new Set(
+          rows.map(row => row[key]).filter(v => v !== null && v !== undefined && String(v).trim() !== '').map(String),
+        )
+        return distinct.size > 1
+      })
+    : candidates
+  const ordered = varying.length > 0 ? varying : [candidates[0]]
+
+  const selected: string[] = [ordered[0]]
+  if (rows.length <= 1 || ordered.length === 1) return selected
+
+  const isUnique = (keys: string[]) => {
+    const seen = new Set(rows.map((row, idx) => buildCategory(row, keys, `Item ${idx + 1}`)))
+    return seen.size === rows.length
+  }
+
+  if (isUnique(selected)) return selected
+
+  for (let i = 1; i < ordered.length && selected.length < 2; i++) {
+    selected.push(ordered[i])
+    if (isUnique(selected)) break
+  }
+
+  return selected
+}
+
+function temporalSortValue(raw: unknown): string | number | null {
+  if (raw === null || raw === undefined) return null
+  const text = String(raw).trim()
+  if (!text) return null
+
+  // Ano numérico puro (ex.: 2024) ou número simples (mês 1..12)
+  if (/^\d{1,4}$/.test(text)) {
+    return Number(text)
+  }
+  // ISO YYYY-MM-DD ou YYYY-MM
+  const iso = text.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?/)
+  if (iso) {
+    return `${iso[1]}-${iso[2]}-${iso[3] || '01'}`
+  }
+  // DD/MM/YYYY
+  const brDate = text.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
+  if (brDate) {
+    return `${brDate[3]}-${brDate[2]}-${brDate[1]}`
+  }
+  // MM/YYYY
+  const brMonth = text.match(/^(\d{2})\/(\d{4})$/)
+  if (brMonth) {
+    return `${brMonth[2]}-${brMonth[1]}-01`
+  }
+  // Trimestre / Semestre (ex.: 2024-Q1, 2024.1, 2024/1)
+  const period = text.match(/^(\d{4})[-/. ]?[QqTtSs]?(\d{1,2})$/)
+  if (period) {
+    return `${period[1]}-${period[2].padStart(2, '0')}`
+  }
+  return null
+}
+
+function sortTemporalRows(rows: Array<Record<string, any>>, timeKey: string): Array<Record<string, any>> {
+  return [...rows].sort((a, b) => {
+    const va = temporalSortValue(a[timeKey])
+    const vb = temporalSortValue(b[timeKey])
+    if (va === null && vb === null) return 0
+    if (va === null) return 1
+    if (vb === null) return -1
+    if (typeof va === 'number' && typeof vb === 'number') return va - vb
+    return String(va).localeCompare(String(vb), 'pt-BR', { numeric: true })
+  })
+}
+
+const YEAR_KEY_RE = /^(ano|anos|year)$/i
+const YEAR_PREFIX_SUFFIX_RE = /^(ano|year)_|_(ano|year)$/i
+
+function isYearKey(key: string): boolean {
+  return YEAR_KEY_RE.test(key) || YEAR_PREFIX_SUFFIX_RE.test(key)
 }
 
 export function buildChart(data?: Array<Record<string, any>>) {
@@ -37,12 +135,35 @@ export function buildChart(data?: Array<Record<string, any>>) {
   const { dimensionKeys, metricKeys } = chartKeys(data)
   if (metricKeys.length === 0) return null
 
+  const categoryKeys = selectCategoryKeys(data, dimensionKeys)
+  const isTemporal = categoryKeys.length === 1 && isTimeKey(categoryKeys[0])
+  const isYearAxis = categoryKeys.length === 1 && isYearKey(categoryKeys[0])
+  let orderedData = isTemporal ? sortTemporalRows(data, categoryKeys[0]) : data
+  let excludedTemporalNote: string | undefined
+
+  // Apenas em agrupamentos por ano: remove registros sem ano informado (null, 'Sem Ano', 'Não Informado')
+  // da linha do tempo para não distorcer a escala/tendência — os valores continuam completos na tabela abaixo.
+  if (isYearAxis) {
+    const timeKey = categoryKeys[0]
+    const validRows = orderedData.filter(row => temporalSortValue(row[timeKey]) !== null)
+    const missingCount = orderedData.length - validRows.length
+    if (missingCount > 0 && validRows.length >= 2) {
+      orderedData = validRows
+      excludedTemporalNote = 'Registros sem ano informado foram mantidos apenas na tabela abaixo.'
+    }
+  }
+
+  const xAxisLabel = categoryKeys.map(columnLabel).join(' · ')
+
   return {
-    categories: data.map((row, index) => buildCategory(row, dimensionKeys, `Item ${index + 1}`)),
+    categories: orderedData.map((row, index) => buildCategory(row, categoryKeys, `Item ${index + 1}`)),
     series: metricKeys.map(key => ({
-      name: normalizeLabel(key),
-      data: data.map(row => parseNumeric(row[key]) || 0)
-    }))
+      name: columnLabel(key),
+      data: orderedData.map(row => parseNumeric(row[key]) || 0)
+    })),
+    ...(xAxisLabel ? { xAxisLabel } : {}),
+    ...(isTemporal ? { isTemporal: true } : {}),
+    ...(excludedTemporalNote ? { excludedTemporalNote } : {}),
   }
 }
 
@@ -87,6 +208,7 @@ function mapResponseToMessage(data: any): ChatMessage {
     suggestions: data.suggestions,
     related_attributes: data.related_attributes,
     fieldFormats: data.field_formats,
+    caveats: Array.isArray(data.caveats) ? data.caveats.filter((c: unknown): c is string => typeof c === 'string' && c.trim().length > 0) : [],
     trace: normalizeTrace(data.trace),
     suggestedChartType: isChatChartType(data.chart_type) ? data.chart_type : undefined,
   }

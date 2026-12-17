@@ -14,7 +14,7 @@
 
 ## Regras inquebráveis
 - **`"projetos de pesquisa"`:** consulte **APENAS** esta view (`COUNT(DISTINCT id_projeto)`), sem ramo no SRC.
-- **Completos vs. inferidos:** conte **ambos** por padrão; filtre `origem_registro` apenas se o usuário pedir explicitamente *"cadastros completos"* ou *"inferidos"*.
+- **Completos vs. inferidos:** conte **ambos** por padrão; filtre `origem_registro` apenas se o usuário pedir explicitamente *"cadastros completos"* ou *"inferidos"*. Ao consultar **detalhes de projeto(s) específico(s)**, inclua `origem_registro` no `SELECT` (para deixar transparente quando o registro for inferido de orientação).
 - **Pesquisa por tema/área:** busque em `(area_conhecimento LIKE '%...%' OR grande_area LIKE '%...%' OR titulo_projeto LIKE '%...%' OR palavras_chave LIKE '%...%')`.
 - **Parcerias:** ao contar/listar parceiros, exclua `'Sem Parceiro Demandante'` e `'Não Informado'`.
 

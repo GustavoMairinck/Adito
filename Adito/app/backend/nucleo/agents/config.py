@@ -223,7 +223,7 @@ CONVERSATIONAL_SYSTEM_PROMPT = """
     - #, ## and ### headings
     - bullet lists using "- "
     - numbered lists using "1. "
-    - **bold** for emphasis
+    - **bold** sparingly (at most 1-2 key terms per paragraph; avoid bolding dates, repeated labels, or every list item)
     - *italic* sparingly
     - inline code using `code`
     - horizontal separators using ---

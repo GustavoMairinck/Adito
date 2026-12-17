@@ -33,18 +33,101 @@ describe('modules/chat/composables/useChatApi', () => {
     expect(chart).toEqual({
       categories: ['Engenharias', 'Ciências Exatas'],
       series: [
-        { name: 'Total Projetos', data: [42, 31] },
-        { name: 'Investimento Total', data: [12500.5, 8400] },
+        { name: 'Total projetos', data: [42, 31] },
+        { name: 'Investimento total', data: [12500.5, 8400] },
       ],
+      xAxisLabel: 'Grande área',
     })
     expect(buildChart([{ nome: 'Sem número' }])).toBeNull()
     // Identificador não vira barra nem entra no rótulo
     expect(buildChart([
       { id_acao: 7, titulo_acao: 'Coral', participantes: 30 },
       { id_acao: 9, titulo_acao: 'Robótica', participantes: 12 },
-    ])).toEqual({ categories: ['Coral', 'Robótica'], series: [{ name: 'Participantes', data: [30, 12] }] })
+    ])).toEqual({
+      categories: ['Coral', 'Robótica'],
+      series: [{ name: 'Participantes', data: [30, 12] }],
+      xAxisLabel: 'Título da ação',
+    })
     expect(buildChart([{ id_acao: 7, titulo_acao: 'Coral' }, { id_acao: 9, titulo_acao: 'Robótica' }])).toBeNull()
     expect(buildChart([])).toBeNull()
+  })
+
+  it('buildChart evita concatenar colunas secundárias e URLs quando a primeira dimensão já é única, mas combina em agrupamento duplo', () => {
+    const ranking = buildChart([
+      {
+        nome_pesquisador: 'Karin Satie Komati',
+        titulacao: 'Doutorado',
+        areas_atuacao: 'Ciência da Computação',
+        link_lattes: 'http://lattes.cnpq.br/9860697624155451',
+        qtd_producoes: 405,
+      },
+      {
+        nome_pesquisador: 'Pablo Rodrigues Muniz',
+        titulacao: 'Pós-Doutorado',
+        areas_atuacao: 'Engenharia Elétrica',
+        link_lattes: 'http://lattes.cnpq.br/4404912914498937',
+        qtd_producoes: 261,
+      },
+    ])
+    expect(ranking).toEqual({
+      categories: ['Karin Satie Komati', 'Pablo Rodrigues Muniz'],
+      series: [{ name: 'Quantidade de produções', data: [405, 261] }],
+      xAxisLabel: 'Pesquisador',
+    })
+
+    // Agrupamento duplo (campus repete entre anos) -> combina Campus · Ano
+    const grouped = buildChart([
+      { campus: 'Serra', ano: 2023, total: 42 },
+      { campus: 'Serra', ano: 2024, total: 58 },
+      { campus: 'Vitória', ano: 2023, total: 51 },
+    ])
+    expect(grouped).toEqual({
+      categories: ['Serra · 2023', 'Serra · 2024', 'Vitória · 2023'],
+      series: [{ name: 'Total', data: [42, 58, 51] }],
+      xAxisLabel: 'Campus · Ano',
+    })
+
+    // Dimensão constante filtrada (ex.: campus='Serra' em todas as linhas) não polui série temporal
+    const constantCampus = buildChart([
+      { campus: 'Serra', ano: 2024, total: 20 },
+      { campus: 'Serra', ano: 2023, total: 10 },
+    ])
+    expect(constantCampus).toEqual({
+      categories: ['2023', '2024'],
+      series: [{ name: 'Total', data: [10, 20] }],
+      xAxisLabel: 'Ano',
+      isTemporal: true,
+    })
+  })
+
+  it('buildChart ordena séries por ano do mais antigo ao mais recente e omite sem ano/nulo do gráfico com nota', () => {
+    const chart = buildChart([
+      { ano: 2025, total: 50 },
+      { ano: 'Sem Ano', total: 3 },
+      { ano: null, total: 7 },
+      { ano: 2023, total: 20 },
+      { ano: 2024, total: 35 },
+      { ano: 2022, total: 10 },
+    ])
+
+    expect(chart).toEqual({
+      categories: ['2022', '2023', '2024', '2025'],
+      series: [{ name: 'Total', data: [10, 20, 35, 50] }],
+      xAxisLabel: 'Ano',
+      isTemporal: true,
+      excludedTemporalNote: 'Registros sem ano informado foram mantidos apenas na tabela abaixo.',
+    })
+
+    // Em agrupamentos que não são por ano, mantém categorias ausentes/Não Informado normalmente
+    const byCampus = buildChart([
+      { campus: 'Serra', total: 40 },
+      { campus: 'Não Informado', total: 15 },
+    ])
+    expect(byCampus).toEqual({
+      categories: ['Serra', 'Não Informado'],
+      series: [{ name: 'Total', data: [40, 15] }],
+      xAxisLabel: 'Campus',
+    })
   })
 
   it('checkHealth retorna true quando núcleo responde e false em erro', async () => {
