@@ -20,9 +20,9 @@ test.describe('Explorar dados', () => {
     await expect(consulta.getByText('1 – 25 de 33')).toBeVisible()
     await expect(consulta.getByText('Página 1 de 2')).toBeVisible()
     // Cabeçalho com nome amigável, e o ID interno não aparece nem na lista de colunas.
-    await expect(consulta.getByRole('columnheader', { name: /Título projeto/ })).toBeVisible()
-    await expect(consulta.getByRole('columnheader', { name: /ID projeto/ })).toHaveCount(0)
-    await expect(page.getByRole('checkbox', { name: 'ID projeto' })).toHaveCount(0)
+    await expect(consulta.getByRole('columnheader', { name: /Título do projeto/ })).toBeVisible()
+    await expect(consulta.getByRole('columnheader', { name: /ID do projeto/ })).toHaveCount(0)
+    await expect(page.getByRole('checkbox', { name: 'ID do projeto' })).toHaveCount(0)
 
     // Recarregar continua na tabela escolhida, em vez de voltar para a primeira.
     await page.getByRole('button', { name: 'Recarregar tabelas' }).click()
@@ -30,7 +30,7 @@ test.describe('Explorar dados', () => {
     await expect(consulta.getByText('1 – 25 de 33')).toBeVisible()
 
     // Ordenar: crescente, decrescente e de volta à ordem padrão (sem seta).
-    const titulo = consulta.getByRole('columnheader', { name: /Título projeto/ })
+    const titulo = consulta.getByRole('columnheader', { name: /Título do projeto/ })
     const primeira = consulta.getByRole('row').nth(1).getByRole('cell').first()
     await titulo.getByRole('button').click()
     await expect(titulo).toHaveAttribute('aria-sort', 'ascending')
