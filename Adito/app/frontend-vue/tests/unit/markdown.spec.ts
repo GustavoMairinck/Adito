@@ -59,6 +59,19 @@ describe('modules/chat/utils/markdown', () => {
     expect(unsafe).not.toContain('<a ')
   })
 
+  it('não deixa URL pura engolir negrito (**) nem transformar URL dentro de código inline', () => {
+    const boldLink = renderMarkdown('Veja **https://lattes.cnpq.br/123** para detalhes.')
+    expect(boldLink).toContain(
+      '<strong><a href="https://lattes.cnpq.br/123" data-external-url="https://lattes.cnpq.br/123" target="_blank" rel="noopener noreferrer">Link do Lattes</a></strong>',
+    )
+    expect(boldLink).not.toContain('**')
+    expect(boldLink).not.toContain('123**')
+
+    const codeLink = renderMarkdown('Exemplo literal: `https://a.com/x` no texto.')
+    expect(codeLink).toContain('<code>https://a.com/x</code>')
+    expect(codeLink).not.toContain('<a ')
+  })
+
   it('converte datas ISO (AAAA-MM-DD) no texto corrido para DD/MM/AAAA sem alterar URLs nem código inline', () => {
     const html = renderMarkdown(
       'Atualização em **2026-09-08**. Código `2026-09-08` e link https://ifes.edu.br/2026-09-08/doc.',

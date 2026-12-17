@@ -10,7 +10,7 @@ from contextvars import ContextVar, Token
 import json
 import logging
 import re
-from typing import Callable
+from typing import Any, Callable
 import unicodedata
 
 logger = logging.getLogger(__name__)
