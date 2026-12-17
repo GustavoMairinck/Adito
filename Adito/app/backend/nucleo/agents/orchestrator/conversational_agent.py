@@ -50,4 +50,5 @@ async def conversational_node(state: MultiAgentState):
         "message": None,
         "suggestions": [],
         "related_attributes": [],
+        "caveats": [],
     }

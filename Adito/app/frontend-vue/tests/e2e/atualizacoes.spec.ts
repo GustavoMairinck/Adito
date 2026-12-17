@@ -110,7 +110,7 @@ test.describe('Distribuição: primeiro uso e atualizações', () => {
   test('atualização manual de dados.db dispara auto-reload no Dashboard e exibe toast discreto', async ({ page }) => {
     const errors = trackPageErrors(page)
     await installTauriMock(page, { dadosNovos: true })
-    await page.goto('/#/dashboard')
+    await page.goto('/#/inicio/painel')
 
     await expect(page.getByText('236')).toBeVisible()
 
@@ -125,7 +125,7 @@ test.describe('Distribuição: primeiro uso e atualizações', () => {
   test('opt-in ativo atualiza dados.db automaticamente em segundo plano e recarrega o Dashboard', async ({ page }) => {
     const errors = trackPageErrors(page)
     await installTauriMock(page, { dadosNovos: true, autoUpdateEnabled: true })
-    await page.goto('/#/dashboard')
+    await page.goto('/#/inicio/painel')
 
     await expect(page.getByTestId('toast-dados-atualizados')).toContainText('Dados atualizados para a versão 2026-11-22')
     await expect(page.getByText('310')).toBeVisible()

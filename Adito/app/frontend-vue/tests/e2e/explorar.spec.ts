@@ -82,7 +82,7 @@ test.describe('Explorar dados', () => {
 
     // Exemplo pronto monta o gráfico e a frase explica o que ele mostra.
     await grafico.getByRole('button', { name: 'Projetos por campus e natureza' }).click()
-    await expect(frase).toHaveText('Quantidade de projetos por campus, comparando por natureza projeto, só onde Parecer diretoria é APROVADO')
+    await expect(frase).toHaveText('Quantidade de projetos por campus, comparando por natureza do projeto, só onde Parecer diretoria é APROVADO')
     await expect(grafico.getByText('2 grupos')).toBeVisible()
     // O filtro padrão das rules aparece no passo 4 e vale só para a tabela dele.
     await expect(page.getByRole('group', { name: 'Filtros (opcional)' }).getByText(/padrão, só nesta tabela/)).toBeVisible()
@@ -91,9 +91,9 @@ test.describe('Explorar dados', () => {
     // Comparar: marcar só alguns valores da coluna comparada e alternar lado a lado / empilhado.
     const comparar = page.getByRole('group', { name: 'Comparar com (opcional)' })
     await comparar.getByRole('checkbox', { name: 'PESQUISA_BASICA' }).check()
-    await expect(frase).toContainText('Natureza projeto é PESQUISA_BASICA')
+    await expect(frase).toContainText('Natureza do projeto é PESQUISA_BASICA')
     await comparar.getByRole('checkbox', { name: 'PESQUISA_BASICA' }).uncheck()
-    await expect(frase).not.toContainText('Natureza projeto é')
+    await expect(frase).not.toContainText('Natureza do projeto é')
     // Remover a medida mantém o resto; "Limpar tudo" volta à tela vazia.
     await page.getByRole('button', { name: 'Remover Quantidade de projetos' }).click()
     // Sem a medida da tabela, o filtro padrão dela sai junto (senão a frase mostraria um filtro que não vale).

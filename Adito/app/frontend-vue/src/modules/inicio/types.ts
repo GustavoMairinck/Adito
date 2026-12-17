@@ -129,3 +129,65 @@ export interface InicioChatSuggestion {
   label: string
   query: string
 }
+
+export type PortalCatalogKey =
+  | 'pesquisadores'
+  | 'estudantes'
+  | 'grupos'
+  | 'projetos'
+  | 'bolsas'
+  | 'producoes'
+  | 'areas'
+  | 'extensao'
+  | 'ext_extensionistas'
+  | 'ext_temas'
+  | 'ext_comunidade'
+  | 'ext_fomento'
+  | 'ext_pendencias'
+
+export type PortalDetailKey =
+  | 'pesquisador'
+  | 'estudante'
+  | 'grupo'
+  | 'projeto'
+  | 'bolsa'
+  | 'producao'
+  | 'area'
+  | 'extensao'
+  | 'extensionista'
+  | 'tema_extensao'
+
+export interface PortalCatalogoKpi {
+  key: string
+  title: string
+  value: number
+  subtitle?: string
+  format?: 'int' | 'currency' | 'hours' | 'percent'
+}
+
+export interface PortalCatalogoChart {
+  id: string
+  title: string
+  subtitle?: string
+  default_type: 'bar' | 'horizontal_bar' | 'line' | 'area' | 'pie'
+  categories: string[]
+  series: Array<{ name: string; data: Array<number | null> }>
+}
+
+export interface PortalCatalogoResponse<T = Record<string, unknown>> {
+  tipo: PortalCatalogKey
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+  filtros_disponiveis: Record<string, Array<string | number>>
+  items: T[]
+  kpis?: PortalCatalogoKpi[]
+  graficos?: PortalCatalogoChart[]
+}
+
+export interface PortalDetalheBase {
+  tipo: PortalDetailKey
+  id?: string
+  [key: string]: unknown
+}

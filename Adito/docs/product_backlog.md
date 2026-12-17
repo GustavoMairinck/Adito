@@ -76,6 +76,10 @@ Reestruturação incremental da precisão semântica e de SQL do `bi_agent` em 6
 Simplificação visual e técnica da aba **`Início`** nas 3 sub-abas (4 KPI cards por sub-aba — incluindo **Grupos certificados** —, remoção dos 2 atalhos grandes e das tabelas `InicioEntityTable` com descontinuação do RPC `inicio.lista` e de KPIs/consultas não exibidos, gráficos sem mistura de escalas com `publico_atendido` anual na Visão Geral, tratamento de anos sem registro via `anos_minimos` nos KPIs e `null`/"Sem registro" nos gráficos, e chamada **"Perguntar no Chat"** abrindo nova conversa), além da exibição de tags de maturidade **`Beta`** (`Gemini`, `Mistral AI`, listados primeiro) e **`Alpha`** (demais provedores) com aviso informativo na tela de **Configurações → Provedor de IA** (alinhado entre Python, Rust e Vue). Origem: `Adito/docs/discovery/refinar-aba-inicio.md` e `Adito/docs/requirements/refinar-aba-inicio.md`.
 - **Stories**: US-INICIO-05.
 
+### EPIC-25: Portal Início em 2 Níveis — Catálogos e Perfis Offline de Pesquisa e Extensão
+Evolução da aba **`Início`** (`/inicio`) para um portal completo de descoberta acadêmica e institucional 100% offline sobre as 8 views do `dados.db` (Campus Serra, teto `<= 2026`, sem token de IA e sem alterar o ETL), com navegação em **2 níveis** (**`Visão Geral`** como abertura padrão em `/inicio`, **`Pesquisa e Produção`** com 8 sub-abas e **`Extensão e Comunidade`** com 7 sub-abas), filtros minimalistas, **13 catálogos filtráveis/paginados** padronizados com 4 KPI cards + gráficos trocáveis + busca local no diretório, e **10 páginas de detalhe/perfil interligadas** (incluindo Pesquisador com coautores e Lattes, Estudante, Grupo CNPq, Projeto, Bolsa com transparência de estimativa, Produção com DOI, Área de Pesquisa, Ação de Extensão, Extensionista e Tema de Extensão) sobre `rpc/inicio_portal.py`, `rpc/inicio_extensao_portal.py` (`inicio.catalogo` e `inicio.detalhe`) e `src/modules/inicio/`. Origem: `Adito/docs/discovery/portal-inicio-horizon.md`, `Adito/docs/requirements/portal-inicio-horizon.md`, `Adito/docs/discovery/portal-inicio-extensao-2niveis.md` e `Adito/docs/requirements/portal-inicio-extensao-2niveis.md`.
+- **Stories**: US-INICIO-06 a US-INICIO-11.
+
 ---
 
 ## User Stories Priorizadas
@@ -344,3 +348,24 @@ Simplificação visual e técnica da aba **`Início`** nas 3 sub-abas (4 KPI car
 
 > Total EPIC-24: 5 pts (Nível ScrumAIDev 1, branch `feat/refinar-aba-inicio`, Discovery: `Adito/docs/discovery/refinar-aba-inicio.md`, Requirements: `Adito/docs/requirements/refinar-aba-inicio.md`).  
 > - **Vertical Slice Único (5 pts):** `US-INICIO-05` (cabeçalho enxuto, 4 KPI cards limpos por sub-aba com **Grupos certificados**, remoção dos 2 atalhos grandes e das tabelas `InicioEntityTable` + RPC `inicio.lista` e KPIs não exibidos, gráficos sem mistura de escalas + `publico_atendido` anual + `anos_minimos`/`Sem registro` para anos sem registro temporal, chamada **"Perguntar no Chat"** abrindo nova conversa, tags **`Beta`/`Alpha`** com ordenação e aviso nas Configurações de IA, e testes backend/contrato/frontend/E2E atualizados).
+
+---
+
+### 🗂️ EPIC-25 — Portal Início Estilo Horizon: Busca Global, Catálogos e Perfis Offline (Aprovado em 14/12/2026)
+
+| ID | Título | Epic | Estimativa (pts) | Prioridade | Depende de | Requisitos | Status |
+|----|--------|------|------------------|------------|------------|------------|--------|
+| [US-INICIO-06](stories/US-INICIO-06_home-portal-busca-global-painel.md) | Home do Portal (`/inicio`), Busca Global Unificada e Painel Analítico em `/inicio/painel` | EPIC-25 | 5 | 🔴 Alta (slice 1) | EPIC-24 | FR01–FR04, BR01–BR04, NFR01–NFR05, A01, A03, A04 | 🔍 Review |
+| [US-INICIO-07](stories/US-INICIO-07_catalogos-perfis-pesquisadores-estudantes-grupos.md) | Catálogos e Páginas de Detalhe de Pesquisadores, Estudantes e Grupos de Pesquisa | EPIC-25 | 8 | 🔴 Alta (slice 2) | US-INICIO-06 | FR05–FR07, FR13 (1–3), BR01–BR03, BR06–BR07, NFR01–NFR05, A02 | 🔍 Review |
+| [US-INICIO-08](stories/US-INICIO-08_catalogos-detalhes-projetos-bolsas-producao.md) | Catálogos e Páginas de Detalhe de Projetos, Bolsas/Orientações e Produção Científica | EPIC-25 | 8 | 🔴 Alta (slice 3) | US-INICIO-06, US-INICIO-07 | FR08–FR10, FR13 (4–6), BR01–BR07, NFR01–NFR05 | 🔍 Review |
+| [US-INICIO-09](stories/US-INICIO-09_areas-extensao-e2e-portal-inicio.md) | Áreas de Conhecimento, Extensão e Comunidade e Suíte E2E Completa do Portal | EPIC-25 | 5 | 🔴 Alta (slice 4) | US-INICIO-06, US-INICIO-07, US-INICIO-08 | FR11–FR12, FR13 (7), BR01–BR03, BR06–BR07, NFR01–NFR05 | 🔍 Review |
+| [US-INICIO-10](stories/US-INICIO-10_navegacao-2-niveis-inicio-areas-pesquisa.md) | Navegação em 2 Níveis no Início (`Visão Geral` · `Pesquisa e Produção` · `Extensão e Comunidade`) e `Áreas` exclusivo de Pesquisa | EPIC-25 | 5 | 🔴 Alta (slice 5) | US-INICIO-09 | FR01–FR04, BR04, NFR01–NFR04, A01 | 🔍 Review |
+| [US-INICIO-11](stories/US-INICIO-11_portal-extensao-subabas-perfis.md) | Portal de Extensão e Comunidade: `Extensionistas` (+ perfil), `Temas` (+ drill-down), `Comunidade`, `Fomento`, `Pendências` e testes E2E | EPIC-25 | 8 | 🔴 Alta (slice 6) | US-INICIO-10 | FR04–FR09, BR01–BR05, NFR01–NFR04, A02 | 🔍 Review |
+
+> Total EPIC-25: 39 pts (Nível ScrumAIDev 1, branch `feat/melhorias-aba-inicio`, Discovery/Requirements: `portal-inicio-horizon.md` e `portal-inicio-extensao-2niveis.md`).  
+> - **Vertical Slice 1 (5 pts):** `US-INICIO-06` (base de rotas `/inicio/*`, composable `useInicioPortal.ts` e estado ativo em `SidebarNav.vue`; UX inicial de Home/Busca Global evoluída no slice 5 para abertura direta em `Visão Geral` com navegação em 2 níveis e remoção de `inicio.portal_resumo`/`inicio.buscar`).  
+> - **Vertical Slice 2 (8 pts):** `US-INICIO-07` (Catálogos + páginas de detalhe de Pesquisadores, Estudantes e Grupos de Pesquisa com ranking de coautores e links Lattes/CNPq validados).  
+> - **Vertical Slice 3 (8 pts):** `US-INICIO-08` (Catálogos + páginas de detalhe de Projetos de Pesquisa, Bolsas/Orientações e Produção Científica com proteção anti-sigilo, deduplicação por `id_producao` e transparência de estimativa).  
+> - **Vertical Slice 4 (5 pts):** `US-INICIO-09` (Áreas de Conhecimento + drill-down, Ações de Extensão com filtro multivalor e suíte E2E mock + live).  
+> - **Vertical Slice 5 (5 pts):** `US-INICIO-10` (Navegação em 2 níveis `Visão Geral` · `Pesquisa e Produção` · `Extensão e Comunidade`, `Áreas` exclusivo de Pesquisa, sub-abas underline e filtros minimalistas).  
+> - **Vertical Slice 6 (8 pts):** `US-INICIO-11` (Portal de Extensão com `Extensionistas` + perfil, `Temas` + drill-down, `Comunidade` com funil da Jornada, `Fomento` sem inventar R$, `Pendências` e testes E2E).

@@ -15,7 +15,7 @@ export const formatNumber = (value: number) => {
 }
 
 export function formatDateValue(value: unknown) {
-  if (value === null || value === undefined || value === '') return 'nulo'
+  if (value === null || value === undefined || value === '') return '—'
   const text = String(value)
   const datePart = text.split('T')[0]
   if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
@@ -25,14 +25,36 @@ export function formatDateValue(value: unknown) {
   return text
 }
 
+const FRIENDLY_ENUM_VALUES: Record<string, string> = {
+  INFERIDO_DE_ORIENTACAO: 'Inferido de orientação',
+  CADASTRO_COMPLETO_SIGPESQ: 'Cadastro completo (SigPesq)',
+  PESQUISA_APLICADA: 'Pesquisa aplicada',
+  PESQUISA_BASICA: 'Pesquisa básica',
+  APROVACAO_SOLICITADA: 'Aprovação solicitada',
+  APROVADO: 'Aprovado',
+  RECUSADO: 'Recusado',
+  SALVO: 'Salvo',
+}
+
+function formatFriendlyEnum(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  return FRIENDLY_ENUM_VALUES[value.trim().toUpperCase()] ?? null
+}
+
 export function formatFieldValue(fieldFormats: Record<string, FieldFormat | string> | undefined, key: string | number, value: unknown) {
-  if (value === null || value === undefined) return 'nulo'
+  if (value === null || value === undefined || value === '') return '—'
 
   const rawFormat = fieldFormats?.[String(key)]
   const format = String(rawFormat || '').replace(/^FieldFormat\./, '').toLowerCase() as FieldFormat | ''
 
-  if (format === 'text') return String(value)
   if (format === 'date') return formatDateValue(value)
+  // Auto-detecta datas ISO (YYYY-MM-DD ou ISO datetime), mesmo quando a LLM marcou a coluna SQLite como "text".
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(?:[T\s]\d{2}:\d{2}.*)?$/.test(value.trim())) {
+    return formatDateValue(value.trim())
+  }
+  const friendlyEnum = formatFriendlyEnum(value)
+  if (friendlyEnum) return friendlyEnum
+  if (format === 'text') return String(value)
   // Ano, mês, trimestre… são rótulos, não quantidades: "2024", nunca "2.024".
   if (format !== 'currency' && format !== 'decimal' && format !== 'percent' && isTimeKey(String(key))) return String(value)
 

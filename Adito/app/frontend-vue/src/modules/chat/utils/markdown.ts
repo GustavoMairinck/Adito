@@ -7,11 +7,61 @@ function escapeHtml(value: string) {
     .replace(/'/g, '&#039;')
 }
 
+function buildExternalLink(url: string, label?: string) {
+  const safeUrl = escapeHtml(url)
+  const isLattes = /lattes\.cnpq\.br/i.test(url)
+  const finalLabel = label ? escapeHtml(label) : (isLattes ? 'Link do Lattes' : safeUrl)
+  return `<a href="${safeUrl}" data-external-url="${safeUrl}" target="_blank" rel="noopener noreferrer">${finalLabel}</a>`
+}
+
+function formatIsoDatesInProse(text: string): string {
+  return text.replace(
+    /(?<![\d/-])(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?![\d/-])/g,
+    '$3/$2/$1',
+  )
+}
+
 function renderInlineMarkdown(value: string) {
-  return escapeHtml(value)
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
+  const placeholders: string[] = []
+  const stash = (html: string) => {
+    const token = `\u0000TOK${placeholders.length}\u0000`
+    placeholders.push(html)
+    return token
+  }
+
+  // 1. Código inline `...` protegido antes de links, URLs e datas ISO
+  let text = value.replace(/`([^`]+)`/g, (_match, code: string) => stash(`<code>${escapeHtml(code)}</code>`))
+
+  // 2. Links Markdown [rótulo](http(s)://...) -> preserva rótulo amigável (normalizando "Lattes" -> "Link do Lattes")
+  text = text.replace(
+    /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gi,
+    (_match, rawLabel: string, url: string) => {
+      const cleanLabel = rawLabel.trim()
+      const label = /^lattes$/i.test(cleanLabel) ? 'Link do Lattes' : cleanLabel
+      return stash(buildExternalLink(url, label))
+    },
+  )
+
+  // 3. URLs puras http(s)://... -> clicáveis (Lattes vira "Link do Lattes"), sem engolir ** nem `
+  text = text.replace(/https?:\/\/[^\s<>"')*`\u0000]+/gi, (rawMatch: string) => {
+    const trailingMatch = rawMatch.match(/[.,;:!?)]+$/)
+    const trailing = trailingMatch ? trailingMatch[0] : ''
+    const url = trailing ? rawMatch.slice(0, -trailing.length) : rawMatch
+    return `${stash(buildExternalLink(url))}${trailing}`
+  })
+
+  // 4. Converte datas ISO (AAAA-MM-DD) no texto corrido para DD/MM/AAAA
+  text = formatIsoDatesInProse(text)
+
+  let html = escapeHtml(text)
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+
+  for (let i = 0; i < placeholders.length; i += 1) {
+    html = html.replace(`\u0000TOK${i}\u0000`, () => placeholders[i])
+  }
+
+  return html
 }
 
 export function renderMarkdown(value: string) {

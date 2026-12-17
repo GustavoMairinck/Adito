@@ -124,6 +124,7 @@ async def mcp_tool_node(state: MultiAgentState):
                             "suggestions":        parsed.get("suggestions"),
                             "related_attributes": parsed.get("related_attributes"),
                             "field_formats":      parsed.get("field_formats") or {},
+                            "caveats":            parsed.get("caveats") or [],
                         }
                 except Exception as parse_err:
                     print(f"[MCP ← {tool_name}] Parse JSON falhou: {parse_err} | raw={content_str[:120]!r}")
