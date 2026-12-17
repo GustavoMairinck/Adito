@@ -904,7 +904,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
             <p class="pt-1 text-xs text-text-muted">Só estes valores de {{ compareField.label.toLowerCase() }} (nenhum marcado = todos):</p>
             <div class="max-h-36 space-y-0.5 overflow-y-auto overscroll-contain">
               <label v-for="item in samplesOf(compareField).map(sample => String(sample.value))" :key="item" class="flex cursor-pointer items-start gap-2 rounded px-1 py-0.5 text-xs text-text-secondary hover:bg-surface">
-                <input type="checkbox" class="mt-0.5 accent-[var(--brand-primary)]" :checked="!!onlyFilter(compareField)?.values.includes(item)" @change="toggleOnly(compareField, item)" />
+                <input type="checkbox" class="explorer-check mt-px" :checked="!!onlyFilter(compareField)?.values.includes(item)" @change="toggleOnly(compareField, item)" />
                 <span class="min-w-0 break-words">{{ valueText(compareField, item) }}</span>
               </label>
             </div>
@@ -988,7 +988,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
                 </div>
                 <div v-else-if="filter.period === 'years'" class="grid max-h-36 grid-cols-3 gap-0.5 overflow-y-auto">
                   <label v-for="year in yearChoices(filter)" :key="year" class="flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 text-xs text-text-secondary hover:bg-surface">
-                    <input type="checkbox" class="accent-[var(--brand-primary)]" :checked="filter.values.includes(year)" @change="toggleFilterValue(filter, year)" />
+                    <input type="checkbox" class="explorer-check mt-px" :checked="filter.values.includes(year)" @change="toggleFilterValue(filter, year)" />
                     {{ year }}
                   </label>
                 </div>
@@ -1017,7 +1017,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
                 <input v-if="samplesOf(filter).length > 8" v-model="filter.search" :class="inputClass" :aria-label="`Procurar valor de ${filter.label}`" placeholder="Procurar valor" />
                 <div class="max-h-44 space-y-0.5 overflow-y-auto overscroll-contain">
                   <label v-for="item in filterChoices(filter)" :key="item" class="flex cursor-pointer items-start gap-2 rounded px-1 py-0.5 text-xs text-text-secondary hover:bg-surface">
-                    <input type="checkbox" class="mt-0.5 accent-[var(--brand-primary)]" :checked="filter.values.includes(item)" @change="toggleFilterValue(filter, item)" />
+                    <input type="checkbox" class="explorer-check mt-px" :checked="filter.values.includes(item)" @change="toggleFilterValue(filter, item)" />
                     <span class="min-w-0 break-words">{{ valueText(filter, item) }}</span>
                   </label>
                 </div>
@@ -1047,3 +1047,27 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
   </div>
   </div>
 </template>
+
+<style scoped>
+/* Mesmo checkbox verde de "Colunas visíveis" na tabela, mas no próprio input (o nativo fica branco no modo escuro do WebKit). */
+.explorer-check {
+  appearance: none;
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: var(--bg-surface-elevated) center / 11px no-repeat;
+  cursor: pointer;
+  transition: background-color 150ms, border-color 150ms;
+}
+.explorer-check:checked {
+  border-color: var(--brand-primary);
+  background-color: var(--brand-primary);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+.explorer-check:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--brand-primary) 40%, transparent);
+  outline-offset: 1px;
+}
+</style>
