@@ -10,6 +10,7 @@ import { usePersonalDashboard } from '@/modules/dashboard/composables/usePersona
 import DataTable from './DataTable.vue'
 import ExplorerSelect from './ExplorerSelect.vue'
 import { COUNT_FIELDS, columnLabel, friendlyMessage, viewLabel } from '../utils/friendlyNames'
+import { saveExplorerChartConfig, type SavedChartBuilderConfig } from '../utils/chartBuilderStorage'
 import type { DataRelation, DataValue } from '../types'
 
 /**
@@ -591,13 +592,73 @@ function openPin() {
   pinOpen.value = true
 }
 
+function loadSavedConfig(config: SavedChartBuilderConfig) {
+  const findField = (view: string, column: string, count?: boolean) =>
+    allFields.value.find(field => field.view === view && field.column === column && Boolean(field.count) === Boolean(count))
+    ?? allFields.value.find(field => field.view === view && (count ? field.count : field.column === column && !field.count))
+
+  x.value = null
+  legend.value = null
+  values.value = []
+  filters.value = []
+
+  values.value = config.values
+    .map(item => {
+      const field = findField(item.view, item.column, item.count)
+      return field ? ({ ...field, agg: item.agg as Agg } as ValueField) : null
+    })
+    .filter((item): item is ValueField => item !== null)
+
+  if (config.x) {
+    const xField = findField(config.x.view, config.x.column, false)
+    if (xField) x.value = xField
+  }
+  if (config.legend) {
+    const legendField = findField(config.legend.view, config.legend.column, false)
+    if (legendField) legend.value = legendField
+  }
+
+  filters.value = config.filters
+    .map(item => {
+      const field = findField(item.view, item.column, false)
+      if (!field) return null
+      return {
+        ...field,
+        label: item.shortcut ? 'Período' : field.label,
+        op: item.op as Op,
+        value: item.value ?? '',
+        value2: item.value2 ?? '',
+        values: Array.isArray(item.values) ? [...item.values] : [],
+        search: '',
+        own: item.own,
+        shortcut: item.shortcut,
+        open: false,
+        period: item.period as Period | undefined,
+        n: item.n,
+        unit: item.unit as Unit | undefined,
+        rangeKind: item.rangeKind
+      } as FilterField
+    })
+    .filter((item): item is FilterField => item !== null)
+
+  chosenKind.value = (config.chosenKind || '') as Kind | ''
+  limit.value = Number.isFinite(config.limit) ? config.limit : 10
+  sort.value = config.sort === 'label' ? 'label' : 'value'
+
+  // Carrega amostras em segundo plano para os filtros restaurados ficarem prontos para edição.
+  filters.value.forEach(filter => { void loadSamples(filter) })
+  if (legend.value) void loadSamples(legend.value)
+}
+
+defineExpose({ loadSavedConfig })
+
 async function savePin() {
   if (!result.value) return
   pinning.value = true
   // O painel não tem barras empilhadas: fixa como barras; a matriz é a tabela do resultado.
   const type = kind.value === 'card' ? 'metric_card' : kind.value === 'matrix' ? 'table' : apexType.value
   try {
-    await createWidget({
+    const created = await createWidget({
       title: pinTitle.value,
       question_original: pinTitle.value,
       sql_validated: result.value.sql,
@@ -610,6 +671,30 @@ async function savePin() {
       grid_y: 0,
       size: 'medium'
     })
+    if (created?.id) {
+      saveExplorerChartConfig(created.id, {
+        values: values.value.map(item => ({ view: item.view, column: item.column, agg: item.agg, count: item.count })),
+        x: x.value ? { view: x.value.view, column: x.value.column } : null,
+        legend: legend.value ? { view: legend.value.view, column: legend.value.column } : null,
+        filters: filters.value.map(item => ({
+          view: item.view,
+          column: item.column,
+          op: item.op,
+          value: item.value,
+          value2: item.value2,
+          values: [...item.values],
+          own: item.own,
+          shortcut: item.shortcut,
+          period: item.period,
+          n: item.n,
+          unit: item.unit,
+          rangeKind: item.rangeKind
+        })),
+        chosenKind: chosenKind.value || kind.value,
+        limit: limit.value,
+        sort: sort.value
+      })
+    }
     pinned.value = true
     pinOpen.value = false
   } catch {

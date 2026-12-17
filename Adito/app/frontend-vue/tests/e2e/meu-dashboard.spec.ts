@@ -100,8 +100,12 @@ test.describe('Meu painel — Pinning e gestão de widgets', () => {
     const outlineStyle = await searchInput.evaluate((el) => getComputedStyle(el).outlineStyle)
     expect(outlineStyle).toBe('none')
 
-    // Botão Explorar leva a consulta do card direto para o Explorar Dados
-    await page.getByRole('button', { name: 'Abrir no Explorar Dados' }).first().click()
+    // Cards vindos do Chat não exibem "Editar gráfico", mas permitem consultar o SQL no modal e abrir na Consulta SQL
+    await expect(page.getByRole('button', { name: 'Editar gráfico' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Ver consulta SQL' }).first().click()
+    const sqlDialog = page.getByRole('dialog', { name: 'Consulta SQL do card' })
+    await expect(sqlDialog).toBeVisible()
+    await sqlDialog.getByRole('button', { name: 'Abrir na Consulta SQL' }).click()
     await expect(page).toHaveURL(/#\/explorar/)
 
     expect(getErrors()).toEqual([])

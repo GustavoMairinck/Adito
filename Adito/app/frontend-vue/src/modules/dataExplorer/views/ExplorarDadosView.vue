@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { AlertCircle, BarChart2, Check, Eye, ChevronLeft, ChevronRight, Code2, Database, Loader2, Pencil, Plus, RefreshCw, Search, Table2, X } from 'lucide-vue-next'
 import { CoreError, call } from '@/common/api/core'
 import { isIdKey } from '@/common/utils/chartKeys'
@@ -10,6 +10,7 @@ import ExplorerSelect from '../components/ExplorerSelect.vue'
 import SqlConsole from '../components/SqlConsole.vue'
 import type { DataRelation, ExplorerResult } from '../types'
 import { columnLabel, viewLabel } from '../utils/friendlyNames'
+import { consumePendingExplorerChartConfig, consumePendingExplorerSql } from '../utils/chartBuilderStorage'
 
 // Nome usado pelo KeepAlive do MainLayout.
 defineOptions({ name: 'ExplorarDadosView' })
@@ -33,6 +34,7 @@ const shownColumns = ref<string[]>([])
 const result = ref<ExplorerResult | null>(null)
 // Abas como num navegador, dentro da tela Consulta SQL: abrem e fecham.
 const sqlTabs = ref<Array<{ id: string; label: string; initialSql?: string; autoRun?: boolean }>>([])
+const chartBuilderRef = ref<InstanceType<typeof ChartBuilder> | null>(null)
 const activeTab = ref('')
 const editingTab = ref('')
 const editingName = ref('')
@@ -94,7 +96,23 @@ function addSqlTab(options?: { label?: string; initialSql?: string; autoRun?: bo
   activeTab.value = id
 }
 
-function consumeIncomingSql() {
+function consumeIncomingNavigation() {
+  const pendingChart = consumePendingExplorerChartConfig()
+  if (pendingChart) {
+    mode.value = 'chart'
+    void nextTick(() => {
+      chartBuilderRef.value?.loadSavedConfig(pendingChart)
+    })
+    return
+  }
+
+  const pendingSql = consumePendingExplorerSql()
+  if (pendingSql?.sql?.trim()) {
+    const label = pendingSql.title?.trim() ? pendingSql.title.trim().slice(0, 40) : undefined
+    addSqlTab({ label, initialSql: pendingSql.sql.trim(), autoRun: true })
+    return
+  }
+
   const state = window.history.state as { initialSql?: unknown; initialTitle?: unknown } | null
   const initialSql = typeof state?.initialSql === 'string' ? state.initialSql.trim() : ''
   if (!initialSql) return
@@ -249,10 +267,10 @@ watch([tableName, search, sort, direction, page, pageSize], (now, before) => {
 
 onMounted(async () => {
   await initialize()
-  consumeIncomingSql()
+  consumeIncomingNavigation()
 })
 onActivated(() => {
-  if (ready.value) consumeIncomingSql()
+  if (ready.value) consumeIncomingNavigation()
 })
 onBeforeUnmount(() => {
   disposed = true
@@ -434,6 +452,7 @@ onBeforeUnmount(() => {
           v-show="mode !== 'sql'"
         >
           <ChartBuilder
+            ref="chartBuilderRef"
             v-show="mode === 'chart'"
             :contexto-id="selectedId"
             :tables="catalog.filter(table => table.available)"

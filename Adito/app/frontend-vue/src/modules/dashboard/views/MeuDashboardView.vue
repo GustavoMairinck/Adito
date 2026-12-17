@@ -8,8 +8,11 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Code2,
   Compass,
+  Copy,
   GripVertical,
+  Info,
   LayoutGrid,
   Loader2,
   Maximize2,
@@ -36,6 +39,13 @@ import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
 import { useFontScale } from '@/common/composables/useFontScale'
 import { usePersonalDashboard, type Widget } from '@/modules/dashboard/composables/usePersonalDashboard'
 import WidgetTable from '@/modules/dashboard/components/WidgetTable.vue'
+import {
+  getExplorerChartConfig,
+  hasExplorerChartConfig,
+  removeExplorerChartConfig,
+  setPendingExplorerChartConfig,
+  setPendingExplorerSql,
+} from '@/modules/dataExplorer/utils/chartBuilderStorage'
 import { chartKeys } from '@/common/utils/chartKeys'
 import { columnLabel } from '@/common/utils/friendlyNames'
 import { canUsePie } from '@/modules/chat/utils/chartType'
@@ -470,11 +480,11 @@ const onItemResized = (i: string | number, _newH: number, newW: number) => {
   if (!isInternalLayoutSync) scheduleAutoSaveLayout()
 }
 
-// Redimensionamento pelas bordas esquerda e superior (o grid-layout-plus só altera w/h pela direita e baixo).
+// Redimensionamento pelas bordas esquerda/superior e cantos nw/ne/sw (o grid-layout-plus só altera w/h pela direita, baixo e canto se).
 const gridContainerRef = ref<HTMLElement | null>(null)
 let activeEdgeResizeCleanup: (() => void) | null = null
 
-const startEdgeResize = (event: MouseEvent, item: any, edge: 'left' | 'top') => {
+const startEdgeResize = (event: MouseEvent, item: any, edge: 'left' | 'top' | 'nw' | 'ne' | 'sw') => {
   if (event.button !== 0) return
   activeEdgeResizeCleanup?.()
 
@@ -493,7 +503,12 @@ const startEdgeResize = (event: MouseEvent, item: any, edge: 'left' | 'top') => 
   const minW = item.minW ?? 3
   const minH = item.minH ?? 5
 
-  const leftNeighbor = edge === 'left'
+  const affectsLeft = edge === 'left' || edge === 'nw' || edge === 'sw'
+  const affectsRight = edge === 'ne'
+  const affectsTop = edge === 'top' || edge === 'nw' || edge === 'ne'
+  const affectsBottom = edge === 'sw'
+
+  const leftNeighbor = affectsLeft
     ? layout.value.find((other: any) =>
         other.i !== item.i &&
         other.y === startY &&
@@ -503,12 +518,33 @@ const startEdgeResize = (event: MouseEvent, item: any, edge: 'left' | 'top') => 
   const leftNeighborStartW = leftNeighbor ? leftNeighbor.w : 0
   const leftNeighborMinW = leftNeighbor ? (leftNeighbor.minW ?? 3) : 3
 
+  const rightNeighbor = affectsRight
+    ? layout.value.find((other: any) =>
+        other.i !== item.i &&
+        other.y === startY &&
+        other.x === rightEdge
+      )
+    : null
+  const rightNeighborStartX = rightNeighbor ? rightNeighbor.x : 0
+  const rightNeighborStartW = rightNeighbor ? rightNeighbor.w : 0
+  const rightNeighborMinW = rightNeighbor ? (rightNeighbor.minW ?? 3) : 3
+
+  const cursorByEdge: Record<typeof edge, string> = {
+    left: 'ew-resize',
+    top: 'ns-resize',
+    nw: 'nw-resize',
+    ne: 'ne-resize',
+    sw: 'sw-resize',
+  }
+
   let changed = false
   document.body.style.userSelect = 'none'
-  document.body.style.cursor = edge === 'left' ? 'ew-resize' : 'ns-resize'
+  document.body.style.cursor = cursorByEdge[edge]
 
   const onMouseMove = (moveEvent: MouseEvent) => {
-    if (edge === 'left') {
+    let dirty = false
+
+    if (affectsLeft) {
       const deltaCols = Math.round((moveEvent.clientX - startClientX) / colStep)
       const minAllowedX = leftNeighbor ? leftNeighbor.x + leftNeighborMinW : 0
       const maxAllowedX = rightEdge - minW
@@ -521,21 +557,52 @@ const startEdgeResize = (event: MouseEvent, item: any, edge: 'left' | 'top') => 
         if (leftNeighbor) {
           leftNeighbor.w = leftNeighborStartW + (nextX - startX)
         }
-        layout.value = [...layout.value]
-        changed = true
+        dirty = true
       }
-      return
     }
 
-    const deltaRows = Math.round((moveEvent.clientY - startClientY) / rowStep)
-    const nextY = Math.max(0, Math.min(bottomEdge - minH, startY + deltaRows))
-    const nextH = startY > 0
-      ? Math.max(minH, bottomEdge - nextY)
-      : Math.max(minH, startH - deltaRows)
+    if (affectsRight) {
+      const deltaCols = Math.round((moveEvent.clientX - startClientX) / colStep)
+      const maxAllowedW = rightNeighbor
+        ? (rightNeighborStartX + rightNeighborStartW - rightNeighborMinW) - startX
+        : 12 - startX
+      const nextW = Math.max(minW, Math.min(maxAllowedW, startW + deltaCols))
 
-    if (nextY !== item.y || nextH !== item.h) {
-      item.y = nextY
-      item.h = nextH
+      if (nextW !== item.w) {
+        const diff = nextW - startW
+        item.w = nextW
+        if (rightNeighbor) {
+          rightNeighbor.x = rightNeighborStartX + diff
+          rightNeighbor.w = rightNeighborStartW - diff
+        }
+        dirty = true
+      }
+    }
+
+    if (affectsTop) {
+      const deltaRows = Math.round((moveEvent.clientY - startClientY) / rowStep)
+      const nextY = Math.max(0, Math.min(bottomEdge - minH, startY + deltaRows))
+      const nextH = startY > 0
+        ? Math.max(minH, bottomEdge - nextY)
+        : Math.max(minH, startH - deltaRows)
+
+      if (nextY !== item.y || nextH !== item.h) {
+        item.y = nextY
+        item.h = nextH
+        dirty = true
+      }
+    }
+
+    if (affectsBottom) {
+      const deltaRows = Math.round((moveEvent.clientY - startClientY) / rowStep)
+      const nextH = Math.max(minH, startH + deltaRows)
+      if (nextH !== item.h) {
+        item.h = nextH
+        dirty = true
+      }
+    }
+
+    if (dirty) {
       layout.value = [...layout.value]
       changed = true
     }
@@ -910,6 +977,7 @@ const confirmDelete = async () => {
   if (!widgetId) return
   try {
     await deleteWidget(widgetId)
+    removeExplorerChartConfig(widgetId)
     // Remove imediatamente da grade para evitar card órfão com spinner.
     layout.value = layout.value.filter((item: any) => item.i !== widgetId)
     showToast('Análise removida do painel.', 'success')
@@ -1089,13 +1157,56 @@ const askAgainInChat = (widget: Widget) => {
 const openInExplorer = (widget: Widget) => {
   const sql = widget.sql_validated?.trim()
   if (!sql) return
-  router.push({
-    path: '/explorar',
-    state: {
-      initialSql: sql,
-      initialTitle: widget.title,
-    },
-  })
+  setPendingExplorerSql({ sql, title: widget.title })
+  router.push('/explorar')
+}
+
+const openInChartBuilder = (widget: Widget) => {
+  const saved = getExplorerChartConfig(widget.id)
+  if (!saved) return
+  setPendingExplorerChartConfig(saved)
+  router.push('/explorar')
+}
+
+const sqlModal = ref<{ isOpen: boolean; title: string; sql: string }>({
+  isOpen: false,
+  title: '',
+  sql: '',
+})
+const sqlCopied = ref(false)
+
+const openSqlModal = (widget: Widget) => {
+  const sql = widget.sql_validated?.trim()
+  if (!sql) return
+  sqlCopied.value = false
+  sqlModal.value = {
+    isOpen: true,
+    title: widget.title,
+    sql,
+  }
+}
+
+const closeSqlModal = () => {
+  sqlModal.value = { isOpen: false, title: '', sql: '' }
+  sqlCopied.value = false
+}
+
+const copyModalSql = async () => {
+  if (!sqlModal.value.sql) return
+  try {
+    await navigator.clipboard.writeText(sqlModal.value.sql)
+    sqlCopied.value = true
+    setTimeout(() => { sqlCopied.value = false }, 1800)
+  } catch {
+    showToast('Não foi possível copiar o SQL.', 'error')
+  }
+}
+
+const openModalSqlInExplorer = () => {
+  if (!sqlModal.value.sql) return
+  setPendingExplorerSql({ sql: sqlModal.value.sql, title: sqlModal.value.title })
+  closeSqlModal()
+  router.push('/explorar')
 }
 
 // Registro único com >= 4 colunas (ex.: currículo Lattes, detalhe de projeto) abre em Ficha por padrão.
@@ -1640,7 +1751,11 @@ const getChartPixelHeight = (item: any): number => {
             Meu painel
           </h1>
           <p class="mt-2 text-sm font-medium leading-relaxed text-text-secondary dark:text-gray-400 md:text-base">
-            Acompanhe suas análises salvas de pesquisa e extensão. Arraste ou redimensione qualquer card pelas bordas — as posições são salvas automaticamente.
+            Acompanhe suas análises salvas de pesquisa e extensão. Arraste ou redimensione qualquer card pelas bordas ou cantos — as posições são salvas automaticamente.
+          </p>
+          <p class="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated/70 px-2.5 py-1 text-xs text-text-muted">
+            <Info class="h-3.5 w-3.5 shrink-0 text-[var(--brand-primary)] dark:text-[#68d388]" aria-hidden="true" />
+            <span><strong class="font-semibold text-text-secondary">Editar gráfico</strong> fica disponível apenas em análises criadas na aba <strong class="font-semibold text-text-secondary">Gráfico</strong> do Explorar Dados.</span>
           </p>
         </div>
 
@@ -1791,16 +1906,31 @@ const getChartPixelHeight = (item: any): number => {
         @resize="onItemResizeStart"
         @resized="onItemResized"
       >
-        <!-- Alças invisíveis nas bordas esquerda e superior para redimensionar por qualquer lado -->
+        <!-- Alças nas bordas esquerda/superior e nos 3 cantos extras (canto SE é nativo do grid-layout-plus) -->
         <div
-          class="widget-edge-resize absolute inset-y-2 left-0 z-20 w-2 cursor-ew-resize"
+          class="widget-edge-resize absolute inset-y-4 left-0 z-20 w-2 cursor-ew-resize"
           title="Arraste a borda esquerda para redimensionar"
           @mousedown.stop.prevent="startEdgeResize($event, item, 'left')"
         />
         <div
-          class="widget-edge-resize absolute inset-x-2 top-0 z-20 h-1.5 cursor-ns-resize"
+          class="widget-edge-resize absolute inset-x-4 top-0 z-20 h-1.5 cursor-ns-resize"
           title="Arraste a borda superior para redimensionar"
           @mousedown.stop.prevent="startEdgeResize($event, item, 'top')"
+        />
+        <div
+          class="widget-edge-resize widget-corner-handle widget-corner-nw"
+          title="Arraste o canto superior esquerdo para redimensionar"
+          @mousedown.stop.prevent="startEdgeResize($event, item, 'nw')"
+        />
+        <div
+          class="widget-edge-resize widget-corner-handle widget-corner-ne"
+          title="Arraste o canto superior direito para redimensionar"
+          @mousedown.stop.prevent="startEdgeResize($event, item, 'ne')"
+        />
+        <div
+          class="widget-edge-resize widget-corner-handle widget-corner-sw"
+          title="Arraste o canto inferior esquerdo para redimensionar"
+          @mousedown.stop.prevent="startEdgeResize($event, item, 'sw')"
         />
         <div
           v-if="syncingWidgetIds.includes(item.widget.id)"
@@ -1880,15 +2010,25 @@ const getChartPixelHeight = (item: any): number => {
 
           <div class="flex shrink-0 items-center gap-1" @mousedown.stop>
             <button
+              v-if="hasExplorerChartConfig(item.widget.id)"
+              type="button"
+              class="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[var(--brand-primary)]/30 bg-[var(--accent-light)] px-2 py-1.5 text-xs font-semibold text-[var(--brand-primary)] transition-colors hover:bg-[var(--brand-primary)] hover:text-white dark:border-[#68d388]/30 dark:bg-[#2B7A42]/20 dark:text-[#68d388] dark:hover:bg-[#2B7A42] dark:hover:text-white"
+              title="Editar este gráfico no Construtor do Explorar Dados"
+              aria-label="Editar gráfico"
+              @click="openInChartBuilder(item.widget)"
+            >
+              <BarChart2 class="h-3.5 w-3.5 shrink-0" />
+              <span class="hidden sm:inline">Editar gráfico</span>
+            </button>
+            <button
               v-if="item.widget.sql_validated"
               type="button"
-              class="inline-flex items-center gap-1 rounded-md border border-transparent bg-surface-elevated px-2 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:border-accent/20 hover:text-accent dark:bg-white/5 dark:hover:text-white"
-              title="Abrir esta consulta no Explorar Dados"
-              aria-label="Abrir no Explorar Dados"
-              @click="openInExplorer(item.widget)"
+              class="cursor-pointer rounded-md border border-transparent bg-surface-elevated p-1.5 text-text-muted transition-colors hover:border-accent/20 hover:text-accent dark:bg-white/5 dark:hover:text-white"
+              title="Ver consulta SQL deste card"
+              aria-label="Ver consulta SQL"
+              @click="openSqlModal(item.widget)"
             >
-              <Compass class="h-3.5 w-3.5 shrink-0" />
-              <span class="hidden sm:inline">Explorar</span>
+              <Code2 class="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
@@ -2172,10 +2312,135 @@ const getChartPixelHeight = (item: any): number => {
       @close="deleteModal = { isOpen: false, widgetId: null }"
       @confirm="confirmDelete"
     />
+
+    <!-- Modal de visualização da consulta SQL do card -->
+    <div
+      v-if="sqlModal.isOpen"
+      class="fixed inset-0 z-[80] flex items-center justify-center bg-black/45 p-4 backdrop-blur-[1px]"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Consulta SQL do card"
+      @click.self="closeSqlModal"
+      @keydown.escape.prevent="closeSqlModal"
+    >
+      <div class="w-full max-w-2xl overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-2xl">
+        <div class="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-3.5">
+          <div class="flex min-w-0 items-center gap-2">
+            <Code2 class="h-4 w-4 shrink-0 text-[var(--brand-primary)] dark:text-[#68d388]" aria-hidden="true" />
+            <h3 class="truncate text-sm font-semibold text-text-primary">
+              Consulta SQL — {{ sqlModal.title }}
+            </h3>
+          </div>
+          <button
+            type="button"
+            class="cursor-pointer rounded-md p-1 text-text-muted transition-colors hover:bg-surface-elevated hover:text-text-primary"
+            aria-label="Fechar modal de SQL"
+            @click="closeSqlModal"
+          >
+            <X class="h-4 w-4" />
+          </button>
+        </div>
+
+        <div class="p-5">
+          <pre class="custom-scrollbar max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border-subtle bg-surface-elevated/80 p-3.5 font-mono text-xs leading-relaxed text-text-primary">{{ sqlModal.sql }}</pre>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle bg-surface/60 px-5 py-3">
+          <button
+            type="button"
+            class="btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs"
+            @click="openModalSqlInExplorer"
+          >
+            <Compass class="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Abrir na Consulta SQL</span>
+          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              class="btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs"
+              @click="copyModalSql"
+            >
+              <Check v-if="sqlCopied" class="h-3.5 w-3.5 text-[var(--brand-primary)]" aria-hidden="true" />
+              <Copy v-else class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{{ sqlCopied ? 'Copiado!' : 'Copiar SQL' }}</span>
+            </button>
+            <button
+              type="button"
+              class="btn-primary cursor-pointer px-3.5 py-1.5 text-xs"
+              @click="closeSqlModal"
+            >
+              Fechar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
+.widget-corner-handle {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.45;
+  transition: opacity 150ms ease;
+}
+
+.dashboard-grid-card:hover .widget-corner-handle {
+  opacity: 0.9;
+}
+
+.widget-corner-handle::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-color: currentColor;
+  border-style: solid;
+  border-width: 0;
+  color: var(--text-muted);
+}
+
+.widget-corner-handle:hover::after {
+  color: var(--brand-primary);
+}
+
+.widget-corner-nw {
+  top: 2px;
+  left: 2px;
+  cursor: nw-resize;
+}
+
+.widget-corner-nw::after {
+  border-top-width: 2px;
+  border-left-width: 2px;
+}
+
+.widget-corner-ne {
+  top: 2px;
+  right: 2px;
+  cursor: ne-resize;
+}
+
+.widget-corner-ne::after {
+  border-top-width: 2px;
+  border-right-width: 2px;
+}
+
+.widget-corner-sw {
+  bottom: 2px;
+  left: 2px;
+  cursor: sw-resize;
+}
+
+.widget-corner-sw::after {
+  border-bottom-width: 2px;
+  border-left-width: 2px;
+}
 .widget-title-input:focus,
 .widget-title-input:focus-visible {
   outline: none;
