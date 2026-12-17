@@ -2340,7 +2340,6 @@ const getChartPixelHeight = (item: any): number => {
             class="btn-secondary inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs"
             @click="openModalSqlInExplorer"
           >
-            <Compass class="h-3.5 w-3.5" aria-hidden="true" />
             <span>Abrir na Consulta SQL</span>
           </button>
           <div class="flex items-center gap-2">
