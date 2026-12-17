@@ -6,12 +6,38 @@ import { formatValue, valueKind } from '@/common/utils/valueFormat'
 
 interface Props {
   data: Array<Record<string, unknown>>
+  sortKey?: string | null
+  sortDir?: 'asc' | 'desc' | null
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  sortKey: undefined,
+  sortDir: undefined
+})
 
-const sortKey = ref<string | null>(null)
-const sortDir = ref<'asc' | 'desc' | null>(null)
+const emit = defineEmits<{
+  'update:sortKey': [value: string | null]
+  'update:sortDir': [value: 'asc' | 'desc' | null]
+}>()
+
+const internalSortKey = ref<string | null>(null)
+const internalSortDir = ref<'asc' | 'desc' | null>(null)
+
+const sortKey = computed({
+  get: () => (props.sortKey !== undefined ? props.sortKey : internalSortKey.value),
+  set: (value: string | null) => {
+    internalSortKey.value = value
+    emit('update:sortKey', value)
+  }
+})
+
+const sortDir = computed({
+  get: () => (props.sortDir !== undefined ? props.sortDir : internalSortDir.value),
+  set: (value: 'asc' | 'desc' | null) => {
+    internalSortDir.value = value
+    emit('update:sortDir', value)
+  }
+})
 
 const keys = computed(() => (props.data && props.data.length > 0 ? Object.keys(props.data[0]) : []))
 
@@ -27,11 +53,6 @@ const toggleSort = (key: string) => {
     sortDir.value = 'desc'
     return
   }
-  sortKey.value = null
-  sortDir.value = null
-}
-
-const resetSort = () => {
   sortKey.value = null
   sortDir.value = null
 }
@@ -122,15 +143,6 @@ const cell = (key: string, value: unknown) => {
           </tr>
         </tbody>
       </table>
-    </div>
-    <div v-if="sortKey" class="flex shrink-0 items-center justify-end border-t border-border-subtle/60 px-3 py-1 text-xs text-text-muted">
-      <button
-        type="button"
-        class="cursor-pointer font-medium text-[var(--brand-primary)] hover:underline dark:text-[#68d388]"
-        @click="resetSort"
-      >
-        Redefinir ordenação
-      </button>
     </div>
   </div>
 </template>

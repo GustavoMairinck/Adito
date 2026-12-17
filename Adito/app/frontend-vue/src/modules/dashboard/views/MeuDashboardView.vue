@@ -127,6 +127,34 @@ const hasTableWidgets = computed(() =>
   widgets.value.some((w: Widget) => w.chart_type === 'table'),
 )
 
+const tableSortByWidget = ref<Record<string, { key: string | null; dir: 'asc' | 'desc' | null }>>({})
+
+const getTableSort = (widgetId: string) =>
+  tableSortByWidget.value[widgetId] ?? { key: null, dir: null }
+
+const setTableSortKey = (widgetId: string, key: string | null) => {
+  const current = getTableSort(widgetId)
+  tableSortByWidget.value = {
+    ...tableSortByWidget.value,
+    [widgetId]: { ...current, key }
+  }
+}
+
+const setTableSortDir = (widgetId: string, dir: 'asc' | 'desc' | null) => {
+  const current = getTableSort(widgetId)
+  tableSortByWidget.value = {
+    ...tableSortByWidget.value,
+    [widgetId]: { ...current, dir }
+  }
+}
+
+const resetTableSort = (widgetId: string) => {
+  tableSortByWidget.value = {
+    ...tableSortByWidget.value,
+    [widgetId]: { key: null, dir: null }
+  }
+}
+
 const getMinDimensions = (chartType: string, size?: string) => {
   if (chartType === 'metric_card') return { minW: MIN_W_METRIC, minH: MIN_H_METRIC }
   if (chartType === 'table') return size === 'small'
@@ -2001,14 +2029,22 @@ const getChartPixelHeight = (item: any): number => {
             <WidgetTable
               v-else
               :data="getProcessedData(item.widget)"
+              :sort-key="getTableSort(item.widget.id).key"
+              :sort-dir="getTableSort(item.widget.id).dir"
               class="min-h-0 flex-1 w-full"
+              @update:sort-key="setTableSortKey(item.widget.id, $event)"
+              @update:sort-dir="setTableSortDir(item.widget.id, $event)"
             />
           </div>
 
           <WidgetTable
             v-else-if="item.widget.chart_type === 'table'"
             :data="getProcessedData(item.widget)"
+            :sort-key="getTableSort(item.widget.id).key"
+            :sort-dir="getTableSort(item.widget.id).dir"
             class="h-full w-full"
+            @update:sort-key="setTableSortKey(item.widget.id, $event)"
+            @update:sort-dir="setTableSortDir(item.widget.id, $event)"
           />
 
           <div
@@ -2097,10 +2133,19 @@ const getChartPixelHeight = (item: any): number => {
           <button
             v-if="hasOthersOption(item.widget)"
             type="button"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--brand-primary)] bg-[var(--brand-primary)] px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-light)] hover:text-[var(--brand-primary)] dark:hover:bg-[#2B7A42]/25 dark:hover:text-[#68d388]"
+            class="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--brand-primary)] bg-[var(--brand-primary)] px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-light)] hover:text-[var(--brand-primary)] dark:hover:bg-[#2B7A42]/25 dark:hover:text-[#68d388]"
             @click="expandedWidgets[item.widget.id] = !expandedWidgets[item.widget.id]"
           >
             {{ expandedWidgets[item.widget.id] ? 'Agrupar menores em "Outros"' : `Mostrar todas (${getWidgetRawRowCount(item.widget.id)})` }}
+          </button>
+
+          <button
+            v-else-if="item.widget.chart_type === 'table' && getTableSort(item.widget.id).key"
+            type="button"
+            class="ml-auto cursor-pointer text-xs font-medium text-[var(--brand-primary)] hover:underline dark:text-[#68d388]"
+            @click="resetTableSort(item.widget.id)"
+          >
+            Redefinir ordenação
           </button>
         </div>
       </GridItem>
