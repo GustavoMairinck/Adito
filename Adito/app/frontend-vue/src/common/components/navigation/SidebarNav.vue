@@ -97,6 +97,7 @@ function handleGlobalShortcut(event: KeyboardEvent) {
     return
   }
   if (event.key === 'Escape' && isSearchOpen.value) {
+    if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
     event.preventDefault()
     event.stopPropagation()
     event.stopImmediatePropagation()
@@ -412,7 +413,7 @@ function toggleTheme() {
             type="text"
             aria-label="Filtrar conversas"
             placeholder="Buscar nas conversas..."
-            class="sidebar-search-input w-full rounded-lg border border-white/15 bg-white/[0.08] py-2 pl-9 pr-8 text-sm text-white placeholder:text-white/50 focus:border-white/35 focus:bg-white/[0.12] focus:outline-none focus-visible:outline-none"
+            class="sidebar-search-input w-full rounded-lg border border-white/15 bg-white/[0.08] py-2 pl-9 pr-8 text-sm text-white placeholder:text-white/50 focus:border-white/35 focus:bg-white/[0.12] focus:outline-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40"
           />
           <button
             v-if="searchQuery"
@@ -733,9 +734,12 @@ function toggleTheme() {
   scrollbar-width: none;
 }
 
-.sidebar-search-input:focus,
-.sidebar-search-input:focus-visible {
+.sidebar-search-input:focus {
   outline: none;
   box-shadow: none;
+}
+
+.sidebar-search-input:focus-visible {
+  outline: none;
 }
 </style>

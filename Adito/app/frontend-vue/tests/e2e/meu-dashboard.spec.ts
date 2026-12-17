@@ -27,7 +27,7 @@ test.describe('Meu painel — Pinning e gestão de widgets', () => {
     await expect(page.getByText('Projetos por Grande Área (E2E)', { exact: true })).toBeVisible()
 
     // Exclui o widget recém-criado e valida que desaparece da tela
-    await page.getByRole('button', { name: 'Excluir Painel' }).last().click()
+    await page.getByRole('button', { name: 'Excluir card' }).last().click()
     const confirmBtn = page.getByRole('button', { name: /Confirmar|Excluir|Remover/i }).last()
     if (await confirmBtn.isVisible().catch(() => false)) {
       await confirmBtn.click()
@@ -86,13 +86,18 @@ test.describe('Meu painel — Pinning e gestão de widgets', () => {
     await page.getByRole('button', { name: 'Expandir card' }).first().click()
     await expect(page.getByRole('button', { name: 'Restaurar tamanho do card' }).first()).toBeVisible()
 
-    // Testa mudança de escala de fonte para "muito-grande" (155%) garantindo zero overflow horizontal
+    // Testa escala de fonte real "muito-grande" (155%) persistida no localStorage antes do carregamento
     await page.evaluate(() => {
-      document.documentElement.dataset.fontScale = 'muito-grande'
+      window.localStorage.setItem('adito_font_scale', 'muito-grande')
     })
-    await page.waitForTimeout(200)
+    await page.reload()
+    await expect(page.getByText('Bolsas por Ano', { exact: true })).toBeVisible()
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.fontScale)).toBe('muito-grande')
     const docOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(docOverflow).toBeLessThanOrEqual(1)
+    await page.evaluate(() => {
+      window.localStorage.removeItem('adito_font_scale')
+    })
 
     // Valida que a busca na sidebar não exibe contorno verde externo ao focar
     await page.getByRole('button', { name: 'Buscar conversas' }).click()
@@ -101,13 +106,68 @@ test.describe('Meu painel — Pinning e gestão de widgets', () => {
     const outlineStyle = await searchInput.evaluate((el) => getComputedStyle(el).outlineStyle)
     expect(outlineStyle).toBe('none')
 
-    // Cards vindos do Chat não exibem "Editar gráfico", mas permitem consultar o SQL no modal e abrir na Consulta SQL
+    // Cards vindos do Chat não exibem "Editar gráfico", mas permitem consultar o SQL no modal (fechando com Esc) e abrir na Consulta SQL
     await expect(page.getByRole('button', { name: 'Editar gráfico' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Ver consulta SQL' }).first().click()
     const sqlDialog = page.getByRole('dialog', { name: 'Consulta SQL do card' })
     await expect(sqlDialog).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(sqlDialog).toBeHidden()
+
+    await page.getByRole('button', { name: 'Ver consulta SQL' }).first().click()
+    await expect(sqlDialog).toBeVisible()
     await sqlDialog.getByRole('button', { name: 'Abrir na Consulta SQL' }).click()
     await expect(page).toHaveURL(/#\/explorar/)
+
+    expect(getErrors()).toEqual([])
+  })
+
+  test('Editar gráfico no Meu Painel atualiza o card existente no Explorar Dados sem duplicar nem gerar erro JS', async ({ page }) => {
+    const getErrors = trackPageErrors(page)
+    await page.setViewportSize({ width: 1366, height: 860 })
+    await installTauriMock(page)
+
+    // 1. Monta um gráfico pelo exemplo no Explorar Dados e fixa no Meu Painel
+    await page.goto('/#/explorar')
+    await page.getByRole('button', { name: 'Gráfico' }).click()
+    await page.getByRole('button', { name: 'Projetos por grande área e natureza' }).click()
+    await expect(page.getByRole('button', { name: 'Fixar no Meu Painel' })).toBeEnabled()
+    await page.getByRole('button', { name: 'Fixar no Meu Painel' }).click()
+
+    await expect(page.getByRole('heading', { name: 'Fixar no Meu Painel' })).toBeVisible()
+    await page.getByPlaceholder('Ex: Evolução de Pagamentos').fill('Projetos por Área (Original)')
+    await page.getByRole('button', { name: 'Salvar no Painel' }).click()
+    await expect(page.getByRole('button', { name: 'Fixado no Meu Painel' })).toBeVisible()
+
+    // 2. Vai para Meu Painel e confirma total de 2 cards (1 inicial + 1 fixado)
+    await page.getByRole('link', { name: 'Meu painel' }).click()
+    await expect(page).toHaveURL(/#\/meu-dashboard/)
+    await expect(page.getByText('Projetos por Área (Original)', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Excluir card' })).toHaveCount(2)
+
+    // 3. Clica em "Editar gráfico", altera a configuração e salva com "Atualizar card"
+    await page.getByRole('button', { name: 'Editar gráfico' }).click()
+    await expect(page).toHaveURL(/#\/explorar/)
+    await expect(page.getByRole('button', { name: 'Atualizar card' })).toBeEnabled()
+
+    // Filtra em "Comparar com" (ex.: Pesquisa Básica) se o checkbox aparecer, e atualiza o card
+    const pesquisaBasica = page.getByLabel(/PESQUISA_BASICA|Pesquisa b[áa]sica/i).first()
+    if (await pesquisaBasica.isVisible().catch(() => false)) {
+      await pesquisaBasica.check()
+    }
+
+    await page.getByRole('button', { name: 'Atualizar card' }).click()
+    await expect(page.getByRole('heading', { name: 'Atualizar card no Meu Painel' })).toBeVisible()
+    await page.getByPlaceholder('Ex: Evolução de Pagamentos').fill('Projetos por Área (Editado)')
+    await page.getByRole('button', { name: 'Atualizar card' }).last().click()
+    await expect(page.getByRole('button', { name: 'Card atualizado' })).toBeVisible()
+
+    // 4. Volta para o Meu Painel: continua com 2 cards (não duplicou), título atualizado e zero erros JS
+    await page.getByRole('link', { name: 'Meu painel' }).click()
+    await expect(page).toHaveURL(/#\/meu-dashboard/)
+    await expect(page.getByText('Projetos por Área (Editado)', { exact: true })).toBeVisible()
+    await expect(page.getByText('Projetos por Área (Original)', { exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Excluir card' })).toHaveCount(2)
 
     expect(getErrors()).toEqual([])
   })

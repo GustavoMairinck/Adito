@@ -61,6 +61,7 @@ import {
   friendlyWidgetErrorMessage,
   gridRowHeightForFontScale,
   shouldGroupPieOthers,
+  type GridLayoutBox,
 } from '@/modules/dashboard/utils/chartLayout'
 
 const {
@@ -235,14 +236,14 @@ const getNamedGridDimensions = (
   return { w: isMetric ? 5 : 6, h: isMetric ? 7 : tableH ?? 12 }
 }
 
-const parseCustomGridDimensions = (size: string, chartType: string): GridDimensions | null => {
+const parseCustomGridDimensions = (size: string, chartType: string, maxH?: number): GridDimensions | null => {
   if (!size?.includes?.(':')) return null
 
   const [rawW, rawH] = size.split(':').map((value: string) => Number.parseInt(value, 10))
   if (!Number.isFinite(rawW) || !Number.isFinite(rawH)) return null
 
   if (rawW <= 12 && rawH <= 40) {
-    return clampGridDimensions({ w: rawW, h: rawH }, chartType, size)
+    return clampGridDimensions({ w: rawW, h: rawH }, chartType, size, maxH)
   }
 
   return clampGridDimensions(
@@ -251,7 +252,8 @@ const parseCustomGridDimensions = (size: string, chartType: string): GridDimensi
       h: Math.round((rawH + 10) / 40)
     },
     chartType,
-    size
+    size,
+    maxH
   )
 }
 
@@ -261,19 +263,23 @@ const getGridDimensionsFromSize = (
   rowCount?: number,
   isSingleRecord = false,
 ) => {
+  const maxH = isSingleRecord ? MAX_H_SINGLE_RECORD : undefined
   return clampGridDimensions(
-    parseCustomGridDimensions(size, chartType) || getNamedGridDimensions(size, chartType, rowCount, isSingleRecord),
+    parseCustomGridDimensions(size, chartType, maxH) || getNamedGridDimensions(size, chartType, rowCount, isSingleRecord),
     chartType,
-    size
+    size,
+    maxH
   )
 }
 
 const getWidgetGridDimensions = (widget: Widget): GridDimensions => {
+  const maxH = getMaxHeight(widget)
+  const singleRecord = isSingleRecordWidget(widget)
   if ((widget.grid_w ?? 0) > 0 && (widget.grid_h ?? 0) > 0) {
-    return clampGridDimensions({ w: widget.grid_w ?? 0, h: widget.grid_h ?? 0 }, widget.chart_type, widget.size)
+    return clampGridDimensions({ w: widget.grid_w ?? 0, h: widget.grid_h ?? 0 }, widget.chart_type, widget.size, maxH)
   }
 
-  return getGridDimensionsFromSize(widget.size || 'medium', widget.chart_type)
+  return getGridDimensionsFromSize(widget.size || 'medium', widget.chart_type, getWidgetRawRowCount(widget.id), singleRecord)
 }
 
 const buildLayoutItem = (
@@ -413,7 +419,14 @@ const loadDash = async () => {
 
 // --- Layout State (arraste e redimensionamento sempre ativos com salvamento automático) ---
 
-const layout = ref<any[]>([])
+interface DashboardLayoutItem extends GridLayoutBox {
+  minW: number
+  minH: number
+  maxH: number
+  widget: Widget
+}
+
+const layout = ref<DashboardLayoutItem[]>([])
 const selectedLayoutPreset = ref<string | null>(null)
 const presetsMenuOpen = ref(false)
 const presetsMenuRef = ref<HTMLElement | null>(null)
@@ -486,23 +499,31 @@ const onPresetsOutsideClick = (event: MouseEvent) => {
 }
 
 const onPresetsKeydown = (event: KeyboardEvent) => {
-  if (event.key === 'Escape' && presetsMenuOpen.value) {
+  if (event.key !== 'Escape') return
+  if (sqlModal.value.isOpen) {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    closeSqlModal()
+    return
+  }
+  if (presetsMenuOpen.value) {
     presetsMenuOpen.value = false
   }
 }
 
 onMounted(() => {
   document.addEventListener('mousedown', onPresetsOutsideClick)
-  document.addEventListener('keydown', onPresetsKeydown)
+  window.addEventListener('keydown', onPresetsKeydown, true)
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('mousedown', onPresetsOutsideClick)
-  document.removeEventListener('keydown', onPresetsKeydown)
+  window.removeEventListener('keydown', onPresetsKeydown, true)
 })
 const resizeStartWidths = new Map<string, number>()
 let autoSaveTimer: ReturnType<typeof setTimeout> | null = null
 let isInternalLayoutSync = false
+let isUpdatingFromGrid = false
 
 const syncLayoutFromWidgets = (items: Widget[]) => {
   isInternalLayoutSync = true
@@ -514,6 +535,7 @@ const syncLayoutFromWidgets = (items: Widget[]) => {
 }
 
 watch(widgets, (newWidgets: Widget[]) => {
+  if (isUpdatingFromGrid) return
   syncLayoutFromWidgets(newWidgets)
 }, { immediate: true, deep: true })
 
@@ -557,8 +579,9 @@ const scheduleAutoSaveLayout = () => {
   }, 450)
 }
 
-const onLayoutUpdated = (newLayout: any[]) => {
-  newLayout.forEach((item: any) => {
+const onLayoutUpdated = (newLayout: GridLayoutBox[]) => {
+  isUpdatingFromGrid = true
+  newLayout.forEach((item: GridLayoutBox) => {
     const w = widgets.value.find((widget: Widget) => widget.id === item.i)
     if (w) {
       w.grid_x = item.x
@@ -566,6 +589,9 @@ const onLayoutUpdated = (newLayout: any[]) => {
       w.grid_w = item.w
       w.grid_h = item.h
     }
+  })
+  void nextTick(() => {
+    isUpdatingFromGrid = false
   })
 }
 
@@ -650,7 +676,7 @@ const onItemResized = (i: string | number, _newH: number, newW: number) => {
 const gridContainerRef = ref<HTMLElement | null>(null)
 let activeEdgeResizeCleanup: (() => void) | null = null
 
-const startEdgeResize = (event: PointerEvent, item: any, edge: 'left' | 'nw' | 'ne' | 'sw') => {
+const startEdgeResize = (event: PointerEvent, item: DashboardLayoutItem, edge: 'left' | 'nw' | 'ne' | 'sw') => {
   if (event.button !== 0) return
   activeEdgeResizeCleanup?.()
 
@@ -1412,7 +1438,7 @@ const openInExplorer = (widget: Widget) => {
 const openInChartBuilder = (widget: Widget) => {
   const saved = getExplorerChartConfig(widget.id)
   if (!saved) return
-  setPendingExplorerChartConfig(saved)
+  setPendingExplorerChartConfig({ widgetId: widget.id, title: widget.title, config: saved })
   router.push('/explorar')
 }
 
@@ -1421,6 +1447,7 @@ const sqlModal = ref<{ isOpen: boolean; title: string; sql: string }>({
   title: '',
   sql: '',
 })
+const sqlModalCloseBtnRef = ref<HTMLButtonElement | null>(null)
 const sqlCopied = ref(false)
 
 const openSqlModal = (widget: Widget) => {
@@ -1432,6 +1459,9 @@ const openSqlModal = (widget: Widget) => {
     title: widget.title,
     sql,
   }
+  void nextTick(() => {
+    sqlModalCloseBtnRef.value?.focus()
+  })
 }
 
 const closeSqlModal = () => {
@@ -2316,8 +2346,8 @@ const getChartPixelHeight = (item: any): number => {
             <button
               type="button"
               class="rounded-md border border-transparent bg-surface-elevated p-1.5 text-text-muted transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-500 dark:bg-white/5 dark:hover:bg-red-500/10"
-              title="Excluir Painel"
-              aria-label="Excluir Painel"
+              title="Excluir card"
+              aria-label="Excluir card"
               @click="requestDelete(item.widget.id)"
             >
               <Trash2 class="w-3.5 h-3.5" />
@@ -2618,6 +2648,7 @@ const getChartPixelHeight = (item: any): number => {
             </h3>
           </div>
           <button
+            ref="sqlModalCloseBtnRef"
             type="button"
             class="cursor-pointer rounded-md p-1 text-text-muted transition-colors hover:bg-surface-elevated hover:text-text-primary"
             aria-label="Fechar modal de SQL"

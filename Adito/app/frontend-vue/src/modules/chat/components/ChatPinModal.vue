@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { Loader2, Plus, X } from 'lucide-vue-next'
 
-defineProps<{
+withDefaults(defineProps<{
   isOpen: boolean
   title: string
   loading: boolean
-}>()
+  mode?: 'create' | 'edit'
+}>(), {
+  mode: 'create',
+})
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -42,10 +45,12 @@ const emit = defineEmits<{
             <Plus class="h-6 w-6" />
           </div>
           <h3 class="mb-2 text-2xl font-semibold text-primary dark:text-white">
-            Fixar no Meu Painel
+            {{ mode === 'edit' ? 'Atualizar card no Meu Painel' : 'Fixar no Meu Painel' }}
           </h3>
           <p class="text-sm leading-relaxed text-text-secondary dark:text-slate-400">
-            Dê um nome estratégico para esta análise. Ela ficará fixada e sempre atualizada no seu painel principal.
+            {{ mode === 'edit'
+              ? 'Revise o nome desta análise. O card original será atualizado com a nova configuração.'
+              : 'Dê um nome estratégico para esta análise. Ela ficará fixada e sempre atualizada no seu painel principal.' }}
           </p>
         </div>
 
@@ -75,7 +80,7 @@ const emit = defineEmits<{
               @click="emit('save')"
             >
               <Loader2 v-if="loading" class="h-5 w-5 animate-spin" />
-              <span v-else>Salvar no Painel</span>
+              <span v-else>{{ mode === 'edit' ? 'Atualizar card' : 'Salvar no Painel' }}</span>
             </button>
           </div>
         </div>
