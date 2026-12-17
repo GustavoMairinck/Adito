@@ -442,6 +442,102 @@ const onItemResized = (i: string | number, _newH: number, newW: number) => {
   if (!isInternalLayoutSync) scheduleAutoSaveLayout()
 }
 
+// Redimensionamento pelas bordas esquerda e superior (o grid-layout-plus só altera w/h pela direita e baixo).
+const gridContainerRef = ref<HTMLElement | null>(null)
+let activeEdgeResizeCleanup: (() => void) | null = null
+
+const startEdgeResize = (event: MouseEvent, item: any, edge: 'left' | 'top') => {
+  if (event.button !== 0) return
+  activeEdgeResizeCleanup?.()
+
+  const containerWidth = gridContainerRef.value?.clientWidth || window.innerWidth
+  const colStep = Math.max(24, (containerWidth - 10) / 12)
+  const rowStep = gridRowHeight.value + 10
+
+  const startClientX = event.clientX
+  const startClientY = event.clientY
+  const startX = item.x
+  const startY = item.y
+  const startW = item.w
+  const startH = item.h
+  const rightEdge = startX + startW
+  const bottomEdge = startY + startH
+  const minW = item.minW ?? 3
+  const minH = item.minH ?? 5
+
+  const leftNeighbor = edge === 'left'
+    ? layout.value.find((other: any) =>
+        other.i !== item.i &&
+        other.y === startY &&
+        other.x + other.w === startX
+      )
+    : null
+  const leftNeighborStartW = leftNeighbor ? leftNeighbor.w : 0
+  const leftNeighborMinW = leftNeighbor ? (leftNeighbor.minW ?? 3) : 3
+
+  let changed = false
+  document.body.style.userSelect = 'none'
+  document.body.style.cursor = edge === 'left' ? 'ew-resize' : 'ns-resize'
+
+  const onMouseMove = (moveEvent: MouseEvent) => {
+    if (edge === 'left') {
+      const deltaCols = Math.round((moveEvent.clientX - startClientX) / colStep)
+      const minAllowedX = leftNeighbor ? leftNeighbor.x + leftNeighborMinW : 0
+      const maxAllowedX = rightEdge - minW
+      const nextX = Math.max(minAllowedX, Math.min(maxAllowedX, startX + deltaCols))
+      const nextW = rightEdge - nextX
+
+      if (nextX !== item.x || nextW !== item.w) {
+        item.x = nextX
+        item.w = nextW
+        if (leftNeighbor) {
+          leftNeighbor.w = leftNeighborStartW + (nextX - startX)
+        }
+        layout.value = [...layout.value]
+        changed = true
+      }
+      return
+    }
+
+    const deltaRows = Math.round((moveEvent.clientY - startClientY) / rowStep)
+    const nextY = Math.max(0, Math.min(bottomEdge - minH, startY + deltaRows))
+    const nextH = startY > 0
+      ? Math.max(minH, bottomEdge - nextY)
+      : Math.max(minH, startH - deltaRows)
+
+    if (nextY !== item.y || nextH !== item.h) {
+      item.y = nextY
+      item.h = nextH
+      layout.value = [...layout.value]
+      changed = true
+    }
+  }
+
+  const cleanup = () => {
+    window.removeEventListener('mousemove', onMouseMove)
+    window.removeEventListener('mouseup', onMouseUp)
+    document.body.style.userSelect = ''
+    document.body.style.cursor = ''
+    activeEdgeResizeCleanup = null
+  }
+
+  const onMouseUp = () => {
+    cleanup()
+    if (changed) {
+      onLayoutUpdated(layout.value)
+      if (!isInternalLayoutSync) scheduleAutoSaveLayout()
+    }
+  }
+
+  activeEdgeResizeCleanup = cleanup
+  window.addEventListener('mousemove', onMouseMove)
+  window.addEventListener('mouseup', onMouseUp)
+}
+
+onBeforeUnmount(() => {
+  activeEdgeResizeCleanup?.()
+})
+
 onMounted(loadDash)
 
 onBeforeUnmount(() => {
@@ -1624,8 +1720,8 @@ const getChartPixelHeight = (item: any): number => {
       </p>
     </div>
 
+    <div v-else ref="gridContainerRef">
     <GridLayout
-      v-else
       v-model:layout="layout"
       :col-num="12"
       :row-height="gridRowHeight"
@@ -1648,7 +1744,7 @@ const getChartPixelHeight = (item: any): number => {
         :min-h="item.minH"
         :resize-option="gridResizeOption"
         drag-allow-from=".widget-drag-handle"
-        drag-ignore-from="button, input, select, a, [role='combobox'], [role='listbox']"
+        drag-ignore-from="button, input, select, a, [role='combobox'], [role='listbox'], .widget-edge-resize"
         class="premium-card dashboard-grid-card relative flex flex-col"
         :class="[
           item.widget.chart_type === 'table' || item.widget.chart_type === 'metric_card' ? 'overflow-hidden' : 'overflow-visible hover:z-20',
@@ -1658,6 +1754,17 @@ const getChartPixelHeight = (item: any): number => {
         @resize="onItemResizeStart"
         @resized="onItemResized"
       >
+        <!-- Alças invisíveis nas bordas esquerda e superior para redimensionar por qualquer lado -->
+        <div
+          class="widget-edge-resize absolute inset-y-2 left-0 z-20 w-2 cursor-ew-resize"
+          title="Arraste a borda esquerda para redimensionar"
+          @mousedown.stop.prevent="startEdgeResize($event, item, 'left')"
+        />
+        <div
+          class="widget-edge-resize absolute inset-x-2 top-0 z-20 h-1.5 cursor-ns-resize"
+          title="Arraste a borda superior para redimensionar"
+          @mousedown.stop.prevent="startEdgeResize($event, item, 'top')"
+        />
         <div
           v-if="syncingWidgetIds.includes(item.widget.id)"
           class="absolute inset-0 pointer-events-none z-10 animate-[shimmer_1.2s_linear_infinite] bg-gradient-to-r from-transparent via-accent/8 to-transparent"
@@ -1998,6 +2105,7 @@ const getChartPixelHeight = (item: any): number => {
         </div>
       </GridItem>
     </GridLayout>
+    </div>
 
     <ConfirmModal
       :is-open="deleteModal.isOpen"
