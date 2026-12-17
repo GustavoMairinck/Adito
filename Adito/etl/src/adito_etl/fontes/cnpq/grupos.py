@@ -68,9 +68,11 @@ def _normalizar_unidade(valor: object) -> str:
 
 def _corresponde_unidade(valor_sigpesq: object, unidade: str) -> bool:
     """Casamento exato por unidade normalizada — evita 'Serra' capturar 'Centro-Serrano'."""
+    if not str(unidade or "").strip():
+        return True
     alvo = _normalizar_unidade(unidade)
     if not alvo:
-        return True
+        return False
     return _normalizar_unidade(valor_sigpesq) == alvo
 
 
@@ -129,7 +131,11 @@ def _crawler():
 
 def extrair_cnpq(*, unidade: str | None = None, max_grupos: int | None = None,
                  refazer: bool = False, pausa_s: float = 1.0, log: Log = print) -> Execucao:
-    """Baixa o espelho de cada grupo. Grupos já gravados são pulados (retomada), salvo `refazer`."""
+    """Baixa o espelho de cada grupo. Grupos já gravados são pulados (retomada), salvo `refazer`.
+
+    Quando `unidade` é informada sem `max_grupos` e casa ao menos um grupo, arquivos `grupo_<id>.json`
+    em `brutos/cnpq/` pertencentes a outras unidades são removidos automaticamente.
+    """
     exe = Execucao("cnpq", "grupos")
     try:
         grupos, invalidos = grupos_do_sigpesq(unidade)
@@ -140,14 +146,16 @@ def extrair_cnpq(*, unidade: str | None = None, max_grupos: int | None = None,
             grupos = grupos[:max_grupos]
         exe.conta("grupos_listados", len(grupos))
         destino = brutos_dir("cnpq")
-        if unidade and not max_grupos and destino.exists():
-            ids_permitidos = {g["id"] for g in grupos}
+        ids_permitidos = {g["id"] for g in grupos}
+        if unidade and not max_grupos and ids_permitidos and destino.exists():
             for arq_antigo in sorted(destino.glob("grupo_*.json")):
                 id_arq = arq_antigo.stem.removeprefix("grupo_")
                 if id_arq not in ids_permitidos:
                     arq_antigo.unlink()
                     exe.conta("grupos_removidos_fora_unidade")
                     log(f"CNPq: removido cache fora da unidade {unidade!r}: {arq_antigo.name}")
+        elif unidade and not grupos:
+            exe.aviso(f"nenhum grupo encontrado para a unidade {unidade!r}; cache preservado")
         crawler = None
         avisadas: set[str] = set()
         for n, g in enumerate(grupos, 1):
