@@ -1320,9 +1320,18 @@ const getChartOptions = (widget: Widget): ApexOptions => {
       labels: categories,
       plotOptions: {
         pie: {
+          customScale: 0.92,
           dataLabels: {
             minAngleToShowLabel: 5
           }
+        }
+      },
+      grid: {
+        padding: {
+          top: 6,
+          right: 8,
+          bottom: 6,
+          left: 8
         }
       },
       dataLabels: {
@@ -1587,14 +1596,14 @@ const getChartSeries = (widget: Widget) => {
 // Usa a altura real medida no container flex-1 do card; enquanto não mede, usa estimativa escalada por fontScale.
 const getChartPixelHeight = (item: any): number => {
   const measured = chartSlotSizes.value[item.widget.id]?.height
-  if (measured && measured > 80) {
-    return Math.max(160, measured - 4)
+  if (measured && measured > 60) {
+    return Math.max(120, Math.floor(measured) - 8)
   }
   const rowHeight = gridRowHeight.value
   const marginY = 10
   const totalGridHeight = item.h * rowHeight + Math.max(0, item.h - 1) * marginY
   const reserved = Math.round(170 * chartFontScale.value)
-  return Math.max(totalGridHeight - reserved, 180)
+  return Math.max(totalGridHeight - reserved, 160)
 }
 </script>
 
@@ -2052,16 +2061,18 @@ const getChartPixelHeight = (item: any): number => {
             :ref="(el) => registerChartSlot(item.widget.id, el)"
             role="img"
             :aria-label="`Gráfico: ${item.widget.title}`"
-            class="flex min-h-0 flex-1 w-full items-center"
+            class="relative min-h-0 flex-1 w-full overflow-hidden"
           >
-            <VueApexCharts
-              :key="`${item.widget.id}-${item.widget.chart_type}-${item.widget.limit_rows}-${item.widget.sort_order}-${expandedWidgets[item.widget.id] ? 'exp' : 'grp'}-${fontScale}-${isDark ? 'dark' : 'light'}-${item.w}-${item.h}`"
-              width="100%"
-              :height="getChartPixelHeight(item)"
-              :options="getChartOptions(item.widget)"
-              :series="getChartSeries(item.widget)"
-              class="w-full"
-            />
+            <div class="absolute inset-0 flex items-center justify-center">
+              <VueApexCharts
+                :key="`${item.widget.id}-${item.widget.chart_type}-${item.widget.limit_rows}-${item.widget.sort_order}-${expandedWidgets[item.widget.id] ? 'exp' : 'grp'}-${fontScale}-${isDark ? 'dark' : 'light'}-${item.w}-${item.h}`"
+                width="100%"
+                :height="getChartPixelHeight(item)"
+                :options="getChartOptions(item.widget)"
+                :series="getChartSeries(item.widget)"
+                class="w-full"
+              />
+            </div>
           </div>
         </div>
 
