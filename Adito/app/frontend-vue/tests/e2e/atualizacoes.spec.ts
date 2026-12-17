@@ -84,8 +84,16 @@ test.describe('Distribuição: primeiro uso e atualizações', () => {
 
     const banner = page.getByTestId('banner-reinicio-atualizacao')
     await expect(banner).toBeVisible()
+    await expect(banner).toHaveAttribute('role', 'dialog')
     await expect(banner).toContainText('Nova versão v0.2.0 pronta')
     await expect(banner).toContainText(/reiniciando em \d+s/)
+
+    // Aviso de reinício centralizado na viewport para garantir visibilidade antes de reiniciar
+    const box = await banner.boundingBox()
+    const viewport = page.viewportSize()!
+    expect(box).not.toBeNull()
+    expect(Math.abs((box!.x + box!.width / 2) - viewport.width / 2)).toBeLessThan(40)
+    expect(Math.abs((box!.y + box!.height / 2) - viewport.height / 2)).toBeLessThan(40)
 
     await banner.getByRole('button', { name: 'Adiar' }).click()
     await expect(banner).toHaveCount(0)
