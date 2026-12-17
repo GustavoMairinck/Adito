@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 import time
+import unicodedata
 from pathlib import Path
 from typing import Any, Callable
 
@@ -52,6 +53,27 @@ def id_do_espelho(url: object) -> str | None:
     return m.group(1) if m else None
 
 
+def _normalizar_unidade(valor: object) -> str:
+    """Normaliza nome de unidade/campus (sem acentos, minúsculo e sem prefixo 'Campus'/'Ifes')."""
+    bruto = str(valor or "").strip()
+    if not bruto:
+        return ""
+    sem_acento = "".join(
+        ch for ch in unicodedata.normalize("NFKD", bruto) if not unicodedata.combining(ch)
+    ).lower()
+    sem_acento = re.sub(r"\s+", " ", sem_acento).strip()
+    sem_acento = re.sub(r"^(?:ifes\s*[-–—]\s*)?(?:campus\s+)?", "", sem_acento).strip()
+    return sem_acento
+
+
+def _corresponde_unidade(valor_sigpesq: object, unidade: str) -> bool:
+    """Casamento exato por unidade normalizada — evita 'Serra' capturar 'Centro-Serrano'."""
+    alvo = _normalizar_unidade(unidade)
+    if not alvo:
+        return True
+    return _normalizar_unidade(valor_sigpesq) == alvo
+
+
 def grupos_do_sigpesq(unidade: str | None = None) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
     """(grupos com URL válida, grupos sem URL ou com URL fora do formato)."""
     pasta = brutos_dir("sigpesq") / "grupos"
@@ -63,7 +85,7 @@ def grupos_do_sigpesq(unidade: str | None = None) -> tuple[list[dict[str, str]],
     invalidos: list[dict[str, str]] = []
     for arq in arquivos:
         for g in ler_json(arq).get("linhas", []):
-            if unidade and unidade.lower() not in str(g.get("Unidade") or "").lower():
+            if unidade and not _corresponde_unidade(g.get("Unidade"), unidade):
                 continue
             nome = str(g.get("Nome") or g.get("Sigla") or "?")
             url = g.get("Column1")
@@ -118,6 +140,14 @@ def extrair_cnpq(*, unidade: str | None = None, max_grupos: int | None = None,
             grupos = grupos[:max_grupos]
         exe.conta("grupos_listados", len(grupos))
         destino = brutos_dir("cnpq")
+        if unidade and not max_grupos and destino.exists():
+            ids_permitidos = {g["id"] for g in grupos}
+            for arq_antigo in sorted(destino.glob("grupo_*.json")):
+                id_arq = arq_antigo.stem.removeprefix("grupo_")
+                if id_arq not in ids_permitidos:
+                    arq_antigo.unlink()
+                    exe.conta("grupos_removidos_fora_unidade")
+                    log(f"CNPq: removido cache fora da unidade {unidade!r}: {arq_antigo.name}")
         crawler = None
         avisadas: set[str] = set()
         for n, g in enumerate(grupos, 1):
