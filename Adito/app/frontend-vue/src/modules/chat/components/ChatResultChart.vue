@@ -45,12 +45,18 @@ const props = withDefaults(defineProps<{
   groupOthers?: boolean
   /** Oculta o botão interno quando o pai renderiza o botão na mesma linha da barra superior. */
   hideOthersToggle?: boolean
+  /** Paleta própria (o Explorar usa tons bem diferentes para comparar séries). */
+  colors?: string[]
+  /** Desliga a animação (o Explorar redesenha a cada ajuste e a animação atrasa hover e clique). */
+  noAnimation?: boolean
 }>(), {
   rowLimit: 10,
   print: false,
   stacked: false,
   groupOthers: undefined,
-  hideOthersToggle: false
+  hideOthersToggle: false,
+  colors: undefined,
+  noAnimation: false
 })
 
 const emit = defineEmits<{
@@ -200,7 +206,8 @@ const displayedChart = computed(() => {
 })
 
 
-const chartColors = ['#2B7A42', '#749E30', '#1E5E3A', '#0d9488', '#d97706', '#C50707', '#4f46e5', '#0284c7']
+const defaultColors = ['#2B7A42', '#749E30', '#1E5E3A', '#0d9488', '#d97706', '#C50707', '#4f46e5', '#0284c7']
+const chartColors = computed(() => props.colors ?? defaultColors)
 
 const chartTooltipHtml = (label: string, rows: Array<{ name: string; value: number | null; color: string }>) => {
   const background = isDark.value ? '#1A221D' : '#ffffff'
@@ -267,7 +274,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
     background: 'transparent',
     accessibility: { enabled: false },
     animations: {
-      enabled: !props.print,
+      enabled: !props.print && !props.noAnimation,
       easing: 'easeinout',
       speed: 700
     }
@@ -331,7 +338,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
         },
         labels: { colors: labelColor }
       },
-      colors: chartColors
+      colors: chartColors.value
     }
   }
 
@@ -438,7 +445,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
         series.map((serieData: Array<number | null>, i: number) => ({
           name: w.globals.seriesNames[i],
           value: serieData[dataPointIndex] ?? null,
-          color: chartColors[i % chartColors.length]
+          color: chartColors.value[i % chartColors.value.length]
         }))
       )
     },
@@ -482,7 +489,7 @@ const baseChartOptions = computed<ApexOptions>(() => {
         colors: labelColor
       }
     },
-    colors: chartColors
+    colors: chartColors.value
   }
 })
 

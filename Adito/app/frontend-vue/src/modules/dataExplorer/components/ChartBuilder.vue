@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { BarChart2, Calendar, Check, ChevronRight, Copy, Folder, FolderOpen, Hash, Info, Link2, Loader2, Pin, Sigma, Sparkles, Type, X } from 'lucide-vue-next'
+import { computed, nextTick, onBeforeUnmount, ref, watch, type Component } from 'vue'
+import { AreaChart, BarChart2, BarChartHorizontal, Calendar, Check, ChevronRight, Copy, Folder, FolderOpen, Hash, Info, Link2, Loader2, PieChart, Pin, Sigma, Sparkles, Table2, TrendingUp, Type, X } from 'lucide-vue-next'
 import { CoreError, call } from '@/common/api/core'
 import { isIdKey, isTimeKey } from '@/common/utils/chartKeys'
 import ChatPinModal from '@/modules/chat/components/ChatPinModal.vue'
@@ -105,7 +105,7 @@ const dropTarget = ref<Area | ''>('')
 const pressedField = ref<Field | null>(null)
 const highlighted = ref<Area | ''>('')
 const chosenKind = ref<Kind | ''>('')
-const limit = ref(12)
+const limit = ref(10)
 const sort = ref<'value' | 'label'>('value')
 const result = ref<ChartResult | null>(null)
 const loading = ref(false)
@@ -502,6 +502,18 @@ const tableColumns = computed(() => result.value?.columns.map(name => ({ name, t
 // Pizza com muitas fatias fica ilegível: entram as maiores e o resto vira "Outros".
 const PIE_MAX = 8
 const shown = computed(() => Math.max(1, kind.value === 'pie' ? Math.min(limit.value || 1, PIE_MAX) : limit.value || 1))
+// Tons bem diferentes entre si, para dar para comparar as séries lado a lado.
+const COMPARE_COLORS = ['#2B7A42', '#d97706', '#0284c7', '#7c3aed', '#C50707', '#0d9488', '#db2777', '#65a30d']
+// Mesmos ícones e limites do gráfico do chat (ChatMessageBubble).
+const KIND_ICONS: Partial<Record<Kind, Component>> = { bar: BarChart2, horizontal_bar: BarChartHorizontal, line: TrendingUp, area: AreaChart, pie: PieChart, matrix: Table2, card: Hash }
+const apexKind = computed(() => kind.value.replace('_stacked', '') as Kind)
+// Trocar de tipo mantém o "Empilhado" do passo 3 quando o novo tipo também empilha.
+const pickKind = (value: Kind) => {
+  const stacked = `${value}_stacked` as Kind
+  chosenKind.value = kind.value.endsWith('_stacked') && kindOptions.value.some(option => option.value === stacked) ? stacked : value
+}
+const limitOptions = computed<Array<number | 'all'>>(() => [...[5, 10, 15].filter(n => n < (result.value?.rows.length ?? 0)), 'all'])
+const activeLimit = computed<number | 'all'>(() => (limit.value < (result.value?.rows.length ?? 0) ? limit.value : 'all'))
 const sortOptions = [{ value: 'value', label: 'Maior valor' }, { value: 'label', label: 'Ordem do grupo' }]
 const formatCard = (value: DataValue) => (typeof value === 'number' ? value.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : String(value ?? '—'))
 
@@ -671,50 +683,83 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
 
     <section class="min-w-0 overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-sm @3xl:col-start-1 @3xl:row-span-2 @3xl:row-start-1 @6xl:col-start-2" aria-label="Gráfico montado">
       <div class="space-y-3 border-b border-border-subtle p-4">
-        <p v-if="sentence.length" class="text-base text-text-primary" aria-label="O que o gráfico mostra">
-          <template v-for="(part, index) in sentence" :key="index">
-            <button
-              v-if="part.area"
-              type="button"
-              class="rounded font-semibold text-accent underline decoration-dotted underline-offset-4 hover:decoration-solid"
-              :title="`Trocar em “${STEPS.find(step => step.id === part.area)?.label}”`"
-              @click="focusStep(part.area)"
-            >{{ part.text }}</button>
-            <span v-else>{{ part.text }}</span>
-          </template>
-        </p>
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <p class="flex items-center gap-2 text-sm text-text-secondary" role="status" aria-live="polite">
-            <Loader2 v-if="loading" :size="14" class="animate-spin" aria-hidden="true" />
-            <template v-if="result && values.length">
-              {{ x ? `${result.rows.length.toLocaleString('pt-BR')} ${result.rows.length === 1 ? 'grupo' : 'grupos'}` : 'Resultado' }}
-              <span v-if="result.truncated" class="text-text-muted">· mostrando os primeiros 1.000</span>
-              <span v-if="result.legend_truncated" class="text-text-muted">· só as 12 cores maiores</span>
-            </template>
-            <template v-else-if="!values.length">Comece por um exemplo ou pelo passo 1 à direita</template>
-          </p>
-          <div v-if="result && values.length" class="flex flex-wrap items-center gap-2">
-            <ExplorerSelect
-              id="builder-kind"
-              :model-value="kind"
-              :options="kindOptions"
-              size="sm"
-              class="w-full max-w-[14rem]"
-              @update:model-value="chosenKind = $event as Kind"
-            />
-            <template v-if="x && kind !== 'card'">
-              <ExplorerSelect id="builder-sort" :model-value="sort" :options="sortOptions" size="sm" class="w-40" @update:model-value="sort = $event as 'value' | 'label'" />
-              <label class="flex items-center gap-1.5 whitespace-nowrap text-xs text-text-secondary">
-                Mostrar
-                <input id="builder-limit" v-model.number="limit" type="number" min="1" :max="result.rows.length" :class="[inputClass, 'w-16 text-center']" />
-                de {{ result.rows.length.toLocaleString('pt-BR') }}
-                <button type="button" class="rounded-md px-1.5 py-1 hover:bg-[var(--conv-hover)] hover:text-text-primary" @click="limit = result.rows.length">todos</button>
-              </label>
-            </template>
-            <button type="button" class="btn-secondary flex items-center gap-1.5 text-xs" :disabled="pinned || !result.rows.length" @click="openPin">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div v-if="sentence.length" class="min-w-0 flex-1">
+            <p class="text-base text-text-primary" aria-label="O que o gráfico mostra">
+              <template v-for="(part, index) in sentence" :key="index">
+                <button
+                  v-if="part.area"
+                  type="button"
+                  class="rounded font-semibold text-accent underline decoration-dotted underline-offset-4 hover:decoration-solid"
+                  :title="`Trocar em “${STEPS.find(step => step.id === part.area)?.label}”`"
+                  @click="focusStep(part.area)"
+                >{{ part.text }}</button>
+                <span v-else>{{ part.text }}</span>
+              </template>
+            </p>
+          </div>
+          <div class="flex shrink-0 flex-wrap items-center gap-3">
+            <p class="flex items-center gap-2 text-sm text-text-secondary" role="status" aria-live="polite">
+              <Loader2 v-if="loading" :size="14" class="animate-spin" aria-hidden="true" />
+              <template v-if="result && values.length">
+                {{ x ? `${result.rows.length.toLocaleString('pt-BR')} ${result.rows.length === 1 ? 'grupo' : 'grupos'}` : 'Resultado' }}
+                <span v-if="result.truncated" class="text-text-muted">· mostrando os primeiros 1.000</span>
+                <span v-if="result.legend_truncated" class="text-text-muted">· só as 12 cores maiores</span>
+              </template>
+              <template v-else-if="!values.length">Comece por um exemplo ou pelo passo 1 à direita</template>
+            </p>
+            <button v-if="result && values.length" type="button" class="btn-secondary flex items-center gap-1.5 text-xs" :disabled="pinned || !result.rows.length" @click="openPin">
               <Check v-if="pinned" :size="14" aria-hidden="true" />
               <Pin v-else :size="14" aria-hidden="true" />
               {{ pinned ? 'Fixado no Dashboard' : 'Fixar no Dashboard' }}
+            </button>
+          </div>
+        </div>
+        <!-- Mesma barra do gráfico do chat: quantos mostrar à esquerda, tipo de gráfico à direita. -->
+        <div v-if="result && values.length" class="flex flex-wrap items-center justify-between gap-2">
+          <div v-if="x && kind !== 'card'" class="flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
+            <template v-if="result.rows.length > 5 && kind !== 'pie'">
+              <span class="font-medium">Exibir</span>
+              <button
+                v-for="option in limitOptions"
+                :key="String(option)"
+                type="button"
+                :class="[
+                  'rounded-full border px-2.5 py-0.5 font-semibold transition-colors cursor-pointer',
+                  activeLimit === option
+                    ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white'
+                    : 'border-border-subtle bg-surface-elevated hover:border-accent/50'
+                ]"
+                :aria-pressed="activeLimit === option"
+                @click="limit = option === 'all' ? result.rows.length : option"
+              >
+                {{ option === 'all' ? `Todos (${result.rows.length.toLocaleString('pt-BR')})` : option }}
+              </button>
+            </template>
+            <ExplorerSelect id="builder-sort" :model-value="sort" :options="sortOptions" size="sm" class="ml-1 w-40" @update:model-value="sort = $event as 'value' | 'label'" />
+          </div>
+          <div v-else />
+          <div
+            class="flex items-center gap-1 rounded-lg border border-border-subtle bg-surface-elevated/45 p-1 dark:border-white/[0.06] dark:bg-white/5"
+            role="group"
+            aria-label="Tipo de gráfico"
+          >
+            <button
+              v-for="option in kindOptions.filter(item => !item.value.endsWith('_stacked'))"
+              :key="option.value"
+              type="button"
+              :class="[
+                'cursor-pointer rounded-md p-1.5 transition-all',
+                apexKind === option.value
+                  ? 'border border-border-subtle bg-surface text-primary shadow-premium dark:bg-slate-700 dark:text-white'
+                  : 'border border-transparent text-text-secondary hover:bg-surface/60 hover:text-primary dark:hover:text-white'
+              ]"
+              :title="option.label"
+              :aria-label="option.label"
+              :aria-pressed="apexKind === option.value"
+              @click="pickKind(option.value)"
+            >
+              <component :is="KIND_ICONS[option.value]" class="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -759,6 +804,8 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
             :type="apexType"
             :stacked="kind.endsWith('_stacked')"
             :row-limit="shown"
+            :colors="COMPARE_COLORS"
+            no-animation
           />
           <p v-if="kind === 'pie' && result.rows.length > PIE_MAX" class="mt-2 text-xs text-text-muted">
             Na pizza entram as {{ PIE_MAX }} maiores fatias; o resto vira “Outros”. Para ver todos, use barras.

@@ -124,8 +124,7 @@ test.describe('Explorar dados', () => {
     await page.getByRole('checkbox', { name: 'Vitória' }).check()
     await expect(frase).toContainText('Campus é Vitória')
 
-    await page.locator('#builder-kind').click()
-    await page.getByRole('option', { name: 'Matriz' }).click()
+    await grafico.getByRole('group', { name: 'Tipo de gráfico' }).getByRole('button', { name: 'Matriz' }).click()
     await expect(grafico.getByRole('columnheader', { name: '2023' })).toBeVisible()
 
     await grafico.getByRole('button', { name: 'Fixar no Dashboard' }).click()
