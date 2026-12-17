@@ -229,8 +229,11 @@ export function buildWidgetTypeOptions(canPie: boolean): AppSelectOption[] {
     { value: 'area', label: 'Área' },
     {
       value: 'pie',
-      label: canPie ? 'Pizza' : 'Pizza (apenas 1 série positiva)',
+      label: 'Pizza',
       disabled: !canPie,
+      title: canPie
+        ? 'Gráfico de pizza'
+        : 'Pizza indisponível: exige uma única série numérica com valores positivos',
     },
     { value: 'table', label: 'Tabela' },
   ]

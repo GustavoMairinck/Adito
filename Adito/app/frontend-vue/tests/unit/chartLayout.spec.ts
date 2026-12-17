@@ -94,7 +94,8 @@ describe('modules/dashboard/utils/chartLayout', () => {
     const withoutPie = buildWidgetTypeOptions(false)
     const pieOpt = withoutPie.find((o) => o.value === 'pie')
     expect(pieOpt?.disabled).toBe(true)
-    expect(pieOpt?.label).toContain('1 série')
+    expect(pieOpt?.label).toBe('Pizza')
+    expect(pieOpt?.title).toContain('única série')
   })
 
   it('friendlyWidgetErrorMessage traduz erros técnicos SQLite para mensagens amigáveis', () => {
