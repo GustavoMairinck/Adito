@@ -59,6 +59,29 @@ describe('ChartBuilder', () => {
       expect.objectContaining({ view: A, column: 'data_cadastro', end_column: '', own: true }),
     ])
     expect(wrapper.text()).toContain('Período nos últimos 5 anos (ativos no período)')
+    // Apagar o número para digitar outro não manda um "últimos N" inválido ao núcleo.
+    await wrapper.find('[aria-label="Quantos, no filtro de Período"]').setValue('')
+    vi.advanceTimersByTime(400)
+    await flushPromises()
+    const cleared = callMock.mock.calls.filter(([method]) => method === 'explorer.chart').at(-1)![1]
+    expect(cleared.filters.some((item: { op: string }) => item.op === 'period')).toBe(false)
     vi.useRealTimers()
+  })
+
+  it('atalho Período em Produção Científica usa a coluna ano e só oferece anos', async () => {
+    callMock.mockImplementation((method: string) => Promise.resolve(method === 'explorer.values'
+      ? { values: [] }
+      : { columns: [], rows: [], truncated: false, sql: '' }))
+    const PC = 'vfact_producao_cientifica_resolved'
+    const PE = 'vfact_pesquisador_curriculo_resolved'
+    const wrapper = mount(ChartBuilder, { props: { contextoId: 'c1', links: [[PC, PE]], tables: [
+      { name: PC, label: 'Produções', kind: 'fact', available: true, columns: [column('id_producao'), column('ano')] },
+      { name: PE, label: 'Currículos', kind: 'fact', available: true, columns: [column('titulacao')] },
+    ] } })
+    await wrapper.findAll('button').find(button => button.text() === 'Produções por titulação do pesquisador')!.trigger('click')
+    await flushPromises()
+    await wrapper.findAll('button').find(button => button.text() === '+ Período')!.trigger('click')
+    const presets = wrapper.find('[aria-label="Período de Período"]').findAll('button').map(button => button.text())
+    expect(presets).toEqual(['Este ano', 'Ano passado', 'Últimos 5 anos', 'Escolher anos'])
   })
 })

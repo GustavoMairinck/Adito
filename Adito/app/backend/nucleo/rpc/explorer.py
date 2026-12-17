@@ -327,7 +327,10 @@ def _condition(item, expr, end_expr=None):
         return condition if item["op"] == "contains" else f"({expr} IS NULL OR NOT {condition})"
     if item["op"] == "includes":
         # Coluna multivalor ("Serra; Vitória"): procura o valor inteiro entre os separadores.
-        cell = f"(';' || REPLACE(CAST({expr} AS TEXT), '; ', ';') || ';')"
+        # Tira os espaços em volta do ";" como o `strip()` de `column_values`.
+        # shortcut: junta no máximo 4 espaços seguidos; se aparecerem mais, normalizar no ETL.
+        text = f"REPLACE(REPLACE(CAST({expr} AS TEXT), '  ', ' '), '  ', ' ')"
+        cell = f"(';' || TRIM(REPLACE(REPLACE({text}, ' ;', ';'), '; ', ';')) || ';')"
         return "(" + " OR ".join(f"{cell} LIKE {_literal('%;' + _like(value) + ';%')} ESCAPE '!'"
                                  for value in item["values"] or [item["value"]]) + ")"
     if item["op"] == "between":

@@ -9,7 +9,7 @@ import sys
 import tempfile
 import threading
 import unittest
-from datetime import date
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -854,7 +854,7 @@ class ExplorerTests(AppDbTestCase):
                 CREATE TABLE periodo (id INTEGER, data_inicio TEXT, data_fim TEXT, ano_inicio INTEGER, campus TEXT);
                 INSERT INTO periodo VALUES
                     (1, '2020-03-10', '2021-02-01', 2020, 'Serra'),
-                    (2, '2023-06-01', '2025-05-31', 2023, 'Serra; Vitória'),
+                    (2, '2023-06-01', '2025-05-31', 2023, 'Serra ;  Vitória'),
                     (3, '2024-01-15T10:00:00', NULL, 2024, 'Vitória'),
                     (4, date('now', '-1 month'), '', CAST(strftime('%Y', 'now') AS INTEGER), 'Serrana');
                 CREATE VIEW v_periodo AS SELECT * FROM periodo;
@@ -874,7 +874,9 @@ class ExplorerTests(AppDbTestCase):
             self.assertEqual(response.status_code, 200, response.data)
             return [row['id'] for row in response.data['rows']]
 
-        self.assertEqual(ids(period='this_year'), [4] if date.today().month > 1 else [])
+        # O SQLite calcula `date('now')` em UTC.
+        hoje = datetime.now(timezone.utc).date()
+        self.assertEqual(ids(period='this_year'), [4] if hoje.month > 1 else [])
         self.assertEqual(ids(period='last', n=12, unit='month'), [4])
         self.assertEqual(ids(period='years', values=['2023', '2024']), [2, 3])
         self.assertEqual(ids(period='range', value='2023-06', value2='2024-01'), [2, 3])
@@ -883,7 +885,7 @@ class ExplorerTests(AppDbTestCase):
         self.assertEqual(ids(period='range', value='2020-01-01', value2='2020-12-31', end_column='data_fim'), [1])
         anos = self.chart(values=count, filters=[{'view': 'v_periodo', 'column': 'ano_inicio', 'op': 'period',
                                                   'period': 'last', 'n': 3, 'unit': 'year'}])
-        self.assertEqual(anos.data['rows'][0]['Registros'], 1 + (date.today().year - 2 <= 2024))
+        self.assertEqual(anos.data['rows'][0]['Registros'], 1 + (hoje.year - 2 <= 2024))
         for bad in [{'period': 'years', 'values': ['20x4']}, {'period': 'range', 'value': "2024' OR 1=1", 'value2': '2024-02'},
                     {'period': 'last', 'n': 500}, {'period': 'years', 'values': ['2024'], 'end_column': 'cpf'}]:
             self.assertEqual(self.chart(values=count, filters=[{'view': 'v_periodo', 'column': 'data_inicio', 'op': 'period', **bad}]).status_code, 400, bad)
@@ -896,6 +898,9 @@ class ExplorerTests(AppDbTestCase):
             {'value': 'Serra', 'count': 2}, {'value': 'Vitória', 'count': 2}, {'value': 'Serrana', 'count': 1}])
         response = self.chart(values=[{'view': 'v_periodo', 'agg': 'count'}], filters=[
             {'view': 'v_periodo', 'column': 'campus', 'op': 'includes', 'values': ['Serra']}])
+        self.assertEqual(response.data['rows'][0]['Registros'], 2)
+        response = self.chart(values=[{'view': 'v_periodo', 'agg': 'count'}], filters=[
+            {'view': 'v_periodo', 'column': 'campus', 'op': 'includes', 'values': ['Vitória']}])
         self.assertEqual(response.data['rows'][0]['Registros'], 2)
 
     def test_chart_filter_with_several_checked_values(self):

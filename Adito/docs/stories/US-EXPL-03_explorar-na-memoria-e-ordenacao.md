@@ -5,7 +5,7 @@
 **GitHub US Issue:** #184
 **Prioridade:** 🟡 Média
 **Story Points:** 2
-**Sprint:** - (implementação direta na branch `feat/explorar-filtros-consultas-salvas`, local)
+**Sprint:** - (implementação direta na branch `feat/explorar-graficos-telas`, local)
 **Status:** Review
 **Behavior Change Esperado:** YES
 

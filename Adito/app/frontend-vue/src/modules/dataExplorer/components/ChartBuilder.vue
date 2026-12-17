@@ -218,7 +218,7 @@ function add(field: Field, area: Area) {
 // Data de cada tabela que o atalho Período usa; sem entrada aqui, vale `data_inicio`.
 const PERIOD_COLUMNS: Record<string, string> = {
   vfact_extensao_acao_resolved: 'data_cadastro',
-  vfact_producao_cientifica_resolved: 'ano_atual',
+  vfact_producao_cientifica_resolved: 'ano',
   vfact_pesquisador_curriculo_resolved: 'data_atualizacao_cv'
 }
 // O filtro de categoria mais usado de cada tabela, como atalho no passo 4.
@@ -237,6 +237,11 @@ function periodColumn(view: string) {
 // Com a data de fim na mesma tabela, dá para contar quem estava ativo no período, e não só quem começou nele.
 const endColumn = (view: string, column: string) => (column === 'data_inicio' ? ['data_fim', 'data_termino'].find(end => hasColumn(view, end)) ?? '' : '')
 const periodViews = computed(() => measureViews.value.filter(view => periodColumn(view)))
+const hasEnd = (filter: FilterField) => (filter.shortcut ? periodViews.value.some(view => endColumn(view, periodColumn(view)!)) : !!endColumn(filter.view, filter.column))
+// Coluna de ano só filtra o ano inteiro: os presets de mês e de dia dariam outro resultado do que a frase diz.
+const yearsOnly = (filter: FilterField) => (filter.shortcut ? periodViews.value.every(view => periodColumn(view)!.startsWith('ano')) : kindOf(filter) === 'year')
+const periodsFor = (filter: FilterField) => (yearsOnly(filter) ? PERIODS.filter(preset => preset.period !== 'range' && (preset.unit ?? 'year') === 'year') : PERIODS)
+const unitsFor = (filter: FilterField) => (yearsOnly(filter) ? unitOptions.filter(option => option.value === 'year') : unitOptions)
 const shortcutFields = computed(() => measureViews.value
   .flatMap(view => (SHORTCUTS[view] ?? []).map(column => allFields.value.find(field => field.view === view && field.column === column && !field.count)))
   .filter((field): field is Field => !!field && !filters.value.some(filter => filter.view === field.view && filter.column === field.column)))
@@ -251,7 +256,7 @@ function addPeriod() {
 }
 
 function pickPeriod(filter: FilterField, preset: typeof PERIODS[number]) {
-  Object.assign(filter, { period: preset.period, n: preset.n ?? filter.n ?? 3, unit: preset.unit ?? filter.unit ?? 'month', rangeKind: preset.rangeKind, value: '', value2: '' })
+  Object.assign(filter, { period: preset.period, n: preset.n ?? filter.n ?? 3, unit: preset.unit ?? filter.unit ?? (yearsOnly(filter) ? 'year' : 'month'), rangeKind: preset.rangeKind, value: '', value2: '' })
   if (preset.period !== 'years') filter.values = []
 }
 const presetOn = (filter: FilterField, preset: typeof PERIODS[number]) => filter.period === preset.period
@@ -408,7 +413,10 @@ const optionsFor = (area: Area) => folders.value.flatMap(folder => folder.fields
 
 const filterReady = (filter: FilterField) => {
   if (filter.op === 'empty' || filter.op === 'not_empty') return true
-  if (filter.op === 'period') return filter.period === 'years' ? filter.values.length > 0 : filter.period === 'range' ? !!filter.value && !!filter.value2 : !!filter.period
+  if (filter.op === 'period') {
+    if (filter.period === 'last') return Number.isInteger(filter.n) && filter.n! >= 1 && filter.n! <= 120
+    return filter.period === 'years' ? filter.values.length > 0 : filter.period === 'range' ? !!filter.value && !!filter.value2 : !!filter.period
+  }
   if (['eq', 'not_in', 'includes'].includes(filter.op)) return filter.values.length > 0 || !!filter.value.trim()
   return filter.op === 'between' ? !!filter.value.trim() && !!filter.value2.trim() : !!filter.value.trim()
 }
@@ -529,7 +537,7 @@ function periodText(filter: FilterField): string {
       : filter.period === 'last' ? `nos últimos ${filter.n} ${UNITS[filter.unit ?? 'month'][filter.n === 1 ? 0 : 1]}`
         : filter.period === 'years' ? `em ${filter.values.slice().sort().join(', ')}`
           : `de ${monthText(filter.value)} a ${monthText(filter.value2)}`
-  return filter.active ? `${text} (ativos no período)` : text
+  return filter.active && hasEnd(filter) ? `${text} (ativos no período)` : text
 }
 /** O que o filtro pede, sem o nome da coluna: vai no resumo do filtro fechado e na frase. */
 function filterValue(filter: FilterField): string {
@@ -843,7 +851,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
           v-if="values.length || x || filters.length"
           type="button"
           class="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-red-600 transition-colors hover:bg-red-500/10 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
-          title="Recomeçar o gráfico: tira Eixo Y, Eixo X, Legenda e Filtros e volta aos exemplos"
+          title="Recomeçar o gráfico: tira Eixo Y, Eixo X, Comparar com e Filtros e volta aos exemplos"
           @click="clearAll"
         >
           <X :size="13" aria-hidden="true" />
@@ -1023,7 +1031,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
               <template v-if="filter.op === 'period'">
                 <div class="flex flex-wrap gap-1.5" role="group" :aria-label="`Período de ${filter.label}`">
                   <button
-                    v-for="preset in PERIODS"
+                    v-for="preset in periodsFor(filter)"
                     :key="preset.label"
                     type="button"
                     :aria-pressed="presetOn(filter, preset)"
@@ -1036,7 +1044,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
                 <div v-if="filter.period === 'last'" class="grid grid-cols-[auto_4rem_minmax(0,1fr)] items-center gap-1.5 text-xs text-text-secondary">
                   Últimos
                   <input v-model.number="filter.n" type="number" min="1" max="120" :class="inputClass" :aria-label="`Quantos, no filtro de ${filter.label}`" />
-                  <ExplorerSelect :id="`builder-unit-${position}`" :model-value="filter.unit ?? 'month'" :options="unitOptions" size="sm" @update:model-value="filter.unit = $event as Unit" />
+                  <ExplorerSelect :id="`builder-unit-${position}`" :model-value="filter.unit ?? 'month'" :options="unitsFor(filter)" size="sm" @update:model-value="filter.unit = $event as Unit" />
                 </div>
                 <div v-else-if="filter.period === 'years'" class="grid max-h-36 grid-cols-3 gap-0.5 overflow-y-auto">
                   <label v-for="year in yearChoices(filter)" :key="year" class="flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 text-xs text-text-secondary hover:bg-surface">
@@ -1049,7 +1057,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
                   <span class="text-xs text-text-muted">a</span>
                   <input v-model="filter.value2" :type="filter.rangeKind ?? 'month'" :class="inputClass" :aria-label="`Fim do período de ${filter.label}`" />
                 </div>
-                <div v-if="filter.shortcut ? periodViews.some(view => endColumn(view, periodColumn(view)!)) : endColumn(filter.view, filter.column)" class="space-y-1">
+                <div v-if="hasEnd(filter)" class="space-y-1">
                   <p class="text-xs text-text-muted">Contar quem</p>
                   <div class="flex gap-1 rounded-lg bg-surface p-1" role="group" aria-label="Contar quem">
                     <button
