@@ -7,18 +7,24 @@ import {
   BarChart2,
   Check,
   CheckCircle2,
+  ChevronDown,
   Code2,
   Compass,
   Copy,
   GripVertical,
   Info,
+  LayoutGrid,
   Loader2,
   Maximize2,
   MessageSquare,
   Minimize2,
+  PanelLeft,
+  PanelRight,
+  PanelTop,
   Pencil,
   RefreshCw,
   Sparkles,
+  Table,
   Trash2,
   X
 } from 'lucide-vue-next'
@@ -75,12 +81,16 @@ type GridDimensions = {
   h: number
 }
 
-const MIN_W_METRIC = 4
-const MIN_H_METRIC = 6
-const MIN_W_TABLE = 6
-const MIN_H_TABLE = 7
-const MIN_W_CHART = 6
-const MIN_H_CHART = 12
+const MIN_W_METRIC = 3
+const MIN_H_METRIC = 5
+const MAX_H_METRIC = 9
+const MIN_W_TABLE = 4
+const MIN_H_TABLE = 6
+const MAX_H_TABLE = 18
+const MIN_W_CHART = 4
+const MIN_H_CHART = 10
+const MAX_H_CHART = 20
+const MAX_H_SINGLE_RECORD = 26
 
 const gridResizeOption = {
   edges: { right: true, bottom: true, left: false, top: false },
@@ -159,20 +169,40 @@ const resetTableSort = (widgetId: string) => {
   }
 }
 
-const getMinDimensions = (chartType: string, size?: string) => {
+const getMinDimensions = (chartType: string, _size?: string) => {
   if (chartType === 'metric_card') return { minW: MIN_W_METRIC, minH: MIN_H_METRIC }
-  if (chartType === 'table') return size === 'small'
-    ? { minW: 5, minH: MIN_H_CHART }
-    : { minW: MIN_W_TABLE, minH: MIN_H_TABLE }
-  if (size === 'small') return { minW: 5, minH: MIN_H_CHART }
+  if (chartType === 'table') return { minW: MIN_W_TABLE, minH: MIN_H_TABLE }
   return { minW: MIN_W_CHART, minH: MIN_H_CHART }
 }
 
-const clampGridDimensions = (dims: GridDimensions, chartType: string, size?: string): GridDimensions => {
+const singleRecordScrollRefs = new Map<string, HTMLElement>()
+const registerSingleRecordSlot = (widgetId: string, target: Element | ComponentPublicInstance | null) => {
+  const el = target instanceof HTMLElement ? target : null
+  if (el) singleRecordScrollRefs.set(widgetId, el)
+  else singleRecordScrollRefs.delete(widgetId)
+}
+
+const getMaxHeight = (widget: Widget): number => {
+  if (widget.chart_type === 'metric_card') return MAX_H_METRIC
+  if (widget.chart_type === 'table') {
+    if (isSingleRecordWidget(widget) && getSingleRecordMode(widget.id) === 'card') {
+      return MAX_H_SINGLE_RECORD
+    }
+    const rowCount = getWidgetRawRowCount(widget.id)
+    if (rowCount > 0) {
+      return Math.max(MIN_H_TABLE, Math.min(MAX_H_TABLE, computeTableGridHeight(rowCount, false)))
+    }
+    return MAX_H_TABLE
+  }
+  return MAX_H_CHART
+}
+
+const clampGridDimensions = (dims: GridDimensions, chartType: string, size?: string, maxH?: number): GridDimensions => {
   const mins = getMinDimensions(chartType, size)
+  const effectiveMaxH = maxH ?? (chartType === 'metric_card' ? MAX_H_METRIC : chartType === 'table' ? MAX_H_TABLE : MAX_H_CHART)
   return {
     w: Math.max(mins.minW, Math.min(12, dims.w)),
-    h: Math.max(mins.minH, dims.h)
+    h: Math.max(mins.minH, Math.min(effectiveMaxH, dims.h))
   }
 }
 
@@ -251,6 +281,7 @@ const buildLayoutItem = (
   overrides: Partial<{ x: number; y: number; w: number; h: number }> = {}
 ) => {
   const mins = getMinDimensions(widget.chart_type, widget.size)
+  const maxH = getMaxHeight(widget)
   const widgetDims = getWidgetGridDimensions(widget)
   const dims = clampGridDimensions(
     {
@@ -258,7 +289,8 @@ const buildLayoutItem = (
       h: overrides.h ?? widgetDims.h
     },
     widget.chart_type,
-    widget.size
+    widget.size,
+    maxH
   )
 
   return {
@@ -269,6 +301,7 @@ const buildLayoutItem = (
     i: widget.id,
     minW: mins.minW,
     minH: mins.minH,
+    maxH,
     widget
   }
 }
@@ -382,11 +415,14 @@ const loadDash = async () => {
 
 const layout = ref<any[]>([])
 const selectedLayoutPreset = ref<string | null>(null)
+const presetsMenuOpen = ref(false)
+const presetsMenuRef = ref<HTMLElement | null>(null)
 
-const layoutPresetOptions = computed<AppSelectOption[]>(() => [
+const layoutPresetOptions = computed(() => [
   {
     value: 'metrics_left',
     label: 'Indicadores à esquerda',
+    icon: PanelLeft,
     disabled: !hasIndicatorWidgets.value,
     title: hasIndicatorWidgets.value
       ? 'Posiciona indicadores à esquerda e gráficos à direita'
@@ -395,6 +431,7 @@ const layoutPresetOptions = computed<AppSelectOption[]>(() => [
   {
     value: 'metrics_right',
     label: 'Indicadores à direita',
+    icon: PanelRight,
     disabled: !hasIndicatorWidgets.value,
     title: hasIndicatorWidgets.value
       ? 'Posiciona gráficos à esquerda e indicadores à direita'
@@ -403,6 +440,7 @@ const layoutPresetOptions = computed<AppSelectOption[]>(() => [
   {
     value: 'metrics_top',
     label: 'Indicadores no topo',
+    icon: PanelTop,
     disabled: !hasIndicatorWidgets.value,
     title: hasIndicatorWidgets.value
       ? 'Move os indicadores numéricos para o topo do painel'
@@ -411,6 +449,7 @@ const layoutPresetOptions = computed<AppSelectOption[]>(() => [
   {
     value: 'charts_top',
     label: 'Gráficos no topo',
+    icon: BarChart2,
     disabled: !hasChartWidgets.value,
     title: hasChartWidgets.value
       ? 'Coloca os gráficos em destaque no topo do painel'
@@ -419,6 +458,7 @@ const layoutPresetOptions = computed<AppSelectOption[]>(() => [
   {
     value: 'tables_top',
     label: 'Tabelas no topo',
+    icon: Table,
     disabled: !hasTableWidgets.value,
     title: hasTableWidgets.value
       ? 'Coloca as tabelas de dados no topo do painel'
@@ -426,12 +466,40 @@ const layoutPresetOptions = computed<AppSelectOption[]>(() => [
   },
 ])
 
-const handleSelectLayoutPreset = (value: string | number | null) => {
-  if (!value) return
-  const preset = String(value)
+const selectedPresetLabel = computed(
+  () => layoutPresetOptions.value.find((o) => o.value === selectedLayoutPreset.value)?.label ?? 'Padrões de layout',
+)
+
+const handleSelectLayoutPreset = (preset: string, disabled: boolean) => {
+  if (disabled) return
+  presetsMenuOpen.value = false
   selectedLayoutPreset.value = preset
   void applyLayoutPreset(preset)
 }
+
+const onPresetsOutsideClick = (event: MouseEvent) => {
+  if (!presetsMenuOpen.value) return
+  const target = event.target as Node | null
+  if (presetsMenuRef.value && target && !presetsMenuRef.value.contains(target)) {
+    presetsMenuOpen.value = false
+  }
+}
+
+const onPresetsKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Escape' && presetsMenuOpen.value) {
+    presetsMenuOpen.value = false
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('mousedown', onPresetsOutsideClick)
+  document.addEventListener('keydown', onPresetsKeydown)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', onPresetsOutsideClick)
+  document.removeEventListener('keydown', onPresetsKeydown)
+})
 const resizeStartWidths = new Map<string, number>()
 let autoSaveTimer: ReturnType<typeof setTimeout> | null = null
 let isInternalLayoutSync = false
@@ -505,16 +573,69 @@ const onItemMoved = () => {
   if (!isInternalLayoutSync) scheduleAutoSaveLayout()
 }
 
-const onItemResizeStart = (i: string | number) => {
+const resizeLimitFeedback = ref<{ widgetId: string; message: string } | null>(null)
+let resizeLimitReleaseCleanup: (() => void) | null = null
+
+const clearResizeLimitFeedback = () => {
+  resizeLimitFeedback.value = null
+  resizeLimitReleaseCleanup?.()
+  resizeLimitReleaseCleanup = null
+}
+
+const buildResizeLimitMessage = (hitMinW: boolean, hitMinH: boolean, hitMaxH: boolean): string | null => {
+  if (hitMinW && hitMinH) return 'Tamanho mínimo atingido para manter a leitura'
+  if (hitMinW) return 'Largura mínima atingida para manter a leitura'
+  if (hitMinH) return 'Altura mínima atingida para manter a leitura'
+  if (hitMaxH) return 'Altura máxima atingida para este conteúdo'
+  return null
+}
+
+const setResizeLimitFeedback = (widgetId: string, message: string | null, clearOnPointerRelease = false) => {
+  if (!message) {
+    if (!widgetId || resizeLimitFeedback.value?.widgetId === widgetId) {
+      clearResizeLimitFeedback()
+    }
+    return
+  }
+  resizeLimitFeedback.value = { widgetId, message }
+  if (clearOnPointerRelease && !resizeLimitReleaseCleanup && typeof window !== 'undefined') {
+    const onRelease = () => {
+      clearResizeLimitFeedback()
+    }
+    window.addEventListener('pointerup', onRelease, { once: true, capture: true })
+    window.addEventListener('mouseup', onRelease, { once: true, capture: true })
+    window.addEventListener('blur', onRelease, { once: true })
+    resizeLimitReleaseCleanup = () => {
+      window.removeEventListener('pointerup', onRelease, true)
+      window.removeEventListener('mouseup', onRelease, true)
+      window.removeEventListener('blur', onRelease)
+    }
+  }
+}
+
+const onItemResizeStart = (i: string | number, newH?: number, newW?: number) => {
   const id = String(i)
   const item = layout.value.find((entry: any) => String(entry.i) === id)
-  if (item) resizeStartWidths.set(id, item.w)
+  if (!item) return
+  if (!resizeStartWidths.has(id)) {
+    resizeStartWidths.set(id, item.w)
+  }
+  if (typeof newW === 'number' && typeof newH === 'number') {
+    const maxH = item.maxH ?? getMaxHeight(item.widget)
+    const msg = buildResizeLimitMessage(newW <= item.minW, newH <= item.minH, newH >= maxH)
+    if (msg) {
+      setResizeLimitFeedback(id, msg, true)
+    } else if (resizeLimitFeedback.value?.widgetId === id) {
+      clearResizeLimitFeedback()
+    }
+  }
 }
 
 const onItemResized = (i: string | number, _newH: number, newW: number) => {
   const id = String(i)
   const prevW = resizeStartWidths.get(id)
   resizeStartWidths.delete(id)
+  clearResizeLimitFeedback()
 
   if (prevW !== undefined && prevW !== newW) {
     const adjusted = adjustRowNeighborWidth(layout.value, id, prevW, newW)
@@ -525,14 +646,15 @@ const onItemResized = (i: string | number, _newH: number, newW: number) => {
   if (!isInternalLayoutSync) scheduleAutoSaveLayout()
 }
 
-// Redimensionamento pelas bordas esquerda/superior e cantos nw/ne/sw (o grid-layout-plus só altera w/h pela direita, baixo e canto se).
+// Redimensionamento pela borda esquerda e cantos nw/ne/sw (direita, baixo e canto SE são nativos do grid-layout-plus; centro da borda superior fica livre para arraste).
 const gridContainerRef = ref<HTMLElement | null>(null)
 let activeEdgeResizeCleanup: (() => void) | null = null
 
-const startEdgeResize = (event: MouseEvent, item: any, edge: 'left' | 'top' | 'nw' | 'ne' | 'sw') => {
+const startEdgeResize = (event: PointerEvent, item: any, edge: 'left' | 'nw' | 'ne' | 'sw') => {
   if (event.button !== 0) return
   activeEdgeResizeCleanup?.()
 
+  const widgetId = String(item.i)
   const containerWidth = gridContainerRef.value?.clientWidth || window.innerWidth
   const colStep = Math.max(24, (containerWidth - 10) / 12)
   const rowStep = gridRowHeight.value + 10
@@ -547,36 +669,38 @@ const startEdgeResize = (event: MouseEvent, item: any, edge: 'left' | 'top' | 'n
   const bottomEdge = startY + startH
   const minW = item.minW ?? 3
   const minH = item.minH ?? 5
+  const maxH = item.maxH ?? getMaxHeight(item.widget)
 
   const affectsLeft = edge === 'left' || edge === 'nw' || edge === 'sw'
   const affectsRight = edge === 'ne'
-  const affectsTop = edge === 'top' || edge === 'nw' || edge === 'ne'
+  const affectsTop = edge === 'nw' || edge === 'ne'
   const affectsBottom = edge === 'sw'
 
-  const leftNeighbor = affectsLeft
+  const leftNeighborRef = affectsLeft
     ? layout.value.find((other: any) =>
-        other.i !== item.i &&
+        String(other.i) !== widgetId &&
         other.y === startY &&
         other.x + other.w === startX
       )
     : null
-  const leftNeighborStartW = leftNeighbor ? leftNeighbor.w : 0
-  const leftNeighborMinW = leftNeighbor ? (leftNeighbor.minW ?? 3) : 3
+  const leftNeighborId = leftNeighborRef ? String(leftNeighborRef.i) : null
+  const leftNeighborStartW = leftNeighborRef ? leftNeighborRef.w : 0
+  const leftNeighborMinW = leftNeighborRef ? (leftNeighborRef.minW ?? 3) : 3
 
-  const rightNeighbor = affectsRight
+  const rightNeighborRef = affectsRight
     ? layout.value.find((other: any) =>
-        other.i !== item.i &&
+        String(other.i) !== widgetId &&
         other.y === startY &&
         other.x === rightEdge
       )
     : null
-  const rightNeighborStartX = rightNeighbor ? rightNeighbor.x : 0
-  const rightNeighborStartW = rightNeighbor ? rightNeighbor.w : 0
-  const rightNeighborMinW = rightNeighbor ? (rightNeighbor.minW ?? 3) : 3
+  const rightNeighborId = rightNeighborRef ? String(rightNeighborRef.i) : null
+  const rightNeighborStartX = rightNeighborRef ? rightNeighborRef.x : 0
+  const rightNeighborStartW = rightNeighborRef ? rightNeighborRef.w : 0
+  const rightNeighborMinW = rightNeighborRef ? (rightNeighborRef.minW ?? 3) : 3
 
   const cursorByEdge: Record<typeof edge, string> = {
     left: 'ew-resize',
-    top: 'ns-resize',
     nw: 'nw-resize',
     ne: 'ne-resize',
     sw: 'sw-resize',
@@ -586,19 +710,33 @@ const startEdgeResize = (event: MouseEvent, item: any, edge: 'left' | 'top' | 'n
   document.body.style.userSelect = 'none'
   document.body.style.cursor = cursorByEdge[edge]
 
-  const onMouseMove = (moveEvent: MouseEvent) => {
+  const onPointerMove = (moveEvent: PointerEvent) => {
+    const currentItem = layout.value.find((entry: any) => String(entry.i) === widgetId)
+    if (!currentItem) return
+    const leftNeighbor = leftNeighborId
+      ? layout.value.find((entry: any) => String(entry.i) === leftNeighborId)
+      : null
+    const rightNeighbor = rightNeighborId
+      ? layout.value.find((entry: any) => String(entry.i) === rightNeighborId)
+      : null
+
     let dirty = false
+    let hitMinW = false
+    let hitMinH = false
+    let hitMaxH = false
 
     if (affectsLeft) {
       const deltaCols = Math.round((moveEvent.clientX - startClientX) / colStep)
       const minAllowedX = leftNeighbor ? leftNeighbor.x + leftNeighborMinW : 0
       const maxAllowedX = rightEdge - minW
-      const nextX = Math.max(minAllowedX, Math.min(maxAllowedX, startX + deltaCols))
+      const rawX = startX + deltaCols
+      if (rawX > maxAllowedX) hitMinW = true
+      const nextX = Math.max(minAllowedX, Math.min(maxAllowedX, rawX))
       const nextW = rightEdge - nextX
 
-      if (nextX !== item.x || nextW !== item.w) {
-        item.x = nextX
-        item.w = nextW
+      if (nextX !== currentItem.x || nextW !== currentItem.w) {
+        currentItem.x = nextX
+        currentItem.w = nextW
         if (leftNeighbor) {
           leftNeighbor.w = leftNeighborStartW + (nextX - startX)
         }
@@ -611,11 +749,13 @@ const startEdgeResize = (event: MouseEvent, item: any, edge: 'left' | 'top' | 'n
       const maxAllowedW = rightNeighbor
         ? (rightNeighborStartX + rightNeighborStartW - rightNeighborMinW) - startX
         : 12 - startX
-      const nextW = Math.max(minW, Math.min(maxAllowedW, startW + deltaCols))
+      const rawW = startW + deltaCols
+      if (rawW < minW) hitMinW = true
+      const nextW = Math.max(minW, Math.min(maxAllowedW, rawW))
 
-      if (nextW !== item.w) {
+      if (nextW !== currentItem.w) {
         const diff = nextW - startW
-        item.w = nextW
+        currentItem.w = nextW
         if (rightNeighbor) {
           rightNeighbor.x = rightNeighborStartX + diff
           rightNeighbor.w = rightNeighborStartW - diff
@@ -626,56 +766,70 @@ const startEdgeResize = (event: MouseEvent, item: any, edge: 'left' | 'top' | 'n
 
     if (affectsTop) {
       const deltaRows = Math.round((moveEvent.clientY - startClientY) / rowStep)
-      const nextY = Math.max(0, Math.min(bottomEdge - minH, startY + deltaRows))
-      const nextH = startY > 0
-        ? Math.max(minH, bottomEdge - nextY)
-        : Math.max(minH, startH - deltaRows)
+      const rawH = startY > 0
+        ? bottomEdge - Math.max(0, startY + deltaRows)
+        : startH - deltaRows
+      if (rawH < minH) hitMinH = true
+      if (rawH > maxH) hitMaxH = true
+      const nextH = Math.max(minH, Math.min(maxH, rawH))
+      const nextY = startY > 0 ? Math.max(0, bottomEdge - nextH) : 0
 
-      if (nextY !== item.y || nextH !== item.h) {
-        item.y = nextY
-        item.h = nextH
+      if (nextY !== currentItem.y || nextH !== currentItem.h) {
+        currentItem.y = nextY
+        currentItem.h = nextH
         dirty = true
       }
     }
 
     if (affectsBottom) {
       const deltaRows = Math.round((moveEvent.clientY - startClientY) / rowStep)
-      const nextH = Math.max(minH, startH + deltaRows)
-      if (nextH !== item.h) {
-        item.h = nextH
+      const rawH = startH + deltaRows
+      if (rawH < minH) hitMinH = true
+      if (rawH > maxH) hitMaxH = true
+      const nextH = Math.max(minH, Math.min(maxH, rawH))
+      if (nextH !== currentItem.h) {
+        currentItem.h = nextH
         dirty = true
       }
     }
 
+    const limitMsg = buildResizeLimitMessage(hitMinW, hitMinH, hitMaxH)
+    if (limitMsg) setResizeLimitFeedback(widgetId, limitMsg)
+    else if (resizeLimitFeedback.value?.widgetId === widgetId) clearResizeLimitFeedback()
+
     if (dirty) {
-      layout.value = [...layout.value]
       changed = true
     }
   }
 
   const cleanup = () => {
-    window.removeEventListener('mousemove', onMouseMove)
-    window.removeEventListener('mouseup', onMouseUp)
+    window.removeEventListener('pointermove', onPointerMove)
+    window.removeEventListener('pointerup', onPointerUp)
+    window.removeEventListener('pointercancel', onPointerUp)
     document.body.style.userSelect = ''
     document.body.style.cursor = ''
+    clearResizeLimitFeedback()
     activeEdgeResizeCleanup = null
   }
 
-  const onMouseUp = () => {
+  const onPointerUp = () => {
     cleanup()
     if (changed) {
+      layout.value = [...layout.value]
       onLayoutUpdated(layout.value)
       if (!isInternalLayoutSync) scheduleAutoSaveLayout()
     }
   }
 
   activeEdgeResizeCleanup = cleanup
-  window.addEventListener('mousemove', onMouseMove)
-  window.addEventListener('mouseup', onMouseUp)
+  window.addEventListener('pointermove', onPointerMove)
+  window.addEventListener('pointerup', onPointerUp)
+  window.addEventListener('pointercancel', onPointerUp)
 }
 
 onBeforeUnmount(() => {
   activeEdgeResizeCleanup?.()
+  clearResizeLimitFeedback()
 })
 
 onMounted(loadDash)
@@ -898,8 +1052,27 @@ const showToast = (message: string, type: 'success' | 'error') => {
   toast.value = { message, type }
   window.setTimeout(() => {
     if (toast.value?.message === message) toast.value = null
-  }, 3500)
+  }, 4000)
 }
+
+watch(widgetData, () => {
+  let changed = false
+  layout.value.forEach((entry: any) => {
+    const nextMaxH = getMaxHeight(entry.widget)
+    if (entry.maxH !== nextMaxH) {
+      entry.maxH = nextMaxH
+      changed = true
+    }
+    if (entry.widget.chart_type === 'table' && !isSingleRecordWidget(entry.widget) && entry.h > nextMaxH) {
+      entry.h = nextMaxH
+      entry.widget.grid_h = nextMaxH
+      changed = true
+    }
+  })
+  if (changed) {
+    layout.value = [...layout.value]
+  }
+}, { deep: true })
 
 // --- Sync / Refresh ---
 
@@ -943,15 +1116,44 @@ const isWidgetFullWidth = (item: { w: number; widget: Widget }) => {
   return item.w >= 12 || item.widget.size === 'full'
 }
 
-const toggleExpandWidget = async (item: { w: number; widget: Widget }) => {
+const toggleExpandWidget = async (item: { w: number; h: number; widget: Widget }) => {
   const widgetId = item.widget.id
   if (isWidgetFullWidth(item)) {
     const restored = previousWidgetSizes.value[widgetId] || 'medium'
     await handleUpdateWidget(widgetId, { size: restored })
     return
   }
-  previousWidgetSizes.value[widgetId] = item.widget.size && item.widget.size !== 'full' ? item.widget.size : 'medium'
-  await handleUpdateWidget(widgetId, { size: 'full' })
+  previousWidgetSizes.value[widgetId] =
+    item.widget.size && item.widget.size !== 'full'
+      ? item.widget.size
+      : `${item.w}:${item.h}`
+
+  const widget = item.widget
+  let targetH: number
+  if (widget.chart_type === 'metric_card') {
+    targetH = Math.min(MAX_H_METRIC, Math.max(MIN_H_METRIC, item.h))
+  } else if (widget.chart_type === 'table') {
+    if (isSingleRecordWidget(widget) && getSingleRecordMode(widgetId) === 'card') {
+      // Expande a largura primeiro e mede a altura real da ficha para exibir tudo sem scroll.
+      await handleUpdateWidget(widgetId, { size: `12:${Math.max(10, item.h)}` })
+      await nextTick()
+      const slotEl = singleRecordScrollRefs.get(widgetId)
+      if (slotEl) {
+        const contentPx = slotEl.scrollHeight + 150
+        const rowStep = gridRowHeight.value + 10
+        const fittedH = Math.max(8, Math.min(MAX_H_SINGLE_RECORD, Math.ceil((contentPx + 10) / rowStep)))
+        if (fittedH !== widget.grid_h) {
+          await handleUpdateWidget(widgetId, { size: `12:${fittedH}` })
+        }
+      }
+      return
+    }
+    targetH = Math.max(MIN_H_TABLE, Math.min(MAX_H_TABLE, computeTableGridHeight(getWidgetRawRowCount(widgetId), false)))
+  } else {
+    targetH = widget.chart_type === 'horizontal_bar' && getWidgetRawRowCount(widgetId) >= 8 ? 16 : 14
+  }
+
+  await handleUpdateWidget(widgetId, { size: `12:${targetH}` })
 }
 
 const handleUpdateType = async (widgetId: string, newType: Widget['chart_type']) => {
@@ -1766,31 +1968,52 @@ const getChartPixelHeight = (item: any): number => {
 
 <template>
   <div class="p-4 md:p-8 min-h-full">
-    <transition
-      enter-active-class="transition duration-300 ease-out"
-      enter-from-class="opacity-0 translate-y-2"
-      enter-to-class="opacity-100 translate-y-0"
-      leave-active-class="transition duration-200 ease-in"
-      leave-from-class="opacity-100 translate-y-0"
-      leave-to-class="opacity-0 translate-y-2"
-    >
-      <div
-        v-if="toast"
-        :class="[
-          'fixed right-4 bottom-4 z-[70] max-w-sm rounded-2xl px-4 py-3 shadow-2xl border flex items-start gap-3',
-          toast.type === 'success'
-            ? 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-500/10 dark:border-emerald-500/20 dark:text-emerald-300'
-            : 'bg-red-50 border-red-200 text-red-800 dark:bg-red-500/10 dark:border-red-500/20 dark:text-red-300'
-        ]"
-      >
-        <CheckCircle2 v-if="toast.type === 'success'" class="w-5 h-5 mt-0.5 shrink-0" />
-        <AlertCircle v-else class="w-5 h-5 mt-0.5 shrink-0" />
-        <span class="text-sm font-medium">{{ toast.message }}</span>
-      </div>
-    </transition>
-
     <!-- Header Section -->
-    <div class="mb-6 border-b border-border-subtle pb-6 dark:border-white/5 space-y-4">
+    <div class="relative mb-6 border-b border-border-subtle pb-6 dark:border-white/5 space-y-4">
+      <transition
+        enter-active-class="transition duration-200 ease-out"
+        enter-from-class="opacity-0 translate-y-1 scale-95"
+        enter-to-class="opacity-100 translate-y-0 scale-100"
+        leave-active-class="transition duration-150 ease-in"
+        leave-from-class="opacity-100 translate-y-0 scale-100"
+        leave-to-class="opacity-0 translate-y-1 scale-95"
+      >
+        <div
+          v-if="toast"
+          role="status"
+          aria-live="polite"
+          class="absolute right-0 bottom-3 z-[60] flex min-w-[270px] max-w-md items-stretch overflow-hidden rounded-xl border border-border-standard bg-surface text-text-primary shadow-2xl dark:bg-[#1a221d]"
+        >
+          <div
+            :class="[
+              'w-2 shrink-0',
+              toast.type === 'success' ? 'bg-[#1f5c31] dark:bg-[#4ade80]' : 'bg-[#b91c1c] dark:bg-red-500'
+            ]"
+            aria-hidden="true"
+          />
+          <div class="flex flex-1 items-center gap-2.5 px-3.5 py-2.5">
+            <CheckCircle2
+              v-if="toast.type === 'success'"
+              class="h-5 w-5 shrink-0 text-[#1f5c31] dark:text-[#4ade80]"
+              aria-hidden="true"
+            />
+            <AlertCircle
+              v-else
+              class="h-5 w-5 shrink-0 text-[#b91c1c] dark:text-red-400"
+              aria-hidden="true"
+            />
+            <span class="flex-1 text-xs font-semibold leading-snug sm:text-sm">{{ toast.message }}</span>
+            <button
+              type="button"
+              class="cursor-pointer rounded-md p-1 text-text-muted transition-colors hover:bg-surface-elevated hover:text-text-primary"
+              aria-label="Fechar aviso"
+              @click="toast = null"
+            >
+              <X class="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </transition>
       <div class="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-start">
         <div class="min-w-0 flex-1">
           <h1 class="text-3xl font-semibold tracking-[-0.04em] text-primary dark:text-white md:text-4xl">
@@ -1799,8 +2022,8 @@ const getChartPixelHeight = (item: any): number => {
           <p class="mt-2 text-sm font-medium leading-relaxed text-text-secondary dark:text-gray-400 md:text-base">
             Acompanhe suas análises salvas de pesquisa e extensão. Arraste ou redimensione qualquer card pelas bordas ou cantos — as posições são salvas automaticamente.
           </p>
-          <p class="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated/70 px-2.5 py-1 text-xs text-text-muted">
-            <Info class="h-3.5 w-3.5 shrink-0 text-[var(--brand-primary)] dark:text-[#68d388]" aria-hidden="true" />
+          <p class="mt-2.5 inline-flex items-center gap-2 rounded-lg border border-border-subtle bg-surface-elevated/70 px-3 py-1.5 text-sm text-text-muted">
+            <Info class="h-4 w-4 shrink-0 text-[var(--brand-primary)] dark:text-[#68d388]" aria-hidden="true" />
             <span><strong class="font-semibold text-text-secondary">Editar gráfico</strong> fica disponível apenas em análises criadas na aba <strong class="font-semibold text-text-secondary">Gráfico</strong> do Explorar Dados.</span>
           </p>
         </div>
@@ -1832,17 +2055,60 @@ const getChartPixelHeight = (item: any): number => {
           <span>Auto layout</span>
         </button>
 
-        <div class="w-56">
-          <AppSelect
-            size="compact"
+        <div ref="presetsMenuRef" class="relative">
+          <button
+            type="button"
+            role="combobox"
             aria-label="Padrões de layout"
-            title="Aplicar um padrão de organização ao painel"
-            placeholder="Padrões de layout"
-            :model-value="selectedLayoutPreset"
-            :options="layoutPresetOptions"
-            trigger-class="h-9"
-            @update:model-value="handleSelectLayoutPreset"
-          />
+            aria-haspopup="listbox"
+            :aria-expanded="presetsMenuOpen"
+            class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border-standard bg-surface px-3 text-xs font-medium text-text-primary transition-colors hover:bg-surface-elevated"
+            @click="presetsMenuOpen = !presetsMenuOpen"
+          >
+            <LayoutGrid class="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
+            <span>{{ selectedPresetLabel }}</span>
+            <ChevronDown :class="['h-3.5 w-3.5 text-text-muted transition-transform', presetsMenuOpen ? 'rotate-180' : '']" aria-hidden="true" />
+          </button>
+
+          <transition
+            enter-active-class="transition duration-150 ease-out"
+            enter-from-class="opacity-0 -translate-y-1 scale-[0.98]"
+            enter-to-class="opacity-100 translate-y-0 scale-100"
+            leave-active-class="transition duration-100 ease-in"
+            leave-from-class="opacity-100 translate-y-0 scale-100"
+            leave-to-class="opacity-0 -translate-y-1 scale-[0.98]"
+          >
+            <ul
+              v-if="presetsMenuOpen"
+              role="listbox"
+              aria-label="Padrões de layout"
+              class="absolute left-0 top-full z-[70] mt-1.5 w-56 rounded-xl border border-border-standard/80 bg-surface p-1.5 shadow-elevated"
+            >
+              <li
+                v-for="opt in layoutPresetOptions"
+                :key="opt.value"
+                role="option"
+                :aria-selected="selectedLayoutPreset === opt.value"
+                :aria-disabled="opt.disabled ? 'true' : undefined"
+                :title="opt.title"
+                :class="[
+                  'flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors',
+                  opt.disabled
+                    ? 'cursor-not-allowed text-text-muted opacity-45'
+                    : selectedLayoutPreset === opt.value
+                      ? 'cursor-pointer bg-[var(--accent-light)] font-semibold text-[var(--brand-primary)] dark:bg-[#2B7A42]/25 dark:text-[#68d388]'
+                      : 'cursor-pointer text-text-primary hover:bg-surface-elevated hover:text-[var(--brand-primary)] dark:hover:text-[#68d388]'
+                ]"
+                @click="handleSelectLayoutPreset(opt.value, opt.disabled)"
+              >
+                <span class="flex items-center gap-2">
+                  <component :is="opt.icon" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{{ opt.label }}</span>
+                </span>
+                <Check v-if="selectedLayoutPreset === opt.value" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              </li>
+            </ul>
+          </transition>
         </div>
       </div>
     </div>
@@ -1883,43 +2149,44 @@ const getChartPixelHeight = (item: any): number => {
         :i="item.i"
         :min-w="item.minW"
         :min-h="item.minH"
+        :max-h="item.maxH"
         :resize-option="gridResizeOption"
         drag-allow-from=".widget-drag-handle"
         drag-ignore-from="button, input, select, a, [role='combobox'], [role='listbox'], .widget-edge-resize"
         class="premium-card dashboard-grid-card relative flex flex-col"
         :class="[
           item.widget.chart_type === 'table' || item.widget.chart_type === 'metric_card' ? 'overflow-hidden' : 'overflow-visible hover:z-20',
-          syncingWidgetIds.includes(item.widget.id) ? 'ring-1 ring-accent/25 shadow-elevated' : ''
+          syncingWidgetIds.includes(item.widget.id) ? 'ring-1 ring-accent/25 shadow-elevated' : '',
+          resizeLimitFeedback?.widgetId === item.widget.id ? 'ring-2 ring-amber-400/80 border-amber-400' : ''
         ]"
         @moved="onItemMoved"
         @resize="onItemResizeStart"
         @resized="onItemResized"
       >
-        <!-- Alças nas bordas esquerda/superior e nos 3 cantos extras (canto SE é nativo do grid-layout-plus) -->
+        <!-- Alça na borda esquerda e nos 3 cantos extras (direita, baixo e canto SE são nativos; centro do topo fica livre para arraste) -->
         <div
           class="widget-edge-resize absolute inset-y-4 left-0 z-20 w-2 cursor-ew-resize"
           title="Arraste a borda esquerda para redimensionar"
-          @mousedown.stop.prevent="startEdgeResize($event, item, 'left')"
-        />
-        <div
-          class="widget-edge-resize absolute inset-x-4 top-0 z-20 h-1.5 cursor-ns-resize"
-          title="Arraste a borda superior para redimensionar"
-          @mousedown.stop.prevent="startEdgeResize($event, item, 'top')"
+          @pointerdown.stop.prevent="startEdgeResize($event, item, 'left')"
+          @mousedown.stop.prevent
         />
         <div
           class="widget-edge-resize widget-corner-handle widget-corner-nw"
           title="Arraste o canto superior esquerdo para redimensionar"
-          @mousedown.stop.prevent="startEdgeResize($event, item, 'nw')"
+          @pointerdown.stop.prevent="startEdgeResize($event, item, 'nw')"
+          @mousedown.stop.prevent
         />
         <div
           class="widget-edge-resize widget-corner-handle widget-corner-ne"
           title="Arraste o canto superior direito para redimensionar"
-          @mousedown.stop.prevent="startEdgeResize($event, item, 'ne')"
+          @pointerdown.stop.prevent="startEdgeResize($event, item, 'ne')"
+          @mousedown.stop.prevent
         />
         <div
           class="widget-edge-resize widget-corner-handle widget-corner-sw"
           title="Arraste o canto inferior esquerdo para redimensionar"
-          @mousedown.stop.prevent="startEdgeResize($event, item, 'sw')"
+          @pointerdown.stop.prevent="startEdgeResize($event, item, 'sw')"
+          @mousedown.stop.prevent
         />
         <div
           v-if="syncingWidgetIds.includes(item.widget.id)"
@@ -1936,36 +2203,44 @@ const getChartPixelHeight = (item: any): number => {
               <GripVertical class="h-4 w-4 text-text-muted" />
             </div>
             <div class="min-w-0 flex-1">
-              <div v-if="editingTitleId === item.widget.id" class="flex items-center gap-1.5" @mousedown.stop>
+              <div
+                v-if="editingTitleId === item.widget.id"
+                class="flex items-center rounded-lg border border-[var(--border-standard)] bg-surface pl-2.5 pr-1 py-0.5 shadow-xs transition-colors focus-within:border-[var(--brand-primary)]/60"
+                @mousedown.stop
+              >
                 <input
                   ref="titleInputRef"
                   v-model="editingTitleDraft"
                   type="text"
                   maxlength="120"
                   aria-label="Novo título do card"
-                  class="widget-title-input min-w-0 flex-1 rounded-md border border-[var(--border-standard)] bg-surface px-2 py-1 text-sm font-semibold text-text-primary outline-none"
+                  class="widget-title-input min-w-0 flex-1 bg-transparent py-0.5 text-sm font-semibold text-text-primary outline-none"
                   @keydown.enter.prevent="saveEditingTitle(item.widget)"
                   @keydown.escape.prevent="cancelEditingTitle"
                   @blur="saveEditingTitle(item.widget)"
                 />
-                <button
-                  type="button"
-                  aria-label="Salvar título"
-                  class="rounded-md bg-[var(--brand-primary)] p-1 text-white hover:bg-[var(--brand-dark)]"
-                  @mousedown.prevent
-                  @click="saveEditingTitle(item.widget)"
-                >
-                  <Check class="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Cancelar edição de título"
-                  class="rounded-md border border-border-subtle p-1 text-text-muted hover:bg-surface-elevated"
-                  @mousedown.prevent
-                  @click="cancelEditingTitle"
-                >
-                  <X class="h-3.5 w-3.5" />
-                </button>
+                <div class="ml-1 flex shrink-0 items-center gap-0.5">
+                  <button
+                    type="button"
+                    aria-label="Salvar título"
+                    title="Salvar título (Enter)"
+                    class="cursor-pointer rounded-md p-1 text-[var(--brand-primary)] transition-colors hover:bg-[var(--accent-light)] dark:text-[#68d388] dark:hover:bg-[#2B7A42]/25"
+                    @mousedown.prevent
+                    @click="saveEditingTitle(item.widget)"
+                  >
+                    <Check class="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Cancelar edição de título"
+                    title="Cancelar (Esc)"
+                    class="cursor-pointer rounded-md p-1 text-text-muted transition-colors hover:bg-surface-elevated hover:text-text-primary"
+                    @mousedown.prevent
+                    @click="cancelEditingTitle"
+                  >
+                    <X class="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
               <div v-else class="flex items-center gap-1.5">
                 <h3
@@ -2161,7 +2436,11 @@ const getChartPixelHeight = (item: any): number => {
                 </button>
               </div>
             </div>
-            <div v-if="getSingleRecordMode(item.widget.id) === 'card'" class="custom-scrollbar min-h-0 flex-1 overflow-auto p-3">
+            <div
+              v-if="getSingleRecordMode(item.widget.id) === 'card'"
+              :ref="(el) => registerSingleRecordSlot(item.widget.id, el)"
+              class="custom-scrollbar min-h-0 flex-1 overflow-auto p-3"
+            >
               <ChatSingleRecordCard :row="widgetData[item.widget.id][0]" />
             </div>
             <WidgetTable
@@ -2205,12 +2484,31 @@ const getChartPixelHeight = (item: any): number => {
           </div>
         </div>
 
-        <!-- Footer Controls: barra única de dropdowns rotulados -->
+        <!-- Overlay suave com fade + pill em linha única no centro do card ao atingir limite mínimo ou máximo -->
+        <transition
+          enter-active-class="transition duration-150 ease-out"
+          enter-from-class="opacity-0"
+          enter-to-class="opacity-100"
+          leave-active-class="transition duration-150 ease-in"
+          leave-from-class="opacity-100"
+          leave-to-class="opacity-0"
+        >
+          <div
+            v-if="resizeLimitFeedback?.widgetId === item.widget.id"
+            role="status"
+            class="pointer-events-none absolute inset-0 z-40 flex items-center justify-center rounded-xl bg-surface/65 backdrop-blur-[1.5px] dark:bg-black/45"
+          >
+            <div class="whitespace-nowrap rounded-full border border-amber-400 bg-amber-50 px-3.5 py-1.5 text-xs font-semibold text-amber-900 shadow-lg dark:border-amber-400/60 dark:bg-amber-950 dark:text-amber-100">
+              {{ resizeLimitFeedback?.message }}
+            </div>
+          </div>
+        </transition>
+
+        <!-- Footer Controls: barra única de dropdowns rotulados e ações lado a lado -->
         <div
-          class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border-subtle bg-surface/50 px-3 py-2.5 text-xs text-text-secondary dark:border-white/5"
+          class="flex shrink-0 flex-wrap items-center gap-2 border-t border-border-subtle bg-surface/50 px-3 py-2.5 text-xs text-text-secondary dark:border-white/5"
           @mousedown.stop
         >
-          <div class="flex flex-wrap items-center gap-2">
             <div v-if="canSwitchVisualization(item.widget)" class="flex items-center gap-1.5">
               <span class="text-xs font-medium text-text-muted">Gráfico</span>
               <div class="min-w-[132px]">
@@ -2268,12 +2566,11 @@ const getChartPixelHeight = (item: any): number => {
                 </div>
               </div>
             </template>
-          </div>
 
           <button
             v-if="hasOthersOption(item.widget)"
             type="button"
-            class="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--brand-primary)] bg-[var(--brand-primary)] px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-light)] hover:text-[var(--brand-primary)] dark:hover:bg-[#2B7A42]/25 dark:hover:text-[#68d388]"
+            class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--brand-primary)] bg-[var(--brand-primary)] px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-light)] hover:text-[var(--brand-primary)] dark:hover:bg-[#2B7A42]/25 dark:hover:text-[#68d388]"
             @click="expandedWidgets[item.widget.id] = !expandedWidgets[item.widget.id]"
           >
             {{ expandedWidgets[item.widget.id] ? 'Agrupar menores em "Outros"' : `Mostrar todas (${getWidgetRawRowCount(item.widget.id)})` }}
@@ -2282,7 +2579,7 @@ const getChartPixelHeight = (item: any): number => {
           <button
             v-else-if="item.widget.chart_type === 'table' && getTableSort(item.widget.id).key"
             type="button"
-            class="ml-auto cursor-pointer text-xs font-medium text-[var(--brand-primary)] hover:underline dark:text-[#68d388]"
+            class="shrink-0 cursor-pointer text-xs font-medium text-[var(--brand-primary)] hover:underline dark:text-[#68d388]"
             @click="resetTableSort(item.widget.id)"
           >
             Redefinir ordenação
@@ -2367,6 +2664,20 @@ const getChartPixelHeight = (item: any): number => {
 </template>
 
 <style scoped>
+/* Substitui o placeholder vermelho padrão do grid-layout-plus por um destaque suave atrás do card */
+:deep(.vgl-item--placeholder) {
+  background: rgba(43, 122, 66, 0.08) !important;
+  border: 1.5px dashed rgba(43, 122, 66, 0.45) !important;
+  border-radius: 0.75rem;
+  opacity: 1 !important;
+  z-index: 0 !important;
+}
+
+:deep(.vgl-item--resizing) {
+  z-index: 30 !important;
+  opacity: 1 !important;
+}
+
 .widget-corner-handle {
   position: absolute;
   width: 16px;
