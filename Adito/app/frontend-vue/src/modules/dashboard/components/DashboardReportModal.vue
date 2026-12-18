@@ -3,8 +3,9 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowLeft, FileText, X } from 'lucide-vue-next'
 import ChatReportForm, { type ReportOption } from '@/modules/chat/components/ChatReportForm.vue'
 import ChatReportMessage from '@/modules/chat/components/ChatReportMessage.vue'
-import type { ChatMessage, ChatReport } from '@/modules/chat/types'
+import type { ChatMessage, ChatReport, FieldFormat } from '@/modules/chat/types'
 import { isChatChartType } from '@/modules/chat/utils/chartType'
+import { valueKind } from '@/common/utils/valueFormat'
 
 export interface DashboardReportWidgetItem {
   id: string
@@ -54,6 +55,18 @@ watch(() => props.isOpen, (open) => {
   }
 })
 
+const inferFieldFormats = (rows: Array<Record<string, any>>): Record<string, FieldFormat> => {
+  const firstRow = rows[0]
+  if (!firstRow || typeof firstRow !== 'object') return {}
+  const formats: Record<string, FieldFormat> = {}
+  for (const column of Object.keys(firstRow)) {
+    const kind = valueKind(column)
+    if (kind === 'money') formats[column] = 'currency'
+    else if (kind === 'percent') formats[column] = 'percent'
+  }
+  return formats
+}
+
 const handleGenerate = (payload: {
   title: string
   sections: Array<{ message_id: string; title: string; chart_type?: string | null }>
@@ -67,7 +80,7 @@ const handleGenerate = (payload: {
         sourceMessageId: widget.id,
         title: section.title,
         sql: widget.sql,
-        fieldFormats: {},
+        fieldFormats: inferFieldFormats(widget.rows),
         chartType: isChatChartType(section.chart_type) ? section.chart_type : null,
         data: widget.rows,
         error: null,
