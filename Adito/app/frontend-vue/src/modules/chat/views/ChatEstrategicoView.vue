@@ -1,3 +1,8 @@
+<script lang="ts">
+// Fica fora do setup para sobreviver quando o Chat é recriado ao trocar de aba.
+const rolagemPorConversa = new Map<string, number>()
+</script>
+
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -230,6 +235,26 @@ watch(() => {
   return [messages.value.length, last?.id, last?.text?.length, last?.trace?.steps.length, last?.trace?.steps.at(-1)?.details?.length].join('|')
 }, scrollToBottom)
 watch(isCurrentConvLoading, scrollToBottom)
+
+const chatScrollContainer = () => document.querySelector<HTMLElement>('[data-testid="chat-scroll-container"]')
+const salvarRolagem = (convId: string | null | undefined) => {
+  const container = chatScrollContainer()
+  if (convId && container) rolagemPorConversa.set(convId, container.scrollTop)
+}
+// Volta ao ponto onde a conversa estava; sem posição guardada, vai ao fim.
+const restaurarRolagem = async () => {
+  await nextTick()
+  const container = chatScrollContainer()
+  if (!container) return
+  const salvo = currentConvId.value ? rolagemPorConversa.get(currentConvId.value) : undefined
+  container.scrollTop = salvo ?? container.scrollHeight
+}
+watch(currentConvId, (_novo, antigo) => {
+  salvarRolagem(antigo)
+  void restaurarRolagem()
+})
+onMounted(() => { void restaurarRolagem() })
+onBeforeUnmount(() => salvarRolagem(currentConvId.value))
 const onReportModalKeydown = (event: KeyboardEvent) => {
   if (event.key === 'Escape' && reportFormOpen.value) {
     reportFormOpen.value = false

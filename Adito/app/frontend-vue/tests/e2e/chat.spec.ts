@@ -365,4 +365,32 @@ test.describe('Chat estratégico', () => {
 
     expect(getErrors()).toEqual([])
   })
+
+  test('volta do Início na mesma conversa e na mesma rolagem', async ({ page }) => {
+    const getErrors = trackPageErrors(page)
+    await installTauriMock(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/#/chat')
+    await page.locator('.conv-item', { hasText: 'Panorama de Projetos' }).click()
+
+    const input = page.getByLabel('Pergunta sobre pesquisa e extensão')
+    for (const question of ['Quantas bolsas existem?', 'Quantos projetos existem por grande área?']) {
+      await input.fill(question)
+      await input.press('Enter')
+      await expect(page.getByRole('button', { name: 'Parar geração' })).toBeHidden()
+    }
+
+    const scroll = page.getByTestId('chat-scroll-container')
+    await expect.poll(() => scroll.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(500)
+    await scroll.evaluate((el) => { el.scrollTop = 400 })
+
+    await page.getByRole('link', { name: 'Início' }).first().click()
+    await expect(page).toHaveURL(/#\/inicio/)
+    await page.getByRole('link', { name: 'Chat' }).first().click()
+
+    await expect(page.getByText('Quantos projetos existem?').first()).toBeVisible()
+    await expect.poll(() => scroll.evaluate((el) => Math.round(el.scrollTop))).toBe(400)
+
+    expect(getErrors()).toEqual([])
+  })
 })
