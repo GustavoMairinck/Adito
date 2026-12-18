@@ -391,6 +391,24 @@ test.describe('Chat estratégico', () => {
     await expect(page.getByText('Quantos projetos existem?').first()).toBeVisible()
     await expect.poll(() => scroll.evaluate((el) => Math.round(el.scrollTop))).toBe(400)
 
+    // Troca de conversa pela barra lateral e volta: mantém a posição.
+    await page.getByRole('button', { name: 'Novo chat' }).click()
+    await page.locator('.conv-item', { hasText: 'Panorama de Projetos' }).click()
+    await expect(page.getByText('Quantos projetos existem?').first()).toBeVisible()
+    await page.waitForTimeout(600)
+    await expect.poll(() => scroll.evaluate((el) => Math.round(el.scrollTop))).toBe(400)
+
     expect(getErrors()).toEqual([])
+
+    // Início -> "?novo=1" abre conversa nova sem apagar a posição guardada da anterior.
+    // Sem checar erros aqui: o ApexCharts já dá "Element not found" nesse caminho na development.
+    await page.getByRole('link', { name: 'Início' }).first().click()
+    await expect(page).toHaveURL(/#\/inicio/)
+    await page.evaluate(() => { window.location.hash = '#/chat?novo=1' })
+    await expect(page).toHaveURL(/#\/chat$/)
+    await page.locator('.conv-item', { hasText: 'Panorama de Projetos' }).click()
+    await expect(page.getByText('Quantos projetos existem?').first()).toBeVisible()
+    await page.waitForTimeout(600)
+    await expect.poll(() => scroll.evaluate((el) => Math.round(el.scrollTop))).toBe(400)
   })
 })

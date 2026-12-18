@@ -217,9 +217,11 @@ const starterCategories = [
   }
 ]
 
+const chatScrollContainer = () => document.querySelector<HTMLElement>('[data-testid="chat-scroll-container"]')
+
 const scrollToBottom = async () => {
   await nextTick()
-  const container = document.querySelector<HTMLElement>('[data-testid="chat-scroll-container"]')
+  const container = chatScrollContainer()
   if (container) {
     container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' })
     return
@@ -229,32 +231,42 @@ const scrollToBottom = async () => {
 }
 
 // Só rola com mensagem nova ou texto chegando no fim; abrir SQL ou trocar gráfico lá em cima não rola.
-watch(() => {
+// Na troca de conversa não rola: quem posiciona é restaurarRolagem.
+watch([currentConvId, () => {
   const last = messages.value.at(-1)
   // Texto, não array: array novo a cada leitura dispararia o watch sempre.
   return [messages.value.length, last?.id, last?.text?.length, last?.trace?.steps.length, last?.trace?.steps.at(-1)?.details?.length].join('|')
-}, scrollToBottom)
-watch(isCurrentConvLoading, scrollToBottom)
+}], ([convId], [convIdAntes]) => {
+  if (convId === convIdAntes) void scrollToBottom()
+})
+watch([currentConvId, isCurrentConvLoading], ([convId], [convIdAntes]) => {
+  if (convId === convIdAntes) void scrollToBottom()
+})
 
-const chatScrollContainer = () => document.querySelector<HTMLElement>('[data-testid="chat-scroll-container"]')
 const salvarRolagem = (convId: string | null | undefined) => {
   const container = chatScrollContainer()
   if (convId && container) rolagemPorConversa.set(convId, container.scrollTop)
 }
+// Até a 1ª restauração o DOM ainda não mostra a posição da conversa: salvar ali gravaria 0 por cima (ex.: ?novo=1).
+let rolagemRestaurada = false
 // Volta ao ponto onde a conversa estava; sem posição guardada, vai ao fim.
-const restaurarRolagem = async () => {
+const restaurarRolagem = async (convId = currentConvId.value) => {
   await nextTick()
+  if (convId !== currentConvId.value) return
   const container = chatScrollContainer()
   if (!container) return
-  const salvo = currentConvId.value ? rolagemPorConversa.get(currentConvId.value) : undefined
+  const salvo = convId ? rolagemPorConversa.get(convId) : undefined
   container.scrollTop = salvo ?? container.scrollHeight
+  rolagemRestaurada = true
 }
-watch(currentConvId, (_novo, antigo) => {
-  salvarRolagem(antigo)
-  void restaurarRolagem()
+watch(currentConvId, (novo, antigo) => {
+  if (rolagemRestaurada) salvarRolagem(antigo)
+  void restaurarRolagem(novo)
 })
 onMounted(() => { void restaurarRolagem() })
-onBeforeUnmount(() => salvarRolagem(currentConvId.value))
+onBeforeUnmount(() => {
+  if (rolagemRestaurada) salvarRolagem(currentConvId.value)
+})
 const onReportModalKeydown = (event: KeyboardEvent) => {
   if (event.key === 'Escape' && reportFormOpen.value) {
     reportFormOpen.value = false
