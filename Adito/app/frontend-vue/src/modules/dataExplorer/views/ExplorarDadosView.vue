@@ -101,7 +101,10 @@ function consumeIncomingNavigation() {
   if (pendingChart) {
     mode.value = 'chart'
     void nextTick(() => {
-      chartBuilderRef.value?.loadSavedConfig(pendingChart)
+      chartBuilderRef.value?.loadSavedConfig(pendingChart.config, {
+        widgetId: pendingChart.widgetId,
+        title: pendingChart.title,
+      })
     })
     return
   }

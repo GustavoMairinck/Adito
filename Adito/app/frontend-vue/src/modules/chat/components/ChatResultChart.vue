@@ -601,7 +601,7 @@ const apexSeries = computed(() => {
         ? 'report-print-chart h-[260px]'
         : 'mt-4 h-[320px] min-w-0 max-w-full overflow-visible rounded-lg border border-border-subtle bg-surface-elevated/50 p-3 dark:border-white/[0.06] dark:bg-surface-elevated md:h-[360px] md:p-4'"
     >
-      <VueApexCharts :key="`chart-${type}`" :type="apexChartType(type)" height="100%" :options="chartOptions" :series="apexSeries" />
+      <VueApexCharts :key="`chart-${type}-${stacked ? 's' : 'g'}-${apexSeries.length}`" :type="apexChartType(type)" height="100%" :options="chartOptions" :series="apexSeries" />
     </div>
 
     <p

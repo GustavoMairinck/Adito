@@ -620,8 +620,22 @@ export async function installTauriMock(page: Page, options: TauriMockOptions = {
           ]
           return created
         }
-        case 'widgets.update':
+        case 'widgets.update': {
+          const target = widgets.find((w) => w.id === params.id)
+          if (target) {
+            if (typeof params.title === 'string') target.title = params.title
+            if (typeof params.sql_validated === 'string') target.sql_validated = params.sql_validated
+            if (typeof params.chart_type === 'string') target.chart_type = params.chart_type
+            if (typeof params.limit_rows === 'number') target.limit_rows = params.limit_rows
+            if (typeof params.size === 'string') target.size = params.size
+            if (typeof params.sort_order === 'string') target.sort_order = params.sort_order
+            if (typeof params.grid_x === 'number') target.grid_x = params.grid_x
+            if (typeof params.grid_y === 'number') target.grid_y = params.grid_y
+            if (typeof params.grid_w === 'number') target.grid_w = params.grid_w
+            if (typeof params.grid_h === 'number') target.grid_h = params.grid_h
+          }
           return { ok: true }
+        }
         case 'widgets.delete': {
           const idx = widgets.findIndex((w) => w.id === params.id)
           if (idx >= 0) widgets.splice(idx, 1)

@@ -23,6 +23,12 @@ export interface SavedChartBuilderConfig {
   sort: 'value' | 'label'
 }
 
+export interface PendingExplorerChartConfig {
+  widgetId?: string
+  title?: string
+  config: SavedChartBuilderConfig
+}
+
 export interface PendingExplorerSql {
   sql: string
   title?: string
@@ -30,7 +36,7 @@ export interface PendingExplorerSql {
 
 const STORAGE_KEY = 'adito_explorer_chart_configs_v1'
 
-let pendingChartConfig: SavedChartBuilderConfig | null = null
+let pendingChartConfig: PendingExplorerChartConfig | null = null
 let pendingExplorerSql: PendingExplorerSql | null = null
 
 function readStorageMap(): Record<string, SavedChartBuilderConfig> {
@@ -79,11 +85,11 @@ export function removeExplorerChartConfig(widgetId: string): void {
   }
 }
 
-export function setPendingExplorerChartConfig(config: SavedChartBuilderConfig): void {
-  pendingChartConfig = config
+export function setPendingExplorerChartConfig(payload: PendingExplorerChartConfig): void {
+  pendingChartConfig = payload
 }
 
-export function consumePendingExplorerChartConfig(): SavedChartBuilderConfig | null {
+export function consumePendingExplorerChartConfig(): PendingExplorerChartConfig | null {
   const next = pendingChartConfig
   pendingChartConfig = null
   return next
