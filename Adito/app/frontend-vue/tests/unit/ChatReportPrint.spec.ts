@@ -43,7 +43,7 @@ describe('modules/chat/components/ChatReportPrint', () => {
     expect(text('.rp-header')).toEqual(['Adito'])
     expect(root.textContent).not.toContain('Gerado pelo Adito')
     expect(text('.rp-cover-title')).toEqual(['Panorama de projetos'])
-    expect(root.querySelector('.rp-info')!.textContent).toContain('Pesquisa e Extensão IFES, versão 2026-11-01')
+    expect(root.querySelector('.rp-info')!.textContent).toContain('Pesquisa e Extensão IFES, versão 01/11/2026')
     expect(root.querySelector('.rp-info')!.textContent).toContain('0.2.0')
     expect(text('.rp-toc li')).toEqual(['1Projetos por área', '2Quantos projetos?', '3Seção quebrada', '4Projetos por ano', 'AConsultas utilizadas'])
     expect(text('.rp-h2')).toEqual(['1 Projetos por área', '2 Quantos projetos?', '3 Seção quebrada', '4 Projetos por ano', 'Apêndice A – Consultas utilizadas'])
@@ -56,7 +56,7 @@ describe('modules/chat/components/ChatReportPrint', () => {
       'Figura 2 – Projetos por ano',
     ])
     expect(text('.rp-note-warn')).toHaveLength(1)
-    expect(text('.rp-source')[0]).toBe('Fonte: Adito, Pesquisa e Extensão IFES, versão 2026-11-01.')
+    expect(text('.rp-source')[0]).toBe('Fonte: Adito, Pesquisa e Extensão IFES, versão 01/11/2026.')
     expect(text('.rp-sql pre')).toEqual(['SELECT 1', 'SELECT 2', 'SELECT 3', 'SELECT 4'])
     expect(root.querySelector('.rp-method-note')!.textContent).toContain('sem uso de IA')
   })

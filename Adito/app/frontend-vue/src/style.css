@@ -341,10 +341,17 @@
   background: color-mix(in srgb, var(--text-secondary) 35%, transparent);
 }
 
-/* Padrões de interação compartilhados do Adito. */
-:where(button, a, input, select, textarea, summary):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
+/* Padrões de interação compartilhados do Adito (em @layer base para não sobrescrever utilitários Tailwind). */
+@layer base {
+  :where(button, a, summary):focus-visible {
+    outline: 1.5px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    outline-offset: 2px;
+  }
+
+  :where(input, select, textarea):focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  }
 }
 
 button:not(:disabled), summary { cursor: pointer; }

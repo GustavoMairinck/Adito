@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-vue-next'
 import { columnLabel } from '@/common/utils/friendlyNames'
 import { formatValue, valueKind } from '@/common/utils/valueFormat'
+import { formatDateValue } from '@/modules/chat/utils/format'
 
 interface Props {
   data: Array<Record<string, unknown>>
@@ -91,6 +92,9 @@ const ariaSortFor = (key: string): 'ascending' | 'descending' | 'none' => {
 // Só dinheiro e percentual ganham formato; nulos viram "—"; demais valores aparecem como vieram.
 const cell = (key: string, value: unknown) => {
   if (isEmptyVal(value)) return '—'
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(?:[T\s]\d{2}:\d{2}.*)?$/.test(value.trim())) {
+    return formatDateValue(value.trim())
+  }
   const kind = valueKind(key)
   return kind === 'number' ? value : formatValue(value, kind, true)
 }

@@ -308,24 +308,15 @@ onBeforeUnmount(() => {
               @update:model-value="select($event || null)"
             />
           </div>
-          <div v-if="catalog.length && mode !== 'chart'" class="min-w-0 flex-1 sm:w-72">
-            <label id="explorer-table-label" class="eyebrow mb-1.5 block px-0.5">Tabela</label>
-            <ExplorerSelect
-              id="explorer-table"
-              v-model="tableName"
-              labelled-by="explorer-table-label"
-              :options="tableOptions"
-              placeholder="Selecione uma tabela"
-            />
-          </div>
           <button
-            class="btn-secondary flex h-[42px] w-[42px] shrink-0 items-center justify-center p-0 disabled:opacity-50"
-            aria-label="Recarregar tabelas"
-            title="Recarregar tabelas e registros da base (continua na tabela escolhida)"
+            type="button"
+            class="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-dark)] disabled:opacity-50"
+            title="Recarregar tabelas e registros da base"
             :disabled="catalogLoading"
             @click="initialize"
           >
-            <RefreshCw :size="18" :class="{ 'animate-spin': catalogLoading }" aria-hidden="true" />
+            <RefreshCw :size="15" :class="{ 'animate-spin': catalogLoading }" aria-hidden="true" />
+            Atualizar dados
           </button>
         </div>
       </header>
@@ -361,8 +352,8 @@ onBeforeUnmount(() => {
       </div>
 
       <template v-else>
-        <!-- Tabela, Gráfico e Consulta SQL numa barra só; as abas de consulta ficam dentro da tela Consulta SQL. -->
-        <div class="flex">
+        <!-- Tabela, Gráfico e Consulta SQL numa barra só; seletor de tabela ao lado quando aplicável. -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex shrink-0 gap-1 rounded-lg bg-surface-elevated p-1" role="group" aria-label="Visualização dos dados">
             <button :aria-pressed="mode === 'table'" :class="['flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors', mode === 'table' ? 'bg-surface text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary']" @click="mode = 'table'">
               <Table2 :size="15" aria-hidden="true" />
@@ -377,23 +368,60 @@ onBeforeUnmount(() => {
               Consulta SQL
             </button>
           </div>
+          <div v-if="catalog.length && mode !== 'chart'" class="flex min-w-0 flex-1 items-center justify-end gap-2 sm:flex-initial">
+            <label id="explorer-table-label" class="eyebrow shrink-0">Tabela</label>
+            <div class="min-w-0 flex-1 sm:w-72">
+              <ExplorerSelect
+                id="explorer-table"
+                v-model="tableName"
+                labelled-by="explorer-table-label"
+                :options="tableOptions"
+                placeholder="Selecione uma tabela"
+              />
+            </div>
+          </div>
         </div>
 
         <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div v-show="mode === 'sql'" class="mb-3 flex flex-wrap items-center gap-2">
           <div class="flex min-w-0 max-w-full gap-1 overflow-x-auto rounded-lg bg-surface-elevated p-1" role="tablist" aria-label="Abas de consulta">
             <div v-for="tab in sqlTabs" :key="tab.id" role="presentation" :class="tabClass(activeTab === tab.id)">
-              <input
+              <div
                 v-if="editingTab === tab.id"
-                v-model="editingName"
-                v-focus
-                maxlength="40"
-                :aria-label="`Nome de ${tab.label}`"
-                class="w-36 rounded border border-[var(--brand-primary)] bg-surface px-1.5 py-0.5 text-sm text-text-primary focus:outline-none"
-                @keydown.enter.prevent="saveRename"
-                @keydown.esc.prevent="editingTab = ''"
-                @blur="saveRename"
-              />
+                class="flex items-center gap-0.5 rounded-md border border-[var(--brand-primary)] bg-surface py-0.5 pl-2 pr-0.5 shadow-sm"
+                @click.stop
+              >
+                <input
+                  v-model="editingName"
+                  v-focus
+                  maxlength="40"
+                  :aria-label="`Nome de ${tab.label}`"
+                  class="w-32 bg-transparent text-sm text-text-primary focus:outline-none focus:shadow-none focus-visible:shadow-none"
+                  @keydown.enter.prevent="saveRename"
+                  @keydown.esc.prevent="editingTab = ''"
+                  @blur="saveRename"
+                />
+                <button
+                  type="button"
+                  class="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-[var(--brand-primary)] transition-colors hover:bg-[var(--accent-light)] dark:text-[#68d388] dark:hover:bg-[#2B7A42]/20"
+                  aria-label="Confirmar nome da consulta"
+                  title="Confirmar (Enter)"
+                  @mousedown.prevent
+                  @click="saveRename"
+                >
+                  <Check :size="13" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  class="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-elevated hover:text-text-primary"
+                  aria-label="Cancelar edição do nome"
+                  title="Cancelar (Esc)"
+                  @mousedown.prevent
+                  @click="editingTab = ''"
+                >
+                  <X :size="13" aria-hidden="true" />
+                </button>
+              </div>
               <button
                 v-else
                 :id="`tab-${tab.id}`"
@@ -419,6 +447,7 @@ onBeforeUnmount(() => {
                 <Pencil :size="12" aria-hidden="true" />
               </button>
               <button
+                v-if="editingTab !== tab.id"
                 type="button"
                 class="rounded p-0.5 text-text-muted opacity-60 transition hover:bg-surface-elevated hover:text-text-primary group-hover:opacity-100"
                 :aria-label="`Fechar ${tab.label}`"

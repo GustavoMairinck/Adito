@@ -10,7 +10,7 @@
  * - coluna de identificador (id, id_*, *_id, codigo…) nunca vira série nem divide o eixo com outra.
  */
 
-const TIME_KEY = /^(ano|anos|mes|m[eê]s|dia|data|trimestre|semestre|periodo|per[ií]odo|year|month|quarter|date)$|^(ano|mes|data|trimestre|semestre|year|month)_|_(ano|mes|data|year|month)$/i
+const TIME_KEY = /^(ano|anos|mes|m[eê]s|dia|data|trimestre|semestre|periodo|per[ií]odo|year|month|quarter|date)$|^(ano|mes|data|trimestre|semestre|year|month)[\s_]|[\s_](ano|mes|data|year|month)$/i
 
 /** Número de verdade: "2024" e 12.5 sim; "2024-01-01" e "PIBIC" não. */
 export function parseStrictNumber(value: unknown): number | null {

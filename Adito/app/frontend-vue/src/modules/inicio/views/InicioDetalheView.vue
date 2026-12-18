@@ -19,6 +19,7 @@ import {
 } from 'lucide-vue-next'
 import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
 import { openExternalUrl } from '@/common/utils/externalUrl'
+import { formatDateValue } from '@/modules/chat/utils/format'
 import InicioPortalNav from '../components/InicioPortalNav.vue'
 import { useInicioDetalhe } from '../composables/useInicioPortal'
 import type { PortalDetailKey } from '../types'
@@ -98,11 +99,12 @@ function fmtMoney(val: unknown): string {
           type="button"
           data-testid="inicio-atualizar-btn"
           :disabled="loading"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-3 py-2 text-xs font-medium text-text-secondary shadow-xs transition-colors hover:bg-surface-elevated hover:text-text-primary disabled:opacity-50"
+          title="Recarregar indicadores e dados da base"
+          class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-dark)] disabled:opacity-50"
           @click="load"
         >
           <RefreshCw :class="['h-3.5 w-3.5', { 'animate-spin': loading }]" />
-          Atualizar
+          Atualizar dados
         </button>
       </header>
 
@@ -134,7 +136,7 @@ function fmtMoney(val: unknown): string {
         </p>
         <RouterLink
           :to="parentInfo.to"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
+          class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-dark)]"
         >
           <ArrowLeft class="h-3.5 w-3.5" />
           Voltar para {{ parentInfo.label }}
@@ -183,7 +185,7 @@ function fmtMoney(val: unknown): string {
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="detalhe-link-lattes"
-                class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white hover:opacity-90"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-dark)]"
                 @click.prevent="openExternalUrl(d.lattes_url, $event.currentTarget as HTMLElement)"
               >
                 Currículo Lattes
@@ -194,7 +196,7 @@ function fmtMoney(val: unknown): string {
                 :href="d.url_cnpq"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white hover:opacity-90"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-dark)]"
                 @click.prevent="openExternalUrl(d.url_cnpq, $event.currentTarget as HTMLElement)"
               >
                 Espelho CNPq
@@ -206,7 +208,7 @@ function fmtMoney(val: unknown): string {
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="detalhe-link-doi"
-                class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white hover:opacity-90"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-dark)]"
                 @click.prevent="openExternalUrl(d.doi_url, $event.currentTarget as HTMLElement)"
               >
                 Abrir DOI
@@ -217,7 +219,7 @@ function fmtMoney(val: unknown): string {
                 :href="d.url_detalhe"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white hover:opacity-90"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-dark)]"
                 @click.prevent="openExternalUrl(d.url_detalhe, $event.currentTarget as HTMLElement)"
               >
                 Página oficial da ação
@@ -237,7 +239,7 @@ function fmtMoney(val: unknown): string {
           <div v-if="tipo === 'pesquisador'" class="space-y-2 text-sm text-text-secondary">
             <p>
               <strong class="text-text-primary">{{ d.titulacao || 'Titulação não informada' }}</strong>
-              <span v-if="d.data_atualizacao_cv"> · CV atualizado em {{ d.data_atualizacao_cv }}</span>
+              <span v-if="d.data_atualizacao_cv"> · CV atualizado em {{ formatDateValue(d.data_atualizacao_cv) }}</span>
             </p>
             <p v-if="!d.tem_lattes" class="inline-flex items-center gap-1.5 text-xs text-text-secondary">
               <Info class="h-3.5 w-3.5" />
@@ -260,7 +262,7 @@ function fmtMoney(val: unknown): string {
           <div v-else-if="tipo === 'projeto'" class="flex flex-wrap gap-x-5 gap-y-1 text-xs text-text-secondary">
             <span v-if="d.natureza">Natureza: <strong class="text-text-primary">{{ d.natureza }}</strong></span>
             <span v-if="d.parecer">Parecer: <strong class="text-text-primary">{{ d.parecer }}</strong></span>
-            <span v-if="d.ano_inicio">Período: <strong class="text-text-primary">{{ d.data_inicio || d.ano_inicio }} – {{ d.data_fim || d.ano_fim || 'em andamento' }}</strong></span>
+            <span v-if="d.ano_inicio">Período: <strong class="text-text-primary">{{ d.data_inicio ? formatDateValue(d.data_inicio) : d.ano_inicio }} – {{ d.data_fim ? formatDateValue(d.data_fim) : (d.ano_fim || 'em andamento') }}</strong></span>
             <span v-if="d.grande_area">Grande área: <strong class="text-text-primary">{{ d.grande_area }}</strong></span>
           </div>
 
@@ -283,7 +285,7 @@ function fmtMoney(val: unknown): string {
           <div v-else-if="tipo === 'extensao'" class="flex flex-wrap gap-x-5 gap-y-1 text-xs text-text-secondary">
             <span v-if="d.tipo_acao">Tipo: <strong class="text-text-primary">{{ d.tipo_acao }}</strong></span>
             <span v-if="d.natureza">Natureza: <strong class="text-text-primary">{{ d.natureza }}</strong></span>
-            <span v-if="d.ano_cadastro">Cadastro: <strong class="text-text-primary">{{ d.data_cadastro || d.ano_cadastro }}</strong></span>
+            <span v-if="d.ano_cadastro">Cadastro: <strong class="text-text-primary">{{ d.data_cadastro ? formatDateValue(d.data_cadastro) : d.ano_cadastro }}</strong></span>
             <span v-if="d.processo">Processo: <strong class="text-text-primary">{{ d.processo }}</strong></span>
             <span v-if="d.orgao_fomento">Fomento: <strong class="text-text-primary">{{ d.orgao_fomento }}</strong></span>
             <span>Relatório aprovado: <strong class="text-text-primary">{{ d.relatorio_aprovado ? 'Sim' : 'Pendente' }}</strong></span>
@@ -427,7 +429,7 @@ function fmtMoney(val: unknown): string {
             <h2 class="text-sm font-semibold text-text-primary">Orientadores</h2>
             <div class="flex flex-wrap gap-2">
               <template v-for="(o, idx) in d.orientadores" :key="idx">
-                <RouterLink v-if="o.id" :to="`/inicio/pesquisadores/${o.id}`" class="rounded-lg bg-accent/10 px-3 py-1.5 text-xs font-medium text-accent hover:bg-accent/20">
+                <RouterLink v-if="o.id" :to="`/inicio/pesquisadores/${o.id}`" class="rounded-lg border border-[var(--brand-primary)]/30 bg-[var(--accent-light)] px-3 py-1.5 text-xs font-semibold text-[var(--brand-primary)] transition-colors hover:border-[var(--brand-primary)]/65 hover:bg-[#d5e7dc] hover:text-[var(--brand-dark)] dark:border-[#68d388]/30 dark:bg-[#2B7A42]/20 dark:text-[#68d388] dark:hover:border-[#68d388]/65 dark:hover:bg-[#2B7A42]/35 dark:hover:text-[#8de0a8]">
                   {{ o.nome }}
                 </RouterLink>
                 <span v-else class="rounded-lg bg-surface-elevated px-3 py-1.5 text-xs text-text-primary">{{ o.nome }}</span>

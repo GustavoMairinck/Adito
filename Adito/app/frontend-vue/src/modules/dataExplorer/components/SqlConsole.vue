@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { BarChart2, Check, Loader2, Pin, Play, Table2 } from 'lucide-vue-next'
+import { computed, onMounted, ref, watch, type Component } from 'vue'
+import { AreaChart, BarChart2, BarChartHorizontal, Check, Loader2, PieChart, Pin, Play, Table2, TrendingUp } from 'lucide-vue-next'
 import { CoreError, call } from '@/common/api/core'
 import ChatPinModal from '@/modules/chat/components/ChatPinModal.vue'
 import ChatResultChart from '@/modules/chat/components/ChatResultChart.vue'
@@ -8,7 +8,6 @@ import { buildChart, isScalarResultData } from '@/modules/chat/composables/useCh
 import { CHAT_CHART_TYPES, canUsePie, defaultChartType, type ChatChartType } from '@/modules/chat/utils/chartType'
 import { usePersonalDashboard } from '@/modules/dashboard/composables/usePersonalDashboard'
 import DataTable from './DataTable.vue'
-import ExplorerSelect from './ExplorerSelect.vue'
 import type { DataValue } from '../types'
 
 const props = defineProps<{
@@ -46,10 +45,15 @@ const scalarValue = computed(() => {
 })
 const chart = computed(() => (result.value && !scalar.value ? buildChart(result.value.rows as Record<string, any>[]) : null))
 const columns = computed(() => result.value?.columns.map(name => ({ name, type: '' })) ?? [])
+const CHART_ICONS: Record<ChatChartType, Component> = {
+  bar: BarChart2,
+  horizontal_bar: BarChartHorizontal,
+  line: TrendingUp,
+  area: AreaChart,
+  pie: PieChart,
+}
 // Pizza só com uma série, sem negativos e com algum valor positivo, como no chat.
-const chartOptions = computed(() => CHAT_CHART_TYPES
-  .filter(type => type.value !== 'pie' || canUsePie(chart.value?.series))
-  .map(type => ({ value: type.value, label: type.label })))
+const pieAvailable = computed(() => canUsePie(chart.value?.series))
 
 // Trocar de base invalida o resultado: fixar no painel salvaria a consulta da base antiga na nova.
 watch(() => props.contextoId, (nextId) => {
@@ -159,15 +163,32 @@ async function savePin() {
           <span v-if="result.truncated" class="text-text-muted">· mostrando as primeiras 1.000</span>
         </p>
         <div class="flex flex-wrap items-center gap-2">
-          <ExplorerSelect
+          <div
             v-if="!scalar && view === 'chart'"
-            :id="`${id}-chart-type`"
-            :model-value="chartType"
-            :options="chartOptions"
-            size="sm"
-            class="w-44"
-            @update:model-value="chartType = $event as ChatChartType"
-          />
+            class="flex items-center gap-0.5 rounded-lg bg-surface-elevated p-1"
+            role="group"
+            aria-label="Tipo de gráfico"
+          >
+            <button
+              v-for="option in CHAT_CHART_TYPES"
+              :key="option.value"
+              type="button"
+              :disabled="option.value === 'pie' && !pieAvailable"
+              :aria-label="option.label"
+              :aria-pressed="chartType === option.value"
+              :title="option.value === 'pie' && !pieAvailable ? 'Pizza disponível apenas com uma série de valores positivos' : option.label"
+              :class="[
+                'rounded-md p-1.5 transition-all',
+                chartType === option.value
+                  ? 'border border-border-subtle bg-surface text-accent shadow-xs'
+                  : 'border border-transparent text-text-secondary hover:bg-surface/60 hover:text-text-primary',
+                option.value === 'pie' && !pieAvailable ? 'cursor-not-allowed opacity-40 hover:bg-transparent hover:text-text-secondary' : 'cursor-pointer'
+              ]"
+              @click="chartType = option.value"
+            >
+              <component :is="CHART_ICONS[option.value]" :size="15" aria-hidden="true" />
+            </button>
+          </div>
           <div v-if="!scalar && chart" class="flex gap-1 rounded-lg bg-surface-elevated p-1" role="group" aria-label="Visualização do resultado">
             <button
               type="button"

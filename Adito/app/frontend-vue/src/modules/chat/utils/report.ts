@@ -2,6 +2,7 @@ import type { ChatMessage, ChatReport, ChatReportSection, FieldFormat } from '@/
 import { canUsePie, initialChartType, isChatChartType, type ChatChartType } from '@/modules/chat/utils/chartType'
 import { buildChart, isScalarResultData } from '@/modules/chat/composables/useChatApi'
 import { formatFieldValue } from '@/modules/chat/utils/format'
+import { formatBaseVersion } from '@/modules/chat/utils/historyGroups'
 
 export const REPORT_MAX_SECTIONS = 20
 export const REPORT_TABLE_LIMIT = 20
@@ -83,12 +84,12 @@ export function formatDateTime(iso: string): string {
   return date.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
-/** Nome sugerido do PDF (FR18): `Relatório - <título> - <AAAA-MM-DD>`. */
+/** Nome sugerido do PDF (FR18): `Relatório - <título> - <DD-MM-AAAA>`. */
 export function reportFileName(title: string, iso: string): string {
   const date = new Date(iso)
   const day = Number.isNaN(date.getTime())
     ? iso.slice(0, 10)
-    : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    : `${String(date.getDate()).padStart(2, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${date.getFullYear()}`
   const safeTitle = title.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Relatório'
   return `Relatório - ${safeTitle} - ${day}`
 }
@@ -109,7 +110,8 @@ export function reportToMarkdown(report: ChatReport, dataVersion?: string | null
   const lines = [`# ${report.title}`, '']
   lines.push(`Gerado pelo Adito em ${formatDateTime(report.generatedAt)}`)
   if (report.contextoNome) lines.push(`Contexto: ${report.contextoNome}`)
-  if (dataVersion) lines.push(`Versão dos dados: ${dataVersion}`)
+  const versionLabel = formatBaseVersion(dataVersion) || dataVersion
+  if (versionLabel) lines.push(`Versão dos dados: ${versionLabel}`)
   report.sections.forEach((section, index) => {
     lines.push('', `## ${index + 1}. ${section.title}`, '')
     const view = sectionView(section, report.loaded)

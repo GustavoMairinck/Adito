@@ -25,7 +25,7 @@ test.describe('Explorar dados', () => {
     await expect(page.getByRole('checkbox', { name: 'ID do projeto' })).toHaveCount(0)
 
     // Recarregar continua na tabela escolhida, em vez de voltar para a primeira.
-    await page.getByRole('button', { name: 'Recarregar tabelas' }).click()
+    await page.getByRole('button', { name: 'Atualizar dados' }).click()
     await expect(page.locator('#explorer-table')).toContainText('Projetos de Pesquisa')
     await expect(consulta.getByText('1 – 25 de 33')).toBeVisible()
 

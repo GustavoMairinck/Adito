@@ -345,7 +345,7 @@ describe('useAtualizacoes', () => {
     expect(api.dadosInstalar).toHaveBeenCalledTimes(1)
     expect(a.dadosReloadSeq.value).toBe(1)
     expect(a.ultimaVersaoDadosAtualizada.value).toBe('2026-11-22')
-    expect(a.toastDadosAtualizados.value).toContain('2026-11-22')
+    expect(a.toastDadosAtualizados.value).toContain('22/11/2026')
   })
 
   it('não tenta instalar dados.db automaticamente quando precisa_chave é true', async () => {

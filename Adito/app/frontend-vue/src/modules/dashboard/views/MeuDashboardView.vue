@@ -11,6 +11,7 @@ import {
   Code2,
   Compass,
   Copy,
+  FileText,
   GripVertical,
   Info,
   LayoutGrid,
@@ -36,8 +37,10 @@ import AppSelect, { type AppSelectOption } from '@/common/components/AppSelect.v
 import ConfirmModal from '@/common/components/feedback/ConfirmModal.vue'
 import ChatSingleRecordCard from '@/modules/chat/components/ChatSingleRecordCard.vue'
 import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
+import { useContextos } from '@/common/composables/useContextos'
 import { useFontScale } from '@/common/composables/useFontScale'
 import { usePersonalDashboard, type Widget } from '@/modules/dashboard/composables/usePersonalDashboard'
+import DashboardReportModal, { type DashboardReportWidgetItem } from '@/modules/dashboard/components/DashboardReportModal.vue'
 import WidgetTable from '@/modules/dashboard/components/WidgetTable.vue'
 import {
   getExplorerChartConfig,
@@ -1442,6 +1445,35 @@ const openInChartBuilder = (widget: Widget) => {
   router.push('/explorar')
 }
 
+const { contextos, selectedId: selectedContextoId, loadContextos } = useContextos()
+const activeContextoNome = computed(() =>
+  contextos.value.find((c) => c.id === selectedContextoId.value)?.name ?? null,
+)
+const reportModalOpen = ref(false)
+
+onMounted(() => {
+  void loadContextos()
+})
+
+const reportEligibleWidgets = computed<DashboardReportWidgetItem[]>(() => {
+  const ordered = [...layout.value].sort((a: any, b: any) => (a.y - b.y) || (a.x - b.x))
+  return ordered
+    .map((entry: any) => entry.widget as Widget)
+    .filter((widget: Widget) => {
+      const raw = widgetData.value[widget.id]
+      return Array.isArray(raw) && raw.length > 0 && !widgetError(widget)
+    })
+    .map((widget: Widget) => ({
+      id: widget.id,
+      title: widget.title,
+      chartType: widget.chart_type,
+      sql: widget.sql_validated || '',
+      rows: widget.chart_type === 'metric_card' || isSingleRecordWidget(widget)
+        ? (widgetData.value[widget.id] as Array<Record<string, any>>)
+        : (getProcessedData(widget) as Array<Record<string, any>>),
+    }))
+})
+
 const sqlModal = ref<{ isOpen: boolean; title: string; sql: string }>({
   isOpen: false,
   title: '',
@@ -2077,7 +2109,7 @@ const getChartPixelHeight = (item: any): number => {
       <div v-if="widgets.length > 0" class="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--brand-primary)]/40 bg-[var(--accent-light)] px-3 text-xs font-semibold text-[var(--brand-primary)] transition-colors hover:bg-[var(--brand-primary)] hover:text-white dark:border-[#68d388]/40 dark:bg-[#2B7A42]/20 dark:text-[#68d388] dark:hover:bg-[#2B7A42] dark:hover:text-white"
+          class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--brand-primary)]/30 bg-[var(--accent-light)] px-3 text-xs font-semibold text-[var(--brand-primary)] transition-colors hover:border-[var(--brand-primary)]/65 hover:bg-[#d5e7dc] hover:text-[var(--brand-dark)] dark:border-[#68d388]/30 dark:bg-[#2B7A42]/20 dark:text-[#68d388] dark:hover:border-[#68d388]/65 dark:hover:bg-[#2B7A42]/35 dark:hover:text-[#8de0a8]"
           title="Organiza indicadores, gráficos e tabelas automaticamente da forma mais equilibrada"
           @click="applyAutoLayout"
         >
@@ -2092,12 +2124,12 @@ const getChartPixelHeight = (item: any): number => {
             aria-label="Padrões de layout"
             aria-haspopup="listbox"
             :aria-expanded="presetsMenuOpen"
-            class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border-standard bg-surface px-3 text-xs font-medium text-text-primary transition-colors hover:bg-surface-elevated"
+            class="group inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border-standard bg-surface px-3 text-xs font-medium text-text-primary transition-colors hover:border-[var(--brand-primary)]/45 hover:bg-surface-elevated hover:text-[var(--brand-primary)] dark:hover:text-[#68d388]"
             @click="presetsMenuOpen = !presetsMenuOpen"
           >
-            <LayoutGrid class="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
+            <LayoutGrid class="h-3.5 w-3.5 shrink-0 text-text-muted transition-colors group-hover:text-[var(--brand-primary)] dark:group-hover:text-[#68d388]" aria-hidden="true" />
             <span>{{ selectedPresetLabel }}</span>
-            <ChevronDown :class="['h-3.5 w-3.5 text-text-muted transition-transform', presetsMenuOpen ? 'rotate-180' : '']" aria-hidden="true" />
+            <ChevronDown :class="['h-3.5 w-3.5 text-text-muted transition-all group-hover:text-[var(--brand-primary)] dark:group-hover:text-[#68d388]', presetsMenuOpen ? 'rotate-180' : '']" aria-hidden="true" />
           </button>
 
           <transition
@@ -2140,6 +2172,17 @@ const getChartPixelHeight = (item: any): number => {
             </ul>
           </transition>
         </div>
+
+        <button
+          type="button"
+          :disabled="reportEligibleWidgets.length === 0"
+          class="group inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border-standard bg-surface px-3 text-xs font-medium text-text-primary transition-colors hover:border-[var(--brand-primary)]/45 hover:bg-surface-elevated hover:text-[var(--brand-primary)] disabled:cursor-not-allowed disabled:opacity-45 dark:hover:text-[#68d388]"
+          :title="reportEligibleWidgets.length > 0 ? 'Escolher cards do painel e gerar relatório em PDF' : 'Aguarde os dados dos cards carregarem para gerar o relatório'"
+          @click="reportModalOpen = true"
+        >
+          <FileText class="h-3.5 w-3.5 shrink-0 text-text-muted transition-colors group-hover:text-[var(--brand-primary)] dark:group-hover:text-[#68d388]" aria-hidden="true" />
+          <span>Gerar relatório</span>
+        </button>
       </div>
     </div>
 
@@ -2244,7 +2287,7 @@ const getChartPixelHeight = (item: any): number => {
                   type="text"
                   maxlength="120"
                   aria-label="Novo título do card"
-                  class="widget-title-input min-w-0 flex-1 bg-transparent py-0.5 text-sm font-semibold text-text-primary outline-none"
+                  class="widget-title-input min-w-0 flex-1 bg-transparent py-0.5 text-sm font-semibold text-text-primary outline-none focus:shadow-none focus-visible:shadow-none"
                   @keydown.enter.prevent="saveEditingTitle(item.widget)"
                   @keydown.escape.prevent="cancelEditingTitle"
                   @blur="saveEditingTitle(item.widget)"
@@ -2306,7 +2349,7 @@ const getChartPixelHeight = (item: any): number => {
             <button
               v-if="hasExplorerChartConfig(item.widget.id)"
               type="button"
-              class="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[var(--brand-primary)]/30 bg-[var(--accent-light)] px-2 py-1.5 text-xs font-semibold text-[var(--brand-primary)] transition-colors hover:bg-[var(--brand-primary)] hover:text-white dark:border-[#68d388]/30 dark:bg-[#2B7A42]/20 dark:text-[#68d388] dark:hover:bg-[#2B7A42] dark:hover:text-white"
+              class="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[var(--brand-primary)]/30 bg-[var(--accent-light)] px-2 py-1.5 text-xs font-semibold text-[var(--brand-primary)] transition-colors hover:border-[var(--brand-primary)]/65 hover:bg-[#d5e7dc] hover:text-[var(--brand-dark)] dark:border-[#68d388]/30 dark:bg-[#2B7A42]/20 dark:text-[#68d388] dark:hover:border-[#68d388]/65 dark:hover:bg-[#2B7A42]/35 dark:hover:text-[#8de0a8]"
               title="Editar este gráfico no Construtor do Explorar Dados"
               aria-label="Editar gráfico"
               @click="openInChartBuilder(item.widget)"
@@ -2395,7 +2438,7 @@ const getChartPixelHeight = (item: any): number => {
             <div class="flex flex-wrap justify-center gap-2 pt-1">
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-md bg-[var(--brand-primary)] px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+                class="btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold"
                 @click="askAgainInChat(item.widget)"
               >
                 <MessageSquare class="h-3.5 w-3.5" aria-hidden="true" />
@@ -2444,7 +2487,7 @@ const getChartPixelHeight = (item: any): number => {
                   :class="[
                     'rounded-md px-2.5 py-0.5 font-semibold transition-colors',
                     getSingleRecordMode(item.widget.id) === 'card'
-                      ? 'bg-[var(--brand-primary)] text-white'
+                      ? 'bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-dark)] dark:hover:bg-[#1E5E3A]'
                       : 'text-text-secondary hover:text-text-primary'
                   ]"
                   @click="singleRecordViewMode[item.widget.id] = 'card'"
@@ -2457,7 +2500,7 @@ const getChartPixelHeight = (item: any): number => {
                   :class="[
                     'rounded-md px-2.5 py-0.5 font-semibold transition-colors',
                     getSingleRecordMode(item.widget.id) === 'table'
-                      ? 'bg-[var(--brand-primary)] text-white'
+                      ? 'bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-dark)] dark:hover:bg-[#1E5E3A]'
                       : 'text-text-secondary hover:text-text-primary'
                   ]"
                   @click="singleRecordViewMode[item.widget.id] = 'table'"
@@ -2499,7 +2542,7 @@ const getChartPixelHeight = (item: any): number => {
             :ref="(el) => registerChartSlot(item.widget.id, el)"
             role="img"
             :aria-label="`Gráfico: ${item.widget.title}`"
-            class="relative min-h-0 flex-1 w-full overflow-hidden"
+            class="relative min-h-0 flex-1 w-full overflow-visible"
           >
             <div class="absolute inset-0 flex items-center justify-center">
               <VueApexCharts
@@ -2600,7 +2643,7 @@ const getChartPixelHeight = (item: any): number => {
           <button
             v-if="hasOthersOption(item.widget)"
             type="button"
-            class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--brand-primary)] bg-[var(--brand-primary)] px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-light)] hover:text-[var(--brand-primary)] dark:hover:bg-[#2B7A42]/25 dark:hover:text-[#68d388]"
+            class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-white/12 bg-[var(--brand-primary)] px-2.5 py-1 text-xs font-semibold text-white transition-all hover:bg-[var(--brand-dark)] active:scale-[0.98] dark:hover:bg-[#1E5E3A]"
             @click="expandedWidgets[item.widget.id] = !expandedWidgets[item.widget.id]"
           >
             {{ expandedWidgets[item.widget.id] ? 'Agrupar menores em "Outros"' : `Mostrar todas (${getWidgetRawRowCount(item.widget.id)})` }}
@@ -2627,6 +2670,13 @@ const getChartPixelHeight = (item: any): number => {
       cancel-text="Cancelar"
       @close="deleteModal = { isOpen: false, widgetId: null }"
       @confirm="confirmDelete"
+    />
+
+    <DashboardReportModal
+      :is-open="reportModalOpen"
+      :widgets="reportEligibleWidgets"
+      :contexto-nome="activeContextoNome"
+      @close="reportModalOpen = false"
     />
 
     <!-- Modal de visualização da consulta SQL do card -->

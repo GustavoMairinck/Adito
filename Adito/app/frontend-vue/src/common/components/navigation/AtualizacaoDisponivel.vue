@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowRight, Database, Download, Loader2, X } from 'lucide-vue-next'
 import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
+import { formatBaseVersion } from '@/modules/chat/utils/historyGroups'
 
 /**
  * Aviso no rodapé da barra lateral com diálogo centralizado de atualizações disponíveis.
@@ -232,7 +233,7 @@ onBeforeUnmount(() => {
                   <span>Dados novos</span>
                 </div>
                 <p class="mt-1.5 text-xs leading-relaxed text-text-secondary">
-                  Versão {{ dadosNovos.versao }} ({{ tamanhoMb(dadosNovos.tamanho) }}). Não precisa reinstalar o aplicativo.
+                  Versão {{ formatBaseVersion(dadosNovos.versao) || dadosNovos.versao }} ({{ tamanhoMb(dadosNovos.tamanho) }}). Não precisa reinstalar o aplicativo.
                 </p>
                 <form class="mt-3 flex flex-col gap-2" @submit.prevent="atualizarDados">
                   <template v-if="dadosNovos.precisa_chave">
@@ -249,7 +250,7 @@ onBeforeUnmount(() => {
                   <button
                     v-if="temAmbasAtualizacoes"
                     type="submit"
-                    class="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--brand-primary)]/40 bg-[var(--accent-light)] px-4 py-2 text-xs font-semibold text-[var(--brand-primary)] transition-colors hover:bg-[var(--brand-primary)] hover:text-white disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#68d388]/40 dark:bg-[#2B7A42]/20 dark:text-[#68d388] dark:hover:bg-[#2B7A42] dark:hover:text-white"
+                    class="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--brand-primary)]/30 bg-[var(--accent-light)] px-4 py-2 text-xs font-semibold text-[var(--brand-primary)] transition-colors hover:border-[var(--brand-primary)]/65 hover:bg-[#d5e7dc] hover:text-[var(--brand-dark)] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#68d388]/30 dark:bg-[#2B7A42]/20 dark:text-[#68d388] dark:hover:border-[#68d388]/65 dark:hover:bg-[#2B7A42]/35 dark:hover:text-[#8de0a8]"
                     :disabled="!podeAtualizarDados"
                   >
                     <template v-if="instalandoDados">

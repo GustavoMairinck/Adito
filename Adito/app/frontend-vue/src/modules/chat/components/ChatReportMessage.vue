@@ -15,6 +15,7 @@ import {
 } from '@/modules/chat/utils/report'
 import { dadosStatus } from '@/common/api/atualizacoes'
 import { useAtualizacoes } from '@/common/composables/useAtualizacoes'
+import { formatBaseVersion } from '@/modules/chat/utils/historyGroups'
 
 const props = defineProps<{
   message: ChatMessage
@@ -26,6 +27,7 @@ const views = computed(() => report.value.sections.map(section => sectionView(se
 const entries = computed(() => report.value.sections.map((section, index) => ({ section, view: views.value[index], index })))
 const openSql = ref<Record<number, boolean>>({})
 const dataVersion = ref<string | null>(null)
+const formattedDataVersion = computed(() => formatBaseVersion(dataVersion.value) || dataVersion.value)
 const appVersion = ref<string | null>(null)
 const isCopied = ref(false)
 const printing = ref(false)
@@ -179,7 +181,7 @@ onBeforeUnmount(() => {
           <p class="mt-1 text-xs text-text-secondary">
             Gerado em {{ formatDateTime(report.generatedAt) }}
             <template v-if="report.contextoNome"> · {{ report.contextoNome }}</template>
-            <template v-if="dataVersion"> · Dados de {{ dataVersion }}</template>
+            <template v-if="formattedDataVersion"> · Dados de {{ formattedDataVersion }}</template>
             · {{ report.sections.length }} {{ report.sections.length === 1 ? 'seção' : 'seções' }}
           </p>
           <p class="mt-1 text-xs text-text-muted">Números calculados diretamente dos dados atuais, sem uso de IA.</p>

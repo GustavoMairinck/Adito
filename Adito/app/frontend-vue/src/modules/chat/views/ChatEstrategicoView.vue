@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { AlertCircle, CheckCircle2, RefreshCw } from 'lucide-vue-next'
+import { AlertCircle, CheckCircle2, RefreshCw, X } from 'lucide-vue-next'
 
 import { exportarTabela } from '@/common/api/export'
 import { useToast } from '@/common/composables/useToast'
@@ -230,10 +230,22 @@ watch(() => {
   return [messages.value.length, last?.id, last?.text?.length, last?.trace?.steps.length, last?.trace?.steps.at(-1)?.details?.length].join('|')
 }, scrollToBottom)
 watch(isCurrentConvLoading, scrollToBottom)
-watch(reportFormOpen, open => { if (open) scrollToBottom() })
+const onReportModalKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Escape' && reportFormOpen.value) {
+    reportFormOpen.value = false
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('keydown', onReportModalKeydown)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onReportModalKeydown)
+})
 
 const cancelCurrentQuestion = () => {
-  if (pinModalOpen.value) return
+  if (pinModalOpen.value || reportFormOpen.value) return
   if (!currentConvId.value || !isCurrentConvLoading.value) return
   cancelStream(currentConvId.value)
 }
@@ -595,20 +607,37 @@ const handleExport = async ({ message, format }: { message: ChatMessage; format:
           @export="handleExport"
           @suggest="sendQuestion($event)"
           @chart-type="rememberChartType"
-        >
-          <template #after-messages>
-            <ChatReportForm
-              v-if="reportFormOpen && reportOptions.length"
-              :key="currentConvId ?? 'none'"
-              :options="reportOptions"
-              :default-title="currentConversation?.title || 'Relatório'"
-              :saving="reportSaving"
-              :error="reportError"
-              @cancel="reportFormOpen = false"
-              @generate="generateReport"
-            />
-          </template>
-        </ChatConversation>
+        />
+        <Teleport to="body">
+          <div
+            v-if="reportFormOpen && reportOptions.length"
+            class="fixed inset-0 z-[85] flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Criar relatório"
+            @click.self="reportFormOpen = false"
+          >
+            <div class="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl">
+              <button
+                type="button"
+                class="absolute right-4 top-4 z-10 cursor-pointer rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-elevated hover:text-text-primary"
+                aria-label="Fechar relatório"
+                @click="reportFormOpen = false"
+              >
+                <X class="h-4 w-4" />
+              </button>
+              <ChatReportForm
+                :key="currentConvId ?? 'none'"
+                :options="reportOptions"
+                :default-title="currentConversation?.title || 'Relatório'"
+                :saving="reportSaving"
+                :error="reportError"
+                @cancel="reportFormOpen = false"
+                @generate="generateReport"
+              />
+            </div>
+          </div>
+        </Teleport>
         <div
           v-if="healthOnline === false"
           role="alert"

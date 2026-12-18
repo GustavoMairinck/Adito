@@ -109,11 +109,12 @@ const activeAvisos = computed<string[]>(() => {
           type="button"
           data-testid="inicio-atualizar-btn"
           :disabled="loadingTab"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-3 py-2 text-xs font-medium text-text-secondary shadow-xs transition-colors hover:bg-surface-elevated hover:text-text-primary disabled:opacity-50"
+          title="Recarregar indicadores e dados da base"
+          class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-dark)] disabled:opacity-50"
           @click="handleRefresh"
         >
           <RefreshCw :class="['h-3.5 w-3.5', { 'animate-spin': loadingTab }]" />
-          Atualizar
+          Atualizar dados
         </button>
       </header>
 

@@ -12,6 +12,7 @@ import {
   type DadosStatus,
 } from '@/common/api/atualizacoes'
 import { useChatApi } from '@/modules/chat/composables/useChatApi'
+import { formatBaseVersion } from '@/modules/chat/utils/historyGroups'
 
 /**
  * Estado único (compartilhado entre a barra lateral, layout principal, configurações e views)
@@ -106,8 +107,9 @@ function fecharToastDados() {
 
 function mostrarToastDados(versao: string | null) {
   limparToastTimer()
-  toastDadosAtualizados.value = versao
-    ? `Dados atualizados para a versão ${versao}`
+  const versaoFormatada = formatBaseVersion(versao) || versao
+  toastDadosAtualizados.value = versaoFormatada
+    ? `Dados atualizados para a versão ${versaoFormatada}`
     : 'Dados atualizados com sucesso'
   toastTimerId = setTimeout(() => {
     toastDadosAtualizados.value = null

@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { ArrowDown, ArrowUp, Database } from 'lucide-vue-next'
 import type { DataColumn, DataValue } from '../types'
+import { formatDateValue } from '@/modules/chat/utils/format'
 
 const props = defineProps<{
   rows: Record<string, DataValue>[]
@@ -25,6 +26,9 @@ function toggleCell(key: string) {
 const formatValue = (value: DataValue) => {
   if (value === null) return '—'
   if (typeof value === 'boolean') return value ? 'Sim' : 'Não'
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(?:[T\s]\d{2}:\d{2}.*)?$/.test(value.trim())) {
+    return formatDateValue(value.trim())
+  }
   return String(value)
 }
 </script>
