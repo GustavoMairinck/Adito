@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { BarChart2, Check, Loader2, Pin, Play, Table2 } from 'lucide-vue-next'
 import { CoreError, call } from '@/common/api/core'
 import ChatPinModal from '@/modules/chat/components/ChatPinModal.vue'
@@ -11,7 +11,13 @@ import DataTable from './DataTable.vue'
 import ExplorerSelect from './ExplorerSelect.vue'
 import type { DataValue } from '../types'
 
-const props = defineProps<{ id: string; contextoId: string; tables: string[] }>()
+const props = defineProps<{
+  id: string
+  contextoId: string
+  tables: string[]
+  initialSql?: string
+  autoRun?: boolean
+}>()
 
 interface SqlResult {
   columns: string[]
@@ -20,7 +26,7 @@ interface SqlResult {
   sql: string
 }
 
-const sql = ref('')
+const sql = ref(props.initialSql || '')
 const running = ref(false)
 const error = ref('')
 const result = ref<SqlResult | null>(null)
@@ -31,6 +37,7 @@ const pinTitle = ref('')
 const pinning = ref(false)
 const pinned = ref(false)
 const { createWidget } = usePersonalDashboard()
+let autoRan = false
 
 const scalar = computed(() => isScalarResultData(result.value?.rows as Record<string, any>[]))
 const scalarValue = computed(() => {
@@ -45,10 +52,21 @@ const chartOptions = computed(() => CHAT_CHART_TYPES
   .map(type => ({ value: type.value, label: type.label })))
 
 // Trocar de base invalida o resultado: fixar no painel salvaria a consulta da base antiga na nova.
-watch(() => props.contextoId, () => {
+watch(() => props.contextoId, (nextId) => {
   result.value = null
   error.value = ''
   pinned.value = false
+  if (props.autoRun && props.initialSql && nextId && !autoRan) {
+    autoRan = true
+    void run()
+  }
+})
+
+onMounted(() => {
+  if (props.autoRun && props.initialSql && props.contextoId && !autoRan) {
+    autoRan = true
+    void run()
+  }
 })
 
 async function run() {

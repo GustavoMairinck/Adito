@@ -8,6 +8,7 @@ export interface AppSelectOption<T extends AppSelectValue = AppSelectValue> {
   value: T
   label: string
   disabled?: boolean
+  title?: string
 }
 
 const props = withDefaults(
@@ -347,6 +348,7 @@ onBeforeUnmount(() => {
             :id="optionId(idx)"
             :key="`${String(opt.value)}-${idx}`"
             role="option"
+            :title="opt.title || opt.label"
             :aria-selected="opt.value === modelValue"
             :aria-disabled="opt.disabled ? 'true' : undefined"
             :data-highlighted="idx === highlightedIndex"

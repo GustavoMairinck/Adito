@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { AlertCircle, BarChart2, Check, Eye, ChevronLeft, ChevronRight, Code2, Database, Loader2, Pencil, Plus, RefreshCw, Search, Table2, X } from 'lucide-vue-next'
 import { CoreError, call } from '@/common/api/core'
 import { isIdKey } from '@/common/utils/chartKeys'
@@ -10,6 +10,7 @@ import ExplorerSelect from '../components/ExplorerSelect.vue'
 import SqlConsole from '../components/SqlConsole.vue'
 import type { DataRelation, ExplorerResult } from '../types'
 import { columnLabel, viewLabel } from '../utils/friendlyNames'
+import { consumePendingExplorerChartConfig, consumePendingExplorerSql } from '../utils/chartBuilderStorage'
 
 // Nome usado pelo KeepAlive do MainLayout.
 defineOptions({ name: 'ExplorarDadosView' })
@@ -32,7 +33,8 @@ const mode = ref<'table' | 'chart' | 'sql'>('table')
 const shownColumns = ref<string[]>([])
 const result = ref<ExplorerResult | null>(null)
 // Abas como num navegador, dentro da tela Consulta SQL: abrem e fecham.
-const sqlTabs = ref<Array<{ id: string; label: string }>>([])
+const sqlTabs = ref<Array<{ id: string; label: string; initialSql?: string; autoRun?: boolean }>>([])
+const chartBuilderRef = ref<InstanceType<typeof ChartBuilder> | null>(null)
 const activeTab = ref('')
 const editingTab = ref('')
 const editingName = ref('')
@@ -76,13 +78,53 @@ function errorMessage(error: unknown, fallback: string): string {
   return fallback
 }
 
-function addSqlTab() {
+function addSqlTab(options?: { label?: string; initialSql?: string; autoRun?: boolean }) {
   // Menor número livre: fechar a Consulta 1 e abrir outra traz a Consulta 1 de volta.
   let number = 1
   while (sqlTabs.value.some(tab => tab.id === `sql-${number}`)) number++
   const id = `sql-${number}`
-  sqlTabs.value = [...sqlTabs.value, { id, label: `Consulta ${number}` }]
+  sqlTabs.value = [
+    ...sqlTabs.value,
+    {
+      id,
+      label: options?.label?.trim() || `Consulta ${number}`,
+      initialSql: options?.initialSql,
+      autoRun: options?.autoRun
+    }
+  ]
+  mode.value = 'sql'
   activeTab.value = id
+}
+
+function consumeIncomingNavigation() {
+  const pendingChart = consumePendingExplorerChartConfig()
+  if (pendingChart) {
+    mode.value = 'chart'
+    void nextTick(() => {
+      chartBuilderRef.value?.loadSavedConfig(pendingChart.config, {
+        widgetId: pendingChart.widgetId,
+        title: pendingChart.title,
+      })
+    })
+    return
+  }
+
+  const pendingSql = consumePendingExplorerSql()
+  if (pendingSql?.sql?.trim()) {
+    const label = pendingSql.title?.trim() ? pendingSql.title.trim().slice(0, 40) : undefined
+    addSqlTab({ label, initialSql: pendingSql.sql.trim(), autoRun: true })
+    return
+  }
+
+  const state = window.history.state as { initialSql?: unknown; initialTitle?: unknown } | null
+  const initialSql = typeof state?.initialSql === 'string' ? state.initialSql.trim() : ''
+  if (!initialSql) return
+  const initialTitle = typeof state?.initialTitle === 'string' && state.initialTitle.trim()
+    ? state.initialTitle.trim().slice(0, 40)
+    : undefined
+  addSqlTab({ label: initialTitle, initialSql, autoRun: true })
+  const { initialSql: _s, initialTitle: _t, ...rest } = state ?? {}
+  window.history.replaceState(rest, '')
 }
 
 // A tela Consulta SQL nunca abre vazia: sem aba, já abre a primeira.
@@ -226,7 +268,13 @@ watch([tableName, search, sort, direction, page, pageSize], (now, before) => {
   scheduleRows(now[1] !== before[1] ? 250 : 0)
 }, { flush: 'post' })
 
-onMounted(initialize)
+onMounted(async () => {
+  await initialize()
+  consumeIncomingNavigation()
+})
+onActivated(() => {
+  if (ready.value) consumeIncomingNavigation()
+})
 onBeforeUnmount(() => {
   disposed = true
   clearTimeout(timer)
@@ -380,7 +428,7 @@ onBeforeUnmount(() => {
               </button>
             </div>
           </div>
-          <button type="button" class="btn-secondary flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs" @click="addSqlTab">
+          <button type="button" class="btn-secondary flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs" @click="addSqlTab()">
             <Plus :size="14" aria-hidden="true" />
             Nova consulta
           </button>
@@ -397,6 +445,8 @@ onBeforeUnmount(() => {
             :id="tab.id"
             :contexto-id="selectedId"
             :tables="catalog.filter(table => table.available).map(table => table.name)"
+            :initial-sql="tab.initialSql"
+            :auto-run="tab.autoRun"
           />
         </div>
 
@@ -405,6 +455,7 @@ onBeforeUnmount(() => {
           v-show="mode !== 'sql'"
         >
           <ChartBuilder
+            ref="chartBuilderRef"
             v-show="mode === 'chart'"
             :contexto-id="selectedId"
             :tables="catalog.filter(table => table.available)"

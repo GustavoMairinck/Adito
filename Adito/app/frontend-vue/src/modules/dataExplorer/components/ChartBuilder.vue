@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch, type Component } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, ref, watch, type Component } from 'vue'
 import { AreaChart, BarChart2, BarChartHorizontal, Calendar, Check, ChevronRight, Copy, Folder, FolderOpen, Hash, Info, Link2, Loader2, PieChart, Pin, Sigma, Sparkles, Table2, TrendingUp, Type, X } from 'lucide-vue-next'
 import { CoreError, call } from '@/common/api/core'
 import { isIdKey, isTimeKey } from '@/common/utils/chartKeys'
@@ -10,6 +10,7 @@ import { usePersonalDashboard } from '@/modules/dashboard/composables/usePersona
 import DataTable from './DataTable.vue'
 import ExplorerSelect from './ExplorerSelect.vue'
 import { COUNT_FIELDS, columnLabel, friendlyMessage, viewLabel } from '../utils/friendlyNames'
+import { saveExplorerChartConfig, type SavedChartBuilderConfig } from '../utils/chartBuilderStorage'
 import type { DataRelation, DataValue } from '../types'
 
 /**
@@ -119,9 +120,12 @@ const pinOpen = ref(false)
 const pinTitle = ref('')
 const pinning = ref(false)
 const pinned = ref(false)
+const editingWidgetId = ref<string | null>(null)
+const editingWidgetTitle = ref('')
+const chartRenderKey = ref(0)
 const samples = ref<Record<string, Array<{ value: DataValue; count: number }>>>({})
 const multi = ref<Record<string, boolean>>({})
-const { createWidget } = usePersonalDashboard()
+const { createWidget, updateWidget } = usePersonalDashboard()
 let timer: ReturnType<typeof setTimeout> | undefined
 let highlightTimer: ReturnType<typeof setTimeout> | undefined
 let hoverTimer: ReturnType<typeof setTimeout> | undefined
@@ -318,6 +322,8 @@ function clearAll() {
   values.value = []
   filters.value = []
   chosenKind.value = ''
+  editingWidgetId.value = null
+  editingWidgetTitle.value = ''
 }
 
 function toggleFolder(name: string) {
@@ -385,6 +391,8 @@ function applyExample(example: Example) {
   filters.value = []
   values.value = []
   chosenKind.value = ''
+  editingWidgetId.value = null
+  editingWidgetTitle.value = ''
   for (const item of example.values) {
     const field = find(item.view, item.column)
     if (field) {
@@ -587,33 +595,142 @@ async function copySql() {
 }
 
 function openPin() {
-  pinTitle.value = sentence.value.map(part => part.text).join('').slice(0, 80)
+  pinTitle.value = (editingWidgetId.value && editingWidgetTitle.value)
+    ? editingWidgetTitle.value
+    : sentence.value.map(part => part.text).join('').slice(0, 80)
   pinOpen.value = true
 }
+
+function loadSavedConfig(config: SavedChartBuilderConfig, editing?: { widgetId?: string; title?: string }) {
+  editingWidgetId.value = editing?.widgetId ?? null
+  editingWidgetTitle.value = editing?.title?.trim() ?? ''
+  pinned.value = false
+  chartRenderKey.value += 1
+  const findField = (view: string, column: string, count?: boolean) =>
+    allFields.value.find(field => field.view === view && field.column === column && Boolean(field.count) === Boolean(count))
+    ?? allFields.value.find(field => field.view === view && (count ? field.count : field.column === column && !field.count))
+
+  x.value = null
+  legend.value = null
+  values.value = []
+  filters.value = []
+
+  values.value = config.values
+    .map(item => {
+      const field = findField(item.view, item.column, item.count)
+      return field ? ({ ...field, agg: item.agg as Agg } as ValueField) : null
+    })
+    .filter((item): item is ValueField => item !== null)
+
+  if (config.x) {
+    const xField = findField(config.x.view, config.x.column, false)
+    if (xField) x.value = xField
+  }
+  if (config.legend) {
+    const legendField = findField(config.legend.view, config.legend.column, false)
+    if (legendField) legend.value = legendField
+  }
+
+  filters.value = config.filters
+    .map(item => {
+      const field = findField(item.view, item.column, false)
+      if (!field) return null
+      return {
+        ...field,
+        label: item.shortcut ? 'Período' : field.label,
+        op: item.op as Op,
+        value: item.value ?? '',
+        value2: item.value2 ?? '',
+        values: Array.isArray(item.values) ? [...item.values] : [],
+        search: '',
+        own: item.own,
+        shortcut: item.shortcut,
+        open: false,
+        period: item.period as Period | undefined,
+        n: item.n,
+        unit: item.unit as Unit | undefined,
+        rangeKind: item.rangeKind
+      } as FilterField
+    })
+    .filter((item): item is FilterField => item !== null)
+
+  chosenKind.value = (config.chosenKind || '') as Kind | ''
+  limit.value = Number.isFinite(config.limit) ? config.limit : 10
+  sort.value = config.sort === 'label' ? 'label' : 'value'
+
+  // Carrega amostras em segundo plano para os filtros restaurados ficarem prontos para edição.
+  filters.value.forEach(filter => { void loadSamples(filter) })
+  if (legend.value) void loadSamples(legend.value)
+}
+
+onActivated(() => {
+  // Remonta o ApexCharts ao retornar de <KeepAlive> para evitar updateOptions em SVG desconectado.
+  chartRenderKey.value += 1
+})
+
+defineExpose({ loadSavedConfig })
 
 async function savePin() {
   if (!result.value) return
   pinning.value = true
   // O painel não tem barras empilhadas: fixa como barras; a matriz é a tabela do resultado.
   const type = kind.value === 'card' ? 'metric_card' : kind.value === 'matrix' ? 'table' : apexType.value
+  const savedConfig: SavedChartBuilderConfig = {
+    values: values.value.map(item => ({ view: item.view, column: item.column, agg: item.agg, count: item.count })),
+    x: x.value ? { view: x.value.view, column: x.value.column } : null,
+    legend: legend.value ? { view: legend.value.view, column: legend.value.column } : null,
+    filters: filters.value.map(item => ({
+      view: item.view,
+      column: item.column,
+      op: item.op,
+      value: item.value,
+      value2: item.value2,
+      values: [...item.values],
+      own: item.own,
+      shortcut: item.shortcut,
+      period: item.period,
+      n: item.n,
+      unit: item.unit,
+      rangeKind: item.rangeKind
+    })),
+    chosenKind: chosenKind.value || kind.value,
+    limit: limit.value,
+    sort: sort.value
+  }
   try {
-    await createWidget({
-      title: pinTitle.value,
-      question_original: pinTitle.value,
-      sql_validated: result.value.sql,
-      contexto: props.contextoId,
-      chart_type: type,
-      limit_rows: shown.value,
-      grid_w: type === 'metric_card' ? 4 : 6,
-      grid_h: type === 'metric_card' ? 6 : type === 'table' ? 8 : 12,
-      grid_x: 0,
-      grid_y: 0,
-      size: 'medium'
-    })
+    if (editingWidgetId.value) {
+      await updateWidget(editingWidgetId.value, {
+        title: pinTitle.value,
+        sql_validated: result.value.sql,
+        chart_type: type,
+        limit_rows: shown.value,
+      })
+      saveExplorerChartConfig(editingWidgetId.value, savedConfig)
+      editingWidgetTitle.value = pinTitle.value
+    } else {
+      const created = await createWidget({
+        title: pinTitle.value,
+        question_original: pinTitle.value,
+        sql_validated: result.value.sql,
+        contexto: props.contextoId,
+        chart_type: type,
+        limit_rows: shown.value,
+        grid_w: type === 'metric_card' ? 4 : 6,
+        grid_h: type === 'metric_card' ? 6 : type === 'table' ? 8 : 12,
+        grid_x: 0,
+        grid_y: 0,
+        size: 'medium'
+      })
+      if (created?.id) {
+        saveExplorerChartConfig(created.id, savedConfig)
+      }
+    }
     pinned.value = true
     pinOpen.value = false
   } catch {
-    error.value = 'Não foi possível fixar no painel.'
+    error.value = editingWidgetId.value
+      ? 'Não foi possível atualizar o card no painel.'
+      : 'Não foi possível fixar no painel.'
   } finally {
     pinning.value = false
   }
@@ -724,7 +841,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
             <button v-if="result && values.length" type="button" class="btn-secondary flex items-center gap-1.5 text-xs" :disabled="pinned || !result.rows.length" @click="openPin">
               <Check v-if="pinned" :size="14" aria-hidden="true" />
               <Pin v-else :size="14" aria-hidden="true" />
-              {{ pinned ? 'Fixado no Meu Painel' : 'Fixar no Meu Painel' }}
+              {{ editingWidgetId ? (pinned ? 'Card atualizado' : 'Atualizar card') : (pinned ? 'Fixado no Meu Painel' : 'Fixar no Meu Painel') }}
             </button>
           </div>
         </div>
@@ -813,6 +930,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
         <DataTable v-else-if="kind === 'matrix'" :rows="result.rows.slice(0, shown)" :columns="tableColumns" />
         <div v-else-if="chart" class="p-4">
           <ChatResultChart
+            :key="chartRenderKey"
             :chart="chart"
             :type="apexType"
             :stacked="kind.endsWith('_stacked')"
@@ -1100,6 +1218,7 @@ const removeClass = 'mt-0.5 shrink-0 rounded p-0.5 text-text-muted hover:text-te
       :is-open="pinOpen"
       :title="pinTitle"
       :loading="pinning"
+      :mode="editingWidgetId ? 'edit' : 'create'"
       @update:title="pinTitle = $event"
       @close="pinOpen = false"
       @save="savePin"
