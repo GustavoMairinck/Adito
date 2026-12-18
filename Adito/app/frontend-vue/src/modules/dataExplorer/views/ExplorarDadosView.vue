@@ -308,24 +308,15 @@ onBeforeUnmount(() => {
               @update:model-value="select($event || null)"
             />
           </div>
-          <div v-if="catalog.length && mode !== 'chart'" class="min-w-0 flex-1 sm:w-72">
-            <label id="explorer-table-label" class="eyebrow mb-1.5 block px-0.5">Tabela</label>
-            <ExplorerSelect
-              id="explorer-table"
-              v-model="tableName"
-              labelled-by="explorer-table-label"
-              :options="tableOptions"
-              placeholder="Selecione uma tabela"
-            />
-          </div>
           <button
-            class="btn-secondary flex h-[42px] w-[42px] shrink-0 items-center justify-center p-0 disabled:opacity-50"
-            aria-label="Recarregar tabelas"
-            title="Recarregar tabelas e registros da base (continua na tabela escolhida)"
+            type="button"
+            class="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-dark)] disabled:opacity-50"
+            title="Recarregar tabelas e registros da base"
             :disabled="catalogLoading"
             @click="initialize"
           >
-            <RefreshCw :size="18" :class="{ 'animate-spin': catalogLoading }" aria-hidden="true" />
+            <RefreshCw :size="15" :class="{ 'animate-spin': catalogLoading }" aria-hidden="true" />
+            Atualizar dados
           </button>
         </div>
       </header>
@@ -361,8 +352,8 @@ onBeforeUnmount(() => {
       </div>
 
       <template v-else>
-        <!-- Tabela, Gráfico e Consulta SQL numa barra só; as abas de consulta ficam dentro da tela Consulta SQL. -->
-        <div class="flex">
+        <!-- Tabela, Gráfico e Consulta SQL numa barra só; seletor de tabela ao lado quando aplicável. -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex shrink-0 gap-1 rounded-lg bg-surface-elevated p-1" role="group" aria-label="Visualização dos dados">
             <button :aria-pressed="mode === 'table'" :class="['flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors', mode === 'table' ? 'bg-surface text-accent shadow-sm' : 'text-text-secondary hover:text-text-primary']" @click="mode = 'table'">
               <Table2 :size="15" aria-hidden="true" />
@@ -376,6 +367,18 @@ onBeforeUnmount(() => {
               <Code2 :size="15" aria-hidden="true" />
               Consulta SQL
             </button>
+          </div>
+          <div v-if="catalog.length && mode !== 'chart'" class="flex min-w-0 flex-1 items-center justify-end gap-2 sm:flex-initial">
+            <label id="explorer-table-label" class="eyebrow shrink-0">Tabela</label>
+            <div class="min-w-0 flex-1 sm:w-72">
+              <ExplorerSelect
+                id="explorer-table"
+                v-model="tableName"
+                labelled-by="explorer-table-label"
+                :options="tableOptions"
+                placeholder="Selecione uma tabela"
+              />
+            </div>
           </div>
         </div>
 
