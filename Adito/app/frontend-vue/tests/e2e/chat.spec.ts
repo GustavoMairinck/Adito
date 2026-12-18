@@ -411,4 +411,32 @@ test.describe('Chat estratégico', () => {
     await page.waitForTimeout(600)
     await expect.poll(() => scroll.evaluate((el) => Math.round(el.scrollTop))).toBe(400)
   })
+
+  test('abre no fim a conversa não rolada e volta no fim quando a resposta chega em outra aba', async ({ page }) => {
+    const getErrors = trackPageErrors(page)
+    await installTauriMock(page, { chatStreamDelayMs: 1500 })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/#/chat')
+    const scroll = page.getByTestId('chat-scroll-container')
+    const distanciaDoFim = () => scroll.evaluate((el) => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight))
+
+    await page.locator('.conv-item', { hasText: 'Panorama de Projetos' }).click()
+    await expect(page.getByText('Quantos projetos existem?').first()).toBeVisible()
+    await expect.poll(distanciaDoFim).toBeLessThanOrEqual(24)
+
+    const input = page.getByLabel('Pergunta sobre pesquisa e extensão')
+    await input.fill('Quantos projetos existem por grande área?')
+    await input.press('Enter')
+    await expect(page.getByRole('button', { name: 'Parar geração' })).toBeVisible()
+    await page.getByRole('link', { name: 'Início' }).first().click()
+    await expect(page).toHaveURL(/#\/inicio/)
+    await page.waitForTimeout(3000)
+    await page.getByRole('link', { name: 'Chat' }).first().click()
+
+    await expect(page.getByRole('button', { name: /Ver SQL Gerado/i }).last()).toBeVisible()
+    await expect.poll(() => scroll.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(300)
+    await expect.poll(distanciaDoFim).toBeLessThanOrEqual(24)
+
+    expect(getErrors()).toEqual([])
+  })
 })

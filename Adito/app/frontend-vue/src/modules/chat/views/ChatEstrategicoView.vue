@@ -243,9 +243,13 @@ watch([currentConvId, isCurrentConvLoading], ([convId], [convIdAntes]) => {
   if (convId === convIdAntes) void scrollToBottom()
 })
 
+const pertoDoFim = (container: HTMLElement) => container.scrollHeight - container.scrollTop - container.clientHeight <= 24
 const salvarRolagem = (convId: string | null | undefined) => {
   const container = chatScrollContainer()
-  if (convId && container) rolagemPorConversa.set(convId, container.scrollTop)
+  if (!convId || !container) return
+  // Quem saiu no fim volta no fim, mesmo que uma resposta tenha chegado em segundo plano.
+  if (pertoDoFim(container)) rolagemPorConversa.delete(convId)
+  else rolagemPorConversa.set(convId, container.scrollTop)
 }
 // Até a 1ª restauração o DOM ainda não mostra a posição da conversa: salvar ali gravaria 0 por cima (ex.: ?novo=1).
 let rolagemRestaurada = false
@@ -262,6 +266,12 @@ const restaurarRolagem = async (convId = currentConvId.value) => {
 watch(currentConvId, (novo, antigo) => {
   if (rolagemRestaurada) salvarRolagem(antigo)
   void restaurarRolagem(novo)
+})
+// Gráficos, tabelas e relatórios chegam depois (loadRows) e aumentam a altura: quem estava no fim continua no fim.
+// O watch roda antes do DOM mudar, então pertoDoFim mede a posição de antes da carga.
+watch([currentConvId, () => messages.value.filter((m) => m.needsRows || (m.report && !m.report.loaded)).length], ([convId], [convIdAntes]) => {
+  const container = chatScrollContainer()
+  if (convId === convIdAntes && container && pertoDoFim(container)) void scrollToBottom()
 })
 onMounted(() => { void restaurarRolagem() })
 onBeforeUnmount(() => {
